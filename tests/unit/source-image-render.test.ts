@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
 import { renderPdfPageToPng } from '../../src/lib/week-reading-import'
 
@@ -39,5 +39,18 @@ describe('renderPdfPageToPng', () => {
     const rendered = await renderPdfPageToPng(await makePdfBase64(), 2)
     const { ink, total } = await countInkPixels(rendered.buffer)
     expect(ink).toBeGreaterThan(total * 0.01)
+  }, 30_000)
+
+  it('replaces the text extractor matrix placeholder before native rendering', async () => {
+    vi.stubGlobal('DOMMatrix', class {})
+    try {
+      const rendered = await renderPdfPageToPng(await makePdfBase64(), 1)
+      const matrix = new globalThis.DOMMatrix([1, 0, 0, 1, 2, 3])
+      expect(matrix.a).toBe(1)
+      expect(matrix.e).toBe(2)
+      expect((await countInkPixels(rendered.buffer)).ink).toBeGreaterThan(0)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   }, 30_000)
 })

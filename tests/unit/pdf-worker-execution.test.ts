@@ -12,9 +12,8 @@ vi.mock('@sentry/node', () => sentry)
 vi.mock('@/lib/pdf-import/batch-transport', () => ({
   PdfBatchTransport: class { poll = batchMock.poll; submit = batchMock.submit; call = batchMock.call },
   anthropicPdfBatchProvider: vi.fn(),
-  cachedPdfBatchProvider: vi.fn(),
 }))
-vi.mock('@/lib/pdf-import/batch-wake', () => ({ scheduleBookBatchWake: batchMock.wake }))
+vi.mock('@/lib/pdf-import/batch-wake', () => ({ schedulePdfBatchWake: batchMock.wake }))
 vi.mock('@/lib/supabase/service', () => ({ createServiceClient: () => ({
   rpc: mocks.rpc,
   from: () => {
@@ -33,6 +32,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.units = []
   vi.stubEnv('PDF_IMPORT_JOB_ID', id)
+  vi.stubEnv('ANTHROPIC_API_KEY', 'test-key')
   vi.stubEnv('CLOUD_RUN_TASK_ATTEMPT', '0')
   mocks.rpc.mockImplementation(async (name: string) => ({ data: name === 'pdf_import_claim' ? [job] : true, error: null }))
   mocks.read.mockResolvedValue({ data: null, error: null })
@@ -46,7 +46,6 @@ describe('single-job worker execution', () => {
   it('reports only a saved terminal failure, and attributes combined work to the explanation phase', async () => {
     vi.stubEnv('PDF_WORKER_ALERT_ENV', 'production')
     vi.stubEnv('CLOUD_RUN_JOB', 'edunote-bank-pdf')
-    vi.stubEnv('PDF_IMPORT_CACHE_ONLY', 'false')
     vi.stubEnv('SENTRY_DSN', 'configured')
     vi.stubEnv('GCP_PROJECT_ID', 'edunote-511708')
     vi.stubEnv('GCP_WORKER_REGION', 'asia-northeast3')
@@ -85,7 +84,6 @@ describe('single-job worker execution', () => {
   it('emits zero alerts when a retried source read succeeds', async () => {
     vi.stubEnv('PDF_WORKER_ALERT_ENV', 'production')
     vi.stubEnv('CLOUD_RUN_JOB', 'edunote-bank-pdf')
-    vi.stubEnv('PDF_IMPORT_CACHE_ONLY', 'true')
     vi.stubEnv('SENTRY_DSN', 'configured')
     const transient = new Error('source not yet available')
     mocks.run.mockImplementationOnce(async () => {
@@ -101,12 +99,15 @@ describe('single-job worker execution', () => {
     expect(sentry.captureMessage).not.toHaveBeenCalled()
   })
 
-  it('reports a saved terminal exam failure in production cache-only mode', async () => {
+  it('runs exam processing and reports a terminal failure even with the legacy cache-only environment value', async () => {
     vi.stubEnv('PDF_WORKER_ALERT_ENV', 'production')
     vi.stubEnv('CLOUD_RUN_JOB', 'edunote-bank-pdf')
     vi.stubEnv('PDF_IMPORT_CACHE_ONLY', 'true')
     vi.stubEnv('SENTRY_DSN', 'configured')
-    mocks.run.mockResolvedValue({ exam_incomplete: true })
+    mocks.run.mockImplementation(async () => {
+      expect(getPdfWorkerContext()?.cacheOnly).toBeUndefined()
+      return { exam_incomplete: true }
+    })
 
     await main()
 
@@ -116,6 +117,15 @@ describe('single-job worker execution', () => {
       expect.objectContaining({ tags: { edunote_area: 'bank-questions-upload', edunote_failure: 'worker-incomplete' } }),
     )
     expect(batchMock.submit).not.toHaveBeenCalled()
+  })
+
+  it('records missing provider credentials for an exam before loading the source', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', '')
+    await main()
+    expect(mocks.run).not.toHaveBeenCalled()
+    expect(mocks.rpc).toHaveBeenCalledWith('pdf_import_finish', expect.objectContaining({
+      p_status: 'failed', p_error: 'ANTHROPIC_API_KEY가 필요합니다.',
+    }))
   })
 
   it('does not report a terminal failure from a non-production worker', async () => {
@@ -132,13 +142,6 @@ describe('single-job worker execution', () => {
     await expect(main()).resolves.toBeUndefined()
     expect(mocks.run).not.toHaveBeenCalled();expect(batchMock.submit).not.toHaveBeenCalled()
     expect(mocks.rpc).toHaveBeenCalledWith('pdf_import_finish',expect.objectContaining({p_status:'failed',p_result:{batch_stopped:true}}))
-  })
-  it('can replay a stored textbook Batch without a provider key or automatic resubmission',async()=>{
-    vi.stubEnv('PDF_IMPORT_CACHE_ONLY','true');vi.stubEnv('ANTHROPIC_API_KEY','')
-    mocks.rpc.mockImplementation(async(name:string)=>({data:name==='pdf_import_claim'?[{...job,kind:'bank_book',payload:{bookProcessing:'batch-v1'}}]:true,error:null}))
-    mocks.run.mockImplementation(async()=>{expect(getPdfWorkerContext()?.cacheOnly).toBe(true);return {ok:true}})
-    await expect(main()).resolves.toBeUndefined()
-    expect(batchMock.submit).not.toHaveBeenCalled();expect(batchMock.wake).not.toHaveBeenCalled()
   })
   it('keeps previously saved numbered failures visible when vocabulary later exhausts its requests', async () => {
     const issues = [{ stage: 'questions', question_number: 22, reason: '번호 누락', attempts: 3 }]

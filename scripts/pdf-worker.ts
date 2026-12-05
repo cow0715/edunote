@@ -20,7 +20,6 @@ export async function main() {
   }
   const id = process.env.PDF_IMPORT_JOB_ID
   if (!isUuid(id)) throw new Error('PDF_IMPORT_JOB_ID에 작업 UUID를 지정해주세요.')
-  if (!process.env.ANTHROPIC_API_KEY && process.env.PDF_IMPORT_CACHE_ONLY !== 'true') throw new Error('ANTHROPIC_API_KEY가 필요합니다.')
   const client = createServiceClient()
   const token = randomUUID()
   const controller = new AbortController()
@@ -69,7 +68,6 @@ export async function main() {
     void heartbeat().catch((error) => controller.abort(error)).finally(() => { beating = false })
   }, 30_000)
   const context: PdfWorkerContext = {
-    cacheOnly: process.env.PDF_IMPORT_CACHE_ONLY === 'true',
     signal: controller.signal, concurrency, execute: createCallLimiter(concurrency), stage: heartbeat,
     read: async <T>(key: string) => {
       const { data, error } = await client.from('pdf_import_checkpoint').select('value').eq('job_id', id).eq('call_key', key).maybeSingle()
@@ -96,8 +94,8 @@ export async function main() {
     failureStage = 'batch-processing'
     // Arrange the future execution before releasing the lease. A crash after
     // scheduling can create duplicate wakes, never an unowned waiting job.
-    const { scheduleBookBatchWake } = await import('../src/lib/pdf-import/batch-wake')
-    const resumeAt = await scheduleBookBatchWake(id!, token, controller.signal)
+    const { schedulePdfBatchWake } = await import('../src/lib/pdf-import/batch-wake')
+    const resumeAt = await schedulePdfBatchWake(id!, token, controller.signal, job!.kind)
     // Do not incur AI costs until continuation is actually arranged. This also
     // validates queue/IAM configuration before the first paid batch submission.
     try { await submit?.() } catch (error) { if (!(error instanceof PdfBundleDeferred)) throw error }
@@ -106,14 +104,14 @@ export async function main() {
     console.log(`[pdf-worker] batch-waiting ${id}`)
   }
   try {
-    if (job.kind === 'bank_book' && !isPdfBatchJob(job) && !context.cacheOnly) {
-      throw new PdfBatchStopped('교재는 비용 보호가 적용된 Batch 모드에서만 새 요청을 보낼 수 있습니다. 기존 응답 복구는 가능합니다.')
+    if (!process.env.ANTHROPIC_API_KEY) throw new PdfBatchStopped('ANTHROPIC_API_KEY가 필요합니다.')
+    if (job.kind === 'bank_book' && !isPdfBatchJob(job)) {
+      throw new PdfBatchStopped('교재는 비용 보호가 적용된 Batch 모드에서만 새 요청을 보낼 수 있습니다.')
     }
     if (isPdfBatchJob(job)) {
       failureStage = 'batch-processing'
-      const { PdfBatchTransport, anthropicPdfBatchProvider, cachedPdfBatchProvider } = await import('../src/lib/pdf-import/batch-transport')
-      batch = new PdfBatchTransport(client, { ...job, lease_token: token }, context,
-        context.cacheOnly ? cachedPdfBatchProvider() : anthropicPdfBatchProvider(controller.signal))
+      const { PdfBatchTransport, anthropicPdfBatchProvider } = await import('../src/lib/pdf-import/batch-transport')
+      batch = new PdfBatchTransport(client, { ...job, lease_token: token }, context, anthropicPdfBatchProvider(controller.signal))
       if (await batch.poll()) { await suspend(); return }
       context.batchCall = batch.call
       if (job.kind === 'bank_book') context.rememberBookCall = batch.rememberBookCall

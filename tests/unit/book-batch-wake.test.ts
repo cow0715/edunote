@@ -1,5 +1,5 @@
 import { afterEach,beforeEach,describe,expect,it,vi } from 'vitest'
-import { scheduleBookBatchWake } from '@/lib/pdf-import/batch-wake'
+import { schedulePdfBatchWake } from '@/lib/pdf-import/batch-wake'
 const fetcher=vi.fn(),id='11111111-1111-4111-8111-111111111111',lease='22222222-2222-4222-8222-222222222222'
 beforeEach(()=>{
   vi.stubGlobal('fetch',fetcher);fetcher.mockReset()
@@ -9,7 +9,7 @@ afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals()})
 describe('book batch delayed worker wake',()=>{
   it('uses metadata credentials and a delayed OAuth task targeting only the bank worker',async()=>{
     fetcher.mockResolvedValueOnce(Response.json({access_token:'memory-token'})).mockResolvedValueOnce(Response.json({}))
-    const before=Date.now(),at=await scheduleBookBatchWake(id,lease,new AbortController().signal)
+    const before=Date.now(),at=await schedulePdfBatchWake(id,lease,new AbortController().signal, 'bank_book')
     expect(Date.parse(at)-before).toBeGreaterThanOrEqual(300000)
     const body=JSON.parse(fetcher.mock.calls[1][1].body)
     expect(body.task.httpRequest.url).toBe('https://run.googleapis.com/v2/projects/edunote-test/locations/asia-northeast3/jobs/bank-worker:run')
@@ -19,11 +19,22 @@ describe('book batch delayed worker wake',()=>{
   })
   it('treats the same named task as already scheduled rather than submitting another name',async()=>{
     fetcher.mockResolvedValueOnce(Response.json({access_token:'token'})).mockResolvedValueOnce(new Response('',{status:409}))
-    await expect(scheduleBookBatchWake(id,lease,new AbortController().signal)).resolves.toEqual(expect.any(String))
+    await expect(schedulePdfBatchWake(id,lease,new AbortController().signal, 'bank_book')).resolves.toEqual(expect.any(String))
   })
   it('fails before any request if continuation is unconfigured',async()=>{
     vi.stubEnv('GCP_BOOK_BATCH_QUEUE','')
-    await expect(scheduleBookBatchWake(id,lease,new AbortController().signal)).rejects.toThrow('Cloud Tasks')
+    vi.stubEnv('GCP_EXAM_BATCH_QUEUE', 'exam-resume')
+    await expect(schedulePdfBatchWake(id,lease,new AbortController().signal, 'bank_book')).rejects.toThrow('Cloud Tasks')
     expect(fetcher).not.toHaveBeenCalled()
+  })
+  it.each([
+    ['bank_questions', 'exam-resume'],
+    ['bank_explanation', 'exam-resume'],
+    ['bank_book', 'book-resume'],
+  ] as const)('schedules %s on %s when both queues are configured', async (kind, queue) => {
+    vi.stubEnv('GCP_EXAM_BATCH_QUEUE', 'exam-resume')
+    fetcher.mockResolvedValueOnce(Response.json({ access_token: 'token' })).mockResolvedValueOnce(Response.json({}))
+    await schedulePdfBatchWake(id, lease, new AbortController().signal, kind)
+    expect(fetcher.mock.calls[1][0]).toContain(`/queues/${queue}/tasks`)
   })
 })

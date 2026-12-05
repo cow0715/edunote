@@ -9,6 +9,7 @@ import { BOOK_CATALOG, bookVolumes, VOLUME_LABELS, validBookVolume, type BookCod
 import { bookFileIssue, bookSelectionIssue, inferBookSelection, type BookSelection } from '@/lib/book-pdf/registration-selection'
 import { bookReconciledRegistration } from '@/lib/book-pdf/pilot-review'
 import type { ImportJob } from '@/components/pdf-import/use-jobs'
+import { ProcessingCard, ProcessingDetails } from '@/components/pdf-import/processing-card'
 type Row = { file: File; pages: number; selection: BookSelection }
 type BundleFile = { document_id: string; title: string; phase: string; reason: string | null; job_id: string | null; status: string; error: string | null; spent_usd: number; reserved_usd: number; unit_count?: number; question_count?: number; done_units?: number }
 export type BookBundle = { id: string; state: string; limit_usd: number; stop_reason?: string | null; files: BundleFile[] }
@@ -91,27 +92,31 @@ export function BookBundleUpload({ onBack, onAccepted }: { onBack: () => void; o
   </section>
 }
 export function BookBundleHistory({ bundles, jobs = [], onOpenBook }: { bundles: BookBundle[]; jobs?: Pick<ImportJob, 'id' | 'target_id' | 'kind' | 'result'>[]; onOpenBook: (id: string) => void }) {
+  if (!bundles.length) return null
   const registrationCount = (file: BundleFile) => {
     const registration = bookReconciledRegistration(jobs.find(job => job.id === file.job_id && job.target_id === file.document_id))
     return registration && registration.count === file.question_count ? registration.count : null
   }
-  return <div className="space-y-5">{bundles.map(bundle => <section key={bundle.id} aria-label="교재 묶음 처리" className="space-y-3 border-b pb-4">
-    <p className="text-sm font-medium">교재 {bundle.files.length}개 묶음{bundle.state !== 'ready' && ' · 접수 준비 중'}</p>
-    {bundle.stop_reason && !bundle.files.every(file => file.status === 'published' || registrationCount(file) !== null) && <p role="alert" className="text-sm text-destructive">{bundle.stop_reason}</p>}
+  return <div className="space-y-5">{bundles.map(bundle => <section key={bundle.id} aria-label="교재 묶음 처리" className="space-y-3">
+    <h2 className="text-sm font-semibold">교재 {bundle.files.length}개 묶음{bundle.state !== 'ready' && ' · 접수 준비 중'}</h2>
+    {bundle.stop_reason && !bundle.files.every(file => file.status === 'published' || registrationCount(file) !== null) && <p role="alert" className="rounded-xl bg-destructive/5 p-3 text-sm text-destructive">{bundle.stop_reason}</p>}
     {bundle.files.map(file => {
       const count = registrationCount(file)
-      const status = count !== null ? `등록 완료 · ${count}문항` : file.status === 'published' ? '등록 완료'
+      const status = count !== null || file.status === 'published' ? '등록 완료'
         : file.phase === 'pilot_review' ? '전체 처리 승인 대기' : file.status === 'failed' || file.phase === 'held' ? '등록 보류'
           : file.status === 'waiting_batch' ? '응답 대기' : file.status === 'queued' ? '접수 완료' : '처리 중'
-      return <div key={file.document_id} className="space-y-1 border-t pt-2 text-sm"><div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="space-y-1"><p className="font-medium">{file.title}</p><p className={`inline-flex rounded-md px-2 py-1 text-xs font-semibold ${status === '등록 보류' ? 'bg-destructive/10 text-destructive' : 'bg-muted'}`}>{status}</p></div>
-        <Button variant="outline" className="min-h-11" onClick={() => onOpenBook(file.document_id)}>처리 상세</Button></div>
-        {status === '등록 보류' && (file.error || file.reason) && <p className="text-sm text-destructive">{file.error || file.reason}</p>}</div>
+      const saved = count ?? (file.status === 'published' ? file.question_count : undefined)
+      const progress = saved !== undefined ? <span>{saved}문항</span>
+        : file.unit_count ? <span>{file.done_units ?? 0}/{file.unit_count}지문 처리</span> : null
+      return <ProcessingCard key={file.document_id} title={file.title} kind="교재" status={status} attention={status === '등록 보류'} progress={progress}
+        actions={<Button size="sm" variant="outline" className="min-h-11" onClick={() => onOpenBook(file.document_id)}>처리 상세</Button>}>
+        {status === '등록 보류' && (file.error || file.reason) && <p className="rounded-xl bg-destructive/5 p-3 text-destructive">{file.error || file.reason}</p>}
+      </ProcessingCard>
     })}
-    <details className="text-xs text-muted-foreground"><summary className="min-h-11 cursor-pointer py-3">묶음 처리 기록 및 비용</summary>
+    <div className="border-t px-4"><ProcessingDetails label="묶음 처리 기록 및 비용">
       {bundle.files.some(f=>f.unit_count) && <p>검증 완료 {bundle.files.reduce((n,f)=>n+(f.done_units??0),0)}/{bundle.files.reduce((n,f)=>n+(f.unit_count??0),0)}지문</p>}
       <p>사용 ${bundle.files.reduce((n,f)=>n+Number(f.spent_usd),0).toFixed(2)} · 예약 ${bundle.files.reduce((n,f)=>n+Number(f.reserved_usd),0).toFixed(2)} / 상한 ${Number(bundle.limit_usd).toFixed(2)}</p>
       <ul className="mt-2 space-y-1">{bundle.files.map(file => <li key={file.document_id}>{file.title} · 사용 ${Number(file.spent_usd).toFixed(2)} · 예약 ${Number(file.reserved_usd).toFixed(2)} / $5</li>)}</ul>
-    </details>
+    </ProcessingDetails></div>
   </section>)}</div>
 }

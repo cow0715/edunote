@@ -48,7 +48,7 @@ export function RegistrationPanel({ documentId, materialId, showHistory, onOpenB
     {opened.book && <div hidden={kind !== 'book'}><BookUploadForm onRegistered={openBook} onBundleAccepted={() => setView('history')} /></div>}
     {opened.exam && <div hidden={kind !== 'exam'} className="space-y-3"><UploadDialog inline open onOpenChange={() => {}} onAccepted={() => setView('history')} /><div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><p>기존 기출에 해설지만 추가하려면</p><Button variant="ghost" className="min-h-11" onClick={() => setBulkOpen(true)}>일괄 해설 등록</Button></div></div>}
     </section>
-    <section hidden={currentView !== 'history'} className="min-w-0 space-y-5" aria-label="등록 및 처리 내역">
+    <section hidden={currentView !== 'history'} className="min-w-0 space-y-3" aria-label="등록 및 처리 내역">
       <BookBundleHistory bundles={bundles} jobs={jobs} onOpenBook={openBook} />
       <PdfImportJobList excludedTargetIds={bundles.flatMap(b => b.files.map(f => f.document_id))} onOpenBook={openBook} onOpenMaterial={onOpenMaterial} />
       {documents.length > 0 && <details className="text-sm"><summary className="min-h-11 cursor-pointer py-3">교재별 결과 찾기</summary>

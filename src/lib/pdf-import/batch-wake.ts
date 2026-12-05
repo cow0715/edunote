@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto'
-import { isUuid } from './types'
+import { isUuid, type PdfImportKind } from './types'
 import { PDF_BATCH_POLL_SECONDS } from './batch-policy'
 
 /** Cloud Tasks invokes the Run Jobs API with OAuth. No public callback endpoint,
  * browser session, static dispatch key, or permanently running poller is needed. */
-export async function scheduleBookBatchWake(id: string, lease: string, signal: AbortSignal) {
+export async function schedulePdfBatchWake(id: string, lease: string, signal: AbortSignal, kind: PdfImportKind) {
+  const examQueue = kind === 'bank_questions' || kind === 'bank_explanation' ? process.env.GCP_EXAM_BATCH_QUEUE : undefined
   const project = process.env.GCP_PROJECT_ID, region = process.env.GCP_WORKER_REGION,
-    queue = process.env.GCP_BOOK_BATCH_QUEUE, job = process.env.GCP_BANK_PDF_JOB,
+    queue = examQueue || process.env.GCP_BOOK_BATCH_QUEUE, job = process.env.GCP_BANK_PDF_JOB,
     account = process.env.GCP_BOOK_BATCH_DISPATCH_ACCOUNT
   if (!isUuid(id) || !isUuid(lease) || ![project,region,queue,job].every((v) => v && /^[a-z0-9-]+$/.test(v))
     || !account || !new RegExp(`^[a-z0-9-]+@${project}\\.iam\\.gserviceaccount\\.com$`).test(account)) throw new Error('PDF 배치 재개용 Cloud Tasks 설정이 없습니다.')

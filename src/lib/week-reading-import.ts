@@ -665,10 +665,16 @@ export async function renderPdfPageToPng(
   ensureArrayBufferTransferPolyfill()
 
   const { renderPageAsImage } = await import('unpdf')
+  const canvas = await import('@napi-rs/canvas')
+  // Text extraction can initialize PDF.js with a placeholder DOMMatrix. A
+  // transparency group passes that object to native Path2D and needs a real matrix.
+  if (!globalThis.DOMMatrix || !('a' in globalThis.DOMMatrix.prototype)) {
+    Object.defineProperty(globalThis, 'DOMMatrix', { value: canvas.DOMMatrix, writable: true, configurable: true })
+  }
   const rendered = await renderPageAsImage(
     new Uint8Array(Buffer.from(fileData, 'base64')),
     pageNumber,
-    { canvasImport: () => import('@napi-rs/canvas'), scale: 1.5 },
+    { canvasImport: async () => canvas, scale: 1.5 },
   )
 
   // 크롭 bbox 는 0~1 상대좌표라 픽셀 환산에 실제 렌더 크기가 필요하다. 페이지당 한 번만 읽어 재사용한다.

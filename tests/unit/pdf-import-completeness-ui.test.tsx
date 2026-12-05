@@ -51,9 +51,12 @@ describe('incomplete exam registration UI', () => {
     expect(screen.getByText(/문제 30번:/)).toBeTruthy(); expect(screen.queryByText(/등록 완료/)).toBeNull()
   })
   it('shows a legacy storage mismatch with its number and factual linking reason', () => {
-    data.jobs = [{ ...base, kind: 'bank_explanation', status: 'succeeded', result: { total: 28, updated: 27, skipped_questions: [],
+    data.jobs = [{ ...base, kind: 'bank_explanation', status: 'succeeded', display_title: '2022년 9월 고3 모의고사', result: { total: 28, updated: 27, skipped_questions: [],
       storage_issues: [{ stage: 'explanations', question_number: 25, code: 'unmatched', reason: '현재 문제은행에 해당 번호의 문항이 없어 해설을 연결할 수 없습니다.', attempts: 0 }] } }]
     show()
+    const card = screen.getByRole('heading', { name: '2022년 9월 고3 모의고사' }).closest('article')
+    expect(card?.textContent).toContain('27문항 해설 저장')
+    expect(card?.querySelector('details')?.open).toBe(false)
     expect(screen.getByText('해설 25번: 현재 문제은행에 해당 번호의 문항이 없어 해설을 연결할 수 없습니다.')).toBeTruthy()
     expect(screen.getByText(/문항 처리 미완료/)).toBeTruthy()
     expect(screen.queryByText(/등록 완료/)).toBeNull()

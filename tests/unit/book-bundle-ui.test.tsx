@@ -49,7 +49,11 @@ describe('four-file textbook registration',()=>{
     const open=vi.fn()
     render(<BookBundleHistory onOpenBook={open} bundles={[{id:'bundle',state:'ready',limit_usd:20,stop_reason:'공통 응답 오류',files:[{document_id:'doc',title:'2027 영독 상',phase:'held',reason:'대표 구간 미완료',job_id:'job',status:'failed',error:null,spent_usd:9.45,reserved_usd:0,unit_count:106,done_units:1,question_count:108}]}]}/> )
     expect(screen.getByRole('alert').textContent).toBe('공통 응답 오류')
-    expect(screen.getByText(/등록 보류/)).toBeTruthy();expect(screen.getByText(/1\/106지문/)).toBeTruthy()
+    const card = screen.getByRole('heading', { name: '2027 영독 상' }).closest('article')
+    expect(card?.textContent).toContain('등록 보류')
+    expect(card?.textContent).toContain('1/106지문 처리')
+    expect(card?.textContent).toContain('대표 구간 미완료')
+    expect(screen.getByText('묶음 처리 기록 및 비용').closest('details')?.open).toBe(false)
     expect(screen.queryByRole('button',{name:'재실행'})).toBeNull()
     fireEvent.click(screen.getByRole('button',{name:'처리 상세'}));expect(open).toHaveBeenCalledWith('doc')
   })
@@ -59,7 +63,9 @@ describe('four-file textbook registration',()=>{
       bundles={[{id:'bundle',state:'ready',limit_usd:20,stop_reason:'이전 오류',files:[
         {document_id:'doc',title:'영독 상',phase:'held',reason:'대표 구간 미완료',job_id:'job',status:'failed',error:null,spent_usd:2,reserved_usd:0,question_count:108},
       ]}]}/>)
-    expect(screen.getByText(/등록 완료 · 108문항/)).toBeTruthy()
+    const card = screen.getByRole('heading', { name: '영독 상' }).closest('article')
+    expect(card?.textContent).toContain('등록 완료')
+    expect(card?.textContent).toContain('108문항')
     expect(screen.queryByText(/등록 보류|대표 구간 미완료|이전 오류/)).toBeNull()
   })
 })

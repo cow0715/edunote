@@ -33,12 +33,6 @@ export type PdfBatchProvider = {
   results: (id: string) => Promise<AsyncIterable<MessageBatchIndividualResponse>>
 }
 
-/** No provider key or network access is needed to consume persisted deliveries. */
-export function cachedPdfBatchProvider(): PdfBatchProvider {
-  const blocked = async (): Promise<never> => { throw new PdfBatchStopped('저장 응답 복구 모드에서는 공급사 API에 접근하지 않습니다. 아직 수집하지 않은 배치는 별도 확인이 필요합니다.') }
-  return { create: blocked, retrieve: blocked, results: blocked, countTokens: blocked }
-}
-
 export function anthropicPdfBatchProvider(signal: AbortSignal): PdfBatchProvider {
   const sdk = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
   return {
