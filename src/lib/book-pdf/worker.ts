@@ -1,3 +1,5 @@
+import { PdfBatchServiceFailure, PdfBatchRequestFailed, PdfBatchStopped } from '../pdf-import/batch-policy'
+import { isLlmProviderFailure } from '../llm/errors'
 import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createCallLimiter, getPdfWorkerContext, reportPdfStage, withPdfUnit } from '../pdf-import/context'
@@ -10,7 +12,6 @@ import type { BookDocument, BookDraftUnit } from './types'
 import { processNativeBookUnit, type NativeBookResult } from './native-pipeline'
 import { NATIVE_RECOVERY_REVISION, needsUpdatedNativeRecovery } from './recovery-policy'
 import { BookBatchPending } from './batch-policy'
-import { PdfBatchStopped } from '../pdf-import/batch-policy'
 import { BOOK_PROFILE_VERSION } from './profiles'
 import { bookSourceMode } from './source-mode'
 import { prepareBookProfiles, saveBookProfilePlan } from './profile-preflight'
@@ -126,7 +127,7 @@ export async function importBookPdf(client: SupabaseClient, job: PdfImportJob, b
       verified = await withPdfUnit(unit.key, () => processNativeBookUnit({ unit, pdfHash, bytes: new Uint8Array(Buffer.from(smallPdf, 'base64')),
         ...(sourceMode ? { sourceMode } : {}), ...(prepared ? { prepared: prepared.sources.get(unit.key) } : {}) }), selected && resume ? { id: resume.id, stage: selected.stage } : undefined)
     } catch (error) {
-      if (error instanceof BookBatchPending || error instanceof PdfBatchStopped || context?.signal.aborted) throw error
+      if (isLlmProviderFailure(error) || error instanceof PdfBatchRequestFailed || error instanceof BookBatchPending || error instanceof PdfBatchStopped || context?.signal.aborted) throw error
       const reasons = [error instanceof Error ? error.message : 'PDF 구간 준비 실패']
       verified = { extraction: null, enrichment: null, validation: { errors: reasons, warnings: [], english_coverage: 0, translation_coverage: 0 },
         verification: { protocol: 2, pipeline: 'native-image-v1', status: 'unresolved', exhausted: true, attempts: 0, models: [], issues: reasons,
@@ -142,12 +143,13 @@ export async function importBookPdf(client: SupabaseClient, job: PdfImportJob, b
   const heldRows = await client.from('book_pdf_unit').select('*').eq('document_id', job.target_id)
   if (heldRows.error) throw new Error(heldRows.error.message)
   const book_failures = failedBookUnits(heldRows.data as BookDraftUnit[])
-  const failureResult = { book_failures, manual_resume_only: book_failures.length > 0, recovery_revision: NATIVE_RECOVERY_REVISION }
+  const serviceFailure = (heldRows.data as BookDraftUnit[]).some(u => u.verification.status === 'unresolved' && u.verification.failure?.service_failure)
+  const failureResult = { ...(serviceFailure ? { book_service_failure: true } : {}), book_failures, manual_resume_only: book_failures.length > 0, recovery_revision: NATIVE_RECOVERY_REVISION }
   if (phase?.phase === 'pilot') {
     if (book_failures.some(unit => phase.pilot_keys.includes(unit.unit_key))) return { document_id: job.target_id, auto_published: false, verification_unresolved: true,
       unresolved_units: book_failures.map(u => u.unit_key), ...failureResult }
     const { data, error } = await client.rpc('book_pdf_profile_pause', { p_job: job.id, p_token: job.lease_token })
-    if (error) throw new PdfBatchStopped('대표 구간 확인 대기를 저장하지 못했습니다. 검토 단계 SQL을 확인해주세요.')
+    if (error) throw new PdfBatchServiceFailure('대표 구간 확인 대기를 저장하지 못했습니다. 검토 단계 SQL을 확인해주세요.')
     if (!data?.ready) return { document_id: job.target_id, verification_unresolved: true, inventory_errors: [data?.reason || '대표 구간에 미완료 항목이 있습니다.'] }
     return { document_id: job.target_id, pilot_review_required: true, pilot_review_approved: false, pilot_review: data.review, auto_published: false, book_failures }
   }

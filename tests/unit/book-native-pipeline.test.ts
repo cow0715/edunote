@@ -215,6 +215,7 @@ describe('native textbook worker pipeline', () => {
     mocks.map.mockRejectedValue(new BookBatchRequestFailed('배치 재요청 3회 소진'))
     const result = await processNativeBookUnit(input())
     expect(result.verification.issues).toEqual(['배치 재요청 3회 소진'])
+    expect(result.verification.failure?.service_failure).toBe(true)
     expect(mocks.map).toHaveBeenCalledTimes(1)
     expect(mocks.audit).not.toHaveBeenCalled()
   })

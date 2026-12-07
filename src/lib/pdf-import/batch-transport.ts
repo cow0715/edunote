@@ -20,7 +20,7 @@ import type { PdfImportJob } from './types'
 import { allowsPdfBatchTask } from './batch-policy'
 import { bookRequestIdentity } from '../book-pdf/request-identity'
 import { bookFingerprint } from '../book-pdf/proof'
-import { PDF_BATCH_MAX_BYTES, PDF_BATCH_REQUEST_ATTEMPTS, PdfBatchPending, PdfBundleDeferred, PdfBatchRequestFailed, PdfBatchStopped, retryableBatchResult } from './batch-policy'
+import { PDF_BATCH_MAX_BYTES, PDF_BATCH_REQUEST_ATTEMPTS, PdfBatchServiceFailure, PdfBatchPending, PdfBundleDeferred, PdfBatchRequestFailed, PdfBatchStopped, retryableBatchResult } from './batch-policy'
 
 type RequestMeta = { key: string; semanticKey?: string; retryGroup?: string; unitKey?: string; maxOutputTokens?: number; task: CallLlmOptions['task']; model: string; configVersion: string; promptHash: string; promptVersion: string; schemaVersion: string }
 type BatchRow = { id: string; provider_id: string | null; state: 'submitting' | 'submitted' | 'ended' | 'rejected'; requests: RequestMeta[]; created_at: string; outcomes?: Record<string, string> }
@@ -69,7 +69,7 @@ export class PdfBatchTransport {
     if (await this.context.read(key)) return
     const { error } = await this.db.rpc('pdf_batch_record_usage', { p_job: this.job.id, p_token: this.job.lease_token,
       p_batch: row.id, p_environment: costEnvironment() })
-    if (error) throw new PdfBatchStopped('Batch 비용 기록·예산 정산 실패로 새 접수를 중지했습니다. 비용 관리 SQL을 확인해주세요.')
+    if (error) throw new PdfBatchServiceFailure('Batch 비용 기록·예산 정산 실패로 새 접수를 중지했습니다. 비용 관리 SQL을 확인해주세요.')
     await this.context.write(key, true)
   }
 
@@ -80,18 +80,18 @@ export class PdfBatchTransport {
     let waiting = false
     for (const row of this.rows) {
       this.context.signal.throwIfAborted()
-      if (row.state === 'submitting') throw new PdfBatchStopped('배치 접수 여부를 확정하지 못했습니다. 중복 과금을 막기 위해 자동 재접수를 중단했습니다. 배치 기록 확인이 필요합니다.')
+      if (row.state === 'submitting') throw new PdfBatchServiceFailure('배치 접수 여부를 확정하지 못했습니다. 중복 과금을 막기 위해 자동 재접수를 중단했습니다. 배치 기록 확인이 필요합니다.')
       if (row.state === 'ended' || row.state === 'rejected') { await this.recordBatchUsage(row); continue }
       if (row.state !== 'submitted' || !row.provider_id) continue
       const batch = await this.provider.retrieve(row.provider_id)
       if (batch.processing_status !== 'ended') {
-        if (Date.now() - Date.parse(row.created_at) > 26 * 3600_000) throw new PdfBatchStopped('배치가 26시간 이상 완료되지 않았습니다. 기존 배치 확인이 필요합니다.')
+        if (Date.now() - Date.parse(row.created_at) > 26 * 3600_000) throw new PdfBatchServiceFailure('배치가 26시간 이상 완료되지 않았습니다. 기존 배치 확인이 필요합니다.')
         waiting = true; continue
       }
       const byKey = new Map(row.requests.map((r) => [r.key, r])), seen = new Set<string>(), outcomes: Record<string, string> = {}
       for await (const response of await this.provider.results(row.provider_id)) {
         const meta = byKey.get(response.custom_id)
-        if (!meta || seen.has(response.custom_id)) throw new PdfBatchStopped('배치 결과의 요청 식별자가 중복되거나 일치하지 않습니다.')
+        if (!meta || seen.has(response.custom_id)) throw new PdfBatchServiceFailure('배치 결과의 요청 식별자가 중복되거나 일치하지 않습니다.')
         seen.add(response.custom_id)
         const result = response.result
         if (result.type === 'succeeded') {
@@ -139,7 +139,7 @@ export class PdfBatchTransport {
   private bookIntent(options: CallLlmOptions) {
     if (this.job.kind !== 'bank_book') return null
     const unit = getPdfWorkerContext()?.unitKey ?? this.context.unitKey
-    if (!/^unit-[0-9]+$/.test(unit ?? '')) throw new PdfBatchStopped('교재 요청의 문항 식별자가 없어 새 접수를 중지했습니다.')
+    if (!/^unit-[0-9]+$/.test(unit ?? '')) throw new PdfBatchServiceFailure('교재 요청의 문항 식별자가 없어 새 접수를 중지했습니다.')
     return bookRequestIdentity(options, this.job.target_id ?? this.job.id, unit!)
   }
 
@@ -158,13 +158,13 @@ export class PdfBatchTransport {
     if (!alias) return null
     const delivery = await this.context.read<Delivery>(`batch-result:${alias.key}`)
     const result = delivery && 'result' in delivery ? delivery.result : await this.context.read<LlmDetailedResult>(alias.key)
-    if (alias.version !== 1 || alias.semanticKey !== semanticKey || !result || bookFingerprint(result) !== alias.hash) throw new PdfBatchStopped('이미 받은 교재 응답의 연결 기록을 복원하지 못했습니다. 재과금을 막기 위해 중지했습니다.')
+    if (alias.version !== 1 || alias.semanticKey !== semanticKey || !result || bookFingerprint(result) !== alias.hash) throw new PdfBatchServiceFailure('이미 받은 교재 응답의 연결 기록을 복원하지 못했습니다. 재과금을 막기 위해 중지했습니다.')
     return result
   }
 
   call = async (options: CallLlmOptions, key: string): Promise<LlmDetailedResult> => {
     this.context.signal.throwIfAborted()
-    if (!allowsPdfBatchTask(this.job.kind, options.task) || !options.execution || options.phase === 'prewarm') throw new PdfBatchStopped('이 PDF 작업에서 허용되지 않은 배치 요청입니다.')
+    if (!allowsPdfBatchTask(this.job.kind, options.task) || !options.execution || options.phase === 'prewarm') throw new PdfBatchServiceFailure('이 PDF 작업에서 허용되지 않은 배치 요청입니다.')
     const saved = await this.context.read<Delivery>(`batch-result:${key}`)
     if (saved) {
       if ('error' in saved) throw new PdfBatchRequestFailed(saved.error, saved.attempts)
@@ -193,7 +193,7 @@ export class PdfBatchTransport {
       ? '배치 요청이 실패해 보류했습니다. 성공 응답은 유지하며 자동 재접수하지 않습니다.' : '배치 요청을 최초 포함 3회 접수했지만 완료하지 못했습니다.', limit)
     if (!this.pending.has(key)) {
       const model = getModel(options.execution.taskBindings[options.task])
-      if (!model) throw new PdfBatchStopped('PDF 배치 모델 설정이 올바르지 않습니다.')
+      if (!model) throw new PdfBatchServiceFailure('PDF 배치 모델 설정이 올바르지 않습니다.')
       const params = buildAnthropicRequest(options, model), task = getTask(options.task)
       const request = { custom_id: key, params }, bytes = Buffer.byteLength(JSON.stringify(request))
       if (bytes + 32 > PDF_BATCH_MAX_BYTES) throw new PdfBatchStopped('지문 묶음 하나의 배치 요청이 32MiB를 초과합니다. 원문을 임의로 잘라 처리하지 않습니다.')
@@ -201,7 +201,7 @@ export class PdfBatchTransport {
       // parsing/rasterization limit. Uncollected units replay on the next wake.
       if (this.pending.size >= 1000 || this.pendingBytes + bytes + 1 > PDF_BATCH_MAX_BYTES) throw new PdfBatchPending()
       const unitKey = getPdfWorkerContext()?.unitKey ?? this.context.unitKey
-      if (this.job.kind === 'bank_book' && !/^unit-[0-9]+$/.test(unitKey ?? '')) throw new PdfBatchStopped('교재 비용을 연결할 지문 식별자가 없어 접수를 중지했습니다.')
+      if (this.job.kind === 'bank_book' && !/^unit-[0-9]+$/.test(unitKey ?? '')) throw new PdfBatchServiceFailure('교재 비용을 연결할 지문 식별자가 없어 접수를 중지했습니다.')
       if (this.job.kind === 'bank_book' && this.pending.size >= (this.job.payload?.bookProfile === BOOK_PROFILE_VERSION ? 4 : BOOK_BATCH_WINDOW)) throw new PdfBatchPending()
       this.pending.set(key, { request, bytes, meta: { key, ...(this.job.kind === 'bank_book' ? { unitKey, semanticKey: semanticKey!, maxOutputTokens: options.maxTokens } : {}), ...(options.batchRetryGroup ? { retryGroup: options.batchRetryGroup } : {}), task: options.task, model: model.id, configVersion: options.execution.configVersion,
         promptHash: createHash('sha256').update(typeof options.content === 'string' ? options.content : JSON.stringify(options.content)).digest('hex'),
@@ -221,26 +221,26 @@ export class PdfBatchTransport {
       chunk.push(request); bytes += request.bytes + 1
     }
     if (chunk.length) chunks.push(chunk)
-    if (!chunks.length) throw new PdfBatchStopped('배치 대기 요청이 없습니다.')
+    if (!chunks.length) throw new PdfBatchServiceFailure('배치 대기 요청이 없습니다.')
     for (const entries of chunks) {
       this.context.signal.throwIfAborted()
       const estimates: { key: string; unitKey: string; inputLimit: number; maxOutputTokens: number }[] = []
       if (this.job.kind === 'bank_book') {
         const status = await this.db.rpc('book_pdf_cost_summary', { p_job: this.job.id, p_token: this.job.lease_token })
-        if (status.error || !status.data) throw new PdfBatchStopped('파일 예산을 확인하지 못해 접수를 중지했습니다. 비용 관리 SQL을 확인해주세요.')
+        if (status.error || !status.data) throw new PdfBatchServiceFailure('파일 예산을 확인하지 못해 접수를 중지했습니다. 비용 관리 SQL을 확인해주세요.')
         const info = status.data as BookCostSummary
         if (!info.allowed) { if (['bundle_busy', 'bundle_preparing'].includes(info.reason ?? '')) throw new PdfBundleDeferred(); throw new PdfCostStopped(info) }
         if (!Number.isSafeInteger(info.call_limit) || info.call_limit! <= 0 || !Number.isSafeInteger(info.calls_used) || info.calls_used! < 0) {
-          throw new PdfBatchStopped('파일 누적 호출 상한 SQL이 적용되지 않아 새 접수를 중지했습니다.')
+          throw new PdfBatchServiceFailure('파일 누적 호출 상한 SQL이 적용되지 않아 새 접수를 중지했습니다.')
         }
-        if (info.unit_guard_version !== 1) throw new PdfBatchStopped('문항별 중복 요청 차단 SQL이 적용되지 않아 새 접수를 중지했습니다.')
+        if (info.unit_guard_version !== 1) throw new PdfBatchServiceFailure('문항별 중복 요청 차단 SQL이 적용되지 않아 새 접수를 중지했습니다.')
         if (info.calls_used! + entries.length > info.call_limit!) throw new PdfCostStopped({ ...info, allowed: false, reason: 'file_call_limit' })
-        if (!this.provider.countTokens) throw new PdfBatchStopped('입력 토큰 계산 기능이 없어 접수를 중지했습니다.')
+        if (!this.provider.countTokens) throw new PdfBatchServiceFailure('입력 토큰 계산 기능이 없어 접수를 중지했습니다.')
         for (const entry of entries) {
           const countKey = `batch-token-count:${entry.meta.key}`
           let count = await this.context.read<number>(countKey)
           if (count === null) {
-            try { count = await this.provider.countTokens(entry.request) } catch { throw new PdfBatchStopped('입력 토큰 계산 실패로 접수를 중지했습니다. 생성 요청은 보내지 않았습니다.') }
+            try { count = await this.provider.countTokens(entry.request) } catch { throw new PdfBatchServiceFailure('입력 토큰 계산 실패로 접수를 중지했습니다. 생성 요청은 보내지 않았습니다.') }
             await this.context.write(countKey, count)
           }
           const reservation = batchCostReservation(entry.meta.model, count, entry.request.params.max_tokens)
@@ -249,6 +249,7 @@ export class PdfBatchTransport {
       }
       const { data, error } = await this.db.rpc('book_pdf_batch_prepare', { p_job: this.job.id, p_token: this.job.lease_token, p_requests: entries.map((r) => r.meta) })
       if (error || !data?.[0]) {
+        if (error && error.code !== 'P0001') throw new PdfBatchServiceFailure('배치 접수 기록 DB 오류')
         if (this.job.kind === 'bank_book') throw new PdfBatchStopped('교재 배치 호출 상한 또는 접수 기록 검사를 통과하지 못했습니다. 새 요청을 보내지 않았습니다.')
         throw new Error('배치 접수 기록을 확보하지 못했습니다.')
       }
@@ -264,7 +265,7 @@ export class PdfBatchTransport {
           await this.update(row, 'rejected', null, deferred ? { __not_sent__: 'deferred' } : {})
           if (deferred) throw new PdfBundleDeferred()
           if (result.data) throw new PdfCostStopped(result.data as BookCostSummary)
-          throw new PdfBatchStopped('파일 예산 예약에 실패해 생성 요청을 보내지 않았습니다.')
+          throw new PdfBatchServiceFailure('파일 예산 예약에 실패해 생성 요청을 보내지 않았습니다.')
         }
       }
       let batch: MessageBatch
@@ -276,10 +277,10 @@ export class PdfBatchTransport {
           if (this.job.kind === 'bank_book' || error.status !== 429) for (const entry of entries) await this.context.write(`batch-result:${entry.meta.key}`, { error: `배치 접수가 거절됐습니다 (HTTP ${error.status}). 설정·요청 확인이 필요합니다.`, attempts: this.attempts(entry.meta.key, entry.meta.retryGroup) } satisfies Delivery)
           continue
         }
-        throw new PdfBatchStopped('배치 접수 응답을 확인하지 못했습니다. 중복 과금을 막기 위해 자동 재접수를 중단했습니다. 배치 기록 확인이 필요합니다.')
+        throw new PdfBatchServiceFailure('배치 접수 응답을 확인하지 못했습니다. 중복 과금을 막기 위해 자동 재접수를 중단했습니다. 배치 기록 확인이 필요합니다.')
       }
       try { await this.update(row, 'submitted', batch.id) }
-      catch { throw new PdfBatchStopped(`배치 ${batch.id}는 접수됐지만 연결 기록을 저장하지 못했습니다. 중복 접수를 중단했습니다.`) }
+      catch { throw new PdfBatchServiceFailure(`배치 ${batch.id}는 접수됐지만 연결 기록을 저장하지 못했습니다. 중복 접수를 중단했습니다.`) }
     }
     this.pending.clear()
     this.pendingBytes = 32

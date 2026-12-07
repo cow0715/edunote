@@ -1,3 +1,4 @@
+import { AccessLookupUnavailable } from '../access-lookup'
 import { getAuth, getTeacherId, err } from '../api'
 import { isUuid } from '../pdf-import/types'
 import type { BookDocument } from './types'
@@ -5,7 +6,11 @@ import type { BookDocument } from './types'
 export async function bookTeacher() {
   const { supabase, user } = await getAuth()
   if (!user) return { response: err('로그인이 필요합니다.', 401) }
-  const teacherId = await getTeacherId(supabase, user.id)
+  let teacherId
+  try { teacherId = await getTeacherId(supabase, user.id, 'book-pdf-upload') } catch (error) {
+    if (error instanceof AccessLookupUnavailable) return { response: error.response() }
+    throw error
+  }
   if (!teacherId) return { response: err('승인된 강사 정보가 없습니다.', 403) }
   return { supabase, user, teacherId }
 }

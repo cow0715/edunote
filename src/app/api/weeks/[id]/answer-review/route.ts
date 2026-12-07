@@ -1,3 +1,5 @@
+import { AccessLookupUnavailable, withAccessLookupResponse } from '@/lib/access-lookup'
+import { reportServiceFailure } from '@/lib/report-operational-failure'
 import { createHash } from 'node:crypto'
 import { assertWeekOwner, getAuth, getTeacherId, err, ok } from '@/lib/api'
 import { createServiceClient } from '@/lib/supabase/service'
@@ -7,12 +9,12 @@ import { resolveAnswerReview, type AnswerDraft } from '@/lib/week-answer-review'
 async function owner(weekId: string) {
   const { supabase, user } = await getAuth()
   if (!user) return null
-  const teacherId = await getTeacherId(supabase, user.id)
-  if (!teacherId || !await assertWeekOwner(supabase, weekId, teacherId)) return null
+  const teacherId = await getTeacherId(supabase, user.id, 'week-confirm')
+  if (!teacherId || !await assertWeekOwner(supabase, weekId, teacherId, 'week-confirm')) return null
   return { teacherId, userId: user.id, client: createServiceClient() }
 }
 
-export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function handleGET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id: weekId } = await params
   const auth = await owner(weekId)
   if (!auth) return err('접근 권한이 없습니다.', 403)
@@ -43,14 +45,19 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  let step: 'draft-read' | 'original-copy' | 'confirm-rpc' | undefined
   try {
     const { id: weekId } = await params
     const auth = await owner(weekId)
     if (!auth) return err('접근 권한이 없습니다.', 403)
     const body = await request.json()
+    if (!body?.draft_id || typeof body.draft_id !== 'string') return err('검토 초안을 선택해 주세요.', 400)
+    step = 'draft-read'
     const { data, error } = await auth.client.from('week_answer_draft').select('*').eq('id', body.draft_id).eq('teacher_id', auth.teacherId).eq('week_id', weekId).single()
+    if (error) reportServiceFailure('week-confirm', 'draft-read', error)
     if (error || !data) return err('검토 초안을 찾지 못했습니다.', 404)
     if (data.status === 'confirmed') return ok({ ok: true, already_confirmed: true })
+    step = undefined
     const reviewed = resolveAnswerReview(data as AnswerDraft, body.actions)
     const { tagList } = await fetchTeacherTagContext(auth.client, auth.teacherId)
     const match = createTagMatcher(tagList)
@@ -58,6 +65,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     // Keep the existing original-PDF APIs working for newly confirmed exams.
     // This is an immutable copy; existing exam originals are never replaced.
     if (data.base_questions.length === 0) {
+      step = 'original-copy'
       const source = data.sources[0]
       if (!source || source.bucket !== 'pdf-import-sources' || !source.path.startsWith(`${auth.teacherId}/`)) throw new Error('보관한 원본 자료를 확인하지 못했습니다.')
       const destination = `${weekId}/${data.id}-source.pdf`
@@ -65,13 +73,24 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (copied.error) {
         const existing = await auth.client.storage.from('answer-sheets').download(destination)
         const hash = existing.data ? createHash('sha256').update(Buffer.from(await existing.data.arrayBuffer())).digest('hex') : null
-        if (hash !== source.sha256) throw new Error('확정할 원본 PDF 보관에 실패했습니다. 기존 정답은 변경되지 않았습니다.')
+        if (hash !== source.sha256) {
+          reportServiceFailure('week-confirm', 'original-copy', copied.error, 'storage')
+          return err('확정할 원본 PDF 보관에 실패했습니다. 기존 정답은 변경되지 않았습니다.', 400)
+        }
       }
     }
+    step = 'confirm-rpc'
     const result = await auth.client.rpc('confirm_week_answer_draft', { p_id: data.id, p_teacher_id: auth.teacherId, p_auth_id: auth.userId, p_answers: answers })
-    if (result.error) return err(result.error.message, 409)
+    if (result.error) {
+      reportServiceFailure('week-confirm', 'confirm-rpc', result.error)
+      return err(result.error.message, 409)
+    }
     return ok(result.data)
   } catch (error) {
+    if (error instanceof AccessLookupUnavailable) return error.response()
+    if (step) reportServiceFailure('week-confirm', step, error, step === 'original-copy' ? 'storage' : 'db')
     return err(error instanceof Error ? error.message : '검토 내용을 확인해 주세요.', 400)
   }
 }
+
+export const GET = withAccessLookupResponse(handleGET)

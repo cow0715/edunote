@@ -1,4 +1,4 @@
-import { monitorApi } from '@/lib/report-operational-failure'
+import { identifyFailureStage, monitorApi } from '@/lib/report-operational-failure'
 import { warmDatabaseConnection } from '@/lib/db/pool'
 import { rosterAtDate } from '@/lib/week-roster'
 import type { GradeSaveResult, GradeVersion } from '@/lib/atomic-grade'
@@ -473,10 +473,15 @@ async function handlePost(request: Request, params: Promise<{ id: string }>) {
   if (preview) {
     const { gradedRows } = await buildPlan(await readInputs())
     if (photoJobId) {
-      const { error } = await createServiceClient().rpc('save_initial_exam_photo_grades', {
+      const { error, status } = await createServiceClient().rpc('save_initial_exam_photo_grades', {
         p_job_id: photoJobId, p_week_id: weekId, p_teacher_id: teacherId, p_rows: gradedRows,
       })
-      if (error) throw new SaveError('1차 채점 결과를 작업에 저장하지 못했습니다. 작업을 다시 열어 주세요.', error.code === '40001' ? 409 : 503)
+      if (error) {
+        const message = '1차 채점 결과를 작업에 저장하지 못했습니다. 작업을 다시 열어 주세요.'
+        if (error.code === '40001') return err(message, 409)
+        const timedOut = status === 504 || ['57014', 'PGRST003'].includes(error.code)
+        return identifyFailureStage(err(message, 503), timedOut ? 'initial-grade-timeout' : 'initial-grade-write')
+      }
     }
     return ok({ rows: gradedRows })
   }

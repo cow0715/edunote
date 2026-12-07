@@ -1,3 +1,4 @@
+import { isLlmProviderFailure } from '../llm/errors'
 import { bookVisualRegions } from './visual-regions'
 import { MODEL_IDS } from '../llm/models'
 import { enrichVerifiedMaterialDetailed } from '../llm/material-enrichment'
@@ -21,7 +22,7 @@ import { bookExtractionSchema } from './types'
 import type { ProfileSource } from './profile-preflight'
 import type { BookEnrichment, BookExtraction, BookUnitManifest, BookValidation, BookVerification } from './types'
 import { readBookUnitStage, writeBookUnitStage, reportBookUnitProgress } from './unit-progress'
-import { PdfBatchStopped } from '../pdf-import/batch-policy'
+import { PdfBatchRequestFailed, PdfBatchServiceFailure, PdfBatchStopped } from '../pdf-import/batch-policy'
 import { knownSourcePolicy, correctKnownSource, KNOWN_SOURCE_REVISION } from './known-source-policy'
 import { BOOK_FAILURE_POLICY, heldBookUnit, type BookFailureStage } from './failure-policy'
 
@@ -38,15 +39,16 @@ export async function processNativeBookUnit(input: { unit: BookUnitManifest; pdf
   const scope = { ...legacyScope, ...(revision ? { sourceRevision: revision } : {}) }, questionKeys = unit.questions.map(q => q.key)
   const complete = await readBookUnitStage<NativeBookResult>(scope, 'complete')
   if (complete) {
-    if (complete.verification?.pdf_hash !== pdfHash || !bookProofMatches({ ...complete, manifest: unit, version: 1, verified_version: 1 })) throw new PdfBatchStopped('완료된 문항의 검증 기록이 달라 새 요청을 중지했습니다.')
+    if (complete.verification?.pdf_hash !== pdfHash || !bookProofMatches({ ...complete, manifest: unit, version: 1, verified_version: 1 })) throw new PdfBatchServiceFailure('완료된 문항의 검증 기록이 달라 새 요청을 중지했습니다.')
     await reportBookUnitProgress(scope, questionKeys, 'complete', 'complete')
     return complete
   }
   const progress = await readBookUnitStage<{ status: string; heldResult?: NativeBookResult }>(scope, 'progress')
   const held = progress?.status === 'held' ? progress.heldResult : null
   if (held && heldBookUnit(held.verification, context?.bookResume)) return held
+  let serviceFailure = false
   async function hold(result: NativeBookResult, stage: BookFailureStage): Promise<NativeBookResult> {
-    const failure = { policy: BOOK_FAILURE_POLICY, stage, attempt_id: context?.bookResume?.stage === stage ? context.bookResume.id : null } as const
+    const failure = { ...(serviceFailure ? { service_failure: true as const } : {}), policy: BOOK_FAILURE_POLICY, stage, attempt_id: context?.bookResume?.stage === stage ? context.bookResume.id : null } as const
     const value = { ...result, verification: { ...result.verification, status: 'unresolved' as const, exhausted: true,
       recovery_revision: NATIVE_RECOVERY_REVISION, failure } }
     // Keep every prior diagnosis immutable, as well as its paid raw responses.
@@ -60,6 +62,7 @@ export async function processNativeBookUnit(input: { unit: BookUnitManifest; pdf
   }
   function rethrowControl(error: unknown) {
     if (error instanceof PdfBatchStopped || error instanceof BookBatchPending || context?.signal.aborted) throw error
+    serviceFailure = isLlmProviderFailure(error) || error instanceof PdfBatchRequestFailed
   }
   // Historical identities name the Sonnet image auditor, not the mapping or
   // enrichment model. Keep them stable; proofs record the models actually used.
@@ -74,7 +77,7 @@ export async function processNativeBookUnit(input: { unit: BookUnitManifest; pdf
     }
   }
   let source = await readBookUnitStage<SourceResult>(scope, 'source')
-  if (source && (!source.extraction || source.verification?.pdf_hash !== pdfHash || !bookSourceProofMatches(source.verification, source.extraction, unit) || source.validation.errors.length)) throw new PdfBatchStopped('원본 검증 완료 기록이 달라 재파싱을 중지했습니다.')
+  if (source && (!source.extraction || source.verification?.pdf_hash !== pdfHash || !bookSourceProofMatches(source.verification, source.extraction, unit) || source.validation.errors.length)) throw new PdfBatchServiceFailure('원본 검증 완료 기록이 달라 재파싱을 중지했습니다.')
   // Deployments must not invalidate paid, image-verified source material merely
   // because paragraph-layout support was added or removed from the request.
   for (const key of sourceMode ? [revisedKey] : [revisedKey, sourceKey, layoutKey]) {
@@ -152,7 +155,7 @@ export async function processNativeBookUnit(input: { unit: BookUnitManifest; pdf
       const old = await readBookUnitStage<MappingProgress>(legacyScope, 'mapping')
       if (old?.mapping && old.nativeHash === nativeHash) savedMapping = old
     }
-    if (savedMapping && (!Number.isInteger(savedMapping.attempt) || savedMapping.attempt < 0 || savedMapping.attempt > 2)) throw new PdfBatchStopped('문항 연결의 진행 기록이 올바르지 않아 새 요청을 중지했습니다.')
+    if (savedMapping && (!Number.isInteger(savedMapping.attempt) || savedMapping.attempt < 0 || savedMapping.attempt > 2)) throw new PdfBatchServiceFailure('문항 연결의 진행 기록이 올바르지 않아 새 요청을 중지했습니다.')
     if (savedMapping && savedMapping.nativeHash !== nativeHash) {
       if (!context?.bookResume) throw new PdfBatchStopped('문항 연결의 원문 좌표가 바뀌어 새 요청을 중지했습니다.')
       await context.write(`book-mapping-history:v1:${bookFingerprint({ scope, savedMapping })}`, savedMapping)
@@ -165,7 +168,7 @@ export async function processNativeBookUnit(input: { unit: BookUnitManifest; pdf
       mapping = bindBookMapping(unit, choiceCheck.mapping)
     } else if (savedMapping?.mapping) {
       mapping = bindBookMapping(unit, sourceMapSchema.parse(savedMapping.mapping))
-      if (resolveSourceMap(pages, mapping).errors.some(e => !pages.flatMap(p => p.issues).includes(e))) throw new PdfBatchStopped('저장된 문항 연결이 유효하지 않아 새 요청을 중지했습니다.')
+      if (resolveSourceMap(pages, mapping).errors.some(e => !pages.flatMap(p => p.issues).includes(e))) throw new PdfBatchServiceFailure('저장된 문항 연결이 유효하지 않아 새 요청을 중지했습니다.')
       if (savedMapping.model) base.models = [...new Set([...base.models, savedMapping.model])]
     }
     let mappingModel = savedMapping?.model ?? null

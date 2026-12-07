@@ -1,6 +1,7 @@
+import { PdfNeedsReview } from '@/lib/pdf-import/batch-policy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const state = vi.hoisted(() => ({ from: vi.fn(), copy: vi.fn(), download: vi.fn(), draft: vi.fn(), register: vi.fn(), worker: false }))
+const state = vi.hoisted(() => ({ from: vi.fn(), copy: vi.fn(), download: vi.fn(), draft: vi.fn(), register: vi.fn(), report: vi.fn(), worker: false }))
 vi.mock('@/lib/api', () => ({ getAuth: async () => ({ user: { id: 'auth' }, supabase: {} }), getTeacherId: async () => 'teacher', assertWeekOwner: async () => true,
   err: (error: string, status = 400) => Response.json({ error }, { status }), ok: (data: unknown, init?: ResponseInit) => Response.json(data, init) }))
 vi.mock('@/lib/supabase/service', () => ({ createServiceClient: () => ({ from: state.from, storage: { from: () => ({ copy: state.copy, download: state.download }) } }) }))
@@ -8,6 +9,7 @@ vi.mock('@/lib/pdf-import/types', () => ({ workerEnabled: () => state.worker }))
 vi.mock('@/lib/pdf-import/server', () => ({ registerPdfImport: state.register }))
 vi.mock('@/lib/week-reading-import', () => ({ fetchTeacherTagContext: async () => ({ tagCategories: [] }) }))
 vi.mock('@/lib/week-answer-review-server', () => ({ currentAnswerKeys: async () => [], createWeekAnswerDraft: state.draft }))
+vi.mock('@/lib/report-operational-failure', () => ({ reportOperationalFailure: state.report }))
 import { POST } from '@/app/api/weeks/[id]/parse-answers/route'
 
 const params = { params: Promise.resolve({ id: 'week' }) }
@@ -46,6 +48,7 @@ describe('review-only PDF upload route', () => {
     const response = await POST(request({ files }), params)
     expect(response.status).toBe(503)
     expect(state.register).not.toHaveBeenCalled()
+    expect(state.report).toHaveBeenCalledExactlyOnceWith('week-answers-upload', 'review-setup')
   })
   it('passes both durable sources to a ready review worker', async () => {
     state.worker = true; vi.stubEnv('WEEK_ANSWER_REVIEW_WORKER_READY', 'true')
@@ -54,5 +57,29 @@ describe('review-only PDF upload route', () => {
     expect(state.register).toHaveBeenCalledWith(expect.objectContaining({ storagePath: files[0].storagePath,
       explanationStoragePath: files[1].storagePath, payload: expect.objectContaining({ reviewVersion: 1 }) }))
     expect(state.draft).not.toHaveBeenCalled()
+  })
+
+  it('reports a failed worker dispatch even when the queued job is returned', async () => {
+    state.worker = true
+    vi.stubEnv('WEEK_ANSWER_REVIEW_WORKER_READY', 'true')
+    state.register.mockImplementationOnce(async ({ onDispatchFailure }) => {
+      onDispatchFailure()
+      return { job_id: 'job' }
+    })
+    expect((await POST(request({ files }), params)).status).toBe(202)
+    expect(state.report).toHaveBeenCalledExactlyOnceWith('week-answers-upload', 'worker-dispatch')
+  })
+
+  it('returns a review instruction without sending an inline incident', async () => {
+    state.draft.mockRejectedValueOnce(new PdfNeedsReview('원본 확인 필요'))
+    expect((await POST(request({ files }), params)).status).toBe(422)
+    expect(state.report).not.toHaveBeenCalled()
+  })
+  it('reports an inline processing error without alerting on malformed client input', async () => {
+    expect((await POST(request({ files: [] }), params)).status).toBe(422)
+    expect(state.report).not.toHaveBeenCalled()
+    state.draft.mockRejectedValueOnce(new Error('inventory did not match'))
+    expect((await POST(request({ files }), params)).status).toBe(422)
+    expect(state.report).toHaveBeenCalledExactlyOnceWith('week-answers-upload', 'inline-processing')
   })
 })

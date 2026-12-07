@@ -5,7 +5,7 @@ import type { BookDraftUnit, BookVerification } from './types'
 export const BOOK_FAILURE_POLICY = 'hold-first-failure-v1'
 export const bookFailureStage = z.enum(['preparation', 'mapping', 'audit', 'enrichment'])
 export type BookFailureStage = z.infer<typeof bookFailureStage>
-export type BookFailure = { policy: typeof BOOK_FAILURE_POLICY; stage: BookFailureStage; attempt_id: string | null }
+export type BookFailure = { policy: typeof BOOK_FAILURE_POLICY; stage: BookFailureStage; attempt_id: string | null; service_failure?: true }
 const failedUnit = z.object({ unit_key: z.string().regex(/^unit-\d+$/), source_hash: z.string().regex(/^[a-f0-9]{64}$/),
   stage: bookFailureStage, attempt_id: z.string().uuid().nullable(), labels: z.array(z.string()).min(1), reasons: z.array(z.string()).min(1) }).strict()
 export type FailedBookUnit = z.infer<typeof failedUnit>

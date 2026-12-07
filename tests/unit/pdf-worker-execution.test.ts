@@ -1,3 +1,4 @@
+import { PdfBatchServiceFailure, PdfNeedsReview } from '@/lib/pdf-import/batch-policy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PdfImportJob } from '@/lib/pdf-import/types'
 import { checkpointCall, checkpointKey, getPdfWorkerContext, reportPdfStage } from '@/lib/pdf-import/context'
@@ -79,6 +80,69 @@ describe('single-job worker execution', () => {
       }),
     )
     expect(sentry.flush).toHaveBeenCalledWith(2_000)
+  })
+
+  it('reports a week PDF error only after the terminal failure is saved', async () => {
+    vi.stubEnv('PDF_WORKER_ALERT_ENV', 'production')
+    vi.stubEnv('CLOUD_RUN_JOB', 'edunote-week-pdf')
+    vi.stubEnv('PDF_IMPORT_CACHE_ONLY', 'true')
+    vi.stubEnv('SENTRY_DSN', 'configured')
+    const weekJob = { ...job, kind: 'week_answers' }
+    mocks.rpc.mockImplementation(async (name: string) => ({ data: name === 'pdf_import_claim' ? [weekJob] : true, error: null }))
+    const mismatch = new Error('PDF inventory mismatch')
+    mocks.run.mockImplementation(async () => {
+      await reportPdfStage('PDF 문항 확인', 'week-review-parse')
+      throw mismatch
+    })
+    await expect(main()).rejects.toBe(mismatch)
+    expect(sentry.captureMessage).not.toHaveBeenCalled()
+
+    vi.stubEnv('CLOUD_RUN_TASK_ATTEMPT', '3')
+    await expect(main()).rejects.toBe(mismatch)
+    expect(sentry.captureMessage).toHaveBeenCalledExactlyOnceWith(
+      'EduNote week-answers-upload: worker-retries-exhausted',
+      expect.objectContaining({ contexts: { pdf_worker: expect.objectContaining({ stage: 'week-review-parse', attempt: 4 }) } }),
+    )
+  })
+
+  it.each([
+    ['week_answers', new PdfNeedsReview('확인 필요'), false],
+    ['bank_book', new BookBatchStopped('비용 보호'), false],
+    ['bank_book', new PdfBatchServiceFailure('예산 DB 장애'), true],
+  ] as const)('classifies terminal %s work by its typed cause', async (kind, failure, alert) => {
+    vi.stubEnv('PDF_WORKER_ALERT_ENV', 'production')
+    vi.stubEnv('CLOUD_RUN_JOB', 'edunote-pdf')
+    vi.stubEnv('PDF_IMPORT_CACHE_ONLY', 'true')
+    vi.stubEnv('SENTRY_DSN', 'configured')
+    mocks.rpc.mockImplementation(async name => ({ data: name === 'pdf_import_claim' ? [{ ...job, kind }] : true, error: null }))
+    mocks.run.mockRejectedValue(failure)
+    await main()
+    expect(mocks.rpc).toHaveBeenCalledWith('pdf_import_finish', expect.objectContaining({ p_status: 'failed' }))
+    expect(sentry.captureMessage).toHaveBeenCalledTimes(alert ? 1 : 0)
+  })
+
+  it.each([false, true])('alerts on a held textbook unit only for a recorded service failure (%s)', async serviceFailure => {
+    vi.stubEnv('PDF_WORKER_ALERT_ENV', 'production')
+    vi.stubEnv('CLOUD_RUN_JOB', 'edunote-bank-pdf')
+    vi.stubEnv('PDF_IMPORT_CACHE_ONLY', 'true')
+    vi.stubEnv('SENTRY_DSN', 'configured')
+    mocks.rpc.mockImplementation(async name => ({ data: name === 'pdf_import_claim' ? [{ ...job, kind: 'bank_book' }] : true }))
+    mocks.run.mockResolvedValue({ verification_unresolved: true, book_service_failure: serviceFailure })
+    await main()
+    expect(sentry.captureMessage).toHaveBeenCalledTimes(serviceFailure ? 1 : 0)
+  })
+  it('reports the finish-write DB failure independently of recording the terminal job', async () => {
+    vi.stubEnv('PDF_WORKER_ALERT_ENV', 'production')
+    vi.stubEnv('CLOUD_RUN_JOB', 'edunote-week-pdf')
+    vi.stubEnv('CLOUD_RUN_TASK_ATTEMPT', '3')
+    vi.stubEnv('PDF_IMPORT_CACHE_ONLY', 'true')
+    vi.stubEnv('SENTRY_DSN', 'configured')
+    mocks.rpc.mockImplementation(async name => name === 'pdf_import_claim' ? { data: [{ ...job, kind: 'week_answers' }] } : { error: { code: '57014' } })
+    mocks.run.mockRejectedValue(new PdfNeedsReview('확인 필요'))
+    await expect(main()).rejects.toThrow('DB 저장')
+    expect(sentry.captureMessage).toHaveBeenCalledExactlyOnceWith('EduNote week-answers-upload: worker-finish-write', expect.objectContaining({
+      contexts: { pdf_worker: expect.objectContaining({stage:'finish-write'}) },
+    }))
   })
 
   it('emits zero alerts when a retried source read succeeds', async () => {

@@ -132,6 +132,7 @@ async function saveBankExplanation(client: SupabaseClient, job: PdfImportJob, bu
 }
 
 async function importWeekAnswers(client: SupabaseClient, job: PdfImportJob, fileData: string, mimeType: string) {
+  await reportPdfStage('주차와 검토 자료를 확인하는 중', 'teacher-lookup')
   const { data: week } = await client.from('week').select('id,class:class_id(teacher_id)').eq('id', job.target_id).single()
   const owner = week?.class as unknown as { teacher_id?: string } | null
   if (!week || owner?.teacher_id !== job.teacher_id) throw new Error('주차 접근 권한이 없습니다.')
@@ -141,13 +142,13 @@ async function importWeekAnswers(client: SupabaseClient, job: PdfImportJob, file
   const files: ReviewFile[] = [{ fileData, mimeType, fileName: String(job.payload.fileName ?? '문제지.pdf'),
     role: separate ? 'questions' : 'combined', bucket: 'pdf-import-sources', path: job.source_path }]
   if (separate) {
+    await reportPdfStage('해설지 원본을 읽는 중', 'source-download')
     const path = String(job.payload.explanationSourcePath)
     const { data, error } = await client.storage.from('pdf-import-sources').download(path)
     if (error || !data) throw new Error('보관한 해설지 원본을 읽지 못했습니다.')
     files.push({ fileData: Buffer.from(await data.arrayBuffer()).toString('base64'), mimeType: 'application/pdf',
       fileName: String(job.payload.explanationFileName ?? '해설지.pdf'), role: 'answers', bucket: 'pdf-import-sources', path })
   }
-  await reportPdfStage('정답 근거와 검토 초안을 준비하는 중')
   return createWeekAnswerDraft(client, { teacherId: job.teacher_id, weekId: job.target_id, jobId: job.id,
     files, tags: tagCategories, baseQuestions })
 }

@@ -1,3 +1,5 @@
+const operational = vi.hoisted(() => ({ report: vi.fn() }))
+vi.mock('@/lib/report-operational-failure', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/report-operational-failure')>(), reportServiceFailure: operational.report }))
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn(), copy: vi.fn(), render: vi.fn(), download: vi.fn(), data: {} as Record<string, unknown> }))
@@ -30,6 +32,7 @@ describe('review confirmation route', () => {
     const response = await POST(request([{ index: 0, reviewed: true }]), params)
     expect(response.status).toBe(400)
     expect(state.rpc).not.toHaveBeenCalled()
+    expect(operational.report).toHaveBeenCalledExactlyOnceWith('week-confirm', 'original-copy', { message: 'storage failed' }, 'storage')
   })
   it('never replaces an existing key or its original PDF during confirmation', async () => {
     state.data.base_questions = [{ ...question, id: 'original', correct_answer: 3 }]
@@ -44,6 +47,7 @@ describe('review confirmation route', () => {
     expect((await POST(request([{ index: 0, reviewed: true }]), params)).status).toBe(400)
     expect(state.copy).not.toHaveBeenCalled()
     expect(state.rpc).not.toHaveBeenCalled()
+    expect(operational.report).not.toHaveBeenCalled()
   })
   it('renders only an owned source and a valid page without mutating keys or answers', async () => {
     state.data.sources = [{ bucket: 'pdf-import-sources', path: 'teacher/source.pdf', pageCount: 2 }]

@@ -16,6 +16,9 @@ export class PdfBatchRequestFailed extends Error {
 }
 /** An uncertain submission must never be automatically submitted and billed again. */
 export class PdfBatchStopped extends Error {}
+/** Terminal operational failure; preserve the stop/no-resubmission semantics. */
+export class PdfBatchServiceFailure extends PdfBatchStopped {}
+export class PdfNeedsReview extends Error {}
 
 export function isPdfBatchKind(kind: PdfImportKind) {
   return ['bank_book', 'bank_questions', 'bank_explanation'].includes(kind)

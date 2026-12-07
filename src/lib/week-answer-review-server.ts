@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { getDocumentProxy, extractText } from 'unpdf'
 import { parseAnswerSheetDocument, type ProblemSheetUploadInput } from './week-reading-import'
 import type { TagCategory } from './llm/week'
+import { reportPdfStage } from './pdf-import/context'
 import type { TaskCallOptions } from './llm/client'
 import { ANSWER_KEY_COLUMNS, prepareAnswerReview, type ExistingAnswerKey, type ReviewSource } from './week-answer-review'
 
@@ -40,7 +41,9 @@ export async function createWeekAnswerDraft(client: SupabaseClient, input: {
     if (previous.error) throw new Error('정답 검토 기능이 아직 준비되지 않았습니다. 관리자에게 설정 확인을 요청해 주세요.')
     if (previous.data) return { ok: true, draft_id: previous.data.id, needs_review: previous.data.status !== 'confirmed' }
   }
+  await reportPdfStage('PDF 문항과 정답 근거를 확인하는 중', 'week-review-parse')
   const result = await parseAnswerSheetReview(input.files, input.tags, { ...input.options, validateAnswerContract: input.baseQuestions.length === 0 })
+  await reportPdfStage('정답 검토 초안을 저장하는 중', 'week-review-write')
   const { data, error } = await client.from('week_answer_draft').insert({ teacher_id: input.teacherId, week_id: input.weekId,
     job_id: input.jobId ?? null, sources: result.sources, answers: result.answers, base_questions: input.baseQuestions })
     .select('id').single()

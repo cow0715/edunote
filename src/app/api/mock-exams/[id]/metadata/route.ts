@@ -1,3 +1,5 @@
+import { withAccessLookupResponse } from '@/lib/access-lookup'
+import { reportServiceFailure } from '@/lib/report-operational-failure'
 import { withTeacherTransaction } from '@/lib/db/transaction'
 import { saveErrorResponse } from '@/lib/db/errors'
 import { captureMockInputs } from '@/lib/services/mock-results'
@@ -105,19 +107,22 @@ function mergeAnswerKeyMetadata(
   return [...merged.values()].sort((a, b) => Number(a.question_number) - Number(b.question_number))
 }
 
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function handlePOST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { supabase, user } = await getAuth()
   if (!user) return err('인증 필요', 401)
 
-  const teacherId = await getTeacherId(supabase, user.id)
+  const teacherId = await getTeacherId(supabase, user.id, 'mock-metadata')
   if (!teacherId) return err('강사 정보를 찾을 수 없습니다', 404)
 
   const { id } = await params
-  if (!(await assertMockExamOwner(supabase, id, teacherId))) return err('접근 권한이 없습니다', 403)
+  if (!(await assertMockExamOwner(supabase, id, teacherId, 'mock-metadata'))) return err('접근 권한이 없습니다', 403)
 
   let expected: Awaited<ReturnType<typeof captureMockInputs>>
   try { expected=await withTeacherTransaction(user.id,context=>captureMockInputs(context,id)) }
-  catch(error) { return saveErrorResponse(error) }
+  catch(error) {
+    reportServiceFailure('mock-metadata', 'questions-load', error)
+    return saveErrorResponse(error)
+  }
 
   const body = await request.json().catch(() => ({})) as MetadataImportBody
   const files = Array.isArray(body.files)
@@ -139,12 +144,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (hasFiles || hasFile) {
       const answerKeyFiles = hasFiles ? files : [{ fileData: body.fileData!, mimeType: body.mimeType!, fileName: body.fileName }]
       const answerKeyParsed = await parseMockExamAnswerKeyFiles(answerKeyFiles, { execution }).catch((error) => {
+        reportServiceFailure('mock-metadata', 'key-read', error, 'llm')
         console.warn('[mock-exam metadata] answer key focused extraction skipped:', error)
         return []
       })
       parsed = mergeAnswerKeyMetadata(parsed, answerKeyParsed)
     }
   } catch (error) {
+    reportServiceFailure('mock-metadata', 'metadata-read', error, 'llm')
     return err(error instanceof Error ? error.message : '메타데이터 분석 실패', 500)
   }
 
@@ -154,12 +161,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   if (imported.length === 0) return err('읽어낸 문항 메타데이터가 없습니다')
 
-  const { data: existing } = await supabase
+  const { data: existing, error: lookupError } = await supabase
     .from('mock_exam_question')
     .select('*')
     .eq('mock_exam_id', id)
     .order('question_number')
 
+  if (lookupError) {
+    reportServiceFailure('mock-metadata', 'questions-load', lookupError)
+    return err('기존 모의고사 문항을 조회하지 못했습니다.', 503)
+  }
   const existingMap = new Map((existing ?? []).map((question) => [question.question_number, question]))
   const importedMap = new Map(imported.map((question) => [question.question_number, question]))
 
@@ -182,7 +193,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   let data: Awaited<ReturnType<typeof replaceMockQuestions>>
   try { data=await withTeacherTransaction(user.id,context=>replaceMockQuestions(context,id,rows,expected.version)) }
-  catch(error) { return saveErrorResponse(error) }
+  catch(error) {
+    reportServiceFailure('mock-metadata', 'questions-save', error)
+    return saveErrorResponse(error)
+  }
   const ready=rows.every(question=>question.is_void||question.all_correct||question.correct_answer)
 
   return ok({
@@ -192,3 +206,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     source: hasFiles ? files.map((file) => file.fileName ?? 'file').join(', ') : hasFile ? body.fileName ?? 'file' : 'text',
   })
 }
+
+export const POST = withAccessLookupResponse(handlePOST)

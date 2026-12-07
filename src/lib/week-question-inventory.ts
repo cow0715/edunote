@@ -108,7 +108,9 @@ export function buildNativeWeekInventory(text: string, headings: readonly string
 /** Check an independent PDF text layer as well as the model's declared counts.
  * Shared-passage references count as evidence that a parent exists, never as extra parents.
  * Images without a text layer still use the complete visual inventory. */
-export function buildWeekQuestionTargets(input: unknown, nativeText = '', headings: readonly string[] = [], checkTextSlots = true): WeekQuestionTarget[] {
+export function buildWeekQuestionTargets(
+  input: unknown, nativeText = '', headings: readonly string[] = [], checkTextSlots = true, orderedHeadings = headings,
+): WeekQuestionTarget[] {
   const inventory = weekInventorySchema.parse(input)
   const keys = new Set<string>()
   const orders = new Set<number>()
@@ -131,12 +133,13 @@ export function buildWeekQuestionTargets(input: unknown, nativeText = '', headin
       throw new Error(`공통 지문 그룹 불일치: ${label}`)
     }
   }
-  // Headings arrive in page and column order from the PDF's positioned lines.
-  const seenHeadings = new Set<string>()
-  let lastOrder = 0
+  // Ambiguous pages still provide independent evidence of which questions exist.
   for (const key of headings) {
-    if (seenHeadings.has(key)) continue // repeated answer/explanation heading
-    seenHeadings.add(key)
+    if (!keys.has(key)) throw new Error(`PDF 문항 목록 누락: ${key}`)
+  }
+  // Only confidently positioned headings constrain the model's reading order.
+  let lastOrder = 0
+  for (const key of new Set(orderedHeadings)) {
     const q = inventory.questions.find((q) => `${q.section}:${q.number}` === key)
     if (!q) throw new Error(`PDF 문항 목록 누락: ${key}`)
     if (q.display_order <= lastOrder) throw new Error(`PDF 문항 배치 순서 불일치: ${inventoryLabel(q)}`)
@@ -151,6 +154,7 @@ export function buildWeekQuestionTargets(input: unknown, nativeText = '', headin
   }
   for (const match of nativeText.matchAll(/서(?:답|술)형\s*(\d+)(?!\d)/g)) {
     // A cover's "서답형 3 ·" is a count, not a printed question number.
+    if (/객관식\s*\d+\s*(?:개|문항)?\s*[+·ㆍ•]\s*$/.test(nativeText.slice(0, match.index))) continue
     if (/^\s*(?:개|문항|[·ㆍ•])/.test(nativeText.slice(match.index + match[0].length))) continue
     if (!keys.has(`written:${Number(match[1])}`)) throw new Error(`PDF 문항 목록 누락: 서답형 ${match[1]}`)
   }

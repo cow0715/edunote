@@ -1,3 +1,5 @@
+import { withAccessLookupResponse } from '@/lib/access-lookup'
+import { reportServiceFailure } from '@/lib/report-operational-failure'
 import { withTeacherTransaction } from '@/lib/db/transaction'
 import { saveErrorResponse } from '@/lib/db/errors'
 import { captureMockInputs, saveMockResult } from '@/lib/services/mock-results'
@@ -101,15 +103,15 @@ function answersForSave(answers: ExamOmrAnswer[]) {
   }))
 }
 
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function handlePOST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { supabase, user } = await getAuth()
   if (!user) return err('인증이 필요합니다', 401)
 
-  const teacherId = await getTeacherId(supabase, user.id)
+  const teacherId = await getTeacherId(supabase, user.id, 'mock-omr')
   if (!teacherId) return err('강사 정보를 찾을 수 없습니다', 404)
 
   const { id } = await params
-  if (!(await assertMockExamOwner(supabase, id, teacherId))) return err('접근 권한이 없습니다', 403)
+  if (!(await assertMockExamOwner(supabase, id, teacherId, 'mock-omr'))) return err('접근 권한이 없습니다', 403)
 
   const body = await request.json() as OmrBatchRequestBody
   const files = (Array.isArray(body.files) ? body.files : []).filter((file): file is ExamOcrBatchInput => (
@@ -121,9 +123,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   let expected: Awaited<ReturnType<typeof captureMockInputs>>
   try { expected = await withTeacherTransaction(user.id, context => captureMockInputs(context, id)) }
-  catch (error) { return saveErrorResponse(error) }
+  catch (error) {
+    reportServiceFailure('mock-omr', 'exam-load', error)
+    return saveErrorResponse(error)
+  }
 
-  const [{ data: exam }, { data: questions, error: questionError }, { data: students, error: studentError }] = await Promise.all([
+  const [{ data: exam, error: examError }, { data: questions, error: questionError }, { data: students, error: studentError }] = await Promise.all([
     supabase.from('mock_exam').select('grade, grade_cutoffs').eq('id', id).single(),
     supabase.from('mock_exam_question').select('*').eq('mock_exam_id', id).order('question_number'),
     supabase
@@ -133,6 +138,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       .order('name'),
   ])
 
+  if (examError) reportServiceFailure('mock-omr', 'exam-load', examError)
+  if (questionError) reportServiceFailure('mock-omr', 'questions-load', questionError)
+  if (studentError) reportServiceFailure('mock-omr', 'students-load', studentError)
   if (!exam) return err('모의고사를 찾을 수 없습니다', 404)
   if (questionError) return err(questionError.message, 500)
   if (studentError) return err(studentError.message, 500)
@@ -155,10 +163,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       question_style: 'objective',
     }))
 
-  const { results, pagesProcessed } = await ocrExamOmrBatch(files, ocrQuestions)
+  const { results, pagesProcessed } = await ocrExamOmrBatch(files, ocrQuestions).catch(error => {
+    reportServiceFailure('mock-omr', 'omr-read', error, 'llm')
+    throw error
+  })
   const usedStudentIds = new Set<string>()
   let savedCount = 0
 
+  let reportedSaveFailure = false
   const items = []
   for (const page of results) {
     const candidates = matchStudent(page.student_name, activeStudents)
@@ -200,6 +212,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         })
         continue
       } catch (error) {
+        if (!reportedSaveFailure) {
+          reportedSaveFailure = reportServiceFailure('mock-omr', 'score-save', error)
+        }
         warnings.push(error instanceof Error && error.name === 'SaveError' ? error.message : '성적 저장에 실패했습니다. 새로고침 후 다시 시도해주세요.')
       }
     }
@@ -223,3 +238,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     items,
   })
 }
+
+export const POST = withAccessLookupResponse(handlePOST)

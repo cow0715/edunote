@@ -1,18 +1,24 @@
+import { PdfNeedsReview } from '../pdf-import/batch-policy'
 import { weekAnswerContractIssues, canRepairCorrectionInventory, NEW_CORRECTION_EXTRACTION_RULES } from '../week-answer-contract'
 import { buildFileBlock, callLlmTextDetailed, createLlmExecution, type TaskCallOptions, parseJsonArrayResponse, parseJsonObjectResponse } from './client'
 import type { RangedCallStats, RangedFile } from './ranged'
 import type { ParsedAnswer } from './week'
-import { buildSourceLines } from '../book-pdf/layout-source'
+import { readWeekQuestionPage } from '../week-question-layout'
 import { buildNativeWeekInventory, buildWeekQuestionTargets, findWeekQuestionHeadings, findWrittenAnswerSlots, inventoryLabel, weekTargetIssues, type WeekQuestionTarget } from '../week-question-inventory'
 import { sanitizeWeekExtraction } from '../week-extraction-shape'
 import { getPdfWorkerContext } from '../pdf-import/context'
+import { z } from 'zod'
 
-async function nativeEvidence(files: RangedFile[]) {
+export async function readWeekPdfEvidence(files: RangedFile[]) {
   const texts: string[] = []
   const pageBlocks: string[] = []
   const lines: string[] = []
+  const headings = new Set<string>()
+  const orderedHeadings: string[] = []
+  const headingPages = new Map<string, string>()
   const questionFiles = files.filter((file) => file.role !== 'answers')
   let completeText = questionFiles.length > 0 && questionFiles.every((file) => file.mimeType === 'application/pdf')
+  let ambiguousLayout = false
   for (const [index, file] of files.entries()) {
     if (file.mimeType !== 'application/pdf') continue
     try {
@@ -30,8 +36,14 @@ async function nativeEvidence(files: RangedFile[]) {
               height: item.height, bold: false, underline: false,
             }] : [])
             if (!pieces.some((piece) => piece.str.trim())) completeText = false
-            const positioned = buildSourceLines(pieces, pageNumber, page.getViewport({ scale: 1 }).width)
-            lines.push(...positioned.map((line) => line.text))
+            const positioned = readWeekQuestionPage(pieces, pageNumber, page.getViewport({ scale: 1 }).width)
+            if (positioned.layout === 'ambiguous') ambiguousLayout = true
+            for (const heading of findWeekQuestionHeadings(positioned.lines)) {
+              if (!headings.has(heading)) headingPages.set(heading, `문제 파일 ${questionFiles.indexOf(file) + 1}의 ${pageNumber}쪽`)
+              if (!headings.has(heading) && positioned.layout !== 'ambiguous') orderedHeadings.push(heading)
+              headings.add(heading)
+            }
+            lines.push(...positioned.lines)
             page.cleanup()
           }
         }
@@ -44,8 +56,8 @@ async function nativeEvidence(files: RangedFile[]) {
       console.warn('[week-inventory] PDF 텍스트층을 읽지 못해 이미지 기반 문항 목록을 사용합니다.')
     }
   }
-  return { questionText: texts.join('\n'), pages: pageBlocks.join('\n\n'), lines, completeText,
-    headings: findWeekQuestionHeadings(lines), slots: findWrittenAnswerSlots(lines) }
+  return { questionText: texts.join('\n'), pages: pageBlocks.join('\n\n'), lines, completeText, ambiguousLayout,
+    headings: [...headings], orderedHeadings, headingPages, slots: findWrittenAnswerSlots(lines) }
 }
 
 const inventoryInstruction = `문항 목록 조사: 첨부 자료의 모든 페이지를 마지막 페이지까지 확인하세요.
@@ -54,6 +66,8 @@ section은 별도 번호의 서답형/서술형이면 written, 나머지는 gene
 시험지와 해설지의 같은 문항 및 공통 지문 제목의 참조는 한 번만 셉니다. 서답형 1이 객관식 사이에 끼어 있어도 포함하세요.
 각 부모 문항마다 number는 인쇄된 번호, sub_labels는 독립 채점 답안의 전체 목록입니다.
 display_order는 시험지부의 실제 발문 배치 순서(1부터 연속)입니다. 객관식 번호로 정렬하지 마세요.
+쪽마다 원본 PDF의 실제 단 배치를 확인하세요. 두 단은 왼쪽 단을 끝까지 읽고 오른쪽 단으로 넘어가세요.
+표·공통 지문 또는 단이 바뀌는 구간은 원본의 시각적 배치를 따라 읽고, 첨부 텍스트의 줄 순서를 배치 근거로 삼지 마세요.
 예: 객관식 6 → 서답형 1 → 객관식 7 순서면 그 순서대로 display_order를 부여합니다.
 passage_group은 같은 원문 지문을 공유하는 부모 문항에 동일한 문자열을 부여하고, 독립 지문은 null입니다.
 [3~4], [6, 서답형 1] 같은 공통 지문 표제를 반드시 따르세요. 페이지가 달라도 같은 그룹입니다.
@@ -73,14 +87,14 @@ export async function parseWeekInventory(files: RangedFile[], prompt: string, op
 }> {
   if (!files.length) throw new Error('첨부 파일이 없습니다.')
   const execution = options.execution ?? createLlmExecution()
-  const native = await nativeEvidence(files)
+  const native = await readWeekPdfEvidence(files)
   const prefix = [...files.map((f) => buildFileBlock(f.fileData, f.mimeType)),
     { type: 'text' as const, text: prompt + (options.validateAnswerContract ? '\n' + NEW_CORRECTION_EXTRACTION_RULES : '') + '\n첨부 파일 순서/역할: ' + files.map((f, i) => `${i + 1}: ${f.role ?? (files.length === 1 ? 'combined' : i === 0 ? 'questions' : 'answers')}`).join(', ') + '\n문항 구조는 문제지에서, 정답·해설은 정답/해설지에서 읽으세요. 파일별 페이지는 각각 1부터 셉니다.\n아래 원문 텍스트가 있는 페이지의 answer_evidence.quote는 해당 구간 안에서 정답 행만 짧게 그대로 복사하세요. 시각적 배열을 재구성하거나 해설을 덧붙이지 마세요.\n' + native.pages }]
   const calls: RangedCallStats[] = []
-  async function request(instruction: string, maxTokens: number) {
+  async function request(instruction: string, maxTokens: number, source = prefix) {
     const started = Date.now()
-    const response = await callLlmTextDetailed({ task: 'week.parseAnswers', execution, cacheBoundary: prefix.length - 1, maxTokens,
-      content: [...prefix, { type: 'text', text: instruction }] })
+    const response = await callLlmTextDetailed({ task: 'week.parseAnswers', execution, cacheBoundary: source.length - 1, maxTokens,
+      content: [...source, { type: 'text', text: instruction }] })
     calls.push({ ...response.usage, stopReason: response.stopReason, ms: Date.now() - started, range: null })
     return response
   }
@@ -89,21 +103,58 @@ export async function parseWeekInventory(files: RangedFile[], prompt: string, op
     return response.text
   }
   const evidence = native.questionText
-  const codeInventory = native.completeText
-    ? buildNativeWeekInventory(evidence, [...new Set(native.headings)], native.lines) : null
+  const codeInventory = native.completeText && !native.ambiguousLayout
+    ? buildNativeWeekInventory(evidence, native.headings, native.lines) : null
   const targets = codeInventory ? buildWeekQuestionTargets(codeInventory, evidence, native.headings, false) : []
   let discoveryError = ''
   for (let attempt = 0; !targets.length && attempt < 2; attempt++) {
     const instruction = inventoryInstruction + (discoveryError ? `\n이전 조사 오류: ${discoveryError}. 전체 목록을 다시 조사하세요.` : '')
     const response = await request(instruction, attempt ? 16384 : 8192)
     try {
-      targets.push(...buildWeekQuestionTargets(parseJsonObjectResponse(completedText(response), 'week-inventory'), evidence, native.headings))
+      targets.push(...buildWeekQuestionTargets(
+        parseJsonObjectResponse(completedText(response), 'week-inventory'), evidence, native.headings, true, [],
+      ))
     } catch (error) {
       getPdfWorkerContext()?.signal.throwIfAborted()
       discoveryError = error instanceof Error ? error.message : '문항 목록 오류'
     }
   }
   if (!targets.length) throw new Error(`문항 목록 검증 실패: ${discoveryError}`)
+  // Coverage is already validated. Adjudicate only reading order, independently of discovery.
+  const targetByKey = new Map(targets.map(t => [`${t.section}:${t.number}`, t]))
+  const previousBySection = new Map<string, WeekQuestionTarget>()
+  let previous: WeekQuestionTarget | undefined
+  const conflictPages = new Set<string>()
+  for (const key of native.orderedHeadings) {
+    const current = targetByKey.get(key)!
+    const sameSection = previousBySection.get(current.section)
+    if (previous && previous.display_order > current.display_order) {
+      conflictPages.add(native.headingPages.get(`${previous.section}:${previous.number}`)!)
+      conflictPages.add(native.headingPages.get(key)!)
+    }
+    if (sameSection && sameSection.number > current.number) {
+      conflictPages.add(native.headingPages.get(`${sameSection.section}:${sameSection.number}`)!)
+      conflictPages.add(native.headingPages.get(key)!)
+    }
+    previousBySection.set(current.section, current)
+    previous = current
+  }
+  if (conflictPages.size) {
+    const instruction = `[원본 순서 재판독] ${[...conflictPages].join(', ')}의 인쇄 배치를 특히 확인하세요.
+문제지 전체에서 실제 발문을 읽는 순서대로 general:번호 또는 written:번호를 한 번씩 기록하세요.
+해설지·정답표·공통 지문 표제에 반복된 번호는 제외하세요. 번호순 정렬을 하지 마세요.
+원본으로 확정 가능하면 {"certain":true,"order":[...]}를, 불확실하면 {"certain":false,"order":[]}를 반환하세요.`
+    const originals = files.filter(f => f.role !== 'answers').map(f => buildFileBlock(f.fileData, f.mimeType))
+    const response = await request(instruction, 8192, originals)
+    const result = z.object({ certain: z.boolean(), order: z.array(z.string()) }).safeParse(
+      parseJsonObjectResponse(completedText(response), 'week-visual-order'))
+    if (result.success && !result.data.certain) throw new PdfNeedsReview('원본 재판독으로 순서를 확정하지 못했습니다. 문제지 확인이 필요합니다.')
+    if (!result.success || result.data.order.length !== targets.length ||
+      new Set(result.data.order).size !== targets.length || result.data.order.some(key => !targetByKey.has(key))) {
+      throw new Error('원본 재판독으로 모든 문항의 순서를 확정하지 못했습니다. 문제지 확인이 필요합니다.')
+    }
+    targets.splice(0, targets.length, ...result.data.order.map((key, i) => ({ ...targetByKey.get(key)!, display_order: i + 1 })))
+  }
   const groupCounts = new Map<string, number>()
   for (const t of targets) if (t.passage_group) groupCounts.set(t.passage_group, (groupCounts.get(t.passage_group) ?? 0) + 1)
   for (const t of targets) if (t.passage_group && groupCounts.get(t.passage_group) === 1) t.passage_group = null

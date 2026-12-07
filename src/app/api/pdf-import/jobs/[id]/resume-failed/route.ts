@@ -1,3 +1,4 @@
+import { reportOperationalFailure } from '@/lib/report-operational-failure'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { getAuth, getTeacherId, err, ok } from '@/lib/api'
@@ -42,6 +43,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (queued.error || !queued.data) return err('다른 요청으로 상태가 바뀌었습니다. 중복 재개하지 않았습니다.', 409)
   try { await dispatchPdfJob(id, 'bank_book') }
   catch {
+    reportOperationalFailure('book-pdf-upload', 'worker-dispatch')
     await client.from('pdf_import_job').update({ error: '워커 연결을 확인하지 못했습니다. 재실행은 저장된 구간 재개 요청을 그대로 사용합니다.' })
       .eq('id', id).eq('teacher_id', teacher).eq('status', 'queued').eq('payload->bookFailureResume->>id', attemptId)
     return err('재개 접수는 저장했지만 워커 연결을 확인하지 못했습니다. 새로 등록하지 말고 처리 내역에서 재실행해주세요.', 503)

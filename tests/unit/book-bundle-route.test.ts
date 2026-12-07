@@ -67,6 +67,20 @@ describe('idempotent book bundle registration API',()=>{
   expect((await POST(request({requestKey:f.requestKey,files:f.files}))).status).toBe(422)
   expect(f.rpc).not.toHaveBeenCalled();expect(f.download).not.toHaveBeenCalled()
  })
+ it('reports an infrastructure failure at reservation but skips a duplicate bundle conflict',async()=>{
+  vi.stubEnv('VERCEL_ENV','production');vi.stubEnv('SENTRY_DSN','')
+  const log=vi.spyOn(console,'error').mockImplementation(()=>{})
+  try {
+   const f=fixture()
+   f.rpc.mockResolvedValueOnce({data:{id:f.bundle,ready:false},error:null})
+   f.rpc.mockRejectedValueOnce({code:'57014',message:'private'})
+   expect((await POST(request({requestKey:f.requestKey,files:f.files}))).status).toBe(503)
+   expect(log).toHaveBeenCalledExactlyOnceWith('[operational-alert]','book-pdf-upload','bundle-reserve--statement-timeout')
+   f.rpc.mockRejectedValueOnce({code:'P0001',message:'already registered'})
+   expect((await POST(request({requestKey:f.requestKey,files:f.files}))).status).toBe(422)
+   expect(log).toHaveBeenCalledTimes(1)
+  } finally { log.mockRestore() }
+ })
  it('authenticates before reading request data or using the service role',async()=>{
   fixture();m.auth.mockResolvedValue({response:Response.json({error:'login'},{status:401})})
   expect((await POST(request({}))).status).toBe(401);expect(m.service).not.toHaveBeenCalled()

@@ -18,7 +18,13 @@ async function upload(file: File, weekId: string) {
   const data = await response.json()
   if (!response.ok) throw new Error(data.error || '업로드 URL 생성 실패')
   const stored = await fetch(data.uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'application/pdf' }, body: file })
-  if (!stored.ok) throw new Error('원본 파일 저장에 실패했습니다. 다시 시도해 주세요.')
+  if (!stored.ok) {
+    if (stored.status >= 500) {
+      void fetch(`/api/weeks/${weekId}/import-upload-url`, { method: 'PATCH', keepalive: true,
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: stored.status }) }).catch(() => {})
+    }
+    throw new Error('원본 파일 저장에 실패했습니다. 다시 시도해 주세요.')
+  }
   return { storagePath: data.path, mimeType: 'application/pdf', fileName: file.name }
 }
 

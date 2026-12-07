@@ -1,4 +1,4 @@
-import { ApiKeyError, ClientError, MessageNotReceivedError, NetworkError, ServerError, SolapiMessageService } from 'solapi'
+import { SolapiMessageService } from 'solapi'
 import { recordUsage } from './costs/record'
 
 const apiKey = process.env.SOLAPI_API_KEY!
@@ -24,17 +24,30 @@ export type SendResult = {
   error?: string
 }
 
-function hasProviderFailureCode(messages: ReadonlyArray<{ statusCode: string }> = []) {
-  return messages.some(({ statusCode }) => statusCode === '1024' || statusCode === '1030')
+function rejectedMessageCause(messages: ReadonlyArray<{ statusCode: string }> = []) {
+  const code = messages.find(m => ['1020', '1024', '1030', '2230'].includes(m.statusCode))?.statusCode
+  return code ? `solapi-${code}` : undefined
+}
+
+function solapiFailureCause(error: unknown) {
+  // The SDK exposes tagged errors internally and converts send() rejections to named JS Errors.
+  if (!error || typeof error !== 'object') return undefined
+  const failure = error as { _tag?: string; name?: string; httpStatus?: number; errorCode?: string; failedMessageList?: { statusCode: string }[] }
+  const kind = failure._tag ?? failure.name
+  const status = failure.httpStatus
+  if (kind === 'MessageNotReceivedError' && Array.isArray(failure.failedMessageList)) return rejectedMessageCause(failure.failedMessageList)
+  if (kind === 'ApiKeyError') return 'authentication'
+  if (kind === 'NetworkError') return 'network'
+  if (kind === 'DefaultError' && failure.errorCode === 'RequestFailedAfterRetryError') return 'retries-exhausted'
+  if (kind === 'ServerError') return status && status >= 500 && status <= 599 ? `http-${status}` : 'provider'
+  if ((kind === 'ClientError' || kind === 'ApiError') && status && [401, 403, 429].includes(status)) return `http-${status}`
 }
 
 export function isSolapiProviderFailure(error: unknown) {
-  if (error instanceof MessageNotReceivedError) return hasProviderFailureCode(error.failedMessageList)
-  return error instanceof ApiKeyError || error instanceof NetworkError || error instanceof ServerError ||
-    (error instanceof ClientError && [401, 403, 429].includes(error.httpStatus))
+  return !!solapiFailureCause(error)
 }
 
-export async function sendMessages(targets: SendTarget[], onProviderFailure?: () => void): Promise<SendResult[]> {
+export async function sendMessages(targets: SendTarget[], onProviderFailure?: (cause: string) => void): Promise<SendResult[]> {
   const service = new SolapiMessageService(apiKey, apiSecret)
 
   const settled = await Promise.allSettled(
@@ -46,10 +59,14 @@ export async function sendMessages(targets: SendTarget[], onProviderFailure?: ()
     )
   )
 
-  if (onProviderFailure && settled.some((result) => result.status === 'rejected'
-    ? isSolapiProviderFailure(result.reason)
-    : hasProviderFailureCode(result.value.failedMessageList))) {
-    onProviderFailure()
+  if (onProviderFailure) {
+    for (const result of settled) {
+      const cause = result.status === 'rejected' ? solapiFailureCause(result.reason) : rejectedMessageCause(result.value.failedMessageList)
+      if (cause) {
+        onProviderFailure(cause)
+        break
+      }
+    }
   }
   await recordUsage({ provider: 'solapi', feature: '문자 발송 요청', units: targets.length })
   return targets.map((t, i) => {

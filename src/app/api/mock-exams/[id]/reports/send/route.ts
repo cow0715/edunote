@@ -1,3 +1,5 @@
+import { withAccessLookupResponse } from '@/lib/access-lookup'
+import { reportOperationalFailure, reportServiceFailure } from '@/lib/report-operational-failure'
 import { err, getAuth, getTeacherId, ok } from '@/lib/api'
 import { sendMessages, type SendTarget } from '@/lib/solapi'
 import { assertMockExamOwner } from '@/lib/mock-exam-server'
@@ -79,15 +81,15 @@ function phoneFor(student: StudentPhone, recipient: RecipientKey) {
   return student.phone
 }
 
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function handlePOST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { supabase, user } = await getAuth()
   if (!user) return err('인증이 필요합니다', 401)
 
-  const teacherId = await getTeacherId(supabase, user.id)
+  const teacherId = await getTeacherId(supabase, user.id, 'mock-sms')
   if (!teacherId) return err('강사 정보를 찾을 수 없습니다', 404)
 
   const { id } = await params
-  if (!(await assertMockExamOwner(supabase, id, teacherId))) return err('접근 권한이 없습니다', 403)
+  if (!(await assertMockExamOwner(supabase, id, teacherId, 'mock-sms'))) return err('접근 권한이 없습니다', 403)
 
   const body = await request.json().catch(() => ({})) as SendReportsBody
   const resultIds = [...new Set((body.result_ids ?? []).filter(Boolean))]
@@ -101,7 +103,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!template) return err('문자 내용을 입력해 주세요')
   if (!template.includes('{성적표링크}')) return err('문자 내용에 {성적표링크}를 포함해 주세요')
 
-  const [{ data: exam }, { data: results, error: resultError }] = await Promise.all([
+  const [{ data: exam, error: examError }, { data: results, error: resultError }] = await Promise.all([
     supabase.from('mock_exam').select('title, exam_year, exam_month, grade').eq('id', id).single(),
     supabase
       .from('mock_exam_result')
@@ -110,6 +112,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       .in('id', resultIds),
   ])
 
+  if (examError) reportServiceFailure('mock-sms', 'exam-load', examError)
+  if (resultError) reportServiceFailure('mock-sms', 'report-read', resultError)
   if (!exam) return err('모의고사를 찾을 수 없습니다', 404)
   if (resultError) return err(resultError.message, 500)
 
@@ -166,7 +170,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return ok({ results: [], sent_count: 0, failed_count: 0, skipped })
   }
 
-  const sendResults = await sendMessages(targets)
+  const sendResults = await sendMessages(targets, cause => reportOperationalFailure('mock-sms', `sms-send--${cause}`))
   const logs = sendResults.map((result, index) => {
     const meta = targetMetas[index]
     return {
@@ -185,6 +189,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   if (logs.length > 0) {
     const { error: logError } = await supabase.from('message_log').insert(logs)
+    if (logError) reportServiceFailure('mock-sms', 'sms-history', logError)
     if (logError) console.error('[mock-exam report sms] message_log insert failed:', logError)
   }
 
@@ -195,3 +200,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     skipped,
   })
 }
+
+export const POST = withAccessLookupResponse(handlePOST)

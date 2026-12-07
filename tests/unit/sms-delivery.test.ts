@@ -19,3 +19,20 @@ it('passes the scheduled time and normalizes phone formatting without real provi
   await sendMessages([{ ...target, scheduledDate: '2026-10-20T09:00:00+09:00' }])
   expect(m.send).toHaveBeenCalledWith([expect.objectContaining({ to: '00000000000', text: target.message })], { scheduledDate: '2026-10-20T09:00:00+09:00' })
 })
+
+it('emits the provider cause once per batch and skips an invalid recipient', async () => {
+  const notify = vi.fn()
+  m.send.mockResolvedValueOnce({ failedMessageList: [{ statusCode: '1011' }] })
+  await sendMessages([target], notify)
+  expect(notify).not.toHaveBeenCalled()
+  m.send.mockResolvedValue({ failedMessageList: [{ statusCode: '1030' }] })
+  await sendMessages([target, target], notify)
+  expect(notify).toHaveBeenCalledExactlyOnceWith('solapi-1030')
+})
+
+it('recognizes the public SDK rejection shape as well as resolved per-message codes', async () => {
+  const notify = vi.fn()
+  m.send.mockRejectedValue(Object.assign(new Error('private provider message'), { name: 'ServerError', httpStatus: 502 }))
+  await sendMessages([target], notify)
+  expect(notify).toHaveBeenCalledExactlyOnceWith('http-502')
+})

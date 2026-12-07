@@ -1,4 +1,5 @@
 import { identifyFailureStage, monitorApi } from '@/lib/report-operational-failure'
+import { isJsonParseError } from '@/lib/llm/json'
 import { sortQuestionsByPdf } from '@/lib/question-presentation'
 import { getAuth, getTeacherId, assertWeekOwner, err, ok } from '@/lib/api'
 import { ocrExamAnswers, ExamOcrQuestion } from '@/lib/anthropic'
@@ -194,7 +195,8 @@ async function monitoredPOST(request: Request, { params }: { params: Promise<{ i
   } catch (e) {
     console.error('[ocr-exam-photo] OCR 실패', e)
     await logExamPhotos(weekId, targets, 'ocr', 'failed', 502)
-    return err('사진은 저장됐지만 OCR 판독에 실패했습니다. 저장된 사진으로 재판독하거나 다시 업로드해주세요.', 502)
+    const stage = isJsonParseError(e) ? 'ocr-json' : 'ocr-read'
+    return identifyFailureStage(err('사진은 저장됐지만 OCR 판독에 실패했습니다. 저장된 사진으로 재판독하거나 다시 업로드해주세요.', 502), stage)
   } finally {
     if (jobDb) await jobDb.from('exam_photo_job_item').update({ ocr_lease_until: null })
       .eq('job_id', jobId).eq('student_id', studentId).eq('ocr_lease_until', lease)

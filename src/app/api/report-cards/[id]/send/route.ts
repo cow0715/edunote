@@ -1,3 +1,5 @@
+import { withAccessLookupResponse } from '@/lib/access-lookup'
+import { reportOperationalFailure, reportServiceFailure } from '@/lib/report-operational-failure'
 import { err, getAuth, getTeacherId, ok } from '@/lib/api'
 import { sendMessages, type SendTarget } from '@/lib/solapi'
 
@@ -28,11 +30,11 @@ function renderMessage(template: string, args: { studentName: string; periodLabe
     .replaceAll('{성적표링크}', args.reportUrl)
 }
 
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+async function handlePOST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { supabase, user } = await getAuth()
   if (!user) return err('인증이 필요합니다', 401)
 
-  const teacherId = await getTeacherId(supabase, user.id)
+  const teacherId = await getTeacherId(supabase, user.id, 'card-sms')
   if (!teacherId) return err('강사 정보를 찾을 수 없습니다', 404)
 
   const { id } = await params
@@ -47,15 +49,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     .eq('teacher_id', teacherId)
     .single()
 
+  if (cardError) reportServiceFailure('card-sms', 'report-read', cardError)
   if (cardError || !card) return err('성적표를 찾을 수 없습니다', 404)
 
   const reportCard = card as ReportCardRow
-  const { data: student } = await supabase
+  const { data: student, error: studentError } = await supabase
     .from('student')
     .select('id, name')
     .eq('id', reportCard.student_id)
     .single()
 
+  if (studentError) reportServiceFailure('card-sms', 'students-load', studentError)
   if (!student) return err('학생 정보를 찾을 수 없습니다', 404)
 
   if (reportCard.status !== 'published') {
@@ -64,6 +68,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       .update({ status: 'published', published_at: new Date().toISOString(), revoked_at: null })
       .eq('id', reportCard.id)
       .eq('teacher_id', teacherId)
+    if (publishError) reportServiceFailure('card-sms', 'report-publish', publishError)
     if (publishError) return err(publishError.message, 500)
   }
 
@@ -85,7 +90,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     phone,
     message,
   }
-  const [result] = await sendMessages([target])
+  const [result] = await sendMessages([target], cause => reportOperationalFailure('card-sms', `sms-send--${cause}`))
 
   const { error: logError } = await supabase.from('message_log').insert({
     student_id: studentRow.id,
@@ -98,6 +103,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     status: result.success ? 'sent' : 'failed',
     error_message: result.success ? null : result.error ?? '발송 실패',
   })
+  if (logError) reportServiceFailure('card-sms', 'sms-history', logError)
   if (logError) console.error('[report-card sms] message_log insert failed:', logError)
 
   return ok({
@@ -105,3 +111,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     report_url: reportUrl,
   })
 }
+
+export const POST = withAccessLookupResponse(handlePOST)

@@ -223,3 +223,32 @@ it('keeps word save separate from visible example action and retries only unfini
  expect(words.every(w=>!!w.example_sentence)).toBe(true)
  expect(request.mock.calls.every(([url])=>!url.includes('/grade')&&!url.includes('/share'))).toBe(true)
 })
+
+
+it('shows a replacement upload save error and keeps the previously saved word list', async () => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const saved: VocabEntry[] = [{
+    id: 'v1', number: 1, english_word: 'apple', correct_answer: '사과', synonyms: [], antonyms: [],
+  }]
+  const replacement = [{ ...saved[0], english_word: 'pear', correct_answer: '배' }]
+  useUploadStore.getState().setVocabSaved('w', saved, { type: 'ready', savedCount: 1 })
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/parse-vocab-xlsx')) return Response.json({ words: replacement })
+    if (url.endsWith('/vocab-words') && init?.method === 'POST') {
+      return Response.json({ error: '단어장을 저장하지 못했습니다.' }, { status: 503 })
+    }
+    if (url.endsWith('/vocab-words')) return Response.json(saved)
+    if (url.endsWith('/vocab-tests')) return Response.json({ activeTest: null, gradedCount: 0 })
+    return Response.json({ content: VOCAB_GRADING_RULES })
+  }))
+  const { container } = render(<QueryClientProvider client={client}><VocabWordSetup weekId="w" /></QueryClientProvider>)
+
+  fireEvent.click(await screen.findByText('단어장 다시 등록'))
+  const upload = container.querySelector('input[accept=".xlsx"]')!
+  fireEvent.change(upload, { target: { files: [new File(['sample'], 'words.xlsx')] } })
+  fireEvent.click(screen.getByRole('button', { name: '원본 단어장 등록' }))
+
+  expect((await screen.findByRole('alert')).textContent).toContain('단어장을 저장하지 못했습니다.')
+  expect(screen.getByText('엑셀 단어장 선택')).toBeTruthy()
+  expect(useUploadStore.getState().vocab.w.savedWords).toEqual(saved)
+})

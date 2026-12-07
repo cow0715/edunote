@@ -53,6 +53,19 @@ describe('week question inventory', () => {
     expect(() => buildWeekQuestionTargets(input, native)).toThrow(/누락|불일치/)
   })
 
+  it('validates coverage on an ambiguous page without enforcing its text order', () => {
+    const headings = ['general:7', 'written:1', 'general:6']
+    expect(() => buildWeekQuestionTargets(inventory(), native, headings, true, [])).not.toThrow()
+    const missing = inventory()
+    missing.questions = missing.questions.slice(0, 6).concat(missing.questions.slice(7))
+    missing.counts.general--
+    missing.questions.forEach((q, index) => { q.display_order = index + 1 })
+    expect(() => buildWeekQuestionTargets(missing, '', headings, true, [])).toThrow('PDF 문항 목록 누락: general:7')
+    const duplicate = inventory()
+    duplicate.questions.push(duplicate.questions[0])
+    expect(() => buildWeekQuestionTargets(duplicate, '', headings, true, [])).toThrow('문항 목록 중복')
+  })
+
   it('compares independent cover counts and numbered answer slots, not just discovered parent numbers', () => {
     const input = inventory()
     input.questions[7].sub_labels = ['a']

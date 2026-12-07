@@ -1,9 +1,11 @@
+import { serviceFailureCause } from '@/lib/operational-diagnostics'
+import { SaveError } from '@/lib/db/errors'
 import { createHmac } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiKeyError, ClientError, MessageNotReceivedError, NetworkError } from 'solapi'
-import { readSentryAlert, verifySentrySignature } from '@/lib/kakao-operational-alerts'
+import { maintainKakaoAlerts, readSentryAlert, verifySentrySignature } from '@/lib/kakao-operational-alerts'
 import { identifyFailureStage, monitorApi } from '@/lib/report-operational-failure'
 import { isLlmProviderFailure, LlmError } from '@/lib/llm/errors'
 import { isSolapiProviderFailure } from '@/lib/solapi'
@@ -147,6 +149,10 @@ describe('Sentry operational alerts', () => {
     ['vocab-upload', 'pdf-parse', '단어장 업로드', 'PDF 파싱 실패'],
     ['vocab-upload', 'xlsx-parse', '단어장 업로드', '엑셀 파싱 실패'],
     ['vocab-upload', 'words-write', '단어장 업로드', '단어 DB 저장 실패'],
+    ['week-answers-upload', 'worker-dispatch', '주차 정답 PDF 업로드', 'PDF 워커 실행 요청 실패'],
+    ['book-pdf-upload', 'worker-failed', '교재 PDF 업로드', 'PDF 워커 최종 실패'],
+    ['exam-photo', 'ocr-json', '답안지 사진 저장·판독', '답안지 판독 응답 해석 실패'],
+    ['grade-save', 'initial-grade-timeout', '채점 저장', '1차 채점 결과 저장 시간 초과'],
     ['grade-save', 'patch-503', '채점 저장', 'API 서버 오류 (HTTP 503)'],
     ['alert-test', 'manual', '운영 알림 테스트', '테스트 메시지'],
   ])('formats %s / %s for KakaoTalk', (area, failure, feature, stage) => {
@@ -159,7 +165,7 @@ describe('Sentry operational alerts', () => {
     expect(readSentryAlert(body, '42', now)?.message).toBe('EduNote 운영 · 답안지 사진 저장·판독\n실패 단계 미확인')
   })
 
-  it('schedules a signed production webhook and rejects unsigned and preview requests', async () => {
+  it('rejects unsigned and preview requests before attempting delivery', async () => {
     const body = eventBody('exam-photo', 'production', new Date().toISOString())
     const signature = createHmac('sha256', 'secret').update(body).digest('hex')
     function request(value: string) {
@@ -176,15 +182,15 @@ describe('Sentry operational alerts', () => {
     expect((await sentryWebhook(request(signature))).status).toBe(404)
     vi.stubEnv('VERCEL_ENV', 'production')
     expect((await sentryWebhook(request(''))).status).toBe(401)
-    expect((await sentryWebhook(request(signature))).status).toBe(202)
-    expect(webhook.callbacks).toHaveLength(1)
+    expect(webhook.callbacks).toHaveLength(0)
   })
 
-  it('sends one Korean PDF failure message and keeps one delivery for a repeated signed webhook', async () => {
+  it('recovers a rejected Kakao delivery through maintenance and deduplicates a signed replay', async () => {
     const db = new PGlite()
     try {
       await db.exec('create role anon; create role authenticated; create role service_role;')
       await db.exec(readFileSync('supabase/migrations/20261118095239_kakao_operational_alerts.sql', 'utf8'))
+      await db.exec(readFileSync('supabase/migrations/20261205160838_kakao_delivery_retry.sql', 'utf8'))
       vi.stubEnv('VERCEL_ENV', 'production')
       vi.stubEnv('SENTRY_ALERT_WEBHOOK_SECRET', 'test-secret')
       vi.stubEnv('SENTRY_ALERT_PROJECT_ID', '42')
@@ -193,48 +199,68 @@ describe('Sentry operational alerts', () => {
       vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-key')
       vi.stubEnv('KAKAO_ALERT_REST_API_KEY', 'test-app-key')
 
+      const delivered = vi.spyOn(console, 'info').mockImplementation(() => {})
+      let rejectFirst = true
       const messages: unknown[] = []
       vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const request = new Request(input, init)
         const url = new URL(request.url)
-        if (url.origin === 'https://db.test' && url.pathname === '/rest/v1/kakao_operational_delivery') {
-          expect(url.searchParams.get('on_conflict')).toBe('event_id')
-          expect(request.headers.get('prefer')).toContain('resolution=ignore-duplicates')
-          const { event_id } = await request.json() as { event_id: string }
-          const { rows } = await db.query('insert into public.kakao_operational_delivery(event_id) values ($1) on conflict (event_id) do nothing returning event_id', [event_id])
-          return Response.json(rows)
+        if (url.pathname.endsWith('/rpc/claim_kakao_operational_delivery')) {
+          const b = await request.json()
+          const { rows } = await db.query<{ claimed: boolean }>('select public.claim_kakao_operational_delivery($1,$2,$3,$4) as claimed', [b.p_event,b.p_message,b.p_issue,b.p_token])
+          return Response.json(rows[0].claimed)
+        }
+        if (url.pathname.endsWith('/kakao_operational_delivery')) {
+          if (request.method === 'GET') return Response.json((await db.query('select * from kakao_operational_delivery where message is not null and lease_until <= now()')).rows)
+          if (request.method === 'DELETE') return new Response(null, { status: 204 })
+          const patch = await request.json()
+          const key = url.searchParams.get('event_id')!.slice(3), token = url.searchParams.get('lease_token')!.slice(3)
+          const sql = patch.message === null ? 'message=null, issue_id=null, lease_token=null' : 'lease_token=null, lease_until=now()'
+          return Response.json((await db.query(`update kakao_operational_delivery set ${sql} where event_id=$1 and lease_token=$2 returning event_id`, [key, token])).rows)
         }
         if (url.origin === 'https://db.test' && url.pathname === '/rest/v1/kakao_operational_token') {
           return Response.json([{ access_token: 'test-access-token', access_expires_at: new Date(Date.now() + 3_600_000).toISOString() }])
         }
         if (request.url === 'https://kapi.kakao.com/v2/api/talk/memo/default/send') {
+          if (rejectFirst) {
+            rejectFirst = false
+            return new Response(null, { status: 503 })
+          }
           messages.push(JSON.parse((await request.formData()).get('template_object') as string))
           return Response.json({ result_code: 0 })
         }
         throw new Error(`Unexpected test request ${request.url}`)
       }))
 
-      const body = eventBody('bank-questions-upload', 'production', new Date().toISOString(), 'worker-retries-exhausted', 'source-download')
+      const body = eventBody('week-answers-upload', 'production', new Date().toISOString(), 'worker-retries-exhausted', 'week-review-parse')
       const signature = createHmac('sha256', 'test-secret').update(body).digest('hex')
       const replayWebhook = async () => {
         const response = await sentryWebhook(new Request('https://edunote.test/api/webhooks/sentry-alert', {
           method: 'POST', body,
           headers: { 'sentry-hook-signature': signature, 'sentry-hook-resource': 'event_alert' },
         }))
-        expect(response.status).toBe(202)
-        const callback = webhook.callbacks.shift()
-        expect(callback).toBeDefined()
-        await callback?.()
+        return response.status
       }
-      await replayWebhook()
+      expect(await replayWebhook()).toBe(503)
+      expect(messages).toHaveLength(0)
+      expect((await db.query('select event_id from kakao_operational_delivery where message is not null')).rows).toHaveLength(1)
+      // Simulate another invocation acquiring the failed delivery and exiting before send.
+      const acquire = () => db.query<{ won: boolean }>(
+        'select claim_kakao_operational_delivery($1,$2,$3,gen_random_uuid()) as won', [id, 'existing', '1234'])
+      expect((await acquire()).rows[0].won).toBe(true)
+      expect((await acquire()).rows[0].won).toBe(false)
+      await db.query("update kakao_operational_delivery set lease_until=now()-interval '1 second' where event_id=$1", [id])
+      // No webhook replay is needed to recover: maintenance drains pending deliveries.
+      await maintainKakaoAlerts()
       expect(messages).toEqual([{
         object_type: 'text',
-        text: 'EduNote 운영 · 문제지 업로드\nPDF 워커 최종 실패 (자동 재시도 소진)\n원인 · 원본 PDF 읽기 실패',
+        text: 'EduNote 운영 · 주차 정답 PDF 업로드\nPDF 워커 최종 실패 (자동 재시도 소진)\n원인 · 주차 정답 문항·근거 확인 실패',
         link: { web_url: 'https://edunote.sentry.io/issues/1234/', mobile_web_url: 'https://edunote.sentry.io/issues/1234/' },
         button_title: 'Sentry에서 확인',
       }])
-      await replayWebhook()
+      expect(await replayWebhook()).toBe(202)
       expect(messages).toHaveLength(1)
+      expect(delivered).toHaveBeenCalledExactlyOnceWith('[kakao-alert] message-delivered')
       expect((await db.query('select event_id from public.kakao_operational_delivery')).rows).toEqual([{ event_id: id }])
     } finally {
       await db.close()
@@ -256,6 +282,27 @@ describe('Sentry operational alerts', () => {
     vi.stubEnv('VERCEL_ENV', 'preview')
     await handler(response)
     expect(log).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('API incident diagnostics', () => {
+  it('reports bounded causes only, with actionable Korean text in the Kakao message', () => {
+    const code = serviceFailureCause({ code: '57014', message: 'private SQL and student' }, 'db')
+    const event = readSentryAlert(eventBody('week-confirm', 'production', undefined, `confirm-rpc--${code}`), '42', now)
+    expect(event?.message).toContain('검토한 정답 DB 확정 실패\n원인 · DB 쿼리 시간 초과·취소 (57014)')
+    expect(event?.message).not.toContain('private')
+    expect(serviceFailureCause(new LlmError('provider', 'private', { cause: { status: 529 } }), 'llm')).toBe('http-529')
+    expect(serviceFailureCause(new LlmError('rate_limit', 'private'), 'llm')).toBe('rate-limit')
+    expect(serviceFailureCause(new SyntaxError('private'), 'llm')).toBe('json')
+    expect(serviceFailureCause({ statusCode: '503' }, 'storage')).toBe('http-503')
+  })
+  it('excludes unsupported files, content refusals, invalid inputs, and concurrent writes', () => {
+    for (const error of [new LlmError('unsupported', ''), new LlmError('refusal', ''), new LlmError('provider', '', { cause: { status: 400 } }), new Error('Invalid PDF')]) {
+      expect(serviceFailureCause(error, 'llm')).toBeNull()
+    }
+    for (const error of [new SaveError('stale', 409), { code: 'P0001' }, { code: '22P02' }, { code: 'PGRST116' }]) {
+      expect(serviceFailureCause(error, 'db')).toBeNull()
+    }
   })
 })
 

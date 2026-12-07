@@ -1,3 +1,4 @@
+import { PdfBatchServiceFailure } from '../pdf-import/batch-policy'
 import { execFile } from 'node:child_process'
 import { resolve } from 'node:path'
 import { z } from 'zod'
@@ -21,7 +22,13 @@ export async function readPdfiumSource(bytes: Uint8Array, originalPages: number[
   const stdout = await new Promise<string>((accept, reject) => {
     const child = execFile(process.env.BOOK_PDFIUM_PYTHON || 'python3', hasBookLayoutEvidence(mode) ? [script, '--boxes'] : [script], {
       timeout: 60_000, maxBuffer: 16 * 1024 * 1024, windowsHide: true, signal,
-    }, (error, output) => error ? reject(new Error('PDFium 원문 추출에 실패했습니다. 워커 설치와 PDF 상태를 확인해주세요.')) : accept(output))
+    }, (error, output, stderr) => {
+      if (!error) return accept(output)
+      if (['ENOENT', 'EACCES', 'ENOMEM'].includes(String(error.code)) || /ModuleNotFoundError|can't open file/.test(stderr)) {
+        return reject(new PdfBatchServiceFailure('PDFium 워커 실행 환경을 확인해주세요.'))
+      }
+      reject(new Error('PDFium 원문 추출에 실패했습니다. 워커 설치와 PDF 상태를 확인해주세요.'))
+    })
     child.stdin?.on('error', reject)
     child.stdin?.end(bytes)
   })

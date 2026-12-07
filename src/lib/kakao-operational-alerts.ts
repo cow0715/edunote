@@ -1,4 +1,5 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { operationLabel } from './operational-diagnostics'
+import { randomUUID, createHmac, timingSafeEqual } from 'node:crypto'
 import { isOperationalArea, isPdfWorkerFailure, isPdfWorkerFailureStage, operationalAreas, pdfWorkerFailureStages } from './operational-alerts'
 import { createServiceClient } from './supabase/service'
 
@@ -27,6 +28,13 @@ const failureStages = new Map([
   ['verify-storage', '답안지 사진 저장 확인 실패'],
   ['link-job-photo', '채점 작업에 답안지 사진 연결 실패'],
   ['ocr-result-write', '답안지 판독 결과 저장 실패'],
+  ['ocr-json', '답안지 판독 응답 해석 실패'],
+  ['ocr-read', '답안지 OCR 판독 실패'],
+  ['initial-grade-timeout', '1차 채점 결과 저장 시간 초과'],
+  ['initial-grade-write', '1차 채점 결과 저장 실패'],
+  ['review-setup', '주차 정답 검토 설정 확인 실패'],
+  ['worker-finish-write', '워커 실패 상태 DB 저장 불가'],
+  ['worker-failed', 'PDF 워커 최종 실패'],
   ['ocr-provider', '외부 사진 판독 서비스 호출 실패'],
   ['sms-provider', '문자 발송 서비스 호출 실패'],
   ['delivery-history-write', '발송 이력 저장 실패'],
@@ -37,7 +45,7 @@ const failureStages = new Map([
 
 function failureStageLabel(code: unknown) {
   if (typeof code !== 'string') return '실패 단계 미확인'
-  const knownStage = failureStages.get(code)
+  const knownStage = operationLabel(code) ?? failureStages.get(code)
   if (knownStage) return knownStage
 
   const status = /^(?:http|post|patch)-(5\d\d)$/.exec(code)
@@ -194,22 +202,44 @@ async function sendKakao(db: ReturnType<typeof createServiceClient>, message: st
     // Force the next delivery or maintenance run to refresh a revoked access token.
     await db.from(TOKEN_TABLE).update({ access_expires_at: null }).eq('id', 1).eq('access_token', token)
   }
-  if (!response.ok || (await response.json()).result_code !== 0) throw new Error('kakao-message-delivery')
+  if (!response.ok || (await response.json()).result_code !== 0) {
+    console.error('[kakao-alert] message-rejected', { status: response.status })
+    throw new Error('kakao-message-delivery')
+  }
+  console.info('[kakao-alert] message-delivered')
 }
 
 export async function deliverSentryAlert(event: NonNullable<ReturnType<typeof readSentryAlert>>) {
   const db = createServiceClient()
-  const { data, error } = await db.from(DELIVERY_TABLE)
-    .upsert({ event_id: event.eventId }, { onConflict: 'event_id', ignoreDuplicates: true })
-    .select('event_id')
-  if (error) throw new Error('kakao-delivery-claim')
-  if (!data?.length) return
-  await sendKakao(db, event.message, event.issueId)
+  const token = randomUUID()
+  const claim = await db.rpc('claim_kakao_operational_delivery', {
+    p_event: event.eventId, p_issue: event.issueId, p_message: event.message, p_token: token,
+  })
+  if (claim.error) throw new Error('kakao-delivery-claim')
+  if (!claim.data) return
+  try {
+    await sendKakao(db, event.message, event.issueId)
+  } catch (error) {
+    // Keep the payload for webhook retries and maintenance; an expired lease also recovers crashes.
+    await db.from(DELIVERY_TABLE).update({ lease_until: new Date().toISOString(), lease_token: null })
+      .eq('event_id', event.eventId).eq('lease_token', token)
+    throw error
+  }
+  const done = await db.from(DELIVERY_TABLE).update({ message: null, issue_id: null, lease_token: null })
+    .eq('event_id', event.eventId).eq('lease_token', token).select('event_id')
+  if (done.error || !done.data?.length) throw new Error('kakao-delivery-confirm')
 }
 
 export async function maintainKakaoAlerts() {
   const db = createServiceClient()
-  const { error } = await db.from(DELIVERY_TABLE).delete().lt('received_at', new Date(Date.now() - 7 * DAY_MS).toISOString())
+  const { error } = await db.from(DELIVERY_TABLE).delete().is('message', null).lt('received_at', new Date(Date.now() - 7 * DAY_MS).toISOString())
   if (error) throw new Error('kakao-delivery-cleanup')
   await accessToken(db)
+  const pending = await db.from(DELIVERY_TABLE).select('event_id,issue_id,message').not('message', 'is', null)
+    .lte('lease_until', new Date().toISOString()).order('lease_until').limit(20)
+  if (pending.error) throw new Error('kakao-delivery-pending')
+  // Independent events should still be retried if one is rejected.
+  const attempts = await Promise.allSettled((pending.data ?? []).map(row =>
+    deliverSentryAlert({ eventId: row.event_id, issueId: row.issue_id, message: row.message })))
+  if (attempts.some(result => result.status === 'rejected')) throw new Error('kakao-delivery-retry')
 }

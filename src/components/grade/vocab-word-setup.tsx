@@ -776,13 +776,13 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
   }
 
   async function saveWords(words: VocabEntry[], source?: SourceMeta) {
-    const editingExisting = savedWords.length > 0
+    const registeringSource = source !== undefined || savedWords.length === 0
     setWordSaveError('')
     setWordSaving(true)
-    if (!editingExisting) setVocabStatus(weekId, { type: 'saving', step: '단어 저장 중...' })
+    if (registeringSource) setVocabStatus(weekId, { type: 'saving', step: '단어 저장 중...' })
     const reportError = (message: string) => {
-      if (editingExisting) setWordSaveError(message)
-      else setVocabStatus(weekId, { type: 'error', message })
+      if (registeringSource) setVocabStatus(weekId, { type: 'error', message })
+      else setWordSaveError(message)
     }
     await runOrReport(async () => {
       const res = await fetch(`/api/weeks/${weekId}/vocab-words`, {
@@ -1187,7 +1187,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
       <FileUpload compact label="PDF·사진에서 단어 가져오기 (AI)" accept=".pdf,image/*" inputRef={legacyInputRef} onChange={(e) => handleFileSelect(e, 'legacy_ai')} />
 
       {status.type === 'error' && (
-        <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3">
+        <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
           <p className="text-xs text-red-700">{status.message}</p>
         </div>

@@ -1,3 +1,4 @@
+import { PdfBatchServiceFailure } from '../pdf-import/batch-policy'
 import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
@@ -30,6 +31,11 @@ export async function renderBookSourceImages(bytes: Uint8Array, originalPages: n
       images.push({ page: originalPages[i], data: data.toString('base64'), sha256: createHash('sha256').update(data).digest('hex') })
     }
     return images
+  } catch (error) {
+    if (['ENOENT', 'EACCES', 'ENOMEM', 'ENOSPC'].includes((error as NodeJS.ErrnoException)?.code ?? '')) {
+      throw new PdfBatchServiceFailure('원본 렌더러 실행 환경 또는 임시 저장소 오류')
+    }
+    throw error
   } finally {
     if (dirname(resolve(dir)) !== resolve(tmpdir()) || !basename(dir).startsWith('edunote-book-')) throw Error('검증 이미지 임시 경로가 올바르지 않습니다.')
     await rm(dir, { recursive: true, force: true })

@@ -13,8 +13,16 @@ EduNote의 주요 서버 실패를 Sentry로 수집하고, 담당 개발자 한 
 | `POST /api/weeks/[id]/grade-vocab-photo` | 시험·점수 조회 및 사진·채점 저장의 5xx와 예외, 422로 응답하는 OCR·AI 공급자 장애 |
 | `POST /api/report-dispatch` | 성적표 게시·발송 5xx, 발송 기록 저장 실패, Solapi 접수 단계의 인증·제한·잔액·네트워크·서버 장애 |
 | `POST /api/exam-bank`, `POST /api/exam-bank/[id]/upload-explanation` | 문제지·해설지 등록, 원본 접근, 워커 실행 요청, 동기 파싱·저장 실패 |
-| Cloud Run `edunote-bank-pdf` | 문제지·해설지 작업이 DB에서 최종 실패로 확정된 경우. 자동 복구가 끝난 미완료 문항, 배치 중단, 작업 재시도 소진을 포함한다. |
+| `POST /api/weeks/[id]/parse-answers` | 주차 정답 PDF 작업 접수, 원본 접근, 워커 실행 요청과 동기 처리 실패 |
+| `POST /api/book-pdf`, PDF 작업 재실행과 교재 보류 구간 재개 | 교재 접수 서버 오류와 워커 실행 요청 실패 |
+| Cloud Run `edunote-bank-pdf`, `edunote-week-pdf` | DB에 최종 실패로 기록한 문제지·해설지·주차 정답 작업과 교재 처리 중단. 교재의 검수 대기, 일반 품질 보류, 비용 상한에 따른 중단은 제외한다. |
 | `POST /api/weeks/[id]/parse-vocab-pdf`, `parse-vocab-xlsx`, `vocab-words` | 단어장 PDF·엑셀 파싱 실패와 업로드에서 시작한 단어 저장 실패 |
+| 주차 PDF `import-upload-url` | URL 발급 장애와 저장소 직접 PUT의 HTTP 5xx. PUT 상태는 소유 강사의 브라우저가 보고한다. 파일 거절, 브라우저 오프라인과 전송 취소는 제외한다. |
+| 주차 정답 `answer-review` POST | 초안 DB 조회, 확정 원본 보관 및 정답 확정 RPC 장애. 기존 정답 변경 충돌과 교사의 검토 미완료는 제외한다. |
+| 모의고사 `metadata`, `ocr`, `omr-batch` | 문제지·정답표·답안 판독 서비스, 채점 자료 조회, OCR 작업 및 결과 저장. 일괄 OMR 성적 저장 장애는 배치당 한 번이며 저신뢰·이름 매칭 검토는 제외한다. |
+| 개별·모의고사 성적표 `send` | 발송 자료 조회·게시, Solapi 공급자 장애(배치당 한 번), 발송 이력 DB 저장 장애. 개별 수신자 거절은 제외한다. |
+
+추가 경로는 기능·처리 단계와 함께 확인된 HTTP 상태, DB 오류 코드, 공급자 거절 코드 또는 판독 JSON 오류를 표시한다. 오류 원문, 파일명, 학생 정보와 전화번호는 전송하지 않는다.
 
 입력 검증, 권한 거절, 채점 버전 충돌, 사진을 다시 촬영하라는 응답, 개별 전화번호 거절은 알림 조건에서 제외한다. 성적표 문자 발송이 HTTP 200으로 끝나더라도 확인된 Solapi 서비스 장애는 배치당 한 건을 기록한다. 오류 이벤트에는 고정 기능 코드, 실패 코드, 배포 버전만 담긴다. 카카오톡에는 기능명과 Sentry 이슈 링크를 보낸다.
 
@@ -26,6 +34,6 @@ EduNote의 주요 서버 실패를 Sentry로 수집하고, 담당 개발자 한 
 4. Sentry에 [알림 액션용 내부 통합](https://docs.sentry.io/integrations/integration-platform/webhooks/issue-alerts/)을 만든다. 웹훅 URL은 운영 도메인의 `/api/webhooks/sentry-alert`로 지정하고 통합의 Client Secret을 `SENTRY_ALERT_WEBHOOK_SECRET`에 저장한다. `production`에서 새 이슈가 생성되거나 해결된 이슈가 재발하면 그 통합을 호출하도록 [알림](https://docs.sentry.io/product/monitors-and-alerts/alerts/create-alerts/)을 만든다. 카카오 전송 규칙에서는 `edunote_area:kakao-delivery`를 제외하고 이슈별 알림 빈도를 30분으로 제한한다. 인증 실패나 발송 장애 때도 알 수 있도록 운영 이메일 규칙은 별도로 둔다.
 5. 설정을 반영해 운영에 배포한 뒤, `Authorization: Bearer <CRON_SECRET>` 헤더로 `POST /api/cron/kakao-alerts`를 한 번 호출한다. 응답 `202`, Sentry의 `EduNote alert-test: manual` 이슈, 나와의 채팅에 도착한 메시지, 메시지에서 열리는 이슈 링크를 확인한다. 다시 검증할 때는 기존 테스트 이슈와 알림 제한 시간을 확인한다.
 
-일일 Cron은 05시 KST 시간대에 토큰과 오래된 발송 기록을 관리한다. 초기 토큰은 DB에 저장된 뒤 Vercel에서 제거할 수 있다. 카카오 동의를 다시 받아야 하면 새 리프레시 토큰을 발급하고, 새 값으로 `kakao_operational_token`의 단일 행을 갱신하면서 액세스 토큰과 만료 시각을 비운다. 같은 Sentry 이벤트는 한 번만 발송을 시도한다. 외부 발송에 실패하면 Sentry에서 `kakao-delivery` 오류를 확인할 수 있으며 이메일 규칙은 계속 적용된다.
+일일 Cron은 05시 KST 시간대에 토큰과 오래된 발송 기록을 관리한다. 초기 토큰은 DB에 저장된 뒤 Vercel에서 제거할 수 있다. 카카오 동의를 다시 받아야 하면 새 리프레시 토큰을 발급하고, 새 값으로 `kakao_operational_token`의 단일 행을 갱신하면서 액세스 토큰과 만료 시각을 비운다. 배포 전 [발송 재시도 마이그레이션](../supabase/migrations/20261205160838_kakao_delivery_retry.sql)을 먼저 적용한다. 웹훅은 발송 전에 이벤트를 DB에 보관하고 2분간 발송 권한을 확보한다. 카카오 거절 시 HTTP 503을 반환하며 같은 웹훅의 재전송과 기존 일일 Cron(회당 최대 20건)이 미완료 이벤트를 재시도한다. 성공 응답을 기록한 이벤트는 다시 보내지 않는다. 카카오가 수신한 직후 연결이 끊기거나 DB에 완료를 기록하지 못하면 재시도에서 중복 수신할 수 있다. 재시도 마이그레이션 이전의 발송 이력은 재전송하지 않는다. 카카오 API의 성공 응답은 Vercel의 `[kakao-alert] message-delivered`로 확인하며, 오류 응답이 오면 상태 코드만 기록한다. 외부 발송에 실패하면 Sentry에서 `kakao-delivery` 오류를 확인할 수 있으며 이메일 규칙은 계속 적용된다.
 
-워커 알림은 최신 `main`에서 [PDF 워커 이미지를 빌드](GCP_PDF_WORKER_SETUP.md)한 뒤 운영 `edunote-bank-pdf` Job에 반영한다. Job에 `PDF_WORKER_ALERT_ENV=production`을 설정하고 웹 운영과 동일한 `SENTRY_DSN`을 [Secret Manager로 주입](https://docs.cloud.google.com/run/docs/configuring/jobs/secrets)한다. Cloud Run 재시도 횟수는 현재 작업의 종료 판정과 동일하게 3회로 유지한다. 최종 상태가 DB에 기록되기 전에 컨테이너가 강제 종료된 작업은 이 알림 범위에 포함되지 않는다.
+워커 알림은 최신 `main`에서 [PDF 워커 이미지를 빌드](GCP_PDF_WORKER_SETUP.md)한 뒤 운영 `edunote-bank-pdf`, `edunote-week-pdf` 두 Job에 반영한다. 각 Job에 `PDF_WORKER_ALERT_ENV=production`을 설정하고 웹 운영과 동일한 `SENTRY_DSN`을 [Secret Manager로 주입](https://docs.cloud.google.com/run/docs/configuring/jobs/secrets)한다. Cloud Run 재시도 횟수는 현재 작업의 종료 판정과 동일하게 3회로 유지한다. 워커가 실패 상태를 저장하지 못한 경우에도 완료 상태 저장 장애를 보고한다. 원본 판독 결과가 교사의 검토를 요구하는 경우에는 작업을 보류한다. 프로세스가 알림 코드 실행 전에 강제 종료된 경우에는 Cloud Run 실행 로그를 확인한다.

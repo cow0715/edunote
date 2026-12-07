@@ -1,4 +1,3 @@
-import { after } from 'next/server'
 import { deliverSentryAlert, readSentryAlert, verifySentrySignature } from '@/lib/kakao-operational-alerts'
 import { isProductionDeployment } from '@/lib/operational-alerts'
 import { reportOperationalFailure } from '@/lib/report-operational-failure'
@@ -23,12 +22,11 @@ export async function POST(request: Request) {
   }
   if (!event) return new Response(null, { status: 204 })
 
-  after(async () => {
-    try {
-      await deliverSentryAlert(event)
-    } catch {
-      reportOperationalFailure('kakao-delivery', 'webhook-delivery')
-    }
-  })
-  return new Response(null, { status: 202 })
+  try {
+    await deliverSentryAlert(event)
+    return new Response(null, { status: 202 })
+  } catch {
+    reportOperationalFailure('kakao-delivery', 'webhook-delivery')
+    return new Response(null, { status: 503 })
+  }
 }

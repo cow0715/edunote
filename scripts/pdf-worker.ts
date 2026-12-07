@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { createServiceClient } from '../src/lib/supabase/service'
 import { createCallLimiter, getPdfWorkerContext, withPdfWorkerContext, type PdfWorkerContext } from '../src/lib/pdf-import/context'
 import { isUuid, type PdfImportJob } from '../src/lib/pdf-import/types'
-import { isPdfBatchJob, PdfBatchPending, PdfBundleDeferred, PdfBatchRequestFailed, PdfBatchStopped } from '../src/lib/pdf-import/batch-policy'
+import { isPdfBatchJob, PdfNeedsReview, PdfBatchServiceFailure, PdfBatchPending, PdfBundleDeferred, PdfBatchRequestFailed, PdfBatchStopped } from '../src/lib/pdf-import/batch-policy'
 import type { PdfBatchTransport } from '../src/lib/pdf-import/batch-transport'
 import { examImportIssues } from '../src/lib/pdf-import/exam-completeness'
 import { savedExamProgress } from '../src/lib/pdf-import/exam-progress'
@@ -71,25 +71,42 @@ export async function main() {
     signal: controller.signal, concurrency, execute: createCallLimiter(concurrency), stage: heartbeat,
     read: async <T>(key: string) => {
       const { data, error } = await client.from('pdf_import_checkpoint').select('value').eq('job_id', id).eq('call_key', key).maybeSingle()
-      if (error) throw new Error(error.message)
+      if (error) throw job?.kind === 'bank_book' ? new PdfBatchServiceFailure('체크포인트 조회 DB 오류') : new Error(error.message)
       return data ? data.value as T : null
     },
     write: async (key, value) => {
       const { error } = await client.rpc('pdf_import_save_checkpoint', { p_id: id, p_token: token, p_key: key, p_value: value })
-      if (error) throw new Error(error.message)
+      if (error) throw job?.kind === 'bank_book' ? new PdfBatchServiceFailure('체크포인트 저장 DB 오류') : new Error(error.message)
     },
   }
   if (job.kind === 'bank_book') context.quality = async (unit, status) => {
     const { error } = await client.rpc('book_pdf_cost_quality', { p_job: id, p_token: token, p_unit: unit, p_status: status })
-    if (error) throw new PdfBatchStopped('교재 이상률 기록 실패로 새 접수를 중지했습니다. 비용 관리 SQL을 확인해주세요.')
+    if (error) throw new PdfBatchServiceFailure('교재 이상률 기록 실패로 새 접수를 중지했습니다. 비용 관리 SQL을 확인해주세요.')
   }
   if (job.kind === 'bank_book') context.writeBookProgress = async (key, value) => {
     const { error } = await client.rpc('book_pdf_save_unit_progress', { p_job: id, p_token: token,
       p_unit: getPdfWorkerContext()?.unitKey, p_key: key, p_value: value })
-    if (error) throw new PdfBatchStopped('문항별 진행 상태를 저장하지 못해 새 요청을 중지했습니다. 진행 상태 SQL을 확인해주세요.')
+    if (error) throw new PdfBatchServiceFailure('문항별 진행 상태를 저장하지 못해 새 요청을 중지했습니다. 진행 상태 SQL을 확인해주세요.')
   }
   let batch: PdfBatchTransport | undefined
   let alertKind = job.kind
+  const lastAttempt = Number(process.env.CLOUD_RUN_TASK_ATTEMPT ?? '3') >= 3
+  async function finishFailure(status: 'failed' | 'queued', result: Record<string, unknown> | null, message: string) {
+    try {
+      const saved = await client.rpc('pdf_import_finish', { p_id: id, p_token: token,
+        p_status: status, p_result: result, p_error: message.slice(0, 500) })
+      if (saved.error) throw new Error('실패 상태 DB 저장 오류')
+      if (!saved.data) {
+        // A different worker may already have taken over or finished the job.
+        const current = await client.from('pdf_import_job').select('status,lease_token').eq('id', id).maybeSingle()
+        if (current.error || (current.data?.status === 'running' && current.data.lease_token === token)) throw new Error('실패 상태 저장 확인 오류')
+      }
+      return !!saved.data
+    } catch (error) {
+      if (lastAttempt || status === 'failed') await reportFinalPdfFailure(alertKind, 'failed', false, 'worker-finish-write', 'finish-write')
+      throw error
+    }
+  }
   const suspend = async (submit?: () => Promise<void>) => {
     failureStage = 'batch-processing'
     // Arrange the future execution before releasing the lease. A crash after
@@ -148,7 +165,12 @@ export async function main() {
         : unresolved ? held.length ? `${held.length}지문 처리 보류 · 자동 재시도하지 않습니다. ${held[0].labels.join('·')}: ${held[0].reasons[0]}`.slice(0,500)
           : Array.isArray(result.inventory_errors) ? '원문 문항 경계를 확정하지 못해 등록을 보류했습니다.' : '원본 대조 결과를 확정하지 못해 등록을 보류했습니다.' : null })
     if (error || !data) throw new Error('완료 상태 저장 실패')
-    await reportFinalPdfFailure(alertKind, status, true, 'worker-incomplete', 'quality-check', examIssues.map(issue => issue.stage))
+    if (unresolved && result.book_service_failure === true) {
+      await reportFinalPdfFailure(alertKind, status, true, 'worker-failed', 'batch-processing')
+    }
+    if (incomplete && !pilotReview && !unresolved) {
+      await reportFinalPdfFailure(alertKind, status, true, 'worker-incomplete', 'quality-check', examIssues.map(issue => issue.stage))
+    }
     // Quality recovery already exhausted its bounded budget; don't start another paid platform retry.
     if (pilotReview || unresolved || incomplete) { console.log(`[pdf-worker] verification-unresolved ${id}`); return }
     console.log(`[pdf-worker] completed ${id}`)
@@ -172,23 +194,25 @@ export async function main() {
         }
       } catch { /* Keep the original job error when diagnostics cannot be read. */ }
     }
+    if (error instanceof PdfNeedsReview) {
+      await finishFailure('failed', { ...progress, review_required: true }, message)
+      return
+    }
     if (error instanceof PdfBatchStopped || error instanceof PdfBatchRequestFailed) {
-      const { data, error: finishError } = await client.rpc('pdf_import_finish', { p_id: id, p_token: token,
-        p_status: 'failed', p_result: { ...progress, ...(error instanceof PdfCostStopped ? { cost_control: error.summary } : {}), ...(error instanceof PdfBatchRequestFailed ? { batch_exhausted: true } : { batch_stopped: true }) }, p_error: message.slice(0,500) })
-      if (finishError || !data) throw new Error('배치 중단 상태 저장 실패')
-      await reportFinalPdfFailure(alertKind, 'failed', true, 'worker-batch-stopped', failureStage)
+      const saved = await finishFailure('failed', { ...progress, ...(error instanceof PdfCostStopped ? { cost_control: error.summary } : {}), ...(error instanceof PdfBatchRequestFailed ? { batch_exhausted: true } : { batch_stopped: true }) }, message)
+      if (saved && !(error instanceof PdfCostStopped) && (alertKind !== 'bank_book' || error instanceof PdfBatchServiceFailure || error instanceof PdfBatchRequestFailed)) {
+        await reportFinalPdfFailure(alertKind, 'failed', true, 'worker-batch-stopped', failureStage)
+      }
       console.log(`[pdf-worker] batch-stopped ${id}`)
       return
     }
     if (job?.kind === 'bank_book') {
-      const saved = await client.rpc('pdf_import_finish', { p_id: id, p_token: token, p_status: 'failed', p_result: progress, p_error: message.slice(0,500) })
-      if (saved.error || !saved.data) throw Error('교재 보류 상태 저장 실패')
+      if (await finishFailure('failed', progress, message)) await reportFinalPdfFailure(alertKind, 'failed', true, 'worker-failed', failureStage)
       return // No Cloud Run task retry for textbook generation failures.
     }
-    const attempt = Number(process.env.CLOUD_RUN_TASK_ATTEMPT ?? '3')
-    const status = attempt < 3 ? 'queued' : 'failed'
-    const saved = await client.rpc('pdf_import_finish', { p_id: id, p_token: token, p_status: status, p_result: progress, p_error: message.slice(0, 500) })
-    await reportFinalPdfFailure(alertKind, status, !saved.error && !!saved.data, 'worker-retries-exhausted', failureStage)
+    const status = lastAttempt ? 'failed' : 'queued'
+    const saved = await finishFailure(status, progress, message)
+    await reportFinalPdfFailure(alertKind, status, saved, 'worker-retries-exhausted', failureStage)
     throw error
   } finally {
     clearInterval(timer)

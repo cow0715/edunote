@@ -1,5 +1,5 @@
 import { createCallLimiter, getPdfWorkerContext } from '../pdf-import/context'
-import { PdfBatchStopped, PdfBundleDeferred } from '../pdf-import/batch-policy'
+import { PdfBatchServiceFailure, PdfBatchStopped, PdfBundleDeferred } from '../pdf-import/batch-policy'
 import { bookPageSlice } from './pdf'
 import { readLayoutSource } from './layout-source'
 import { readPdfiumSource } from './pdfium-source'
@@ -69,7 +69,7 @@ export async function prepareBookProfiles(bytes: Uint8Array, manifest: BookManif
 }
 export async function saveBookProfilePlan(db: SupabaseClient, job: PdfImportJob, plan: unknown) {
   const { data, error } = await db.rpc('book_pdf_profile_plan', { p_job: job.id, p_token: job.lease_token, p_plan: plan })
-  if (error || !data) throw new PdfBatchStopped('묶음 교재 사전 검사 저장에 실패했습니다. 묶음 등록 SQL을 확인해주세요.')
+  if (error || !data) throw new PdfBatchServiceFailure('묶음 교재 사전 검사 저장에 실패했습니다. 묶음 등록 SQL을 확인해주세요.')
   if (data.waiting) throw new PdfBundleDeferred()
   if (data.phase === 'pilot_review') throw new PdfBatchStopped('대표 구간 확인 대기 중입니다. 범위 승인 후 별도로 전체 처리를 재개해주세요.')
   if (data.phase === 'held') throw new PdfBatchStopped(data.reason || '교재 준비 구간 검사에서 보류했습니다.')

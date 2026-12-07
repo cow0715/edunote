@@ -58,10 +58,87 @@ describe('week inventory extraction through document normalization (mocked LLM)'
     expect(mocks.call).toHaveBeenCalledTimes(complete ? 2 : 3)
   })
 
+  it('uses the original PDF for ambiguous page order without losing the found headings', async () => {
+    const rows = [
+      ['객관식 1 + 서답형 1', 40, 720, 310],
+      ['왼쪽 지문 첫 줄', 40, 665, 180], ['서답형 1 오른쪽 문제', 310, 660, 180],
+      ['왼쪽 지문 다음 줄', 40, 637, 180], ['오른쪽 지문 첫 줄', 310, 632, 180],
+      ['전폭 공통 지문', 40, 615, 520],
+      ['1. 왼쪽 아래 문제', 40, 587, 180], ['오른쪽 지문 다음 줄', 310, 582, 180],
+      ['왼쪽 마지막 문장', 40, 560, 180], ['오른쪽 마지막 문장', 310, 555, 180],
+    ] as const
+    mocks.extractText.mockResolvedValue({ text: [rows.map(([str]) => str).join('\n')] })
+    mocks.getDocumentProxy.mockResolvedValue({ numPages: 1, destroy: vi.fn(), getPage: async () => ({
+      cleanup: vi.fn(), getViewport: () => ({ width: 600 }), getTextContent: async () => ({
+        items: rows.map(([str, x, y, width]) => ({ str, transform: [1, 0, 0, 1, x, y], width, height: 12 })),
+      }),
+    }) })
+    setup(() => [answer(2, 'a'), answer(2, 'b')])
+    const result = await parseAnswerSheetDocument([{ ...files[0], mimeType: 'application/pdf' }])
+    expect(result.answers.map(q => q.source_section)).toEqual(['general', 'written', 'written'])
+    expect(mocks.call).toHaveBeenCalledTimes(3)
+    expect(mocks.call.mock.calls[0][0].content[0]).toMatchObject({ type: 'pdf', data: files[0].fileData })
+    expect(mocks.call.mock.calls[0][0].content.at(-1).text).toContain('원본 PDF의 실제 단 배치')
+  })
+
   it('does not resend a model request when the request itself throws', async () => {
     mocks.call.mockRejectedValue(new Error('request failed'))
     await expect(parseAnswerSheetDocument(files)).rejects.toThrow('request failed')
     expect(mocks.call).toHaveBeenCalledTimes(1)
+  })
+  describe('independent visual order check', () => {
+    const pdf = [{ ...files[0], mimeType: 'application/pdf' }]
+    function positioned(lines: string[]) {
+      mocks.extractText.mockResolvedValue({ text: [lines.join('\n')] })
+      mocks.getDocumentProxy.mockResolvedValue({ numPages: 1, destroy: vi.fn(), getPage: async () => ({
+        cleanup: vi.fn(), getViewport: () => ({ width: 600 }), getTextContent: async () => ({
+          items: lines.map((str, i) => ({ str, transform: [1, 0, 0, 1, 30, 700 - i * 20], width: 200, height: 12 })),
+        }),
+      }) })
+    }
+    function reversedNative() {
+      positioned(['객관식 3 + 서답형 0', '2. 다음 문제', '3. 다음 문제', '1. 다음 문제'])
+    }
+    it('recovers native 2,3,1 using only the original and preserves grading keys', async () => {
+      reversedNative()
+      mocks.call.mockImplementation(async ({ content }) => {
+        const instruction = content.at(-1).text
+        if (instruction.startsWith('[원본 순서 재판독]')) {
+          expect(content.slice(0, -1)).toEqual([expect.objectContaining({ type: 'pdf', data: pdf[0].fileData })])
+          expect(instruction).toContain('1쪽')
+          expect(instruction).not.toContain('general:2')
+          return respond({ certain: true, order: ['general:1', 'general:2', 'general:3'] })
+        }
+        const number = Number(instruction.match(/, question_number=(\d+)/)?.[1])
+        return respond([{ ...answer(1, null), question_number: number, source_question_number: number }])
+      })
+      const result = await parseAnswerSheetDocument(pdf)
+      expect(result.answers.map(a => [a.source_question_number, a.display_order])).toEqual([[1, 1], [2, 2], [3, 3]])
+      expect(mocks.call).toHaveBeenCalledTimes(4)
+    })
+    it('re-reads a disagreement across sections even with no numeric reversal', async () => {
+      positioned(['서답형 1 다음 문제', '1. 다음 문제'])
+      mocks.call.mockImplementation(async ({ content }) => {
+        const instruction = content.at(-1).text
+        if (instruction.startsWith('문항 목록 조사:')) return respond(inventory)
+        if (instruction.startsWith('[원본 순서 재판독]')) return respond({ certain: true, order: ['written:1', 'general:1'] })
+        return respond(instruction.includes('question_number=2') ? [answer(2, 'a'), answer(2, 'b')] : [answer(1, null)])
+      })
+      const result = await parseAnswerSheetDocument(pdf)
+      expect(result.answers.find(a => a.source_section === 'general')?.display_order).toBe(2)
+      expect(mocks.call).toHaveBeenCalledTimes(4)
+    })
+    it.each([
+      { certain: true, order: ['general:1', 'general:3'] },
+      { certain: true, order: ['general:1', 'general:1', 'general:3'] },
+      { certain: true, order: ['general:1', 'written:2', 'general:3'] },
+      { certain: false, order: ['general:1', 'general:2', 'general:3'] },
+    ])('blocks unresolved or invalid original order %j before extraction', async result => {
+      reversedNative()
+      mocks.call.mockResolvedValue(respond(result))
+      await expect(parseAnswerSheetDocument(pdf)).rejects.toThrow('원본 재판독')
+      expect(mocks.call).toHaveBeenCalledTimes(1)
+    })
   })
   it('keeps 6 → written 1(a,b) → 7 in PDF order with one shared passage and distinct grading keys', async () => {
     const layout = { counts: { general: 2, written: 1 }, questions: [

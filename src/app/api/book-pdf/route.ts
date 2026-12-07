@@ -1,3 +1,4 @@
+import { monitorApi, reportOperationalFailure } from '@/lib/report-operational-failure'
 import { createHash } from 'node:crypto'
 import { ok, err } from '@/lib/api'
 import { bookTeacher } from '@/lib/book-pdf/server'
@@ -18,7 +19,7 @@ export async function GET() {
   return ok({ enabled: workerEnabled() && process.env.BOOK_PDF_IMPORT_ENABLED === 'true', documents: data })
 }
 
-export async function POST(request: Request) {
+async function uploadBook(request: Request) {
   const auth = await bookTeacher()
   if (auth.response) return auth.response
   const parsed = bookUploadSchema.safeParse(await request.json().catch(() => null))
@@ -33,7 +34,10 @@ export async function POST(request: Request) {
   const client = createServiceClient()
   // Hash the actual owned object, never a client-supplied hash. No model calls or rendering here.
   const download = await client.storage.from('exam-pdf-temp').download(p.storagePath)
-  if (download.error || !download.data) return err('업로드한 PDF를 읽지 못했습니다.', 400)
+  if (download.error || !download.data) {
+    const status = Number(download.error?.status)
+    return err('업로드한 PDF를 읽지 못했습니다.', status >= 500 ? 503 : 400)
+  }
   if (download.data.size > 50 * 1024 * 1024) return err('교재 PDF는 50MB 이하로 올려주세요.', 413)
   const bytes = Buffer.from(await download.data.arrayBuffer())
   if (!bytes.subarray(0, 1024).includes(Buffer.from('%PDF-'))) return err('올바른 PDF 파일이 아닙니다.', 422)
@@ -63,13 +67,14 @@ export async function POST(request: Request) {
       const response = await registerBundle(new Request(new URL('/api/book-pdf/bundles', request.url), {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ requestKey, files: [p] }),
       }))
+      if (!response.ok) return response
       const body = await response.json()
-      if (!response.ok) return err(body.error || '교재 묶음 접수 실패', response.status)
       const linked = await previousJob()
       return ok({ ...body, document_id: doc.id, job_id: linked?.id, status: linked?.status }, { status: response.status })
     }
     const job = await registerPdfImport({ kind: 'bank_book', teacherId: auth.teacherId!, authId: auth.user!.id, targetId: doc.id,
-      storagePath: p.storagePath, payload: { fileName: p.fileName, title: doc.title, mimeType: 'application/pdf', bookProcessing: 'batch-v1', bookCode: doc.book_code, bookSource: BOOK_PDFIUM_SOURCE } })
+      storagePath: p.storagePath, onDispatchFailure: () => reportOperationalFailure('book-pdf-upload', 'worker-dispatch'),
+      payload: { fileName: p.fileName, title: doc.title, mimeType: 'application/pdf', bookProcessing: 'batch-v1', bookCode: doc.book_code, bookSource: BOOK_PDFIUM_SOURCE } })
     return ok({ ...job, document_id: job.target_id }, { status: 202 })
   } catch (error) {
     // Another tab can win the unique active-target reservation after our lookup.
@@ -79,3 +84,5 @@ export async function POST(request: Request) {
     return err(error instanceof Error ? error.message : '교재 작업 등록 실패', 503)
   }
 }
+
+export const POST = monitorApi('book-pdf-upload', uploadBook)

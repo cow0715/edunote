@@ -1,12 +1,7 @@
-import type { OperationalArea, PdfWorkerFailure, PdfWorkerFailureStage } from '../operational-alerts'
+import { pdfImportAlertArea, type PdfWorkerFailure, type PdfWorkerFailureStage } from '../operational-alerts'
 import { captureOperationalFailure, operationalSentryOptions } from '../operational-sentry'
 import type { ExamImportIssue } from './exam-completeness'
 import type { PdfImportKind, PdfImportStatus } from './types'
-
-function pdfImportAlertArea(kind: PdfImportKind): OperationalArea | undefined {
-  if (kind === 'bank_questions') return 'bank-questions-upload'
-  if (kind === 'bank_explanation') return 'bank-explanation-upload'
-}
 
 export async function reportFinalPdfFailure(
   kind: PdfImportKind,
@@ -17,7 +12,7 @@ export async function reportFinalPdfFailure(
   stages: readonly ExamImportIssue['stage'][] = [],
 ) {
   const area = pdfImportAlertArea(kind)
-  if (!saved || status !== 'failed' || !area || process.env.PDF_WORKER_ALERT_ENV !== 'production' ||
+  if ((!saved && failure !== 'worker-finish-write') || status !== 'failed' || process.env.PDF_WORKER_ALERT_ENV !== 'production' ||
       !process.env.CLOUD_RUN_JOB) return
 
   const areas = new Set(stages.length ? stages.map(stage =>

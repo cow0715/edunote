@@ -1,3 +1,5 @@
+import { pdfImportAlertArea } from '@/lib/operational-alerts'
+import { reportOperationalFailure } from '@/lib/report-operational-failure'
 import { getAuth, getTeacherId, err, ok } from '@/lib/api'
 import { createServiceClient } from '@/lib/supabase/service'
 import { dispatchPdfJob } from '@/lib/pdf-import/gcp'
@@ -45,7 +47,10 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
       // Claiming preserves its provider IDs and all request/quality budgets.
       await dispatchPdfJob(job.id, job.kind)
       return ok({ accepted: true, job_id: job.id }, { status: 202 })
-    } catch { return err('배치 재개 실행을 요청하지 못했습니다. GCP 설정을 확인해주세요.', 503) }
+    } catch {
+      reportOperationalFailure(pdfImportAlertArea(job.kind), 'worker-dispatch')
+      return err('배치 재개 실행을 요청하지 못했습니다. GCP 설정을 확인해주세요.', 503)
+    }
   }
   try {
     const client = createServiceClient()
@@ -53,6 +58,7 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
     if (error) return err('재실행할 수 없습니다. 다른 작업의 실행 상태를 확인해주세요.', 409)
     if (!data) return err('이미 실행 중이거나 완료된 작업입니다.', 409)
     try { await dispatchPdfJob(job.id, job.kind) } catch {
+      reportOperationalFailure(pdfImportAlertArea(job.kind), 'worker-dispatch')
       await client.from('pdf_import_job').update({ error: '워커 실행 요청을 확인하지 못했습니다. 다시 재실행해주세요.' }).eq('id', job.id).eq('status', 'queued')
       return err('실행 요청을 확인하지 못했습니다. 잠시 후 상태를 확인하고 재실행해주세요.', 503)
     }

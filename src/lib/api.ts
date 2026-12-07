@@ -1,3 +1,5 @@
+import type { OperationalArea } from './operational-alerts'
+import { checkAccessLookup } from './access-lookup'
 import { createClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 
@@ -28,13 +30,14 @@ export async function getAuth() {
 }
 
 /** teacher.id 조회 (없으면 null) */
-export async function getTeacherId(supabase: SupabaseServerClient, authId: string) {
-  const { data } = await supabase
+export async function getTeacherId(supabase: SupabaseServerClient, authId: string, area?: OperationalArea) {
+  const { data, error } = await supabase
     .from('teacher')
     .select('id')
     .eq('auth_id', authId)
     .eq('approval_status', 'approved')
     .single()
+  checkAccessLookup(area, error)
   return data?.id ?? null
 }
 
@@ -58,10 +61,12 @@ export async function assertClassOwner(supabase: SupabaseServerClient, classId: 
 }
 
 /** week가 해당 teacher 소유인지 확인 (week → class → teacher_id) */
-export async function assertWeekOwner(supabase: SupabaseServerClient, weekId: string, teacherId: string) {
-  const { data: week } = await supabase.from('week').select('class_id').eq('id', weekId).single()
+export async function assertWeekOwner(supabase: SupabaseServerClient, weekId: string, teacherId: string, area?: OperationalArea) {
+  const { data: week, error: weekError } = await supabase.from('week').select('class_id').eq('id', weekId).single()
+  checkAccessLookup(area, weekError)
   if (!week) return false
-  const { data: cls } = await supabase.from('class').select('id').eq('id', week.class_id).eq('teacher_id', teacherId).single()
+  const { data: cls, error: classError } = await supabase.from('class').select('id').eq('id', week.class_id).eq('teacher_id', teacherId).single()
+  checkAccessLookup(area, classError)
   return !!cls
 }
 
