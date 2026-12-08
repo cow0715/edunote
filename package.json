@@ -79,6 +79,7 @@
     "vitest": "^3.2.7"
   },
   "overrides": {
-    "markdown-it": "^14.3.3"
+    "markdown-it": "^14.3.3",
+    "cross-spawn": "7.1.2"
   }
 }
