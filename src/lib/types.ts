@@ -109,14 +109,6 @@ export interface ConceptTag {
   concept_category?: ConceptCategory;
 }
 
-export interface ExamQuestionChoice {
-  id: string;
-  exam_question_id: string;
-  choice_number: number;
-  concept_tag_id: string;
-  concept_tag?: ConceptTag;
-}
-
 export interface ExamQuestion {
   source_section?: 'general' | 'written' | null;
   source_question_number?: number | null;
@@ -148,7 +140,6 @@ export interface ExamQuestion {
   all_correct: boolean;
   created_at: string;
   exam_question_tag?: { concept_tag: ConceptTag | null }[];
-  exam_question_choice?: ExamQuestionChoice[];
 }
 
 export interface WeekScore {

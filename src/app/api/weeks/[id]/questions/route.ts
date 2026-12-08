@@ -14,7 +14,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
 
   const { data, error } = await supabase
     .from('exam_question')
-    .select('*, exam_question_tag(concept_tag(*, concept_category(*))), exam_question_choice(*)')
+    .select('*, exam_question_tag(concept_tag(*, concept_category(*)))')
     .eq('week_id', weekId)
     .order('question_number')
     .order('sub_label', { nullsFirst: true })

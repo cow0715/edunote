@@ -27,7 +27,7 @@ export default async function PublicReportCardPage({ params }: { params: Promise
 
   const { data: student } = await supabase
     .from('student')
-    .select('id, name, school, grade, student_code')
+    .select('id, name, school, grade')
     .eq('id', card.student_id)
     .single()
 

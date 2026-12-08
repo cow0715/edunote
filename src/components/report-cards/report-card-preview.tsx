@@ -5,7 +5,7 @@ import type { ReportCard, ReportMetrics, PeriodComparison, ClassContext, Academy
 import { qualitativeColor, qualitativeLabel } from '@/lib/report-card'
 
 interface Props {
-  student: { id: string; name: string; school: string | null; grade: string | null; student_code: string | null }
+  student: { id: string; name: string; school: string | null; grade: string | null }
   card: ReportCard
   metrics: ReportMetrics
   previous: PeriodComparison | null

@@ -6,7 +6,7 @@ export type ReportCardListItem = ReportCard
 
 export interface ReportCardDetail {
   card: ReportCard
-  student: { id: string; name: string; school: string | null; grade: string | null; student_code: string | null }
+  student: { id: string; name: string; school: string | null; grade: string | null }
   metrics: ReportMetrics
   previous: PeriodComparison | null
   academy: AcademyProfile

@@ -31,7 +31,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   // 학생 정보
   const { data: student } = await supabase
     .from('student')
-    .select('id, name, school, grade, student_code')
+    .select('id, name, school, grade')
     .eq('id', card.student_id)
     .single()
 
