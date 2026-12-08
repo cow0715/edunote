@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { ROTATION_GRACE_DAYS, isRotationDue } from '@/lib/share-access'
@@ -13,8 +14,10 @@ import { ROTATION_GRACE_DAYS, isRotationDue } from '@/lib/share-access'
 //
 // force=1 은 손으로 즉시 돌릴 때만. 유예가 안 끝난 학생은 그래도 건너뛴다.
 export async function GET(request: Request) {
-  const authHeader = request.headers.get('authorization')
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  const secret = process.env.CRON_SECRET
+  const expected = Buffer.from(`Bearer ${secret ?? ''}`)
+  const supplied = Buffer.from(request.headers.get('authorization') ?? '')
+  if (!secret?.trim() || expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) {
     return NextResponse.json({ error: '인증 실패' }, { status: 401 })
   }
 

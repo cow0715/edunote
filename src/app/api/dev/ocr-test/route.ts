@@ -1,4 +1,4 @@
-import { getAuth, err, ok } from '@/lib/api'
+import { getAuth, getTeacherAccess, err, ok } from '@/lib/api'
 import { buildFileBlock, callLlmText, createLlmExecution, parseJsonArrayResponse } from '@/lib/llm/client'
 import type { ContentBlock } from '@/lib/llm/types'
 import { buildVocabOcrClovaPrompt, VOCAB_OCR_VISION_PROMPT } from '@/lib/prompts'
@@ -129,8 +129,10 @@ async function callTestOcr(
 
 // ── 메인 라우트 ───────────────────────────────────────────────────────────
 export async function POST(request: Request) {
-  const { user } = await getAuth()
+  const { supabase, user } = await getAuth()
   if (!user) return err('인증 필요', 401)
+  const access = await getTeacherAccess(supabase, user.id)
+  if (access?.approval_status !== 'approved' || !access.is_admin) return err('관리자 권한이 필요합니다.', 403)
 
   const { fileData, mimeType, tests } = await request.json() as {
     fileData: string

@@ -6,13 +6,13 @@ import type { LlmExecution, LlmCallRecord, LlmUsage } from '@/lib/llm/types'
 
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(), grade: vi.fn(), exam: vi.fn(), vocabPdf: vi.fn(), answers: vi.fn(),
-  teacherId: vi.fn(), tags: vi.fn(),
+  teacherAccess: vi.fn(), tags: vi.fn(),
   from: vi.fn(), select: vi.fn(), eq: vi.fn(), maybeSingle: vi.fn(),
 }))
 
 vi.mock('@/lib/api', () => ({
   getAuth: mocks.auth,
-  getTeacherId: mocks.teacherId,
+  getTeacherAccess: mocks.teacherAccess,
   err: (error: string, status = 400) => Response.json({ error }, { status }),
   ok: (value: unknown) => Response.json(value),
 }))
@@ -51,7 +51,7 @@ beforeEach(() => {
   mocks.eq.mockReturnValue(query)
   mocks.maybeSingle.mockResolvedValue({ data: { content: '저장된 교사 채점 규칙' } })
   mocks.auth.mockResolvedValue({ user: { id: 'teacher' }, supabase: { from: mocks.from } })
-  mocks.teacherId.mockResolvedValue('teacher-record')
+  mocks.teacherAccess.mockResolvedValue({ id: 'teacher-record', approval_status: 'approved', is_admin: true })
   mocks.tags.mockResolvedValue({ tagList: [], tagCategories: [] })
   mocks.grade.mockImplementation(async (input, _rules, { execution }: { execution: LlmExecution }) => {
     execution.calls.push(record(execution))
@@ -66,6 +66,18 @@ describe('dev comparison uses production domain functions without saving results
   it('rejects unauthenticated requests before running models or reading prompts', async () => {
     mocks.auth.mockResolvedValue({ user: null })
     expect((await POST(request({ fn: 'gradeVocabItems', model: haiku, jsonInput: items }))).status).toBe(401)
+    expect(mocks.grade).not.toHaveBeenCalled()
+    expect(mocks.from).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    null,
+    { approval_status: 'approved', is_admin: false },
+    { approval_status: 'pending', is_admin: true },
+    { approval_status: 'blocked', is_admin: true },
+  ])('denies model comparisons to users without approved admin access (%j)', async (access) => {
+    mocks.teacherAccess.mockResolvedValue(access)
+    expect((await POST(request({ fn: 'gradeVocabItems', model: haiku, jsonInput: items }))).status).toBe(403)
     expect(mocks.grade).not.toHaveBeenCalled()
     expect(mocks.from).not.toHaveBeenCalled()
   })
@@ -140,7 +152,7 @@ describe('dev comparison uses production domain functions without saving results
     const tagCategories = [{ categoryName: '문법', tags: ['관계사', '가정법'] }]
     mocks.tags.mockResolvedValue({ tagList: [], tagCategories })
     await POST(request({ fn: 'parseAnswerSheet', model: sonnet, fileData: 'pdf-base64', mimeType: 'application/pdf' }))
-    expect(mocks.teacherId).toHaveBeenCalledWith({ from: mocks.from }, 'teacher')
+    expect(mocks.teacherAccess).toHaveBeenCalledWith({ from: mocks.from }, 'teacher')
     expect(mocks.tags).toHaveBeenCalledWith({ from: mocks.from }, 'teacher-record')
     expect(mocks.answers).toHaveBeenCalledWith([{ fileData: 'pdf-base64', mimeType: 'application/pdf' }], tagCategories, { execution: expect.any(Object) })
     expect(mocks.grade).not.toHaveBeenCalled()

@@ -1,4 +1,4 @@
-import { err, ok, getAuth, getTeacherId } from '@/lib/api'
+import { err, ok, getAuth, getTeacherAccess } from '@/lib/api'
 import { createLlmExecution } from '@/lib/llm/client'
 import { getModelCatalog, estimateLlmCost } from '@/lib/llm/models'
 import { parseExamBankPageRanged } from '@/lib/llm/exam-bank'
@@ -56,6 +56,8 @@ function readVocabItems(value: unknown): VocabItem[] {
 export async function POST(request: Request) {
   const { user, supabase } = await getAuth()
   if (!user) return err('인증 필요', 401)
+  const access = await getTeacherAccess(supabase, user.id)
+  if (access?.approval_status !== 'approved' || !access.is_admin) return err('관리자 권한이 필요합니다.', 403)
 
   let body: Record<string, unknown>
   try {
@@ -99,8 +101,7 @@ export async function POST(request: Request) {
       }
       switch (functionId) {
         case 'parseAnswerSheet': {
-          const teacherId = await getTeacherId(supabase, user.id)
-          const { tagCategories } = await fetchTeacherTagContext(supabase, teacherId)
+          const { tagCategories } = await fetchTeacherTagContext(supabase, access.id)
           const parsed = await parseAnswerSheetDocument([{ fileData, mimeType }], tagCategories, { execution })
           result = parsed.answers
           break
