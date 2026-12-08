@@ -3,7 +3,6 @@
 import { useMemo } from 'react'
 import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import Underline from '@tiptap/extension-underline'
 import { Markdown, type MarkdownStorage } from 'tiptap-markdown'
 import { Label } from '@/components/ui/label'
 import { materialInlineHtml, materialInlinePlain, parseMaterialInline, type MaterialInline } from '@/lib/material-inline'
@@ -78,7 +77,6 @@ export function MarkdownField({
     immediatelyRender: false,
     extensions: [
       StarterKit.configure({ heading: false, blockquote: false, code: false, codeBlock: false, horizontalRule: false }),
-      Underline,
       Markdown.configure({ html: true, transformPastedText: true }),
     ],
     content: value,
