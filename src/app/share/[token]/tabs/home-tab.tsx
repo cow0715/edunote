@@ -7,7 +7,7 @@
 //   · 카테고리(시험/단어/과제)를 색으로 구분하지 않는다. 파랑=액션/긍정, 빨강=주의.
 //   · 스탯 카드 격자·히어로 숫자·이모지 칩·과제 바차트는 전부 이 구조로 대체됐다.
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { Card, EmptyState } from '../share-components'
 import { SummaryChart } from '../summary-chart'
@@ -24,7 +24,9 @@ export function HomeTab({
   onOpenWrongNote,
   onGoHistoryWeek,
   onGoHistory,
+  courseHome,
 }: {
+  courseHome?: ReactNode
   model: ShareModel
   periodLabel: string
   onOpenWrongNote: (kind: 'reading' | 'vocab') => void
@@ -36,7 +38,7 @@ export function HomeTab({
   // 이번 주 코멘트는 코멘트 카드가 본문으로 보여주므로 "이전 코멘트" 에서는 뺀다
   const olderComments = commentFeed.filter((c) => c.week.id !== latestReport?.week.id)
 
-  if (!latestReport) return <EmptyState>아직 기록이 없어요.</EmptyState>
+  if (!latestReport) return courseHome ?? <EmptyState>아직 기록이 없어요.</EmptyState>
 
   return (
     <>
@@ -50,6 +52,7 @@ export function HomeTab({
         />
       )}
 
+      {courseHome}
       <TodoCard report={latestReport} onOpenWrongNote={onOpenWrongNote} />
 
       <PeriodSummaryCard

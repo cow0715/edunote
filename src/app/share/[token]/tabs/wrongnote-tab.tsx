@@ -32,8 +32,10 @@ export function WrongNoteTab({
   expandedVocabWeekIds,
   onToggleVocabWeek,
   onOpenVocabList,
-  onStartRetake,
+  onStartRetake, courseReading, courseVocab,
 }: {
+  courseVocab?: {count:number;panel:React.ReactNode}
+  courseReading?: {count:number;panel:React.ReactNode}
   token: string
   model: ShareModel
   subTab: WrongNoteSubTab
@@ -44,7 +46,7 @@ export function WrongNoteTab({
   onToggleVocabWeek: (weekId: string) => void
   /** 목록 탐색은 단어 탭으로 넘긴다 */
   onOpenVocabList: (weekId: string | null, studyMode: VocabStudyMode) => void
-  onStartRetake: (weekId: string) => void
+  onStartRetake?: (weekId: string) => void
 }) {
   const { wrongNoteGroups, vocabWrongGroups, wrongNoteSummary, scoreByWeek, scoredWeeks, studentAnswers } = model
   const { readingCount, vocabCount, retakeRemaining } = wrongNoteSummary
@@ -65,8 +67,8 @@ export function WrongNoteTab({
     : reviewScope ? reviewByWeek.get(reviewScope) ?? [] : []
 
   const segments = [
-    { id: 'reading' as const, label: '진단평가', count: readingCount },
-    { id: 'vocab' as const, label: '단어', count: vocabCount },
+    { id: 'reading' as const, label: courseReading ? '모의고사' : '진단평가', count: courseReading?.count ?? readingCount },
+    { id: 'vocab' as const, label: '단어', count: vocabCount + (courseVocab?.count ?? 0) },
   ]
 
   return (
@@ -93,7 +95,7 @@ export function WrongNoteTab({
                   ? { background: 'rgba(255,255,255,0.22)', color: T.onSolid }
                   : { background: 'var(--share-canvas)', color: T.muted }}
               >
-                {count}
+                {id==='vocab' && courseVocab ? '이력 '+count : count}
               </span>
             </button>
           )
@@ -101,7 +103,8 @@ export function WrongNoteTab({
       </div>
 
       {/* ── 진단평가 오답 ─────────────────────────────────────────── */}
-      {subTab === 'reading' && (
+      {subTab === 'reading' && courseReading?.panel}
+      {subTab === 'reading' && !courseReading && (
         wrongNoteGroups.length === 0 ? (
           <ReadingEmpty scoredWeeks={scoredWeeks} studentAnswers={studentAnswers} />
         ) : (
@@ -167,7 +170,8 @@ export function WrongNoteTab({
       )}
 
       {/* ── 단어 오답 ─────────────────────────────────────────────── */}
-      {subTab === 'vocab' && (
+      {subTab === 'vocab' && courseVocab?.panel}
+      {subTab === 'vocab' && (vocabWrongGroups.length > 0 || !courseVocab?.count) && (
         vocabWrongGroups.length === 0 ? (
           <EmptyNote title="틀린 단어가 없어요" hint="이 기간엔 단어 오답 기록이 없습니다." />
         ) : (
@@ -199,7 +203,7 @@ export function WrongNoteTab({
                       />
                       {isOpen && (
                         <div className="border-t border-[var(--share-line)]">
-                          {showRetake && (
+                          {showRetake && onStartRetake && (
                             <RetakeActionRow
                               originalWrong={week.vocab_total - (score!.vocab_correct ?? 0)}
                               mastered={score!.vocab_retake_correct ?? 0}

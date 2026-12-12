@@ -70,6 +70,7 @@ export default function LoginPage() {
               {loading ? '로그인 중...' : '로그인'}
             </Button>
           </form>
+          <Link href="/course" className="mt-4 block text-center font-bold text-[var(--legacy-blue)]">학생·조교 카카오 로그인</Link>
           <p className="mt-4 text-center text-sm text-[var(--legacy-muted)]">
             계정이 없나요?{' '}
             <Link href="/signup" className="text-[var(--legacy-blue)] underline">

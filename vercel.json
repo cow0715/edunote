@@ -5,6 +5,10 @@
   ],
   "crons": [
     {
+      "path": "/api/cron/course-retry-notices",
+      "schedule": "15 21 * * *"
+    },
+    {
       "path": "/api/cron/rotate-share-tokens",
       "schedule": "0 19 * * *"
     },

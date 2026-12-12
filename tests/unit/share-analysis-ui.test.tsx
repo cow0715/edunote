@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { AnalysisTab } from '@/app/share/[token]/tabs/analysis-tab'
+import { DetailedAnalysisTab as AnalysisTab } from '@/app/share/[token]/tabs/analysis-tab'
 import { useShareModel } from '@/app/share/[token]/use-share-model'
 import type { ShareData } from '@/app/share/[token]/share-types'
 import { analysisAnswer, analysisData, analysisFixture, analysisTag, analysisWeek, insightFixture, manyTypesFixture } from '../fixtures/share-analysis'

@@ -1,3 +1,4 @@
+import { studentAccount } from '@/lib/course-access'
 import { captureSharedRetake, saveSharedRetake } from '@/lib/services/shared-retake'
 import { saveErrorResponse } from '@/lib/db/errors'
 import { createServiceClient } from '@/lib/supabase/server'
@@ -215,6 +216,10 @@ async function submitRetake(request: Request, { params }: { params: Promise<Para
     .eq('id', weekId)
     .single()
   if (!week) return NextResponse.json({ error: '주차 정보가 없습니다' }, { status: 404 })
+  const {data: assigned,error: assignmentError}=await supabase.from('course_exam_recipient')
+    .select('exam_id,course_exam!inner(week_id)').eq('student_id',student.id).eq('course_exam.week_id',weekId).limit(1)
+  if(assignmentError) throw assignmentError
+  if(assigned?.length && await studentAccount()!==student.id) return NextResponse.json({error:'학생 본인의 카카오 로그인이 필요합니다.'},{status:403})
   if (!await hasActiveEnrollment(supabase, student.id, week.class_id)) {
     return NextResponse.json({ error: '공유가 종료되었습니다' }, { status: 403 })
   }

@@ -132,7 +132,8 @@ export default function WeekDetailPage({ params }: { params: Promise<{ classId: 
             {week.homework_total > 0 && <span>숙제 {week.homework_total}개</span>}
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {cls && !cls.archived_at && <Button asChild variant="outline"><Link href={`/dashboard/${classId}/weeks/${weekId}/operations`}>수업 운영</Link></Button>}
           <Button variant="outline" onClick={() => { reset({ start_date: week.start_date ?? '', vocab_total: week.vocab_total, homework_total: week.homework_total }); setBasicError(null); setSettingsOpen(true) }}>
             <Settings className="mr-2 h-4 w-4" />
             설정

@@ -44,6 +44,7 @@ export async function proxy(request: NextRequest) {
 
   // 공개 경로: /login, /signup, 학생/학부모 공유 링크
   const isPublic =
+    pathname === '/course' || pathname.startsWith('/course/') ||
     pathname.startsWith('/login') ||
     pathname.startsWith('/signup') ||
     pathname.startsWith('/share') ||

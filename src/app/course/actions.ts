@@ -1,0 +1,224 @@
+'use server'
+
+import { paperResult, sourceWords, type SourceItem } from '@/lib/course-vocab-quiz'
+import { changeVocabQuiz, notifyVocabRetry } from './vocab-quiz'
+import { dispatchHomeworkNotice } from '@/lib/course-retry-delivery'
+import { cookies } from 'next/headers'
+import { revalidatePath } from 'next/cache'
+import { activeClasses, courseToken, hashToken, sessionCookie, staffClasses, studentAccount } from '@/lib/course-access'
+import { parseCourseItems, validCourseAnswers } from '@/lib/course-exam'
+import { createServiceClient } from '@/lib/supabase/service'
+
+const field = (f:FormData,k:string) => String(f.get(k) ?? '').trim()
+const required = (f:FormData,k:string,limit:number) => {
+  const value=field(f,k)
+  if (!value || value.length>limit) throw new Error('입력 내용을 확인해 주세요.')
+  return value
+}
+function checked(error:{message:string}|null) {
+  if (error) {console.error('[course]',error.message);throw new Error('저장하지 못했습니다. 다시 확인해 주세요.')}
+}
+async function mutate(f:FormData) {
+  const db=createServiceClient()
+  const op=field(f,'op')
+  if(op==='logout'){
+    const jar=await cookies()
+    const value=jar.get(sessionCookie)?.value
+    if(value) checked((await db.from('course_session').delete().eq('token_hash',hashToken(value))).error)
+    jar.delete(sessionCookie)
+    return '로그아웃했습니다.'
+  }
+  if(op==='claim'){
+    const token = (await cookies()).get(sessionCookie)?.value
+    if (!token) throw new Error('로그인이 필요합니다.')
+    const { data, error } = await db.rpc('claim_course_invite', {
+      p_token_hash: hashToken(token), p_invite_hash: hashToken(required(f,'code',80)),
+    })
+    checked(error)
+    if (data === 'phone_required') throw new Error('학생 가입에는 카카오 전화번호 동의가 필요합니다. 학생 카카오 로그인을 다시 진행해 주세요.')
+    if (data === 'login_required') throw new Error('다시 로그인해 주세요.')
+    if (data !== 'linked') throw new Error('코드가 만료되었거나 이미 연결된 계정입니다.')
+    return '연결했습니다.'
+  }
+  const classId=required(f,'classId',40)
+  const studentOps=['attempt','respond','ask','vocabCheck','vocabStart','vocabSubmit','vocabRetry']
+  const ownStudent=studentOps.includes(op)?await studentAccount():null
+  let teacher=false
+  if(studentOps.includes(op)){
+    if(!ownStudent || !(await activeClasses(ownStudent)).includes(classId)) throw new Error('수강 권한이 필요합니다.')
+  }else{
+    const staff=await staffClasses(field(f,'role')==='assistant')
+    if(!staff.classes.some(c=>c.id===classId)) throw new Error('담당 반 권한이 필요합니다.')
+    teacher=staff.teacher
+  }
+  const target=ownStudent || field(f,'studentId')
+  if(target && !(await activeClasses(target)).includes(classId)) throw new Error('수강 명단을 확인해 주세요.')
+
+  if(op==='invite'){
+    if(!teacher) throw new Error('강사 권한이 필요합니다.')
+    const code=courseToken()
+    const invite={invite_hash:hashToken(code),invite_expires:new Date(Date.now()+86400000).toISOString()}
+    if(target){
+      const {data:existing,error}=await db.from('course_membership').select('id,kakao_id').eq('student_id',target).maybeSingle()
+      checked(error)
+      if(existing?.kakao_id) throw new Error('이미 학생 계정이 연결되어 있습니다.')
+      if(existing){
+        const changed=await db.from('course_membership').update(invite).eq('id',existing.id).is('kakao_id',null).select('id').single()
+        checked(changed.error)
+      }else checked((await db.from('course_membership').insert({...invite,student_id:target})).error)
+    }else checked((await db.from('course_membership').insert({...invite,class_id:classId})).error)
+    return '24시간 유효한 일회용 코드　'+code
+  }
+  if(op==='revoke'){
+    if(!teacher) throw new Error('강사 권한이 필요합니다.')
+    const query=db.from('course_membership').delete().eq('id',required(f,'membership',40))
+    checked((await (target?query.eq('student_id',target):query.eq('class_id',classId))).error)
+    return '연결 또는 초대를 해제했습니다.'
+  }
+  const weekId=required(f,'weekId',40)
+  const {data:week,error:weekError}=await db.from('week').select('id,start_date').eq('id',weekId).eq('class_id',classId).maybeSingle()
+  checked(weekError)
+  if(!week) throw new Error('주차를 확인해 주세요.')
+  if(op==='homeworkSheet'){
+    if(!target) throw new Error('학생을 선택해 주세요.')
+    const lines=(key:string)=>f.getAll(key).flatMap(v=>String(v).split(/\r?\n/)).map(v=>v.trim()).filter(Boolean)
+    const completed=lines('completed'), remaining=lines('remaining'), items=[...completed,...remaining]
+    const paper=f.has('dayStatus0') && field(f,'submitted')==='yes'
+    const dayRows=Array.from({length:5},(_,i)=>{
+      const status=field(f,'dayStatus'+i)
+      const label='Day '+(i+1)+' · '+(5*i+1)+'~'+(5*i+5)+'번'
+      if(paper&&status==='완료') completed.push(label)
+      if(paper&&status==='미완료') remaining.push(label)
+      return {date:field(f,'date'+i),duration:field(f,'duration'+i),graded:field(f,'graded'+i),review:field(f,'review'+i)}
+    })
+    const questions=[0,1,2].map(i=>({number:field(f,'number'+i),text:field(f,'text'+i),answer:field(f,'answer'+i)}))
+      .filter(q=>q.number||q.text||q.answer)
+    const log={days:dayRows,questions,correct:field(f,'correct'),longest:field(f,'longest'),reason:field(f,'reason'),teacher:field(f,'teacher')}
+    const validNumber=(value:string,min:number)=>/^\d{1,2}$/.test(value)&&Number(value)>=min&&Number(value)<=25
+    if(paper&&(JSON.stringify(log).length>12000||questions.some(q=>!validNumber(q.number,1)||!q.text||q.text.length>900||q.answer.length>1000)||
+      (log.correct&&!validNumber(log.correct,0))||(log.longest&&!validNumber(log.longest,1)))) throw new Error('문항 번호와 질문 내용을 확인해 주세요.')
+    if(f.has('dayStatus0')&&!paper&&(questions.length||dayRows.some(d=>Object.values(d).some(Boolean))||
+      log.correct||log.longest||log.reason||log.teacher||[0,1,2,3,4].some(i=>field(f,'dayStatus'+i))))
+      throw new Error('학습 기록을 입력한 경우 제출 여부를 확인해 주세요.')
+    const revision=Number(required(f,'revision',10)), question=field(f,'question')
+    if(!Number.isInteger(revision)||revision < -1||question.length>1000||new Set(items).size!==items.length||
+      items.join(', ').length>750||items.some(v=>v.length>150)||!['yes','no'].includes(field(f,'submitted')))
+      throw new Error('제출 여부와 항목을 확인해 주세요. 중복 항목은 한 번만 입력합니다.')
+    const args={p_week:weekId,p_student:target,p_revision:revision,
+      p_submitted:field(f,'submitted')==='yes',p_completed:completed,p_remaining:remaining,p_question:question}
+    const saved=paper?await db.rpc('save_course_learning_log',{...args,p_log:log}):await db.rpc('save_homework_sheet',args)
+    if(saved.error) throw new Error('접수 기록을 저장하지 못했습니다. 최신 기록을 확인해 주세요.')
+    if(saved.data){
+      try { await dispatchHomeworkNotice(saved.data,target) }
+      catch { return '접수 기록을 저장했습니다. 알림톡 상태를 확인해 주세요.' }
+    }
+    return '숙제지 확인 기록을 저장했습니다.'
+  }
+  if (['vocabStart','vocabSubmit','vocabRetry','vocabReview'].includes(op)) {
+    if (!target) throw new Error('학생을 확인해 주세요.')
+    return changeVocabQuiz(f,target,weekId,op)
+  }
+  if (op === 'vocabCheck') {
+    const testId = required(f, 'testId', 40)
+    const { data, error } = await db.from('vocab_test').select('vocab_test_item(id,test_number,vocab_word(english_word,correct_answer),vocab_word_variant(word,meaning))')
+      .eq('id', testId).eq('week_id', weekId).eq('is_active', true).single()
+    checked(error)
+    const items = data?.vocab_test_item ?? []
+    const missed = new Set(f.getAll('missed').map(String))
+    const currentIds = items.map(item => String(item.id)).sort().join(',')
+    if (!items.length || currentIds !== field(f, 'itemIds') || [...missed].some(id => !items.some(item => item.id === id))) {
+      throw new Error('단어시험 구성이 변경되었습니다. 새로고침해 주세요.')
+    }
+    const marked = items.map(item => ({ id: item.id, number: item.test_number, missed: missed.has(item.id) }))
+    const row = {test_id:testId, student_id:ownStudent, marked_items:marked, online_rounds:[paperResult(sourceWords(items as unknown as SourceItem[]),marked)], updated_at:new Date().toISOString()}
+    const revision = field(f,'revision')
+    const saved = revision === ''
+      ? await db.from('course_vocab_check').insert(row)
+      : await db.from('course_vocab_check').update({...row,revision:Number(revision)+1})
+          .eq('test_id',testId).eq('student_id',ownStudent).eq('revision',Number(revision))
+          .eq('online_rounds','[]').select('test_id').single()
+    checked(saved.error)
+    if (missed.size && ownStudent) notifyVocabRetry(testId,ownStudent)
+    return missed.size?'오답을 저장했습니다. 재시험을 시작해 주세요.':'모두 맞혔어요. 종이시험 통과!'
+  }
+  if(op==='exam'){
+    if(!teacher) throw new Error('강사 권한이 필요합니다.')
+    const items=parseCourseItems(f)
+    checked((await db.from('course_exam').insert({week_id:weekId,title:required(f,'title',120),items})).error)
+    return '시험을 열었습니다.'
+  }
+  if(op==='publish'||op==='attempt'){
+    const {data:exam,error}=await db.from('course_exam').select('id,items').eq('id',field(f,'exam')).eq('week_id',weekId).single()
+    checked(error)
+    if(!exam) throw new Error('시험을 확인해 주세요.')
+    if(op==='publish'){
+      if(!teacher) throw new Error('강사 권한이 필요합니다.')
+      checked((await db.from('course_exam').update({results_public:true}).eq('id',exam.id)).error)
+      return '학부모에게 결과를 공개했습니다.'
+    }
+    const answers:unknown=JSON.parse(field(f,'answers'))
+    if(!validCourseAnswers(answers,exam.items.length)) throw new Error('답안 형식을 확인해 주세요.')
+    const saved=await db.from('course_attempt').insert({exam_id:exam.id,student_id:ownStudent,answers})
+    if(saved.error?.code==='23503') throw new Error('이 회차의 응시 대상이 아닙니다.')
+    if(saved.error?.code!=='23505') checked(saved.error)
+    return '최종 답안이 기록되었습니다.'
+  }
+  if(op==='activity'||op==='ask'){
+    const kind=op==='ask'?'question':field(f,'kind')
+    if(!['material','homework','makeup','question'].includes(kind) || (kind!=='material'&&!target)) throw new Error('학생과 활동 종류를 확인해 주세요.')
+    if(!teacher && ['material','homework'].includes(kind)) throw new Error('강사만 배정할 수 있습니다.')
+    const url=field(f,'url')
+    if(url && !/^https?:\/\//i.test(url)) throw new Error('http 또는 https 링크를 입력해 주세요.')
+    if(kind==='makeup'&&!url) throw new Error('보강 영상 링크를 입력해 주세요.')
+    checked((await db.from('course_activity').insert({week_id:weekId,student_id:kind==='material'?null:target,kind,title:required(f,'title',1000),url:url||null})).error)
+    return '기록했습니다.'
+  }
+  if(op==='attendance'){
+    const status=field(f,'attendance'),date=field(f,'date')
+    if(!target||!['present','late','absent'].includes(status)||!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('출결 입력을 확인해 주세요.')
+    checked((await db.from('attendance').upsert({student_id:target,class_id:classId,date,status},{onConflict:'class_id,student_id,date'})).error)
+    return '출결을 기록했습니다.'
+  }
+  if (op === 'followup') {
+    const count = Number(field(f, 'count'))
+    if (![0, 1].includes(count)) throw new Error('확인 차수를 확인해 주세요.')
+    const saved = await db.from('course_activity').update({ followups: count + 1, updated_at: new Date().toISOString() })
+      .eq('id', field(f, 'activity')).eq('week_id', weekId).eq('kind', 'homework').in('state', ['open','revise'])
+      .eq('updated_at', field(f, 'version')).eq('followups', count).select('id').single()
+    checked(saved.error)
+    return '미완료 숙제 확인을 기록했습니다.'
+  }
+  if(op==='respond'||op==='review'){
+    const id=field(f,'activity')
+    const {data:item,error}=await db.from('course_activity').select('kind,state,student_id,updated_at').eq('id',id).eq('week_id',weekId).single()
+    checked(error)
+    if(!item || item.updated_at!==field(f,'version')) throw new Error('기록이 변경되었습니다. 새로고침해 주세요.')
+    let change
+    if(op==='respond'){
+      if(item.student_id!==ownStudent || item.kind!=='homework' || item.state==='confirmed') throw new Error('수정할 수 없는 기록입니다.')
+      change={state:'submitted',response:required(f,'response',3000)}
+    }else{
+      const state=field(f,'state')
+      if(item.kind==='makeup'||item.kind==='material'||!['confirmed','revise'].includes(state) || (item.kind!=='question'&&item.state!=='submitted')) throw new Error('확인할 제출물이 없습니다.')
+      change={state,staff_note:state==='revise'||item.kind==='question'?required(f,'staff_note',3000):field(f,'staff_note')}
+    }
+    checked((await db.from('course_activity').update({...change,updated_at:new Date().toISOString()}).eq('id',id).eq('updated_at',item.updated_at).select('id').single()).error)
+    return '반영했습니다.'
+  }
+  throw new Error('지원하지 않는 요청입니다.')
+}
+export async function courseAction(_: {ok:boolean;message:string},f:FormData) {
+  try{
+    const message=await mutate(f)
+    revalidatePath('/course')
+    revalidatePath('/course/manage')
+    revalidatePath('/dashboard/[classId]/weeks/[weekId]/operations','page')
+    revalidatePath('/course/questions')
+    revalidatePath('/course/task/[kind]/[id]','page')
+    if (['exam','publish','attempt','vocabCheck','vocabStart','vocabSubmit','vocabRetry','vocabReview'].includes(String(f.get('op')))) {
+      revalidatePath('/dashboard/'+f.get('classId')+'/weeks/'+f.get('weekId'))
+    }
+    revalidatePath('/share/[token]','page')
+    return {ok:true,message}
+  }catch(error){return {ok:false,message:error instanceof Error?error.message:'저장하지 못했습니다.'}}
+}

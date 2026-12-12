@@ -4,6 +4,7 @@ import { buildWeekDisplayMap, getPeriodForWeek, isWeekInPeriod, type ClassPeriod
 import { extractBlankAnswer, extractChoiceAnswerIndex, parseChoiceOptions } from '@/lib/vocab-example-blank'
 import { SHARE_CLOSED_ERROR, SHARE_EXPIRED_ERROR, SHARE_NOT_FOUND_ERROR, loadShareAccess, resolveShareToken } from '@/lib/share-access'
 import { NextResponse } from 'next/server'
+import { loadConceptReviews } from '@/lib/question-concept-service'
 
 type ClassRow = {
   id: string
@@ -308,7 +309,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
         .from('student_answer')
         .select(`
           id, week_score_id, is_correct,
-          student_answer, student_answer_text, ox_selection, ai_feedback,
+          student_answer, student_answer_text, ox_selection, ai_feedback, needs_review,
           exam_question(
             id, week_id, question_number, sub_label, source_section, source_question_number, display_order, passage_group, shared_passage,
             exam_type, question_style,
@@ -348,7 +349,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
   const needChoiceMeanings = choiceWordIds.length > 0 && weekIds.length > 0
 
   // 문항 태그와 예문선택 뜻 조회는 서로 무관 — 마지막 배치로 한 번에
-  const [{ data: questionTags }, { data: weekWords }, { data: weekVariants }] = await Promise.all([
+  const [{ data: questionTags }, { data: weekWords }, { data: weekVariants }, conceptReviews] = await Promise.all([
     examQuestionIds.length > 0
       ? supabase
           .from('exam_question_tag')
@@ -361,6 +362,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
     needChoiceMeanings
       ? supabase.from('vocab_word_variant').select('word, meaning, vocab_word!inner(week_id)').in('vocab_word.week_id', weekIds)
       : emptyRows<{ word: string; meaning: string | null }>(),
+    loadConceptReviews(supabase, examQuestionIds),
   ])
 
   const tagsByQuestionId = new Map<string, { concept_tag: { id: string; name: string; category_id: string | null; category_name: string | null } | null }[]>()
@@ -385,7 +387,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
     return {
       ...answer,
       exam_question: eq
-        ? { ...eq, exam_question_tag: tagsByQuestionId.get(eq.id) ?? [] }
+        ? { ...eq, concept_review: conceptReviews.get(eq.id) ?? null, exam_question_tag: tagsByQuestionId.get(eq.id) ?? [] }
         : null,
     }
   })

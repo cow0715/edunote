@@ -1,0 +1,138 @@
+import { createHmac, randomBytes } from 'node:crypto'
+import { SolapiMessageService } from 'solapi'
+import { createServiceClient } from '@/lib/supabase/service'
+import { recordUsage } from '@/lib/costs/record'
+
+export const retryDeliveryLabels = {
+  preview: '미리보기 · 도입 전 기록', no_phone: '미발송 · 전화번호 동의 필요',
+  pending: '발송 대기', sending: '접수 확인 중', accepted: '접수 · 결과 대기',
+  delivered: '전달 완료', failed: '발송 실패', unknown: 'SOLAPI 내역 확인 필요',
+  skipped: '미발송 · 수신 대상 변경',
+} as const
+
+export function solapiDeliveryStatus(code?: string) {
+  if (code === '4000') return 'delivered'
+  if (code === '2000' || code === '3000') return 'accepted'
+  return /^[123]\d{3}$/.test(code ?? '') ? 'failed' : 'unknown'
+}
+
+function deliveryConfig() {
+  const { SOLAPI_API_KEY: key, SOLAPI_API_SECRET: secret, SOLAPI_KAKAO_PF_ID: pfId,
+    SOLAPI_VOCAB_RETRY_TEMPLATE_ID: templateId } = process.env
+  return key && secret && pfId && templateId ? { key, secret, pfId, templateId } : null
+}
+
+type NoticeKey = { test_id: string; student_id: string }
+type Recipient = { phone: string; title: string; mistakes: number }
+
+async function submitCourseAlimtalk(config: { key:string; secret:string; pfId:string; templateId:string }, phone:string, variables:Record<string,string>) {
+  // SDK 5.x retries even POSTs on a connection reset. Submit just once so a lost
+  // response cannot send the student a second copy.
+  const date = new Date().toISOString()
+  const salt = randomBytes(16).toString('hex')
+  const signature = createHmac('sha256', config.secret).update(date + salt).digest('hex')
+  return fetch('https://api.solapi.com/messages/v4/send', {
+    method: 'POST', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(12_000),
+    headers: { 'Content-Type': 'application/json',
+      Authorization: `HMAC-SHA256 apiKey=${config.key}, date=${date}, salt=${salt}, signature=${signature}` },
+    body: JSON.stringify({ message: { type: 'ATA', to: phone, kakaoOptions: {
+      pfId: config.pfId, templateId: config.templateId, disableSms: true,
+      variables,
+    } } }),
+  })
+}
+
+async function sendNotice(key: NoticeKey, config: NonNullable<ReturnType<typeof deliveryConfig>>) {
+  const db = createServiceClient()
+  const claim = await db.rpc('claim_course_retry_notice', { p_test_id: key.test_id, p_student_id: key.student_id })
+    .maybeSingle<Recipient>()
+  if (claim.error) throw new Error('재시험 알림을 조회하지 못했습니다.')
+  if (!claim.data) return
+  const { phone, title, mistakes } = claim.data
+  let status: keyof typeof retryDeliveryLabels = 'unknown'
+  let messageId: string | null = null
+  try {
+    const response = await submitCourseAlimtalk(config, phone, { '#{시험명}': title, '#{오답수}': String(mistakes) })
+    if (response.ok) {
+      const result = await response.json()
+      if (typeof result.messageId === 'string' && result.messageId) {
+        messageId = result.messageId
+        status = solapiDeliveryStatus(result.statusCode)
+      }
+    } else if (response.status >= 400 && response.status < 500 && response.status !== 408) {
+      status = 'failed'
+    }
+  } catch {
+    status = 'unknown'
+  }
+  const saved = await db.from('course_vocab_retry_notice').update({
+    delivery_status: status, provider_message_id: messageId, status_updated_at: new Date().toISOString(),
+  }).match(key).eq('delivery_status','sending')
+  if (saved.error) throw new Error('알림톡 발송 결과를 저장하지 못했습니다.')
+  await recordUsage({ provider: 'solapi', feature: '단어 재시험 알림톡 요청', units: 1 })
+}
+
+export async function dispatchCourseRetryNotice(testId: string, studentId: string) {
+  const config = deliveryConfig()
+  if (config) await sendNotice({ test_id: testId, student_id: studentId }, config)
+}
+
+export async function dispatchHomeworkNotice(id:string, studentId:string) {
+  const db=createServiceClient()
+  const {SOLAPI_API_KEY:key,SOLAPI_API_SECRET:secret,SOLAPI_KAKAO_PF_ID:pfId,SOLAPI_HOMEWORK_TEMPLATE_ID:templateId}=process.env
+  const member=await db.from('course_membership').select('kakao_phone').eq('student_id',studentId).maybeSingle()
+  if(member.error) throw new Error('알림 수신처 조회 실패')
+  const phone=member.data?.kakao_phone
+  const status=!phone?'no_phone':key&&secret&&pfId&&templateId?'sending':'no_config'
+  const claim=await db.from('course_homework_notice').update({status}).eq('id',id).eq('status','pending').select('stage,items').maybeSingle()
+  if(claim.error) throw new Error('알림 상태 저장 실패')
+  if(!claim.data||status!=='sending'||!key||!secret||!pfId||!templateId) return
+  let result='unknown'
+  let messageId=null
+  try {
+    const response=await submitCourseAlimtalk({key,secret,pfId,templateId},phone,{
+      '#{확인단계}':['최초 확인','재확인','재재확인'][claim.data.stage],
+      '#{미완료항목}':claim.data.items.join(', '),
+    })
+    if(response.ok){
+      const receipt=await response.json()
+      messageId=receipt.messageId ?? null
+      result=solapiDeliveryStatus(receipt.statusCode)
+    }else if(response.status>=400&&response.status<500&&response.status!==408) result='failed'
+  } catch { result='unknown' }
+  const saved=await db.from('course_homework_notice').update({status:result,message_id:messageId}).eq('id',id)
+  if(saved.error) throw new Error('숙제 알림 결과 저장 실패')
+}
+
+export async function maintainCourseRetryDelivery() {
+  const db = createServiceClient()
+  const now = new Date()
+  const expired = await db.from('course_session').delete().lt('expires_at', now.toISOString())
+  if (expired.error) throw new Error('만료된 카카오 세션 정리 실패')
+  const config = deliveryConfig()
+  if (!config) return
+  // A terminated function might have reached SOLAPI before recording its message ID.
+  const interrupted = await db.from('course_vocab_retry_notice').update({ delivery_status: 'unknown', status_updated_at: now.toISOString() })
+    .eq('delivery_status','sending').lt('status_updated_at',new Date(now.getTime()-15*60_000).toISOString())
+  if (interrupted.error) throw new Error('중단된 알림톡 상태 확인 실패')
+  const [pending, accepted] = await Promise.all([
+    db.from('course_vocab_retry_notice').select('test_id,student_id').eq('delivery_status','pending').order('created_at').limit(100),
+    db.from('course_vocab_retry_notice').select('provider_message_id').eq('delivery_status','accepted').order('status_updated_at').limit(100),
+  ])
+  if (pending.error || accepted.error) throw new Error('재시험 알림 목록 조회 실패')
+  for (let offset = 0; offset < pending.data.length; offset += 5) {
+    await Promise.all(pending.data.slice(offset,offset+5).map(key => sendNotice(key,config)))
+  }
+  const ids = accepted.data.map(row => String(row.provider_message_id))
+  if (!ids.length) return
+  const service = new SolapiMessageService(config.key, config.secret)
+  const { messageList } = await service.getMessages({ messageIds: ids, limit: ids.length })
+  for (const id of ids) {
+    const message = messageList[id]
+    const change = await db.from('course_vocab_retry_notice').update({
+      delivery_status: message ? solapiDeliveryStatus(message.statusCode) : 'unknown',
+      status_updated_at: now.toISOString(),
+    }).eq('provider_message_id',id).eq('delivery_status','accepted')
+    if (change.error) throw new Error('알림톡 전달 결과 저장 실패')
+  }
+}

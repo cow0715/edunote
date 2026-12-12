@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
-import { CartesianGrid, Line, LineChart, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ANALYSIS_MIN_APPEARANCES, ANALYSIS_MIN_QUESTIONS, ANALYSIS_STATUS_LABELS, type AnalysisPoint, type AnalysisStatus, type AnalysisType } from '@/lib/share-analysis'
 import { SMALL_SAMPLE_MAX } from '@/lib/wrong-rate'
 import type { Week } from './share-types'
@@ -23,6 +23,7 @@ export function AnalysisTrendChart({ types, allTypes, weeks, onTagClick, improve
   strengthId?: string
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const gradientId = `analysis-fill-${useId().replace(/:/g, '')}`
   const availableTypes = allTypes ?? types
   const selected = availableTypes.find((type) => type.id === selectedId) ?? types[0] ?? availableTypes[0]
   if (!selected || selected.points.length === 0) return null
@@ -105,12 +106,18 @@ export function AnalysisTrendChart({ types, allTypes, weeks, onTagClick, improve
       </p>
       <div className="mt-1 min-w-0 overflow-hidden">
         <ResponsiveContainer width="100%" height={196} minWidth={0} initialDimension={INITIAL_CHART_SIZE}>
-          <LineChart
+          <ComposedChart
             key={selected.id} data={chartData} margin={{ top: 16, right: 42, bottom: 2, left: 0 }}
             accessibilityLayer role="img" title={chartTitle}
             desc="정답률 축은 0%부터 100%까지 고정돼요. 그래프를 누르거나 방향키로 회차별 문항 수를 확인할 수 있어요."
           >
-            <CartesianGrid vertical={false} stroke={T.lineStrong} />
+            <defs>
+              <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={T.blue} stopOpacity={0.18} />
+                <stop offset="100%" stopColor={T.blue} stopOpacity={0.01} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid vertical={false} stroke={T.line} strokeDasharray="3 5" />
             <XAxis
               dataKey="weekId" type="category" ticks={endpointTicks} height={26}
               axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: T.muted }}
@@ -137,17 +144,20 @@ export function AnalysisTrendChart({ types, allTypes, weeks, onTagClick, improve
                 return [`${point.rate}% · ${point.correct}/${point.total}문항 정답`, '정답률']
               }}
             />
+            <Area type="linear" dataKey="rate" fill={`url(#${gradientId})`} stroke="none"
+              tooltipType="none" legendType="none" isAnimationActive={false} />
             <Line
-              type="linear" dataKey="rate" name="정답률" stroke={T.body2} strokeWidth={2}
-              dot={{ r: 3.5, fill: T.body2, stroke: T.card, strokeWidth: 1.5 }}
-              activeDot={{ r: 5, fill: T.body2, stroke: T.card, strokeWidth: 2 }}
+              type="linear" dataKey="rate" name="정답률" stroke={T.blue} strokeWidth={2.5}
+              strokeLinecap="round" strokeLinejoin="round"
+              dot={{ r: 2.5, fill: T.card, stroke: T.blue, strokeWidth: 1.5 }}
+              activeDot={{ r: 5, fill: T.blue, stroke: T.card, strokeWidth: 2 }}
               isAnimationActive={false}
             />
             <ReferenceDot
               x={latest.weekId} y={latest.rate} r={4.5} fill={latestColor} stroke={T.card} strokeWidth={1.5}
               label={{ value: `${latest.rate}%`, position: 'right', offset: 9, fill: latestColor, fontSize: 11, fontWeight: 700 }}
             />
-          </LineChart>
+          </ComposedChart>
         </ResponsiveContainer>
       </div>
 

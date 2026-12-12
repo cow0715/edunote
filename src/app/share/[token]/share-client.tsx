@@ -76,7 +76,7 @@ function fmtPeriodRange(start: string, end: string | null) {
   return `${dot(start)} ~ ${end ? dot(end) : '진행 중'}`
 }
 
-export default function ShareClient({ params }: { params: Promise<{ token: string }> }) {
+export default function ShareClient({ params, coursePanels, courseVocab, courseExam, canSubmit = false }: { params: Promise<{ token: string }>; courseVocab?:{count:number;panel:ReactNode}; coursePanels?:Partial<Record<TabId, ReactNode>>; courseExam?:{wrong:number;weekIds:string[]}; canSubmit?:boolean }) {
   const { token } = use(params)
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -90,13 +90,14 @@ export default function ShareClient({ params }: { params: Promise<{ token: strin
   return (
     <ShareReport
       data={data}
+      courseVocab={courseVocab} coursePanels={coursePanels} courseExam={courseExam}
       loading={isPlaceholderData}
       token={token}
       selectedPeriodId={selectedPeriodId}
       activeTab={activeTab}
       onTabChange={setActiveTab}
       onSelectPeriod={(id) => router.push(id ? `/share/${token}?periodId=${id}` : `/share/${token}`)}
-      onStartRetake={(weekId) => router.push(`/share/${token}/retake/${weekId}`)}
+      onStartRetake={canSubmit ? (weekId) => router.push(`/share/${token}/retake/${weekId}`) : undefined}
     />
   )
 }
@@ -105,7 +106,7 @@ export default function ShareClient({ params }: { params: Promise<{ token: strin
 export type ShareAnalysisRenderProps = {
   model: ShareModel
   periodLabel: string
-  onTagClick: (id: string, name: string) => void
+  onTagClick: (id: string, name: string, weekId?: string) => void
   onOpenWrongNote: () => void
 }
 
@@ -137,12 +138,15 @@ export function ShareLoadState({ loading, status, retry, retrying }: {
   )
 }
 
-export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onStartRetake, initialTab = 'home', activeTab: controlledTab, onTabChange, renderAnalysis, historyAllData, loading = false }: {
+export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onStartRetake, initialTab = 'home', activeTab: controlledTab, onTabChange, renderAnalysis, historyAllData, loading = false, coursePanels, courseVocab, courseExam }: {
   data: ShareData
   token: string
   selectedPeriodId: string | null
   onSelectPeriod: (id: string | null) => void
-  onStartRetake: (weekId: string) => void
+  onStartRetake?: (weekId: string) => void
+  courseExam?: {wrong:number;weekIds:string[]}
+  courseVocab?: {count:number;panel:ReactNode}
+  coursePanels?: Partial<Record<TabId, ReactNode>>
   initialTab?: TabId
   activeTab?: TabId
   onTabChange?: (tab: TabId) => void
@@ -205,7 +209,16 @@ export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onS
   const [expandedVocabWeekIds, setExpandedVocabWeekIds] = useState<Set<string>>(new Set())
   const [vocabFilter, setVocabFilter] = useState<VocabFilterState>(INITIAL_VOCAB_FILTER)
 
-  const model = useShareModel(data)
+  const reportData = useMemo(() => {
+    if (!courseExam?.weekIds.length) return data
+    const replaced = new Set(courseExam.weekIds)
+    return {...data,
+      weeks:data.weeks.map(w=>replaced.has(w.id)?{...w,reading_total:0}:w),
+      weekScores:data.weekScores.map(s=>replaced.has(s.week_id)?{...s,reading_correct:0}:s),
+      studentAnswers:data.studentAnswers.filter(a=>!(a.exam_question?.exam_type==='reading' && replaced.has(a.exam_question.week_id))),
+    }
+  },[data,courseExam])
+  const model = useShareModel(reportData)
   const { wrongNoteGroups, vocabWrongGroups, studentAnswers, weekNumberByWeekId, weekLabelByWeekId, periodOptions } = model
 
   // ── 오답노트 최신 주차 자동 펼침 ──────────────────────────────────────────
@@ -271,8 +284,8 @@ export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onS
     setVocabFilter((prev) => ({ ...INITIAL_VOCAB_FILTER, viewMode: prev.viewMode, lookupOpen: prev.lookupOpen }))
   }, [])
 
-  const openDrawerTag = useCallback((id: string, name: string) => {
-    setDrawerTag({ id, name, weekId: null })
+  const openDrawerTag = useCallback((id: string, name: string, weekId?: string) => {
+    setDrawerTag({ id, name, weekId: weekId ?? null })
   }, [])
 
   /** 홈 그래프 점 → 기록 탭 해당 회차 */
@@ -345,8 +358,10 @@ export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onS
 
       {/* ── 탭 콘텐츠 ─────────────────────────────────────────────── */}
       <main className="flex flex-col gap-3 px-4 pt-2">
+        {!loading && (activeTab!=='home' || !courseExam) && !(courseExam && activeTab==='wrongnote') && coursePanels?.[activeTab]}
         {activeTab === 'home' && (
           <HomeTab
+            courseHome={!loading && courseExam ? coursePanels?.home : undefined}
             model={model}
             periodLabel={periodLabel}
             onOpenWrongNote={(kind) => openWrongNote(kind)}
@@ -355,7 +370,7 @@ export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onS
           />
         )}
 
-        {activeTab === 'score' && (
+        {activeTab === 'score' && (!courseExam || model.scoredWeeks.length>0 || data.attendance.length>0 || data.clinicAttendance.length>0) && (
           <ScoreTab
             token={token}
             model={model}
@@ -367,14 +382,14 @@ export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onS
           />
         )}
 
-        {activeTab === 'analysis' && (
+        {activeTab === 'analysis' && !courseExam && (
           renderAnalysis
             ? renderAnalysis({ model, periodLabel, onTagClick: openDrawerTag, onOpenWrongNote: () => openWrongNote('reading') })
             : <AnalysisTab model={model} periodLabel={periodLabel} onTagClick={openDrawerTag} onOpenWrongNote={() => openWrongNote('reading')} />
         )}
 
         {activeTab === 'wrongnote' && (
-          <WrongNoteTab
+          <WrongNoteTab courseVocab={loading ? undefined : courseVocab} courseReading={courseExam && {count:courseExam.wrong,panel:!loading && coursePanels?.wrongnote}}
             token={token}
             model={model}
             subTab={wrongNoteTab}

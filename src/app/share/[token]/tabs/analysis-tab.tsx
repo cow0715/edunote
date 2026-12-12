@@ -5,15 +5,30 @@ import { ArrowRight, ChevronRight, Search } from 'lucide-react'
 import { Card } from '../share-components'
 import { AnalysisTrendChart } from '../analysis-trend-chart'
 import { AnalysisPriorityChart } from '../analysis-priority-chart'
+import { ParentAnalysis } from '../parent-analysis'
 import { PRESS, T } from '../share-tokens'
 import type { ShareModel } from '../use-share-model'
 import { fmtWeekLabel, getWeekLabel } from '../share-utils'
 import { SMALL_SAMPLE_MAX } from '@/lib/wrong-rate'
 import { ANALYSIS_MIN_APPEARANCES, ANALYSIS_MIN_QUESTIONS, ANALYSIS_RECENT_APPEARANCES, ANALYSIS_STATUS_LABELS, type AnalysisStatus, type AnalysisType, type ShareAnalysisSummary } from '@/lib/share-analysis'
 
-type TagAction = (id: string, name: string) => void
+type TagAction = (id: string, name: string, weekId?: string) => void
 
-export function AnalysisTab({ model, periodLabel, onTagClick, onOpenWrongNote }: {
+type AnalysisProps = {
+  model: ShareModel
+  periodLabel?: string
+  onTagClick: TagAction
+  onOpenWrongNote: () => void
+}
+
+export function AnalysisTab(props: AnalysisProps) {
+  return <div className="space-y-3">
+    <ParentAnalysis summary={props.model.analysisSummary} weeks={props.model.weeks} answers={props.model.studentAnswers} onTagClick={props.onTagClick} onOpenWrongNote={props.onOpenWrongNote} />
+    <details className="px-1.5"><summary className={`${PRESS} min-h-11 cursor-pointer py-3 text-[13px] font-semibold`} style={{ color: T.muted }}>유형별 수치와 상세 분석</summary><DetailedAnalysisTab {...props} /></details>
+  </div>
+}
+
+export function DetailedAnalysisTab({ model, periodLabel, onTagClick, onOpenWrongNote }: {
   model: ShareModel
   periodLabel?: string
   onTagClick: TagAction
