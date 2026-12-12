@@ -138,6 +138,14 @@ describe('task routing and isolation', () => {
       expect(llmCallKey(options, execution)).toBe(checkpointKey({ version: 2, ...options, configVersion: 'routing-v1:4aed6b2450f3', model: models.MODEL_IDS.sonnet }))
     }
   })
+  it('keeps legacy weekly checkpoints stable across concept-model overrides', () => {
+    const original = createLlmExecution()
+    const changed = createLlmExecution({ 'week.conceptVerify': models.MODEL_IDS.sonnet })
+    const weekly = { task: 'week.parseAnswers', maxTokens: 1000, content: 'source' } as const
+    const concept = { ...weekly, task: 'week.conceptVerify' } as const
+    expect(llmCallKey(weekly, changed)).toBe(llmCallKey(weekly, original))
+    expect(llmCallKey(concept, changed)).not.toBe(llmCallKey(concept, original))
+  })
   it('prices Haiku prompt tiers using the sum of uncached and cached input', () => {
     const short = { inputTokens: 60_000, outputTokens: 1000, cacheReadTokens: 30_000, cacheWriteTokens: 10_000 }
     expect(models.estimateLlmCost(models.MODEL_IDS.haiku55, short)).toBeCloseTo(0.00805)

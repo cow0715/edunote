@@ -77,13 +77,17 @@ async function record(execution: LlmExecution, entry: LlmCallRecord) {
   console.log('[llm]', JSON.stringify(entry))
 }
 
+function isConceptTask(task: string) {
+  return task === 'week.conceptCandidate' || task === 'week.conceptVerify'
+}
+
 function nonBookCheckpointVersion(execution: LlmExecution) {
   // October's checkpoint fingerprint covered every task/model, even unrelated
   // ones. Project only this textbook migration back to that immutable catalog
   // so exam/weekly caches and in-flight retry identities stay byte-for-byte
   // stable. Their own bindings, prompts and other model changes still count.
-  const taskBindings = Object.fromEntries(Object.entries(execution.taskBindings).map(([task, model]) => [task, task.startsWith('book.') ? MODEL_IDS.sonnet55 : model]))
-  const tasks = getTaskCatalog().map(task => task.id.startsWith('book.') ? { ...task, model: MODEL_IDS.sonnet55,
+  const taskBindings = Object.fromEntries(Object.entries(execution.taskBindings).filter(([task]) => !isConceptTask(task)).map(([task, model]) => [task, task.startsWith('book.') ? MODEL_IDS.sonnet55 : model]))
+  const tasks = getTaskCatalog().filter(task => !isConceptTask(task.id)).map(task => task.id.startsWith('book.') ? { ...task, model: MODEL_IDS.sonnet55,
     ...(task.id === 'book.auditSource' ? { promptVersion: 'book-audit-v1' } : {}) } : task)
   const models = getModelCatalog().filter(model => model.id !== MODEL_IDS.haiku55)
   const fingerprint = createHash('sha256').update(JSON.stringify({ taskBindings, tasks, models })).digest('hex').slice(0, 12)
@@ -92,7 +96,7 @@ function nonBookCheckpointVersion(execution: LlmExecution) {
 
 function callCheckpoint(options: CallLlmOptions, execution: LlmExecution) {
   return { version: 2, ...options, execution: undefined, signal: undefined, batchRetryGroup: undefined, bookOperation: undefined,
-    configVersion: options.task.startsWith('book.') ? execution.configVersion : nonBookCheckpointVersion(execution), model: execution.taskBindings[options.task] }
+    configVersion: options.task.startsWith('book.') || isConceptTask(options.task) ? execution.configVersion : nonBookCheckpointVersion(execution), model: execution.taskBindings[options.task] }
 }
 
 /** The initial request remains compatible with checkpoints created before repair support. */

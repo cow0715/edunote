@@ -171,6 +171,11 @@ describe('compound saves on PostgreSQL with the actual role migration', () => {
     await expect(run(c => changeEnrollment(c,student,cls,'withdraw',{left_at:'2026-10-19'}))).rejects.toThrow()
     expect((await db.query('select left_at from class_student where student_id=$1',[student])).rows).toEqual([{left_at:null}])
     await db.exec('drop trigger fail_clinic on clinic_enrollment')
+    const secondClass = '00000000-0000-4000-8000-000000000023'
+    await db.query('insert into class(id,teacher_id,name,start_date,end_date,schedule_days) select $1,teacher_id,name,start_date,end_date,schedule_days from class where id=$2', [secondClass, cls])
+    await db.query('insert into class_student(class_id,student_id,joined_at) values ($1,$2,$3)', [secondClass, student, '2026-01-01'])
+    await run(c => changeEnrollment(c,student,secondClass,'withdraw',{left_at:'2026-10-18'}))
+    expect((await db.query('select end_date from clinic_enrollment')).rows).toEqual([{end_date:null}])
     await run(c => changeEnrollment(c,student,cls,'withdraw',{left_at:'2026-10-19'}))
     expect((await db.query('select end_date::text from clinic_enrollment')).rows).toEqual([{end_date:'2026-10-19'}])
   })

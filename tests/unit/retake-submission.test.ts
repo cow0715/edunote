@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { POST } from '@/app/api/share/[token]/retake/[weekId]/route'
 import { SaveError } from '@/lib/db/errors'
 const state = vi.hoisted(() => ({ details: [] as unknown[], writes: 0, filters: [] as unknown[][], capture: vi.fn(), save: vi.fn(), ai: vi.fn(), events: [] as string[] }))
+vi.mock('@/lib/course-access', () => ({ studentAccount: vi.fn() }))
 vi.mock('@/lib/anthropic', () => ({ gradeVocabItems: state.ai }))
 vi.mock('@/lib/services/shared-retake', () => ({ captureSharedRetake: state.capture, saveSharedRetake: state.save }))
 vi.mock('@/lib/share-access', () => ({ resolveShareToken: async () => ({ status: 'ok', student: { id: 'student' } }), canViewShareByStudentId: async () => true }))

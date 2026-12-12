@@ -40,11 +40,11 @@ describe('bank presentation without changing stored content', () => {
   it('uses the same choice and paragraph rules in plain and rich copy', () => {
     const raw = question(41)
     expect(buildQuestionCopyText(raw, '시험')).toContain('① choice text\n② other')
-    expect(buildQuestionCopyHtml(raw, '시험')).toContain('① choice text<br>② other')
-    expect(buildQuestionCopyHtml(raw, '시험')).toContain('continued.<br><br>Second')
+    expect(buildQuestionCopyHtml(raw, '시험')).toContain('① choice text</p><p>② other')
+    expect(buildQuestionCopyHtml(raw, '시험')).toContain('continued.</p><p>Second')
     expect(buildExplanationCopyText(raw, '시험')).toContain('① 정답 근거')
     expect(buildExplanationCopyHtml(raw, '시험')).toContain('① 정답 근거')
-    expect(buildExplanationCopyHtml(raw, '시험')).toContain('첫 줄 이어서.<br><br>둘째 단락.')
+    expect(buildExplanationCopyHtml(raw, '시험')).toContain('첫 줄<br>이어서.</p><p>둘째 단락.')
   })
   it('preserves numbered reasoning and markup', () => {
     expect(formatBankExplanation('①\n<u>근거</u>')).toBe('① <u>근거</u>')

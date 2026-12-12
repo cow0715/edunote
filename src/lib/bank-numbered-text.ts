@@ -8,7 +8,7 @@ export function joinBankNumberedContent(text: string): string {
 }
 
 export function bankChoiceText(text: string): string {
-  return text.replace(/\s+/g, ' ').trim()
+  return text.replace(/\\r\\n|\\n/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
 /** A fixed five-slot answer record can represent markers printed inside the passage. */
