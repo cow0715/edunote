@@ -1,77 +1,32 @@
 'use client'
 
-import { useRef, useState } from 'react'
-import { Rich } from './rich'
-import { policies } from '../public-info'
-import { safeLink, type Document, type Images } from './model'
+import { useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Site, type Editing } from './site'
+import type { Document, Images } from './model'
 import './studio.css'
 
-export function Landing({ doc, images, review = false }: { doc: Document; images: Images; review?: boolean }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const [panel, setPanel] = useState('')
-  const shown = doc.blocks.filter(b => b.visible && (b.text || b.title || b.image))
-  const channel = safeLink(doc.channel, true)
-  const policy = panel === 'terms' || panel === 'privacy' ? policies[panel] : null
-  const picture = shown.find(b => b.id === panel)
-  function open(value: string) {
-    setPanel(value)
-    dialog.current?.showModal()
-  }
-  const chat = channel
-    ? <a className="hp-talk" target="_blank" rel="noopener noreferrer" href={channel}>카카오톡 상담 ↗</a>
-    : <span className="hp-talk">상담 준비 중</span>
+// A real viewport keeps media queries, sticky navigation and font metrics
+// independent of the dashboard. No draft content goes into HTML strings.
+const frame = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/homepage-view/site.css"><link rel="stylesheet" href="/homepage-view/edit.css"></head><body></body></html>'
 
-  return (
-    <div className="hp-site">
-      <div className="hp-mast"><strong>{doc.brand}</strong>{chat}</div>
-      {shown.map((b, index) => {
-        const url = safeLink(b.link)
-        const image = images[b.image]
-        const photo = image && <button className="hp-picture" onClick={() => open(b.id)} aria-label={(b.alt || b.title) + ' 확대'}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- local WebP previews and private data URLs */}
-              <img src={image} alt={b.alt || b.title} loading={index ? 'lazy' : 'eager'} />
-            </button>
-        if (/^Q[.．]\s*/i.test(b.title)) return (
-          <details key={b.id}>
-            <summary>{b.title}</summary>
-            {b.text && <p><Rich body={b} /></p>}
-            {photo}
-            {url && <a className="hp-link" href={url} target="_blank" rel="noopener noreferrer">자세히 보기 ↗</a>}
-          </details>
-        )
-        const hasText = Boolean(b.title || b.text)
-        const title = index === 0 ? <h1>{b.title}</h1> : <h2>{b.title}</h2>
-        return (
-          <section key={b.id} className={!index && image && hasText ? 'hp-hero' : image ? 'hp-photo' : 'hp-lines'}>
-            {hasText && <div>{b.title && title}
-              {b.text && <p><Rich body={b} /></p>}
-              {url && <a className="hp-link" href={url} target="_blank" rel="noopener noreferrer">자세히 보기 ↗</a>}
-            </div>}
-            {photo}
-            {url && !hasText && <a className="hp-link" href={url} target="_blank" rel="noopener noreferrer">자세히 보기 ↗</a>}
-          </section>
-        )
-      })}
-      {!shown.length && <p className="hp-empty">공개할 이미지나 글을 추가해 주세요.</p>}
-      <footer>
-        <strong>{doc.brand}</strong>
-        <p>{doc.phones}</p>
-        <div><button onClick={() => open('terms')}>이용약관</button>
-          <button onClick={() => open('privacy')}>개인정보 처리방침</button>
-          {!review && process.env.NODE_ENV === 'development' && <a href="/course">내 수업 ↗</a>}
-        </div>
-        {review && <small>강사 검토용 · 기본 교재 이미지와 일정, 연락처는 예시입니다.</small>}
-      </footer>
-      <dialog ref={dialog} aria-label={policy?.title || picture?.alt || picture?.title || '수강상담'}>
-        <button className="hp-close" onClick={() => dialog.current?.close()}>닫기 ×</button>
-        {policy && <article><h2>{policy.title}</h2><p>{policy.summary}</p>
-          {policy.sections.map(([name, body]) => <div key={name}><h3>{name}</h3><p>{body}</p></div>)}
-        </article>}
-        {picture && images[picture.image] && (
-          // eslint-disable-next-line @next/next/no-img-element -- display original uploaded WebP
-          <img src={images[picture.image]} alt={picture.alt || picture.title} />
-        )}
-      </dialog>
-    </div>
-  )
+export function Landing({ doc, images, editing, mobile, review }: {
+  doc: Document; images: Images; editing?: Editing; mobile?: boolean; review?: boolean
+}) {
+  const [host, setHost] = useState<HTMLElement | null>(null)
+  return <>
+    <iframe className={'hp-canvas' + (mobile ? ' narrow' : '')} title="홈페이지 화면" srcDoc={frame}
+      onLoad={e => setHost(e.currentTarget.contentDocument?.body ?? null)} />
+    {host && createPortal(<div onClick={e => {
+      const anchor = (e.target as Element).closest('a')
+      const hash = anchor?.getAttribute('href')
+      if (hash?.startsWith('#')) {
+        e.preventDefault()
+        host.ownerDocument.getElementById(hash.slice(1))?.scrollIntoView()
+      }
+    }}>
+      <Site doc={doc} images={images} failed={false} editing={editing} />
+      {review && <p>강사 검토용 · 기본 교재 이미지와 일정, 연락처는 예시입니다.</p>}
+    </div>, host)}
+  </>
 }

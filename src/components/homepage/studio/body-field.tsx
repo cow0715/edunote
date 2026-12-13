@@ -18,6 +18,7 @@ export function BodyField({ body, change }: { body: Body; change: (body: Body) =
   const [error, setError] = useState('')
   const editor = useEditor({
     immediatelyRender: false,
+    autofocus: 'end',
     extensions: [StarterKit.configure({
       heading: false, blockquote: false, code: false, codeBlock: false, horizontalRule: false,
       italic: false, strike: false, underline: false, orderedList: false, trailingNode: false,

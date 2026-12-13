@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { block, persist, reorder, homepageUrl, sampleWarning, type Block, type Images, type Snapshot } from './model'
 import { BodyField } from './body-field'
+import type { Editing } from './site'
 import { Landing } from './landing'
 
 async function compress(file: File) {
@@ -37,12 +38,32 @@ export function Editor({ db, initial, assets, review = false }: {
   const publicUrl = review || process.env.NODE_ENV === 'development' ? '/teacher' : homepageUrl(process.env.NEXT_PUBLIC_VERCEL_ENV, process.env.NEXT_PUBLIC_HOMEPAGE_URL)
   const [snapshot, setSnapshot] = useState(initial)
   const [images, setImages] = useState(assets)
-  const [active, setActive] = useState(initial.doc.blocks[0]?.id || '')
+  const [active, setActive] = useState('')
   const [mobile, setMobile] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
-  const [drag, setDrag] = useState('')
+  const [preview, setPreview] = useState(false)
+  const [full, setFull] = useState(false)
+  const [mode, setMode] = useState<'title' | 'body' | ''>('')
+  const [panel, setPanel] = useState<'settings' | 'image' | 'sections' | 'options' | ''>('')
+  const dialog = useRef<HTMLDialogElement>(null)
+  const canvas = useRef<HTMLDivElement>(null)
+  function show(value: typeof panel) {
+    setPanel(value)
+    dialog.current?.showModal()
+  }
+  function select(id = '', field: typeof mode = '', scroll = false) {
+    setActive(id)
+    setMode(field)
+    setPreview(false)
+    if (scroll) requestAnimationFrame(() => {
+      const page = canvas.current?.querySelector('iframe')?.contentDocument
+      const node = page?.getElementById('edit-' + id)
+      node?.querySelector('details')?.setAttribute('open', '')
+      node?.scrollIntoView({ block: 'center' })
+    })
+  }
   const uploaded = useRef(new Set(Object.keys(assets)))
   const { doc } = snapshot
   const current = doc.blocks.find(b => b.id === active)
@@ -71,11 +92,13 @@ export function Editor({ db, initial, assets, review = false }: {
   function update(patch: Partial<Block>) {
     change({ blocks: doc.blocks.map(b => b.id === active ? { ...b, ...patch } : b) })
   }
-  function add() {
+  function add(after = doc.blocks.length - 1) {
     if (doc.blocks.length >= 30) return setMessage('최대 30개까지 등록할 수 있습니다.')
     const next = block(crypto.randomUUID())
-    change({ blocks: [...doc.blocks, next] })
-    setActive(next.id)
+    const blocks = doc.blocks.slice()
+    blocks.splice(after + 1, 0, next)
+    change({ blocks })
+    select(next.id, 'title', true)
   }
   async function upload(file?: File) {
     if (!file || busy || !current) return
@@ -85,12 +108,13 @@ export function Editor({ db, initial, assets, review = false }: {
       const id = crypto.randomUUID()
       setImages(prev => ({ ...prev, [id]: data }))
       update({ image: id, alt: '' })
+      setMode('')
     } catch (e) { setMessage(e instanceof Error ? e.message : '이미지를 열 수 없습니다.') }
     finally { setBusy(false) }
   }
   async function save(publish: boolean) {
     const long = doc.blocks.find(b => b.text.length > 2500)
-    if (long) { setActive(long.id); return setMessage('내용을 2,500자 이내로 줄여 주세요.') }
+    if (long) { select(long.id, 'body', true); return setMessage('내용을 2,500자 이내로 줄여 주세요.') }
     if (publish) {
       if (!publicUrl) return
       const warning = publicUrl !== '/teacher' && sampleWarning(doc)
@@ -109,48 +133,114 @@ export function Editor({ db, initial, assets, review = false }: {
     finally { setBusy(false) }
   }
 
+  function move(delta: number) {
+    change({ blocks: reorder(doc.blocks, index, index + delta) })
+    select(active, '', true)
+  }
+  const editing: Editing | undefined = preview ? undefined : {
+    id: active,
+    settings: () => show('settings'),
+    title: current && mode === 'title' && <textarea key={active} autoFocus className="edit-title" aria-label="제목"
+      placeholder="제목 입력" maxLength={100} rows={current.title.split('\n').length} value={current.title}
+      onChange={e => update({ title: e.target.value })} />,
+    body: current && mode === 'body' && <BodyField key={active} body={current} change={update} />,
+    section: (b, content) => <div key={b.id} id={'edit-' + b.id}
+      className={'edit-part' + (active === b.id ? ' chosen' : '')}
+      onClickCapture={e => {
+        const el = e.target as Element
+        if (el.closest('.hp-body,.edit-title,.insert')) return
+        if (el.closest('summary')) { select(b.id); return }
+        if (el.closest('.next')) return
+        e.preventDefault()
+        e.stopPropagation()
+        if (el.closest('figure,.hp-link')) {
+          select(b.id)
+          show(el.closest('figure') ? 'image' : 'options')
+        } else if (el.closest('h1,h2')) select(b.id, 'title')
+        else if (el.closest('p,h3,dl,ol')) select(b.id, 'body')
+        else select(b.id)
+      }}>
+      {content}
+      <button className="insert" aria-label={(b.title || b.alt || '섹션') + ' 다음에 추가'}
+        onClick={() => add(doc.blocks.indexOf(b))}>＋</button>
+    </div>,
+  }
+  const shown = doc.blocks.filter(b => b.visible && (b.title.trim() || b.text.trim() || b.image || (!preview && active === b.id)))
+  const label = current?.title || current?.alt || '새 섹션'
   return (
-    <div className="hp-editor">
-      <div className="hp-bar">
+    <div className={'hp-editor hp-inline-editor' + (full ? ' full' : '')} ref={canvas}
+      onKeyDown={e => {
+        if (e.key === 'Escape' && !dialog.current?.open && !(e.target as Element).closest('.hp-url')) {
+          if (active) select()
+          else setFull(false)
+        }
+      }}>
+      <div className="hp-bar" inert={busy}>
         <div><h1>홈페이지 관리</h1>
-          <small>{dirty ? '저장하지 않은 변경사항' : '초안 ' + formatDate(snapshot.updated)}　·　최근 반영 {formatDate(snapshot.live)}</small>
+          <small>{dirty ? '저장하지 않은 변경사항' : '초안 ' + formatDate(snapshot.updated)} · 최근 반영 {formatDate(snapshot.live)}</small>
         </div>
         <div className="hp-actions">
-          {publicUrl && <a href={publicUrl} target="_blank" rel="noopener noreferrer">공개 화면 ↗</a>}
-          <button disabled={busy} onClick={() => save(false)}>임시저장</button>
-          {publicUrl && <button disabled={busy} className="hp-primary" onClick={() => save(true)}>홈페이지 반영</button>}
+          <button aria-pressed={!mobile} onClick={() => setMobile(false)}>PC</button>
+          <button aria-pressed={mobile} onClick={() => setMobile(true)}>모바일</button>
+          <button onClick={() => setFull(!full)}>{full ? '전체화면 닫기' : '전체화면'}</button>
+          <button onClick={() => { setActive(''); setMode(''); setPreview(!preview) }}>{preview ? '편집으로' : '미리보기'}</button>
+          <button onClick={() => save(false)}>임시저장</button>
+          {publicUrl && <button className="hp-primary" onClick={() => save(true)}>홈페이지 반영</button>}
         </div>
       </div>
-      <p role="status">{message || (publicUrl ? '임시저장한 내용은 공개되지 않습니다. 제목을 Q.로 시작하면 접이식 질문과 답변으로 표시됩니다.' : '홈페이지 연결 전입니다. 예시 사진과 글을 교체하고 임시저장하세요. 초안은 공개되지 않습니다.')}</p>
-      <div className="hp-work">
+      <div className="hp-actions hp-context" inert={busy}>
+        {preview ? <small>공개할 초안을 확인하고 있습니다.</small> : current ? <>
+          <button onClick={() => select()}>완료</button>
+          <button aria-pressed={mode === 'title'} onClick={() => select(active,'title',true)}>제목</button>
+          <button aria-pressed={mode === 'body'} onClick={() => select(active,'body',true)}>본문</button>
+          <button onClick={() => show('image')}>이미지</button>
+          <button disabled={index <= 0} aria-label="위로 이동" onClick={() => move(-1)}>↑</button>
+          <button disabled={index === doc.blocks.length - 1} aria-label="아래로 이동" onClick={() => move(1)}>↓</button>
+          <button onClick={() => show('options')}>더보기</button>
+          <button onClick={() => add(index)}>＋ 다음에 추가</button>
+        </> : <>
+          <button onClick={() => show('sections')}>섹션 목록</button>
+          <button onClick={() => add()}>＋ 섹션 추가</button>
+          <button onClick={() => show('settings')}>기본 설정 · 상담</button>
+          <small>제목, 본문이나 이미지를 눌러 수정하세요.</small>
+        </>}
+        {publicUrl && !current && <a href={publicUrl} target="_blank" rel="noopener noreferrer">공개 화면 ↗</a>}
+      </div>
+      {message && <div className="hp-result" role="status">{message}</div>}
+      <div className="hp-stage" inert={busy}>
+        <Landing doc={{ ...doc, blocks: shown }} images={images} editing={editing} mobile={mobile} />
+      </div>
+      <dialog ref={dialog} onClose={() => setPanel('')} onCancel={e => { if (busy) e.preventDefault() }}>
         <fieldset disabled={busy} className="hp-tools">
-          <div className="hp-row"><b>페이지 구성</b><button onClick={add}>＋ 항목 추가</button></div>
-          <div className="hp-order">
-            {doc.blocks.map((b, i) => (
-              <button key={b.id} draggable onDragStart={() => setDrag(b.id)} onDragEnd={() => setDrag('')}
-                onDragOver={e => e.preventDefault()} onDrop={e => {
-                  e.preventDefault()
-                  if (drag) change({ blocks: reorder(doc.blocks, doc.blocks.findIndex(item => item.id === drag), i) })
-                }}
-                aria-pressed={active === b.id} onClick={() => setActive(b.id)}>
-                <span>{i + 1}　{b.title.replaceAll('\n', ' ') || b.alt || '새 항목'}</span>
-                <small>{b.visible ? b.image ? '이미지' : '글' : '숨김'}</small>
-              </button>
-            ))}
+          <div className="hp-row">
+            <b>{panel === 'settings' ? '기본 설정 · 상담 연락처' : panel === 'sections' ? '섹션 목록' : label}</b>
+            <button onClick={() => dialog.current?.close()}>닫기 ×</button>
           </div>
-          {current && <>
-            <div className="hp-row">
-              <label className="hp-check"><input type="checkbox" checked={current.visible} onChange={e => update({ visible: e.target.checked })} /> 공개</label>
-              <div className="hp-actions">
-                <button disabled={index <= 0} aria-label="위로 이동" onClick={() => change({ blocks: reorder(doc.blocks, index, index - 1) })}>↑</button>
-                <button disabled={index === doc.blocks.length - 1} aria-label="아래로 이동" onClick={() => change({ blocks: reorder(doc.blocks, index, index + 1) })}>↓</button>
-                <button onClick={() => {
-                  if (!window.confirm('이 항목을 초안에서 삭제할까요?')) return
-                  const blocks = doc.blocks.filter(b => b.id !== active)
-                  change({ blocks }); setActive(blocks[0]?.id || '')
-                }}>삭제</button>
-              </div>
-            </div>
+          {panel === 'sections' && doc.blocks.map((b,i) => <div className="hp-row" key={b.id}>
+            <button onClick={() => {
+              if (!b.visible) change({blocks:doc.blocks.map(item => item === b ? {...item,visible:true} : item)})
+              dialog.current?.close()
+              select(b.id, '', true)
+            }}>{i + 1}　{b.title || b.alt || '새 섹션'}{!b.visible && ' · 다시 표시'}</button>
+            <button onClick={() => { dialog.current?.close(); add(i) }}>＋</button>
+          </div>)}
+          {panel === 'settings' && <>
+            <label>홈페이지 이름<input maxLength={50} value={doc.brand} onChange={e => change({ brand: e.target.value })} /></label>
+            <label>카카오톡 1:1 채팅 주소<input placeholder="https://pf.kakao.com/…/chat" maxLength={500} value={doc.channel} onChange={e => change({ channel: e.target.value })} /></label>
+            <label>출강 학원과 연락처<textarea rows={4} maxLength={1500} value={doc.phones} onChange={e => change({ phones: e.target.value })} /></label>
+          </>}
+          {panel === 'options' && current && <>
+            <small>제목을 Q.로 시작하면 접이식 질문으로 표시됩니다.</small>
+            <label>자세히 보기 링크<input maxLength={500} value={current.link} onChange={e => update({ link: e.target.value })} placeholder="https://" /></label>
+            <button onClick={() => { update({ visible: false }); dialog.current?.close(); select() }}>섹션 숨기기</button>
+            <button onClick={() => {
+              if (!window.confirm('이 섹션을 초안에서 삭제할까요?')) return
+              change({ blocks: doc.blocks.filter(b => b.id !== active) })
+              dialog.current?.close()
+              select()
+            }}>섹션 삭제</button>
+          </>}
+          {panel === 'image' && current && <>
             <label className="hp-drop" onDragOver={e => e.preventDefault()} onDrop={e => {
               e.preventDefault(); void upload(e.dataTransfer.files[0])
             }}>
@@ -167,26 +257,10 @@ export function Editor({ db, initial, assets, review = false }: {
               <button onClick={() => update({ image: '', alt: '' })}>이미지만 제거</button>
               <label>이미지 설명<input maxLength={200} value={current.alt} onChange={e => update({ alt: e.target.value })} /></label>
             </>}
-            <label>제목<textarea rows={2} maxLength={100} value={current.title} onChange={e => update({ title: e.target.value })} /></label>
-            <div inert={busy}><BodyField key={active} body={current} change={update} /></div>
-            <label>자세히 보기 링크<input maxLength={500} value={current.link} placeholder="https://" onChange={e => update({ link: e.target.value })} /></label>
+            {message && <small role="status">{message}</small>}
           </>}
-          <details><summary>기본 설정 · 상담 연락처</summary>
-            <label>홈페이지 이름<input maxLength={50} value={doc.brand} onChange={e => change({ brand: e.target.value })} /></label>
-            <label>카카오톡 1:1 채팅 주소<input placeholder="https://pf.kakao.com/…/chat" maxLength={500} value={doc.channel} onChange={e => change({ channel: e.target.value })} /></label>
-            <label>출강 학원과 연락처<textarea rows={4} maxLength={1500} value={doc.phones} onChange={e => change({ phones: e.target.value })} /></label>
-          </details>
         </fieldset>
-        <div className="hp-view">
-          <div className="hp-row"><b>미리보기</b><div className="hp-actions">
-            <button aria-pressed={!mobile} onClick={() => setMobile(false)}>PC</button>
-            <button aria-pressed={mobile} onClick={() => setMobile(true)}>모바일</button>
-          </div></div>
-          <div className={mobile ? 'hp-frame hp-mobile' : 'hp-frame'}>
-            <Landing doc={doc} images={images} review={review || !publicUrl} />
-          </div>
-        </div>
-      </div>
+      </dialog>
     </div>
   )
 }
