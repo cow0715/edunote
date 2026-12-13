@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import { Rich } from './rich'
 import { policies } from '../public-info'
 import { safeLink, type Document, type Images } from './model'
 import './studio.css'
@@ -33,7 +34,7 @@ export function Landing({ doc, images, review = false }: { doc: Document; images
         if (/^Q[.．]\s*/i.test(b.title)) return (
           <details key={b.id}>
             <summary>{b.title}</summary>
-            {b.text && <p>{b.text}</p>}
+            {b.text && <p><Rich body={b} /></p>}
             {photo}
             {url && <a className="hp-link" href={url} target="_blank" rel="noopener noreferrer">자세히 보기 ↗</a>}
           </details>
@@ -43,7 +44,7 @@ export function Landing({ doc, images, review = false }: { doc: Document; images
         return (
           <section key={b.id} className={!index && image && hasText ? 'hp-hero' : image ? 'hp-photo' : 'hp-lines'}>
             {hasText && <div>{b.title && title}
-              {b.text && <p>{b.text}</p>}
+              {b.text && <p><Rich body={b} /></p>}
               {url && <a className="hp-link" href={url} target="_blank" rel="noopener noreferrer">자세히 보기 ↗</a>}
             </div>}
             {photo}

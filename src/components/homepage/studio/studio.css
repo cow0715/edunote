@@ -84,3 +84,17 @@
   .hp-bar .hp-actions a{margin:0;font-size:13px}
   .hp-bar .hp-actions button{padding:8px}
 }
+
+.hp-body {display:grid;gap:6px;min-width:0;font-size:14px}
+.hp-tools .hp-format {display:flex;gap:4px;flex-wrap:wrap}
+.hp-tools .hp-format button {flex:1;padding:6px 4px;min-width:52px;border-radius:10px;font-weight:500}
+.hp-body .tiptap {border:1px solid var(--line);border-radius:12px;min-height:132px;max-height:360px;overflow:auto;padding:12px;font-size:16px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.hp-body .tiptap p {margin:0}
+.hp-body .tiptap ul {list-style:disc;margin:0;padding-left:1.25em}
+.hp-body .tiptap li p {margin:0}
+.hp-body .hp-url {display:grid;gap:6px;min-width:0}
+.hp-body .hp-url .hp-actions {justify-content:flex-start}
+.hp-body small[role=alert] {color:var(--share-red-deep,#b42318)}
+.hp-body .hp-accent,.hp-site .hp-accent {font-style:normal;color:#1b64da}
+.hp-body .tiptap a,.hp-site a.hp-inline {display:inline;min-height:0;color:#1b64da;text-decoration:underline;text-underline-offset:.16em;overflow-wrap:anywhere}
+.hp-body .tiptap b,.hp-body .tiptap strong,.hp-site p b {font-weight:750}

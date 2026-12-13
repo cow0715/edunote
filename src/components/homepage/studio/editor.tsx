@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { block, persist, reorder, homepageUrl, sampleWarning, type Block, type Images, type Snapshot } from './model'
+import { BodyField } from './body-field'
 import { Landing } from './landing'
 
 async function compress(file: File) {
@@ -88,6 +89,8 @@ export function Editor({ db, initial, assets, review = false }: {
     finally { setBusy(false) }
   }
   async function save(publish: boolean) {
+    const long = doc.blocks.find(b => b.text.length > 2500)
+    if (long) { setActive(long.id); return setMessage('내용을 2,500자 이내로 줄여 주세요.') }
     if (publish) {
       if (!publicUrl) return
       const warning = publicUrl !== '/teacher' && sampleWarning(doc)
@@ -165,7 +168,7 @@ export function Editor({ db, initial, assets, review = false }: {
               <label>이미지 설명<input maxLength={200} value={current.alt} onChange={e => update({ alt: e.target.value })} /></label>
             </>}
             <label>제목<textarea rows={2} maxLength={100} value={current.title} onChange={e => update({ title: e.target.value })} /></label>
-            <label>내용<textarea rows={4} maxLength={2500} value={current.text} onChange={e => update({ text: e.target.value })} placeholder="글 또는 이미지만 등록해도 됩니다." /></label>
+            <div inert={busy}><BodyField key={active} body={current} change={update} /></div>
             <label>자세히 보기 링크<input maxLength={500} value={current.link} placeholder="https://" onChange={e => update({ link: e.target.value })} /></label>
           </>}
           <details><summary>기본 설정 · 상담 연락처</summary>

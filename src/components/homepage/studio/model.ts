@@ -1,3 +1,4 @@
+import type { Format } from './format'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { locations, stages, notices } from '../content'
 import { academyPhones } from '../public-info'
@@ -6,6 +7,7 @@ export type Block = {
   id: string
   title: string
   text: string
+  formats?: Format[]
   image: string
   alt: string
   link: string
