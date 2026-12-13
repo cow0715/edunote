@@ -1,0 +1,107 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { locations, stages, notices } from '../content'
+import { academyPhones } from '../public-info'
+
+export type Block = {
+  id: string
+  title: string
+  text: string
+  image: string
+  alt: string
+  link: string
+  visible: boolean
+}
+export type Document = { brand: string; channel: string; phones: string; blocks: Block[] }
+export type Snapshot = { doc: Document; revision: string | null; updated?: string; live?: string }
+export type Images = Record<string, string>
+
+export function block(id: string, title = '', text = '', image = '', alt = ''): Block {
+  return { id, title, text, image, alt, link: '', visible: true }
+}
+
+export function starter(): Document {
+  return {
+    brand: '추지혜 영어', channel: '',
+    phones: locations.map(l => l.area + ' · ' + l.academy + '  ' + academyPhones[l.id]).join('\n'),
+    blocks: [
+      block('cover', '수능 영어\n겨울 정규반', '2027년 1월 개강\n어느 학원에서든 같은 진도로 수업합니다.', 'syntax', '구문 교재 Syntax 표지 시안'),
+      block('schedule', '출강 시간표', locations.map(l => [l.area + ' · ' + l.academy, l.day + '  ' + l.time, l.start + ' 개강'].join('　')).join('\n')),
+      block('books', '수업 교재', '', 'collection', 'Syntax, Reading, Final 교재 시안'),
+      block('calendar', '연간 진도', stages.map((s, i) => (i * 4 + 1) + '–' + (i * 4 + 4) + '월　' + s.name + '　' + s.book).join('\n')),
+      block('news', '공지사항', notices[0].title + '\n' + notices[0].body),
+    ],
+  }
+}
+
+export function safeLink(value: string, kakao = false) {
+  try {
+    const url = new URL(value)
+    if (url.protocol !== 'https:' || url.username || url.password) return ''
+    if (kakao && !['pf.kakao.com', 'open.kakao.com'].includes(url.hostname)) return ''
+    return url.href
+  } catch { return '' }
+}
+
+export function toPublic(doc: Document): Document {
+  const blocks = doc.blocks.filter(b => b.visible && (b.title.trim() || b.text.trim() || b.image))
+  if (!doc.brand.trim() || !blocks.length) throw new Error('홈페이지 이름과 공개할 내용을 입력해 주세요.')
+  if (doc.channel && !safeLink(doc.channel, true)) throw new Error('카카오톡 채널 또는 오픈채팅 HTTPS 주소를 확인해 주세요.')
+  for (const b of blocks) {
+    if (b.link && !safeLink(b.link)) throw new Error((b.title || '이미지') + '의 링크는 https://로 시작해야 합니다.')
+    if (b.image && !b.alt.trim() && !b.title.trim()) throw new Error('이미지에 제목이나 설명을 추가해 주세요.')
+  }
+  return { ...doc, blocks }
+}
+
+export function reorder(items: Block[], from: number, to: number) {
+  if (from === to || !items[from] || !items[to]) return items
+  const next = [...items]
+  next.splice(to, 0, ...next.splice(from, 1))
+  return next
+}
+
+export const isAsset = (id: string) => /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)
+
+export async function loadImages(db: SupabaseClient, doc: Document) {
+  const images: Images = {}
+  const ids = new Set(doc.blocks.map(b => b.image).filter(isAsset))
+  await Promise.all([...ids].map(async id => {
+    const { data, error } = await db.from('homepage_media').select('data').eq('id', id).single()
+    if (error) throw new Error('이미지를 불러오지 못했습니다.')
+    images[id] = data.data
+  }))
+  return images
+}
+
+export async function readPublic(db: SupabaseClient): Promise<Document | null> {
+  const { data, error } = await db.from('homepage_document').select('body').eq('kind', 'public').maybeSingle()
+  if (error) throw new Error('홈페이지를 불러오지 못했습니다.')
+  return data?.body ? toPublic(data.body) : null
+}
+
+export async function readDraft(db: SupabaseClient): Promise<Snapshot> {
+  const owner = await db.from('homepage_editor').select('auth_id').maybeSingle()
+  if (owner.error || !owner.data) throw new Error('홈페이지 편집 권한이 있는 계정으로 로그인해 주세요.')
+  const { data, error } = await db.from('homepage_document').select('kind,revision,body,updated_at')
+  if (error) throw new Error('저장한 내용을 불러오지 못했습니다.')
+  const row = data.find(r => r.kind === 'draft')
+  const live = data.find(r => r.kind === 'public')
+  return { doc: row?.body ?? starter(), revision: row?.revision ?? null, updated: row?.updated_at, live: live?.updated_at }
+}
+
+export async function persist(db: SupabaseClient, snapshot: Snapshot, images: Images, publish: boolean, uploaded: Set<string>) {
+  const { doc, revision } = snapshot
+  const published = publish ? toPublic(doc) : null
+  for (const b of doc.blocks) {
+    if (!isAsset(b.image) || uploaded.has(b.image) || !images[b.image]) continue
+    const { error } = await db.from('homepage_media').insert({ id: b.image, data: images[b.image] })
+    if (error && error.code !== '23505') throw new Error('이미지 저장 실패. 로그인 상태와 연결을 확인해 주세요.')
+    uploaded.add(b.image)
+  }
+  const { data, error } = await db.rpc('save_homepage', { expected: revision, draft: doc, published, publish })
+  if (error) throw new Error(error.message.includes('homepage_conflict')
+    ? '다른 창에서 저장했습니다. 현재 작업을 복사한 뒤 새로고침해 주세요.'
+    : '저장하지 못했습니다. 로그인 상태와 연결을 확인해 주세요.')
+  return data as string
+}
+
