@@ -26,6 +26,13 @@ export function Landing({ doc, images, review = false }: { doc: Document; images
       {shown.map((b, index) => {
         const url = safeLink(b.link)
         const image = images[b.image]
+        if (!image && /^Q[.．]\s*/i.test(b.title)) return (
+          <details key={b.id}>
+            <summary>{b.title}</summary>
+            {b.text && <p>{b.text}</p>}
+            {url && <a className="hp-link" href={url} target="_blank" rel="noopener noreferrer">자세히 보기 ↗</a>}
+          </details>
+        )
         const hasText = Boolean(b.title || b.text)
         const title = index === 0 ? <h1>{b.title}</h1> : <h2>{b.title}</h2>
         return (
@@ -48,7 +55,7 @@ export function Landing({ doc, images, review = false }: { doc: Document; images
         <p>{doc.phones}</p>
         <div><button onClick={() => open('terms')}>이용약관</button>
           <button onClick={() => open('privacy')}>개인정보 처리방침</button>
-          {!review && <a href="/course">내 수업 ↗</a>}
+          {!review && process.env.NODE_ENV === 'development' && <a href="/course">내 수업 ↗</a>}
         </div>
         {review && <small>강사 검토용 · 기본 교재 이미지와 일정, 연락처는 예시입니다.</small>}
       </footer>
@@ -66,4 +73,3 @@ export function Landing({ doc, images, review = false }: { doc: Document; images
     </div>
   )
 }
-

@@ -1,8 +1,25 @@
 import { describe, expect, it, vi } from 'vitest'
-import { block, persist, reorder, safeLink, starter, toPublic } from '@/components/homepage/studio/model'
+import { block, persist, reorder, safeLink, homepageUrl, sampleWarning, starter, toPublic } from '@/components/homepage/studio/model'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 describe('homepage editorial workflow', () => {
+  it('uses Pages only in production and allows an explicit HTTPS override', () => {
+    expect(homepageUrl('production')).toBe('https://chujihye.pages.dev/')
+    expect(homepageUrl('preview')).toBe('')
+    expect(homepageUrl('production', 'https://example.org')).toBe('https://example.org/')
+    expect(homepageUrl('production', 'javascript:alert(1)')).toBe('')
+  })
+  it('checks only visible examples and the shared contact details', () => {
+    const doc = starter()
+    expect(sampleWarning(doc)).toContain('연락처')
+    doc.phones = ''
+    expect(sampleWarning(doc)).toContain('이미지')
+    doc.blocks[0].visible = false
+    expect(sampleWarning(doc)).toContain('시간표')
+    doc.blocks.forEach(b => { b.visible = false })
+    doc.blocks.push(block('faq', 'Q. 수강 신청 방법', '학원에 문의하세요.'))
+    expect(sampleWarning(doc)).toBe('')
+  })
   it('removes hidden media and empty sections without mutating the draft', () => {
     const doc = starter()
     doc.blocks[0].visible = false
@@ -36,4 +53,3 @@ describe('homepage editorial workflow', () => {
     await expect(persist(db, { doc, revision: null }, {}, true, new Set())).rejects.toThrow('다른 창')
   })
 })
-

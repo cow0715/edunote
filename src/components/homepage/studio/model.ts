@@ -105,3 +105,18 @@ export async function persist(db: SupabaseClient, snapshot: Snapshot, images: Im
   return data as string
 }
 
+export function homepageUrl(environment?: string, configured?: string) {
+  return safeLink(configured ?? (environment === 'production' ? 'https://chujihye.pages.dev' : ''))
+}
+
+export function sampleWarning(doc: Document) {
+  if (doc.phones.includes('XXX') || /[ABC]지역/.test(doc.phones)) return '기본 설정에서 예시 학원과 연락처를 수정하거나 지워 주세요.'
+  const samples = starter().blocks
+  for (const b of doc.blocks.filter(item => item.visible)) {
+    if (['syntax', 'collection'].includes(b.image)) return '예시 교재 이미지를 교체하거나 숨겨 주세요.'
+    if (/[ABC]지역/.test(b.text) || (b.text && samples.some(item => item.text === b.text))) {
+      return (b.title || '공개 항목') + '의 예시 내용을 수정하거나 숨겨 주세요.'
+    }
+  }
+  return ''
+}

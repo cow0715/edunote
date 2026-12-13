@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { block, persist, reorder, safeLink, type Block, type Images, type Snapshot } from './model'
+import { block, persist, reorder, homepageUrl, sampleWarning, type Block, type Images, type Snapshot } from './model'
 import { Landing } from './landing'
 
 async function compress(file: File) {
@@ -33,7 +33,7 @@ function formatDate(value?: string) {
 export function Editor({ db, initial, assets, review = false }: {
   db: SupabaseClient; initial: Snapshot; assets: Images; review?: boolean
 }) {
-  const publicUrl = review || process.env.NODE_ENV === 'development' ? '/teacher' : safeLink(process.env.NEXT_PUBLIC_HOMEPAGE_URL ?? '')
+  const publicUrl = review || process.env.NODE_ENV === 'development' ? '/teacher' : homepageUrl(process.env.NEXT_PUBLIC_VERCEL_ENV, process.env.NEXT_PUBLIC_HOMEPAGE_URL)
   const [snapshot, setSnapshot] = useState(initial)
   const [images, setImages] = useState(assets)
   const [active, setActive] = useState(initial.doc.blocks[0]?.id || '')
@@ -88,7 +88,12 @@ export function Editor({ db, initial, assets, review = false }: {
     finally { setBusy(false) }
   }
   async function save(publish: boolean) {
-    if (publish && !window.confirm('표시한 항목만 홈페이지에 반영합니다. 기존 공개본을 교체할까요?')) return
+    if (publish) {
+      if (!publicUrl) return
+      const warning = publicUrl !== '/teacher' && sampleWarning(doc)
+      if (warning) return setMessage(warning)
+      if (!window.confirm(publicUrl + '에 표시한 항목을 공개합니다. 시간표와 연락처를 확인하셨나요?')) return
+    }
     setBusy(true)
     setMessage('저장 중…')
     try {
@@ -113,7 +118,7 @@ export function Editor({ db, initial, assets, review = false }: {
           {publicUrl && <button disabled={busy} className="hp-primary" onClick={() => save(true)}>홈페이지 반영</button>}
         </div>
       </div>
-      <p role="status">{message || (publicUrl ? '항목을 선택해 사진이나 글을 수정하세요. 임시저장한 내용은 반영 전까지 공개되지 않습니다.' : '홈페이지 연결 전입니다. 예시 사진과 글을 교체하고 임시저장하세요. 초안은 공개되지 않습니다.')}</p>
+      <p role="status">{message || (publicUrl ? '임시저장한 내용은 공개되지 않습니다. 이미지 없이 제목을 Q.로 시작하면 접이식 질문과 답변으로 표시됩니다.' : '홈페이지 연결 전입니다. 예시 사진과 글을 교체하고 임시저장하세요. 초안은 공개되지 않습니다.')}</p>
       <div className="hp-work">
         <fieldset disabled={busy} className="hp-tools">
           <div className="hp-row"><b>페이지 구성</b><button onClick={add}>＋ 항목 추가</button></div>
@@ -181,4 +186,3 @@ export function Editor({ db, initial, assets, review = false }: {
     </div>
   )
 }
-
