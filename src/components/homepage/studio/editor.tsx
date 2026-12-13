@@ -118,7 +118,7 @@ export function Editor({ db, initial, assets, review = false }: {
           {publicUrl && <button disabled={busy} className="hp-primary" onClick={() => save(true)}>홈페이지 반영</button>}
         </div>
       </div>
-      <p role="status">{message || (publicUrl ? '임시저장한 내용은 공개되지 않습니다. 이미지 없이 제목을 Q.로 시작하면 접이식 질문과 답변으로 표시됩니다.' : '홈페이지 연결 전입니다. 예시 사진과 글을 교체하고 임시저장하세요. 초안은 공개되지 않습니다.')}</p>
+      <p role="status">{message || (publicUrl ? '임시저장한 내용은 공개되지 않습니다. 제목을 Q.로 시작하면 접이식 질문과 답변으로 표시됩니다.' : '홈페이지 연결 전입니다. 예시 사진과 글을 교체하고 임시저장하세요. 초안은 공개되지 않습니다.')}</p>
       <div className="hp-work">
         <fieldset disabled={busy} className="hp-tools">
           <div className="hp-row"><b>페이지 구성</b><button onClick={add}>＋ 항목 추가</button></div>
@@ -159,6 +159,7 @@ export function Editor({ db, initial, assets, review = false }: {
               <small>JPG · PNG · WebP / 최대 15MB</small>
               <input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => { void upload(e.target.files?.[0]); e.target.value = '' }} />
             </label>
+            <small>글과 이미지를 함께 넣을 수 있습니다. 긴 시간표는 여러 장으로 나눠 등록하면 휴대폰에서 읽기 편합니다.</small>
             {current.image && <>
               <button onClick={() => update({ image: '', alt: '' })}>이미지만 제거</button>
               <label>이미지 설명<input maxLength={200} value={current.alt} onChange={e => update({ alt: e.target.value })} /></label>
@@ -169,7 +170,7 @@ export function Editor({ db, initial, assets, review = false }: {
           </>}
           <details><summary>기본 설정 · 상담 연락처</summary>
             <label>홈페이지 이름<input maxLength={50} value={doc.brand} onChange={e => change({ brand: e.target.value })} /></label>
-            <label>카카오톡 채널 주소<input placeholder="https://pf.kakao.com/…" maxLength={500} value={doc.channel} onChange={e => change({ channel: e.target.value })} /></label>
+            <label>카카오톡 1:1 채팅 주소<input placeholder="https://pf.kakao.com/…/chat" maxLength={500} value={doc.channel} onChange={e => change({ channel: e.target.value })} /></label>
             <label>출강 학원과 연락처<textarea rows={4} maxLength={1500} value={doc.phones} onChange={e => change({ phones: e.target.value })} /></label>
           </details>
         </fieldset>

@@ -18,7 +18,7 @@ export function Landing({ doc, images, review = false }: { doc: Document; images
   }
   const chat = channel
     ? <a className="hp-talk" target="_blank" rel="noopener noreferrer" href={channel}>카카오톡 상담 ↗</a>
-    : <button className="hp-talk" onClick={() => open('chat')}>카카오톡 상담</button>
+    : <span className="hp-talk">상담 준비 중</span>
 
   return (
     <div className="hp-site">
@@ -26,10 +26,15 @@ export function Landing({ doc, images, review = false }: { doc: Document; images
       {shown.map((b, index) => {
         const url = safeLink(b.link)
         const image = images[b.image]
-        if (!image && /^Q[.．]\s*/i.test(b.title)) return (
+        const photo = image && <button className="hp-picture" onClick={() => open(b.id)} aria-label={(b.alt || b.title) + ' 확대'}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- local WebP previews and private data URLs */}
+              <img src={image} alt={b.alt || b.title} loading={index ? 'lazy' : 'eager'} />
+            </button>
+        if (/^Q[.．]\s*/i.test(b.title)) return (
           <details key={b.id}>
             <summary>{b.title}</summary>
             {b.text && <p>{b.text}</p>}
+            {photo}
             {url && <a className="hp-link" href={url} target="_blank" rel="noopener noreferrer">자세히 보기 ↗</a>}
           </details>
         )
@@ -41,10 +46,7 @@ export function Landing({ doc, images, review = false }: { doc: Document; images
               {b.text && <p>{b.text}</p>}
               {url && <a className="hp-link" href={url} target="_blank" rel="noopener noreferrer">자세히 보기 ↗</a>}
             </div>}
-            {image && <button className="hp-picture" onClick={() => open(b.id)} aria-label={(b.alt || b.title) + ' 확대'}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- local WebP previews and private data URLs */}
-              <img src={image} alt={b.alt || b.title} loading={index ? 'lazy' : 'eager'} />
-            </button>}
+            {photo}
             {url && !hasText && <a className="hp-link" href={url} target="_blank" rel="noopener noreferrer">자세히 보기 ↗</a>}
           </section>
         )
@@ -64,7 +66,6 @@ export function Landing({ doc, images, review = false }: { doc: Document; images
         {policy && <article><h2>{policy.title}</h2><p>{policy.summary}</p>
           {policy.sections.map(([name, body]) => <div key={name}><h3>{name}</h3><p>{body}</p></div>)}
         </article>}
-        {panel === 'chat' && <article><h2>수강상담</h2><p>카카오톡 주소가 아직 등록되지 않았습니다.</p><p>{doc.phones}</p></article>}
         {picture && images[picture.image] && (
           // eslint-disable-next-line @next/next/no-img-element -- display original uploaded WebP
           <img src={images[picture.image]} alt={picture.alt || picture.title} />
