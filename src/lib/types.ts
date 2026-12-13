@@ -72,6 +72,7 @@ export interface ClassStudent {
 }
 
 export interface Week {
+  vocab_list_public?: boolean
   id: string;
   class_id: string;
   week_number: number;

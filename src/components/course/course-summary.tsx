@@ -203,7 +203,7 @@ export async function CourseSummary({ studentId, periodId, view = 'home' }: { st
           </details>
         })}
         {tasks.map(t=><details key={t.id}><summary>{kinds[t.kind]} · {t.title} {t.student_id&&t.kind!=='makeup'&&' · '+states[t.state]}</summary>
-          {own&&t.url&&<a className="underline" href={t.url} target="_blank" rel="noreferrer">자료 열기</a>}
+          {own&&t.url&&<a className="underline" href={t.url} target="_blank" rel="noreferrer">{t.kind==='makeup'?'보강 영상 열기':'자료 열기'}</a>}
           {own&&t.kind!=='makeup'&&t.response&&<p>{t.response}</p>}{own&&t.staff_note&&<p>담당자 · {t.staff_note}</p>}
           {own&&t.kind==='homework'&&t.state!=='confirmed'&&<ActionForm fields={{...fields,op:'respond',activity:t.id,version:t.updated_at}} label="숙제 제출">
             {t.kind==='homework'&&<textarea name="response" aria-label="숙제 내용" required maxLength={3000} defaultValue={t.response||''}/>}

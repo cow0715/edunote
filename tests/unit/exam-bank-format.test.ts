@@ -46,6 +46,12 @@ describe('bank presentation without changing stored content', () => {
     expect(buildExplanationCopyHtml(raw, '시험')).toContain('① 정답 근거')
     expect(buildExplanationCopyHtml(raw, '시험')).toContain('첫 줄<br>이어서.</p><p>둘째 단락.')
   })
+  it('renders escaped breaks and AI section labels in plain and rich copies', () => {
+    const raw = { ...question(), explanation_solution: '근거\\n\\n[AI 보완 풀이] 추가 근거' }
+    expect(buildExplanationCopyText(raw, '시험')).toContain('근거\n\n[AI 보완 풀이] 추가 근거')
+    expect(buildExplanationCopyHtml(raw, '시험')).toContain('<strong>AI 보완 풀이</strong>')
+    expect(raw.explanation_solution).toContain('[AI 보완 풀이]')
+  })
   it('preserves numbered reasoning and markup', () => {
     expect(formatBankExplanation('①\n<u>근거</u>')).toBe('① <u>근거</u>')
     expect(formatBankExplanation('긴 근거 문장이 이십 글자를 충분히 넘어가는 첫 번째 설명입니다.\n② 다음 설명'))

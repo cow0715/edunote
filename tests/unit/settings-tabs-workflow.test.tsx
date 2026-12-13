@@ -7,7 +7,7 @@ import WeekDetailPage from '@/app/(admin)/dashboard/[classId]/weeks/[weekId]/pag
 
 const fixture = vi.hoisted(() => ({
  week: {id:'w',class_id:'c',week_number:1,start_date:'2026-07-15',vocab_total:0,reading_total:0,homework_total:0},
- cls: {id:'c',name:'설정 테스트반',start_date:'2026-07-15',end_date:'2026-07-22',schedule_days:['wed']},
+ cls: {archived_at:'2026-08-01',id:'c',name:'설정 테스트반',start_date:'2026-07-15',end_date:'2026-07-22',schedule_days:['wed']},
  students:Array.from({length:2},(_,index)=>({id:`cs${index}`,student_id:`s${index}`,created_at:'2026-01-01',student:{id:`s${index}`,name:`학생${String(index+1).padStart(2,'0')}`}})),
  update:vi.fn(),
 }))

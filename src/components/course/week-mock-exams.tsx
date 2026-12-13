@@ -3,10 +3,11 @@ import { gradeCourseAttempt, type CourseItem } from '@/lib/course-exam'
 import { PackageUpload } from './package-upload'
 import { ExamKeyForm } from './exam-key-form'
 import { ActionForm } from './action-form'
+import { WeekStudentTable } from './week-student-table'
 import { RefreshStatus } from './refresh-status'
 
 /** Call only after verifying the staff member's class and the week's ownership. */
-export async function WeekMockExams({classId,weekId,teacher}:{classId:string;weekId:string;teacher:boolean}) {
+export async function WeekMockExams({classId,weekId,teacher,date,resultsOnly=false}:{classId:string;weekId:string;teacher:boolean;date?:string|null;resultsOnly?:boolean}) {
   const db = createServiceClient()
   const exams=await db.from('course_exam').select('id,title,items,results_public').eq('week_id',weekId).order('created_at',{ascending:false})
   if(exams.error) throw exams.error
@@ -16,12 +17,14 @@ export async function WeekMockExams({classId,weekId,teacher}:{classId:string;wee
     db.from('course_attempt').select('exam_id,student_id,answers,submitted_at').in('exam_id',examIds),
   ]) : [{data:[],error:null},{data:[],error:null}]
   if(roster.error || attempts.error) throw roster.error || attempts.error
+  if (resultsOnly) return <WeekStudentTable classId={classId} weekId={weekId} date={date??null}
+    exams={exams.data} recipients={roster.data} attempts={attempts.data}/>
   return <section id="mock-exams" className="grid gap-5 rounded-[20px] bg-card p-4 sm:p-6 text-card-foreground">
     <header className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-bold">주차 모의고사</h2>
       <p className="text-sm text-muted-foreground">하프 12문항 · 풀 45문항</p></div><RefreshStatus/></header>
     {teacher && <details open={!exams.data.length} className="rounded-xl border px-4"><summary className="min-h-11 cursor-pointer content-center text-sm font-semibold">모의고사 등록</summary><div className="grid gap-3 pb-4"><PackageUpload key={weekId} classId={classId} weekId={weekId}/>
       <ExamKeyForm key={'key-'+weekId} classId={classId} weekId={weekId}/></div></details>}
-    <h3 className="font-semibold">학생별 OMR 제출·채점 현황</h3>
+    <h3 className="font-semibold">학생별 제출 · 채점 결과</h3>
     {!exams.data.length && <p className="text-sm text-muted-foreground">이 주차에 등록된 모의고사가 없습니다.</p>}
     {exams.data.map(exam=>{
       const keys=exam.items as CourseItem[]

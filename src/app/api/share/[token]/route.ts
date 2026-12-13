@@ -78,6 +78,7 @@ type WeekScoreAverageRow = {
 }
 
 type ShareWeekRow = WeekForPeriod & {
+  vocab_list_public?: boolean
   vocab_total: number
   reading_total: number
   homework_total: number
@@ -259,6 +260,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
     }
   })
   const weekIds = weeks.map((w) => w.id)
+  const publishedWeekIds = weeks.filter(w => w.vocab_list_public !== false).map(w => w.id)
 
   // weekIds 만 있으면 되는 것들 — 서로 무관하므로 한 번에 던진다
   const emptyRows = <T,>() => Promise.resolve({ data: [] as T[] })
@@ -285,11 +287,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
           .in('week_id', weekIds)
           .eq('is_active', true)
       : emptyRows<{ id: string; week_id: string }>(),
-    weekIds.length > 0
+    publishedWeekIds.length > 0
       ? supabase
           .from('vocab_word')
           .select('id, week_id, number, passage_label, english_word, part_of_speech, correct_answer, synonyms, antonyms, derivatives, example_sentence, example_translation')
-          .in('week_id', weekIds)
+          .in('week_id', publishedWeekIds)
           .order('week_id')
           .order('number')
       : emptyRows<never>(),

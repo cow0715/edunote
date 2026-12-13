@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { cookieOptions, courseToken, hashToken, sessionCookie } from '@/lib/course-access'
 import { createServiceClient } from '@/lib/supabase/service'
-import { koreanKakaoMobile } from '@/lib/course-kakao-phone'
+import { koreanKakaoMobile, requiresCoursePhone } from '@/lib/course-kakao-phone'
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ step: string }> }) {
   const { step } = await params
@@ -16,13 +16,17 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ step
     jar.set('course_oauth_state',role + '.' + state,{ ...cookieOptions,maxAge:600 })
     const url = new URL('https://kauth.kakao.com/oauth/authorize')
     url.search = new URLSearchParams({client_id:key,redirect_uri:callback,response_type:'code',state}).toString()
-    if (role === 'student') url.searchParams.set('scope', 'phone_number')
+    if (role === 'student' && requiresCoursePhone()) url.searchParams.set('scope', 'phone_number')
     if (req.nextUrl.searchParams.get('switch') === '1') url.searchParams.set('prompt', 'login')
     return NextResponse.redirect(url)
   }
   if (step !== 'callback') return new NextResponse(null,{status:404})
   const [role, state] = (jar.get('course_oauth_state')?.value ?? '').split('.')
   jar.delete('course_oauth_state')
+  if (role === 'student' && state && state === req.nextUrl.searchParams.get('state')
+    && req.nextUrl.searchParams.get('error') === 'invalid_scope') {
+    return NextResponse.redirect(new URL('/course?login=scope', callback))
+  }
   const code = req.nextUrl.searchParams.get('code')
   if (!state || state !== req.nextUrl.searchParams.get('state') || !code) return NextResponse.redirect(new URL('/course?login=retry',callback))
   const secret = process.env.COURSE_KAKAO_CLIENT_SECRET
@@ -34,7 +38,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ step
   const { id, kakao_account } = await me.json()
   if (!Number.isSafeInteger(id) || id <= 0) return new NextResponse('카카오 계정 확인 실패',{status:403})
   const value=courseToken()
-  const studentLogin = role === 'student'
+  // The RPC updates stored phone consent only when p_student_login is true.
+  const studentLogin = role === 'student' && requiresCoursePhone()
   const phone = studentLogin ? koreanKakaoMobile(kakao_account?.phone_number) : null
   const { error } = await createServiceClient().rpc('save_course_kakao_login', {
     p_token_hash: hashToken(value), p_kakao_id: String(id), p_student_login: studentLogin, p_phone: phone,

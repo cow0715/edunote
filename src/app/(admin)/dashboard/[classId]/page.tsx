@@ -1,5 +1,6 @@
 'use client'
 
+import { CourseDialog } from '@/components/course/course-panel'
 import { use, useRef, useState } from 'react'
 import { errorMessage, runOrReport } from '@/lib/async-ui'
 import Link from 'next/link'
@@ -747,10 +748,13 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
           <h2 className="text-sm font-semibold text-gray-800">
             학생 <span className="text-gray-400 font-normal">({classStudents.length})</span>
           </h2>
+          <div className="flex flex-wrap gap-2">
+          {!cls.archived_at && <CourseDialog classId={classId} />}
           <Button size="sm" variant="outline" onClick={() => setAddOpen(true)}>
             <UserPlus className="mr-1.5 h-3.5 w-3.5" />
             학생 추가
           </Button>
+          </div>
         </div>
 
         {classStudents.length === 0 ? (

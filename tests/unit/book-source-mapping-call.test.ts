@@ -48,4 +48,11 @@ describe('source mapping model response handling', () => {
     expect(result.resolved.status).toBe('mapped')
     expect(result.resolved.groups[0].extraction.questions[0].solution).toBe('해설')
   })
+  it('falls back to the unchanged full mapping request when no safe code connections exist', async () => {
+    mock.call.mockResolvedValue({ text: '{}', stopReason: 'end_turn', usage: {} })
+    await mapBookSource({ pages: [], pdf: 'test', mode: 'hybrid' })
+    const request = mock.call.mock.calls[0][0]
+    expect(JSON.parse(request.content.at(-1).text)).toEqual({ pages: [] })
+    expect(request.content[1].text).not.toContain('추가 규칙:')
+  })
 })

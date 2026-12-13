@@ -4,12 +4,12 @@ import { StaffVocabReview } from './vocab-quiz'
 import { RefreshStatus } from './refresh-status'
 import { retryDeliveryLabels } from '@/lib/course-retry-delivery'
 
-const labels = {
+export const labels = {
   review:'조교 확인 중', retry:'재시험 대상', retryOpen:'재시험 응시 중',
   open:'온라인시험 응시 중', ready:'온라인시험 대기', absent:'자가채점 미입력', passed:'통과',
 } as const
 
-function stage(saved:boolean, rounds:QuizRound[], marks:SelfMark[]):keyof typeof labels {
+export function stage(saved:boolean, rounds:QuizRound[], marks:SelfMark[]):keyof typeof labels {
   if (!saved) return 'absent'
   if (!rounds.length) return marks.some(m=>m.missed)?'retry':'passed'
   const index = rounds.length-1

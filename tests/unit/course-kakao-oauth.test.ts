@@ -53,3 +53,23 @@ it('offers consent again when the phone is unavailable and rejects a mismatched 
   expect((await visit('callback','?state=random&code=code')).headers.get('location')).toContain('login=phone')
   expect(auth.rpc).toHaveBeenCalledWith('save_course_kakao_login',expect.objectContaining({p_student_login:true,p_phone:null}))
 })
+
+it('explains invalid student phone scope only for a matching login state', async () => {
+  await visit('login')
+  expect((await visit('callback','?state=random&error=invalid_scope')).headers.get('location')).toContain('login=scope')
+  expect((await visit('callback','?state=random&error=invalid_scope')).headers.get('location')).toContain('login=retry')
+  expect(auth.fetch).not.toHaveBeenCalled()
+  expect(auth.rpc).not.toHaveBeenCalled()
+})
+
+it('skips phone consent only for local development and preserves previously stored numbers', async () => {
+  vi.stubEnv('COURSE_KAKAO_REDIRECT_URI','http://127.0.0.1:3038/api/auth/course/callback')
+  vi.stubEnv('NODE_ENV','development')
+  const start = new URL((await visit('login')).headers.get('location')!)
+  expect(start.searchParams.has('scope')).toBe(false)
+  kakaoUser()
+  expect(new URL((await visit('callback','?state=random&code=code')).headers.get('location')!).search).toBe('')
+  expect(auth.rpc).toHaveBeenCalledWith('save_course_kakao_login',expect.objectContaining({p_student_login:false,p_phone:null}))
+  vi.stubEnv('NODE_ENV','production')
+  expect(new URL((await visit('login')).headers.get('location')!).searchParams.get('scope')).toBe('phone_number')
+})

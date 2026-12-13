@@ -1,10 +1,12 @@
 'use client'
 
+import { usePanelRefresh } from './course-panel'
 import { useState, type ChangeEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { PACKAGE_BYTE_LIMIT, parseCoursePackage } from '@/lib/course-package'
 
 export function PackageUpload({classId, weekId}: {classId:string; weekId:string}) {
+  const refresh=usePanelRefresh()
   const router = useRouter()
   const [files,setFiles] = useState<File[]>([])
   const [message,setMessage] = useState('')
@@ -40,7 +42,8 @@ export function PackageUpload({classId, weekId}: {classId:string; weekId:string}
       if (!response.ok) throw new Error(result.error || '등록에 실패했습니다.')
       setMessage(result.message)
       setFiles([])
-      router.refresh()
+      if (refresh) refresh()
+      else router.refresh()
     } catch (error) {
       setMessage(error instanceof Error ? error.message : '파일을 읽지 못했습니다.')
     } finally { setBusy(false) }

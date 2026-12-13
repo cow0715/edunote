@@ -1,3 +1,4 @@
+import { anchoredEvidence, expandAnchoredMapping, planAnchoredSource } from './anchored-source'
 import { buildFileBlock, callLlmTextDetailed, parseJsonObjectResponse } from '../llm/client'
 import { resolveSourceMap, sourceMapEvidence, sourceMapSchema, type SourcePage, type SourceMap } from './source-map'
 import { readCachedBookCall } from './checkpoints'
@@ -26,14 +27,19 @@ type: purpose,mood,claim,implication,topic,title,summary,blank_vocabulary,blank_
 id는 해당 자료 내 문항 고유 식별자. label에는 실제 교재 출처표기(예: [수능특강(영어) 19강 Gateway 2번])와 문항 번호를 연결해서 지정하세요. 누락·불확실한 연결·native 글자와 이미지 불일치는 issues에 기록하세요. 이 경우 추측하지 마세요.
 JSON만 반환: {"groups":[{"passage":[{"s":1,"e":4}],"translation":[],"vocabulary":[],"visual":[],"questions":[{"id":"q1","label":[],"type":"topic","stem":[],"choices":[[],[],[],[],[]],"answer":[],"intent":[],"solution":[]}]}],"ignored":[{"refs":[{"s":5,"e":5}],"reason":"field_label"}],"issues":[]}`
 
-export async function mapBookSource(input: { pages: SourcePage[]; pdf: string; targets?: { key: string; label: string }[]; repair?: { previous: unknown; errors: string[] }; profileMapping?: SourceMap | null }) {
+export const ANCHORED_SOURCE_PROMPT = `추가 규칙: codeConnections는 코드가 문항 번호/유일 문항과 표제를 대조하여 먼저 연결한 필드입니다. 해당 question id를 그대로 쓰고 연결된 answer/intent/solution 필드는 JSON에서 반드시 생략하세요. 빈 배열도 보내지 마세요. 서버가 원문으로 채웁니다. 해당 필드의 본문 id만 좌표 목록에서 빠져 있으며 원본 PDF에는 그대로 있습니다. 나머지 필드와 애매한 연결만 지정하세요.
+numberedQuestions의 id와 발문을 대조하여 사용하세요. 코드 연결이 원본과 충돌하면 issues에 구체적으로 적으세요. 아직 목록에 남아있는 [해설] 등 표제는 ignored field_label로 처리합니다. 나머지 출력 형식은 같습니다.`
+
+export async function mapBookSource(input: { pages: SourcePage[]; pdf: string; mode?: 'hybrid'; targets?: { key: string; label: string }[]; repair?: { previous: unknown; errors: string[] }; profileMapping?: SourceMap | null }) {
+  const candidate = input.mode === 'hybrid' ? planAnchoredSource(input.pages) : null
+  const plan = candidate?.connections.length ? candidate : null
   const options = (prompt: string): CallLlmOptions => ({ task: 'book.mapSource', stream: true, maxTokens: 12000,
-    bookOperation: { kind: input.repair ? 'mapping_repair' : 'mapping', evidence: { pdf: bookFingerprint(input.pdf), pages: sourceMapEvidence(input.pages), targets: input.targets ?? null, repair: input.repair ? { previous: input.repair.previous } : null } },
-    content: [buildFileBlock(input.pdf, 'application/pdf'), { type: 'text', text: prompt
+    bookOperation: { kind: input.repair ? 'mapping_repair' : 'mapping', evidence: { ...(plan ? { mode: 'hybrid' } : {}), pdf: bookFingerprint(input.pdf), pages: sourceMapEvidence(input.pages), targets: input.targets ?? null, repair: input.repair ? { previous: input.repair.previous } : null } },
+    content: [buildFileBlock(input.pdf, 'application/pdf'), { type: 'text', text: prompt + (plan ? '\n' + ANCHORED_SOURCE_PROMPT : '')
       + (input.targets ? '\ntargets가 있으면 그 key를 question.id로 그대로 쓰고 원문 출처표기와 대조하세요. 대상 묶음은 한 그룹으로 반환하세요. targets에는 정답이 없으며 원본을 직접 읽으세요.' : '') },
-      { type: 'text', text: JSON.stringify({ pages: sourceMapEvidence(input.pages), ...(input.targets ? { targets: input.targets } : {}), ...(input.repair ? { repair: input.repair } : {}) }) }] })
+      { type: 'text', text: JSON.stringify({ ...(plan ? anchoredEvidence(input.pages, plan) : { pages: sourceMapEvidence(input.pages) }), ...(input.targets ? { targets: input.targets } : {}), ...(input.repair ? { repair: input.repair } : {}) }) }] })
   const request = options(SOURCE_MAP_PROMPT)
-  const versions = [request, options(LEGACY_LAYOUT_SOURCE_MAP_PROMPT)]
+  const versions = plan ? [request] : [request, options(LEGACY_LAYOUT_SOURCE_MAP_PROMPT)]
   let cached: Awaited<ReturnType<typeof readCachedBookCall>> = null
   // An invalid original-format candidate must not hide an already paid, valid
   // layout-v1 candidate for the SAME PDF, coordinates and targets. This is a
@@ -45,7 +51,8 @@ export async function mapBookSource(input: { pages: SourcePage[]; pdf: string; t
     cached ??= candidate
     if (candidate.stopReason !== 'end_turn') continue
     try {
-      const parsed = sourceMapSchema.safeParse(parseJsonObjectResponse(candidate.text, 'book-source-map'))
+      const value = parseJsonObjectResponse(candidate.text, 'book-source-map')
+      const parsed = sourceMapSchema.safeParse(plan ? expandAnchoredMapping(value, plan) : value)
       if (!parsed.success) continue
       const keys = parsed.data.groups.flatMap(g => g.questions.map(q => q.id))
       if (input.targets && (parsed.data.groups.length !== 1 || keys.length !== input.targets.length || input.targets.some(t => !keys.includes(t.key)))) continue
@@ -62,6 +69,11 @@ export async function mapBookSource(input: { pages: SourcePage[]; pdf: string; t
   if (call.stopReason !== 'end_turn') throw Error('Source mapping response was not complete')
   let mapping: unknown
   try { mapping = parseJsonObjectResponse(call.text, 'book-source-map') } catch { mapping = call.text }
+  if (plan) {
+    try { mapping = expandAnchoredMapping(mapping, plan) } catch (error) {
+      return { mapping, resolved: { groups: [], errors: [`hybrid_mapping:${error instanceof Error ? error.message : 'invalid'}`], uncovered: input.pages.flatMap((p) => p.lines.map((l) => l.id)), nativeLineCount: input.pages.reduce((n, p) => n + p.lines.length, 0), status: 'unresolved' as const }, usage: call.usage }
+    }
+  }
   const parsed = sourceMapSchema.safeParse(mapping)
   if (!parsed.success) return { mapping, resolved: { groups: [], errors: parsed.error.issues.map((e) => `mapping_schema:${e.path.join('.')}:${e.message}`),
     uncovered: input.pages.flatMap((p) => p.lines.map((l) => l.id)), nativeLineCount: input.pages.reduce((n, p) => n + p.lines.length, 0), status: 'unresolved' as const }, usage: call.usage }

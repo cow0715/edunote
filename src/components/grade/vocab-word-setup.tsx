@@ -1179,7 +1179,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
       <div className="rounded-xl bg-muted px-4 py-3">
         <p className="text-sm font-bold text-foreground">단어장 등록</p>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          단어장을 올린 뒤 시험에 낼 단어와 유형을 고르세요. 등록한 단어는 학생·학부모 화면의 단어장에도 표시됩니다.
+          단어장을 올린 뒤 시험에 낼 단어와 유형을 고르세요. 공개된 단어장은 학생·학부모 화면에 표시됩니다.
         </p>
       </div>
 

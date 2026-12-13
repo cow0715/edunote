@@ -5,7 +5,8 @@ import { changeVocabQuiz, notifyVocabRetry } from './vocab-quiz'
 import { dispatchHomeworkNotice } from '@/lib/course-retry-delivery'
 import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
-import { activeClasses, courseToken, hashToken, sessionCookie, staffClasses, studentAccount } from '@/lib/course-access'
+import { requiresCoursePhone } from "@/lib/course-kakao-phone"
+import { activeClasses, courseIdentity, courseToken, hashToken, sessionCookie, staffClasses, studentAccount } from '@/lib/course-access'
 import { parseCourseItems, validCourseAnswers } from '@/lib/course-exam'
 import { createServiceClient } from '@/lib/supabase/service'
 
@@ -31,10 +32,25 @@ async function mutate(f:FormData) {
   if(op==='claim'){
     const token = (await cookies()).get(sessionCookie)?.value
     if (!token) throw new Error('로그인이 필요합니다.')
+    const inviteHash = hashToken(required(f,'code',80))
     const { data, error } = await db.rpc('claim_course_invite', {
-      p_token_hash: hashToken(token), p_invite_hash: hashToken(required(f,'code',80)),
+      p_token_hash: hashToken(token), p_invite_hash: inviteHash,
     })
     checked(error)
+    if (data === 'phone_required' && !requiresCoursePhone()) {
+      // The RPC already verified the session and invitation. Consume only the same
+      // unclaimed student code, keeping the unique Kakao account constraint.
+      const account = await courseIdentity()
+      if (!account) throw new Error('다시 로그인해 주세요.')
+      const linked = await db.from('course_membership')
+        .update({ kakao_id: account, invite_hash: null, invite_expires: null })
+        .eq('invite_hash', inviteHash).is('kakao_id', null).not('student_id', 'is', null)
+        .gt('invite_expires', new Date().toISOString()).select('id').maybeSingle()
+      if (linked.error?.code === '23505') throw new Error('이미 다른 학생과 연결된 카카오 계정입니다.')
+      checked(linked.error)
+      if (!linked.data) throw new Error('코드가 만료되었거나 이미 연결된 계정입니다.')
+      return '연결했습니다.'
+    }
     if (data === 'phone_required') throw new Error('학생 가입에는 카카오 전화번호 동의가 필요합니다. 학생 카카오 로그인을 다시 진행해 주세요.')
     if (data === 'login_required') throw new Error('다시 로그인해 주세요.')
     if (data !== 'linked') throw new Error('코드가 만료되었거나 이미 연결된 계정입니다.')
@@ -79,6 +95,16 @@ async function mutate(f:FormData) {
   const {data:week,error:weekError}=await db.from('week').select('id,start_date').eq('id',weekId).eq('class_id',classId).maybeSingle()
   checked(weekError)
   if(!week) throw new Error('주차를 확인해 주세요.')
+  if(op==='vocabVisibility'){
+    if(!teacher) throw new Error('강사 권한이 필요합니다.')
+    const visible=required(f,'visible',5)
+    if(!['true','false'].includes(visible)) throw new Error('공개 여부를 확인해 주세요.')
+    const result=await db.from('week').update({vocab_list_public:visible==='true'})
+      .eq('id',weekId).eq('class_id',classId).eq('vocab_list_public',visible==='false').select('id').maybeSingle()
+    checked(result.error)
+    if(!result.data) throw new Error('공개 상태가 변경되었습니다. 다시 확인해 주세요.')
+    return '공개 상태를 저장했습니다.'
+  }
   if(op==='homeworkSheet'){
     if(!target) throw new Error('학생을 선택해 주세요.')
     const lines=(key:string)=>f.getAll(key).flatMap(v=>String(v).split(/\r?\n/)).map(v=>v.trim()).filter(Boolean)

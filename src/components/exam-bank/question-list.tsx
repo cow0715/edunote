@@ -4,6 +4,7 @@ import { bankChoiceText } from '@/lib/bank-numbered-text'
 
 import { BankSourceImages } from './source-images'
 
+import { bankDisplayText, bankExplanationText } from '@/lib/exam-bank-format'
 import { readablePassage } from '@/lib/material-display'
 import { memo, useState, useCallback } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -274,14 +275,14 @@ export const QuestionCard = memo(function QuestionCard({
       <div className="px-4 pb-4 space-y-3">
         {/* 발문 */}
         <p className="text-sm font-medium text-gray-800 leading-relaxed">
-          <MarkdownText text={q.question_text} />
+          <MarkdownText text={bankDisplayText(q.question_text)} />
         </p>
 
         {/* 지문 */}
         {q.passage && (
           <div className="rounded-xl bg-gray-50 border border-gray-100 px-4 py-3">
             <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-wrap text-justify">
-              <MarkdownText text={q.exam_bank?.material_kind === 'textbook' ? readablePassage(q.passage) : q.passage} />
+              <MarkdownText text={readablePassage(bankDisplayText(q.passage))} />
             </p>
           </div>
         )}
@@ -377,25 +378,25 @@ export const QuestionCard = memo(function QuestionCard({
                 {q.explanation_intent && (
                   <div>
                     <span className="text-[11px] font-semibold text-amber-700 uppercase tracking-wide">출제의도</span>
-                    <p className="text-sm text-gray-700 mt-0.5"><MarkdownText text={readablePassage(q.explanation_intent)} /></p>
+                    <p className="text-sm text-gray-700 mt-0.5"><MarkdownText text={readablePassage(bankExplanationText(q.explanation_intent))} /></p>
                   </div>
                 )}
                 {q.explanation_translation && (
                   <div>
                     <span className="text-[11px] font-semibold text-amber-700 uppercase tracking-wide">해석</span>
-                    <p className="text-sm text-gray-600 mt-0.5 leading-relaxed whitespace-pre-wrap"><MarkdownText text={readablePassage(q.explanation_translation)} /></p>
+                    <p className="text-sm text-gray-600 mt-0.5 leading-relaxed whitespace-pre-wrap"><MarkdownText text={readablePassage(bankExplanationText(q.explanation_translation))} /></p>
                   </div>
                 )}
                 {q.explanation_solution && (
                   <div>
                     <span className="text-[11px] font-semibold text-amber-700 uppercase tracking-wide">풀이</span>
-                    <p className="text-sm text-gray-700 mt-0.5 leading-relaxed"><MarkdownText text={readablePassage(q.explanation_solution)} /></p>
+                    <p className="text-sm text-gray-700 mt-0.5 leading-relaxed"><MarkdownText text={readablePassage(bankExplanationText(q.explanation_solution))} /></p>
                   </div>
                 )}
                 {q.explanation_vocabulary && (
                   <div>
                     <span className="text-[11px] font-semibold text-amber-700 uppercase tracking-wide">Words &amp; Phrases</span>
-                    <p className="text-sm text-gray-600 mt-0.5 leading-relaxed"><MarkdownText text={readablePassage(q.explanation_vocabulary)} /></p>
+                    <p className="text-sm text-gray-600 mt-0.5 leading-relaxed"><MarkdownText text={bankExplanationText(q.explanation_vocabulary)} /></p>
                   </div>
                 )}
               </>

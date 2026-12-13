@@ -1,14 +1,20 @@
 /** Presentation only. Legacy imports contain both real and escaped newlines. */
-function newlines(text: string): string {
+export function bankDisplayText(text: string): string {
   return text.replace(/\\r\\n|\\n/g, '\n').replace(/\r\n?/g, '\n')
 }
 
+export function bankExplanationText(text: string): string {
+  return bankDisplayText(text)
+    .replace(/(?:\*\*)?\[AI 보완\s*(풀이|어휘)\](?:\*\*)?\s*/g, '\n\n**AI 보완 $1**\n\n')
+    .replace(/\n{3,}/g, '\n\n').trim()
+}
+
 export function formatBankChoice(text: string): string {
-  return newlines(text).replace(/\s+/g, ' ').trim()
+  return bankDisplayText(text).replace(/\s+/g, ' ').trim()
 }
 
 export function formatBankPassage(text: string, preserveParagraphs = false): string {
-  const lines = newlines(text).split('\n')
+  const lines = bankDisplayText(text).split('\n')
   let result = ''
   let blank = false
   for (const raw of lines) {
@@ -25,10 +31,8 @@ export function formatBankPassage(text: string, preserveParagraphs = false): str
 
 export function formatBankExplanation(text: string, vocabulary = false): string {
   // Preserve explanation paragraphs, numbered reasoning and vocabulary rows.
-  const joined = newlines(text)
+  const joined = bankExplanationText(text)
     .replace(/([①②③④⑤])[ \t]*\n\s*/g, '$1 ')
-    .replace(/(?:\*\*)?\[AI 보완\s*(풀이|어휘)\](?:\*\*)?\s*/g, '\n\n**AI 보완 $1**\n\n')
-    .replace(/\n{3,}/g, '\n\n').trim()
   if (vocabulary) return joined
   const lines = joined.split('\n')
   const prose = lines.map((line, index) => {

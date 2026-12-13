@@ -76,12 +76,11 @@ function shouldAnimateCount() {
 export function CountUp({ value, suffix = '' }: { value: number; suffix?: string }) {
   const [shown, setShown] = useState(value)
 
-  // 값이 바뀐 순간 0 으로 되돌리는 건 렌더 중 조정으로 처리한다 (effect 안 setState 금지).
-  // sentinel 을 null 로 두는 이유는 AGENTS.md 참고 — 캐시가 찬 채 재마운트돼도 한 번은 돈다.
-  const [syncedValue, setSyncedValue] = useState<number | null>(null)
+  // 서버와 첫 렌더는 같은 점수를 표시하고 애니메이션은 첫 프레임부터 시작한다.
+  const [syncedValue, setSyncedValue] = useState(value)
   if (syncedValue !== value) {
     setSyncedValue(value)
-    setShown(shouldAnimateCount() ? 0 : value)
+    setShown(value)
   }
 
   useEffect(() => {
