@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { flatten, hydrate, imageBucket, isFile, isAsset, toPublic, type Document, type Images } from './model'
-import { Site } from './site'
+import { Site, type Answer } from './site'
 
 const endpoint = process.env.HOMEPAGE_REST_URL!
 const headers = { apikey: process.env.HOMEPAGE_PUBLISHABLE_KEY! }
@@ -24,7 +24,22 @@ async function start() {
   document.title = doc.brand
   const root = createRoot(document.getElementById('home')!)
   let failed = false
-  const draw = () => root.render(<Site doc={doc} images={{...images}} failed={failed} />)
+  let answers:Answer[]=[]
+  let qaError=false
+  async function download(file:string,title:string) {
+    if(!/^[a-f0-9-]{36}[.](pdf|mp3)$/.test(file)) throw new Error()
+    const response=await fetch(new URL('/storage/v1/object/authenticated/homepage-files/'+file,endpoint),{headers,credentials:'omit'})
+    if(!response.ok)throw new Error()
+    const a=document.createElement('a')
+    a.href=URL.createObjectURL(await response.blob())
+    a.download=title||file
+    a.click()
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+  }
+  const draw = () => root.render(<Site doc={doc} images={{...images}} failed={failed} answers={answers} download={download} qaError={qaError} />)
+  void fetch(endpoint+'/rpc/homepage_answers',{headers,credentials:'omit',cache:'no-store'})
+    .then(async r=>{if(!r.ok)throw new Error();answers=await r.json()})
+    .catch(()=>{qaError=true}).finally(draw)
   draw()
   await Promise.all(ids.map(async id => {
     try {

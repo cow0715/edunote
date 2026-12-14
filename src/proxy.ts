@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 export async function proxy(request: NextRequest) {
   // These routes verify their own signatures or secrets and must work without a browser session.
   const pathname = request.nextUrl.pathname
+  if (pathname === '/ask' || pathname === '/api/homepage/questions') return NextResponse.next({request})
   if (pathname === '/api/webhooks/sentry-alert' || pathname === '/api/cron/kakao-alerts') {
     return NextResponse.next({ request })
   }

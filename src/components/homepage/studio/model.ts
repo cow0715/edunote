@@ -1,3 +1,4 @@
+import { ready } from './catalog'
 import type { Format } from './format'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { locations, stages, notices } from '../content'
@@ -177,7 +178,7 @@ export async function readDraft(db: SupabaseClient): Promise<Snapshot> {
 
 export async function persist(db: SupabaseClient, snapshot: Snapshot, images: Images, publish: boolean, uploaded: Set<string>) {
   const { doc, revision } = snapshot
-  const published = publish ? flatten(toPublic(doc)) : null
+  const published = publish ? flatten(toPublic(ready(doc))) : null
   const draft = flatten(doc)
   for (const b of draft.blocks) {
     // UUID-only references are immutable images from the previous DB format.
