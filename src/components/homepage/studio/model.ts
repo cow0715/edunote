@@ -3,7 +3,17 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { locations, stages, notices } from '../content'
 import { academyPhones } from '../public-info'
 
+export const layouts = {
+  auto: '자동 배치',
+  top: '이미지 위',
+  bottom: '이미지 아래',
+  left: '이미지 왼쪽',
+  right: '이미지 오른쪽',
+} as const
+export type Layout = keyof typeof layouts
+
 export type Block = {
+  layout?: Layout
   id: string
   title: string
   text: string
@@ -64,10 +74,28 @@ export function reorder(items: Block[], from: number, to: number) {
 
 export const isAsset = (id: string) => /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)
 
+export const imageBucket = 'homepage-images'
+export const isFile = (name: string) => name.endsWith('.webp') && isAsset(name.slice(0, -5))
+
+function preview(blob: Blob) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error('이미지를 열지 못했습니다.'))
+    reader.onload = () => resolve(String(reader.result))
+    reader.readAsDataURL(blob)
+  })
+}
+
 export async function loadImages(db: SupabaseClient, doc: Document) {
   const images: Images = {}
-  const ids = new Set(doc.blocks.map(b => b.image).filter(isAsset))
+  const ids = new Set(doc.blocks.map(b => b.image).filter(id => isAsset(id) || isFile(id)))
   await Promise.all([...ids].map(async id => {
+    if (isFile(id)) {
+      const { data, error } = await db.storage.from(imageBucket).download(id)
+      if (error || !data) throw new Error('홈페이지 이미지를 불러오지 못했습니다.')
+      images[id] = await preview(data)
+      return
+    }
     const { data, error } = await db.from('homepage_media').select('data').eq('id', id).single()
     if (error) throw new Error('이미지를 불러오지 못했습니다.')
     images[id] = data.data
@@ -95,9 +123,15 @@ export async function persist(db: SupabaseClient, snapshot: Snapshot, images: Im
   const { doc, revision } = snapshot
   const published = publish ? toPublic(doc) : null
   for (const b of doc.blocks) {
-    if (!isAsset(b.image) || uploaded.has(b.image) || !images[b.image]) continue
-    const { error } = await db.from('homepage_media').insert({ id: b.image, data: images[b.image] })
-    if (error && error.code !== '23505') throw new Error('이미지 저장 실패. 로그인 상태와 연결을 확인해 주세요.')
+    // UUID-only references are immutable images from the previous DB format.
+    if (!isFile(b.image) || uploaded.has(b.image)) continue
+    const data = images[b.image]
+    if (!data?.startsWith('data:image/webp;base64,')) throw new Error('이미지를 다시 선택해 주세요.')
+    const bytes = Uint8Array.from(atob(data.split(',')[1]), char => char.charCodeAt(0))
+    const { error } = await db.storage.from(imageBucket).upload(b.image, bytes, {
+      contentType: 'image/webp', cacheControl: '300', upsert: false,
+    })
+    if (error) throw new Error('이미지 저장에 실패했습니다. 저장 공간과 연결 상태를 확인해 주세요.')
     uploaded.add(b.image)
   }
   const { data, error } = await db.rpc('save_homepage', { expected: revision, draft: doc, published, publish })

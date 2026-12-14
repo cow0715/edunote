@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { block, persist, reorder, safeLink, homepageUrl, sampleWarning, starter, toPublic } from '@/components/homepage/studio/model'
+import { imageBucket, isFile, block, persist, reorder, safeLink, homepageUrl, sampleWarning, starter, toPublic } from '@/components/homepage/studio/model'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 describe('homepage editorial workflow', () => {
@@ -51,5 +51,37 @@ describe('homepage editorial workflow', () => {
     expect(rpc).toHaveBeenLastCalledWith('save_homepage', { expected: 'next', draft: doc, published: toPublic(doc), publish: true })
     rpc.mockResolvedValue({ error: { message: 'homepage_conflict' } })
     await expect(persist(db, { doc, revision: null }, {}, true, new Set())).rejects.toThrow('다른 창')
+  })
+  it('stores a new WebP once across draft and publication, keeping old image ids intact', async () => {
+    const upload = vi.fn().mockResolvedValue({ error: null })
+    const from = vi.fn().mockReturnValue({ upload })
+    const rpc = vi.fn().mockResolvedValue({ data: 'next' })
+    const db = { storage: { from }, rpc } as unknown as SupabaseClient
+    const id = '00000000-0000-4000-8000-000000000001'
+    const file = id + '.webp'
+    expect(isFile('../' + file)).toBe(false)
+    expect(isFile(id)).toBe(false)
+    const doc = starter()
+    doc.blocks = [block('a','시간표','안내',file),block('b','이전 교재','',id)]
+    doc.blocks[0].layout = 'left'
+    const uploaded = new Set<string>()
+    await persist(db, { doc, revision:null }, { [file]:'data:image/webp;base64,UklGRg==' }, false, uploaded)
+    await persist(db, { doc, revision:'next' }, {}, true, uploaded)
+    expect(from).toHaveBeenCalledWith(imageBucket)
+    expect(upload).toHaveBeenCalledTimes(1)
+    expect(upload).toHaveBeenCalledWith(file, new Uint8Array([82,73,70,70]), expect.objectContaining({ upsert:false, contentType:'image/webp' }))
+    expect(rpc.mock.calls[1][1].published.blocks).toEqual(doc.blocks)
+  })
+  it('does not publish a missing file or a failed upload', async () => {
+    const rpc = vi.fn()
+    const db = { storage: { from: () => ({ upload: async () => ({ error: {} }) }) }, rpc } as unknown as SupabaseClient
+    const file = '00000000-0000-4000-8000-000000000003.webp'
+    const doc = starter()
+    doc.blocks[0].image = file
+    const cases: Record<string, string>[] = [{}, { [file]:'data:image/webp;base64,UklGRg==' }]
+    for (const images of cases) {
+      await expect(persist(db, { doc, revision:null }, images, true, new Set())).rejects.toThrow('이미지')
+    }
+    expect(rpc).not.toHaveBeenCalled()
   })
 })

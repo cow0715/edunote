@@ -63,3 +63,4 @@
 }
 .hp-inline-editor .hp-actions button.hp-minus,.hp-inline-editor .hp-tools button.hp-minus{color:#d22030}
 .hp-inline-editor .hp-tools .hp-row>.hp-actions{flex-shrink:0;flex-wrap:nowrap}
+.hp-editor .hp-context select{min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:12px;font:inherit;font-size:14px;font-weight:600;background:var(--paper);color:var(--ink);cursor:pointer}

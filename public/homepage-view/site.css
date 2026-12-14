@@ -222,3 +222,10 @@ html{scroll-padding-top:112px}
 
 
 .hp-public .teacher-note h3,.hp-public figcaption{white-space:pre-wrap}
+.hp-public .layout-row{display:grid;align-items:center;gap:clamp(22px,3vw,44px)}
+.hp-public .layout-row>*{min-width:0}
+.hp-public .layout-row figure img{max-height:min(920px,155vw);object-fit:contain}
+.hp-public .layout-copy h2{margin-bottom:16px}
+@media(min-width:761px){
+  .hp-public .layout-row.side{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}

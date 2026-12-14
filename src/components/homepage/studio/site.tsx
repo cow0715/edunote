@@ -135,6 +135,21 @@ export function Site({ doc, images, failed, editing }: { editing?: Editing; doc:
           {b === faq && <h2 id="faq" data-anchor="">자주 묻는 질문</h2>}
           <details><summary><b>Q.</b>{b.title.replace(/^Q[.．]\s*/i,'')}</summary>{field || <p><Rich body={b} value={bodyText} /></p>}{photo}{more}</details>
         </div>
+        if (b.image && b.layout && ['left','right','top','bottom'].includes(b.layout)) {
+          const first = b.layout === 'left' || b.layout === 'top'
+          const copy = (title || bodyText || field || more) && <div className="layout-copy">
+            {!i && <div className="signature">CHU JIHYE ENGLISH</div>}
+            {title && (i ? <h2>{title}</h2> : <h1>{title}</h1>)}
+            {field || (bodyText && (academy ? <Phones text={bodyText} body={b} /> : <p><Rich body={b} value={bodyText} /></p>))}
+            {more}
+          </div>
+          const side = copy && (b.layout === 'left' || b.layout === 'right')
+          return <section key={b.id} id={'part-'+b.id} data-anchor="" className={i ? 'wrap part' : 'lead'}>
+            <div className={'layout-row' + (!i ? ' wrap lead-in' : '') + (side ? ' side' : '')}>
+              {first && photo}{copy}{!first && photo}
+            </div>
+          </section>
+        }
         if (!selected?.title && (field || bodyText) && b.title === '선생님 소개') {
           const [statement, ...body] = bodyText.split('\n\n')
           return <section key={b.id} className="wrap part teacher-note" data-anchor="" id={'part-'+b.id}>

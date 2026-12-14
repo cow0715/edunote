@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { block, persist, reorder, homepageUrl, sampleWarning, type Block, type Images, type Snapshot } from './model'
+import { layouts, type Layout, block, persist, reorder, homepageUrl, sampleWarning, type Block, type Images, type Snapshot } from './model'
 import { BodyField } from './body-field'
 import type { Editing } from './site'
 import { Landing } from './landing'
@@ -105,7 +105,7 @@ export function Editor({ db, initial, assets, review = false }: {
     setBusy(true)
     try {
       const data = await compress(file)
-      const id = crypto.randomUUID()
+      const id = crypto.randomUUID() + '.webp'
       setImages(prev => ({ ...prev, [id]: data }))
       update({ image: id, alt: '' })
       setMode('')
@@ -206,6 +206,13 @@ export function Editor({ db, initial, assets, review = false }: {
           <button aria-pressed={mode === 'title'} onClick={() => select(active,'title',true)}>제목</button>
           <button aria-pressed={mode === 'body'} onClick={() => select(active,'body',true)}>본문</button>
           <button onClick={() => show('image')}>이미지</button>
+          {current.image && !/^Q[.．]/i.test(current.title) && <select aria-label="이미지 배치"
+            value={current.layout || 'auto'} onChange={e => {
+              setMode('')
+              update({ layout: e.target.value as Layout })
+            }}>
+            {Object.entries(layouts).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>}
           <button disabled={index <= 0} aria-label="위로 이동" onClick={() => move(-1)}>↑</button>
           <button disabled={index === doc.blocks.length - 1} aria-label="아래로 이동" onClick={() => move(1)}>↓</button>
           <button onClick={() => show('options')}>더보기</button>
