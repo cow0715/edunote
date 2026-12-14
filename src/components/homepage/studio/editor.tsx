@@ -133,6 +133,14 @@ export function Editor({ db, initial, assets, review = false }: {
     finally { setBusy(false) }
   }
 
+  function removeSection(item: Block) {
+    const name = item.title.trim() || item.alt.trim() || item.text.trim().slice(0, 30) || '새 섹션'
+    const number = doc.blocks.indexOf(item) + 1
+    if (!window.confirm(number + '번째 섹션 ‘' + name + '’을 초안에서 삭제할까요?\n홈페이지 반영 전까지 공개 화면은 그대로입니다.')) return
+    change({ blocks: doc.blocks.filter(b => b.id !== item.id) })
+    if (item.id === active) select()
+    if (panel === 'options') dialog.current?.close()
+  }
   function move(delta: number) {
     change({ blocks: reorder(doc.blocks, index, index + delta) })
     select(active, '', true)
@@ -161,8 +169,12 @@ export function Editor({ db, initial, assets, review = false }: {
         else select(b.id)
       }}>
       {content}
-      <button className="insert" aria-label={(b.title || b.alt || '섹션') + ' 다음에 추가'}
-        onClick={() => add(doc.blocks.indexOf(b))}>＋</button>
+      <div className="insert">
+        <button title="다음에 섹션 추가" aria-label={(b.title || b.alt || '섹션') + ' 다음에 추가'}
+          onClick={() => add(doc.blocks.indexOf(b))}>＋</button>
+        <button title="위 섹션 삭제" aria-label={(b.title || b.alt || '섹션') + ' 섹션 삭제'}
+          onClick={() => removeSection(b)}>−</button>
+      </div>
     </div>,
   }
   const shown = doc.blocks.filter(b => b.visible && (b.title.trim() || b.text.trim() || b.image || (!preview && active === b.id)))
@@ -184,8 +196,8 @@ export function Editor({ db, initial, assets, review = false }: {
           <button aria-pressed={mobile} onClick={() => setMobile(true)}>모바일</button>
           <button onClick={() => setFull(!full)}>{full ? '전체화면 닫기' : '전체화면'}</button>
           <button onClick={() => { setActive(''); setMode(''); setPreview(!preview) }}>{preview ? '편집으로' : '미리보기'}</button>
-          <button onClick={() => save(false)}>임시저장</button>
-          {publicUrl && <button className="hp-primary" onClick={() => save(true)}>홈페이지 반영</button>}
+          <button title="초안만 저장합니다" onClick={() => save(false)}>임시저장</button>
+          {publicUrl && <button className="hp-primary" title="확인 후 변경사항을 바로 공개합니다" onClick={() => save(true)}>홈페이지 반영</button>}
         </div>
       </div>
       <div className="hp-actions hp-context" inert={busy}>
@@ -198,6 +210,7 @@ export function Editor({ db, initial, assets, review = false }: {
           <button disabled={index === doc.blocks.length - 1} aria-label="아래로 이동" onClick={() => move(1)}>↓</button>
           <button onClick={() => show('options')}>더보기</button>
           <button onClick={() => add(index)}>＋ 다음에 추가</button>
+          <button className="hp-minus" onClick={() => removeSection(current)}>− 섹션 삭제</button>
         </> : <>
           <button onClick={() => show('sections')}>섹션 목록</button>
           <button onClick={() => add()}>＋ 섹션 추가</button>
@@ -222,7 +235,10 @@ export function Editor({ db, initial, assets, review = false }: {
               dialog.current?.close()
               select(b.id, '', true)
             }}>{i + 1}　{b.title || b.alt || '새 섹션'}{!b.visible && ' · 다시 표시'}</button>
-            <button onClick={() => { dialog.current?.close(); add(i) }}>＋</button>
+            <div className="hp-actions">
+              <button aria-label={i + 1 + '번째 섹션 다음에 추가'} onClick={() => { dialog.current?.close(); add(i) }}>＋</button>
+              <button className="hp-minus" aria-label={i + 1 + '번째 섹션 삭제'} onClick={() => removeSection(b)}>−</button>
+            </div>
           </div>)}
           {panel === 'settings' && <>
             <label>홈페이지 이름<input maxLength={50} value={doc.brand} onChange={e => change({ brand: e.target.value })} /></label>
@@ -233,12 +249,7 @@ export function Editor({ db, initial, assets, review = false }: {
             <small>제목을 Q.로 시작하면 접이식 질문으로 표시됩니다.</small>
             <label>자세히 보기 링크<input maxLength={500} value={current.link} onChange={e => update({ link: e.target.value })} placeholder="https://" /></label>
             <button onClick={() => { update({ visible: false }); dialog.current?.close(); select() }}>섹션 숨기기</button>
-            <button onClick={() => {
-              if (!window.confirm('이 섹션을 초안에서 삭제할까요?')) return
-              change({ blocks: doc.blocks.filter(b => b.id !== active) })
-              dialog.current?.close()
-              select()
-            }}>섹션 삭제</button>
+            <button className="hp-minus" onClick={() => removeSection(current)}>섹션 삭제</button>
           </>}
           {panel === 'image' && current && <>
             <label className="hp-drop" onDragOver={e => e.preventDefault()} onDrop={e => {

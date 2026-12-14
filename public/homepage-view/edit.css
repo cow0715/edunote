@@ -1,8 +1,11 @@
 .edit-part{position:relative;cursor:text;display:flow-root}
 .edit-part:hover,.edit-part:focus-within,.edit-part.chosen{outline:2px solid #3182f6;outline-offset:-2px}
 .hp-public :is(.wordmark,.chat-status,.contact,footer,.edit-part .hp-picture){cursor:pointer}
-.hp-public .insert{position:absolute;bottom:0;left:50%;transform:translate(-50%,50%);z-index:2;width:36px;min-height:36px;justify-content:center;border-radius:50%;background:#1b64da;color:white;font-size:22px;opacity:0;cursor:pointer}
-.edit-part:hover .insert,.edit-part.chosen .insert,.insert:focus-visible{opacity:1}
+.hp-public .insert{position:absolute;bottom:0;left:50%;transform:translate(-50%,50%);z-index:2;display:flex;gap:8px;opacity:0;pointer-events:none;cursor:default}
+.edit-part:hover .insert,.edit-part.chosen .insert,.edit-part:focus-within .insert{opacity:1;pointer-events:auto}
+.hp-public .insert button{width:44px;height:44px;justify-content:center;border-radius:50%;background:#1b64da;color:white;font-size:22px;line-height:1}
+.hp-public .insert button+button{background:white;color:#d22030;border:1px solid #d9dee5}
+.hp-public .insert button+button:hover{background:#ffeeee;border-color:#d22030}
 .hp-public .edit-title{display:block;box-sizing:border-box;width:100%;field-sizing:content;resize:vertical;min-height:1.3em;margin:0;padding:0;border:0;letter-spacing:inherit;line-height:inherit;background:white;color:inherit}
 .hp-public .hp-body{min-width:0;margin-block:12px;border-radius:12px;background:white;box-shadow:0 0 0 1px #3182f6;padding:12px;grid-column:auto;font-size:15px;letter-spacing:-.025em;color:#191f28;line-height:1.6}
 .hp-public .steps .hp-body{grid-column:1/-1}

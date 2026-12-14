@@ -61,3 +61,5 @@
 .hp-inline-editor .hp-actions>*{flex-shrink:0}
 .hp-inline-editor .hp-actions button{padding-inline:8px;min-height:44px;font-size:13px}
 }
+.hp-inline-editor .hp-actions button.hp-minus,.hp-inline-editor .hp-tools button.hp-minus{color:#d22030}
+.hp-inline-editor .hp-tools .hp-row>.hp-actions{flex-shrink:0;flex-wrap:nowrap}
