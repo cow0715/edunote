@@ -84,3 +84,30 @@
 .hp-tools .hp-picker{grid-template-columns:repeat(2,minmax(0,1fr))}
 .hp-tools .hp-order .hp-actions{display:grid;grid-template-columns:repeat(2,42px)}
 }
+.hp-editor .hp-bar .hp-actions button{display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.hp-editor .hp-bar .hp-saved{display:block;font-size:12px}
+.hp-editor .hp-failure{color:var(--share-red-deep,#d22030)}
+.hp-editor .hp-failure button{text-decoration:underline}
+.hp-tools .hp-version{display:grid;gap:5px;text-align:left}
+.hp-version span{color:var(--share-blue-deep,#1b64da)}
+.hp-tools .hp-library{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.hp-tools .hp-library button{min-width:0;padding:4px}
+.hp-tools .hp-library img{width:100%;height:94px;object-fit:contain}
+.hp-tools .hp-library button:hover{border-color:#3182f6}
+.hp-tools .hp-picker button{padding:12px 6px}
+.hp-example{display:flex;align-items:center;justify-content:center;width:100%;height:56px;gap:4px;background:var(--paper);border:1px solid var(--line);border-radius:6px;color:var(--share-muted,#526071)}
+.hp-example i{display:none}
+.hp-example:is(.ex-grid2,.ex-grid3,.ex-mixed,.ex-slides) i,.hp-example:is(.ex-grid2,.ex-grid3,.ex-mixed,.ex-slides) svg{display:block;background:var(--line);width:24%;height:32px;border-radius:3px;padding:2px}
+.hp-example:is(.ex-mixed,.ex-grid2) i:last-child{display:none}
+.hp-example.ex-grid2 :is(i,svg){width:38%}
+.hp-example.ex-slides svg{order:1;width:56%;color:var(--ink)}
+.hp-example.ex-slides i{width:9%;height:26px}
+.hp-example.ex-slides i:last-child{order:2}
+.hp-example.ex-mixed i,.hp-example.ex-text i:first-of-type{display:block;width:44%;padding:0;height:3px;box-shadow:0 -8px var(--line),0 8px var(--line);background:var(--line)}
+.hp-example.ex-button svg{width:70%;height:26px;padding:5px;background:#1b64da;border-radius:6px;color:#fff}
+.hp-example.ex-faq i{display:block;width:38%;height:4px;background:var(--line)}
+.hp-example.ex-faq i:last-child{width:6%}
+.hp-example.ex-line svg{display:none}
+.hp-example.ex-line i{display:block;width:40%;height:1px;background:currentColor}
+.hp-example.ex-space{border-block:5px solid var(--line)}
+@media(max-width:760px){.hp-inline-editor .hp-bar{gap:4px}.hp-editor .hp-picker{grid-template-columns:repeat(2,minmax(0,1fr))}}

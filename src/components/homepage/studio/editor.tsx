@@ -1,9 +1,11 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { ImageIcon, Type, PanelsTopLeft, Columns2, Columns3, GalleryHorizontal, PlayCircle, Link2, MessageCircleQuestion, Minus, MoveVertical, GripVertical } from 'lucide-react'
-import { kinds, type Kind, gallery, decoration, question, populated, layouts, type Layout, block, persist, reorder, homepageUrl, sampleWarning, type Block, type Images, type Snapshot } from './model'
+import { Undo2, Redo2, History, ImageIcon, Type, PanelsTopLeft, Columns2, Columns3, GalleryHorizontal, PlayCircle, Link2, MessageCircleQuestion, Minus, MoveVertical, GripVertical } from 'lucide-react'
+import { Library, Versions } from './recovery'
+import { record, restored, travel, type Timeline } from './changes'
+import { loadImages, kinds, type Kind, gallery, decoration, question, populated, layouts, type Layout, block, persist, reorder, homepageUrl, sampleWarning, type Block, type Images, type Snapshot } from './model'
 import { BodyField } from './body-field'
 import type { Editing } from './site'
 import { Landing } from './landing'
@@ -47,7 +49,14 @@ export function Editor({ db, initial, assets, review = false }: {
   const [images, setImages] = useState(assets)
   const [active, setActive] = useState('')
   const [mobile, setMobile] = useState(false)
-  const [dirty, setDirty] = useState(false)
+  const [saved, setSaved] = useState(initial.doc)
+  const dirty = saved !== snapshot.doc
+  const [timeline,setTimeline] = useState<Timeline>({past:[], future:[]})
+  const typing = useRef({field:'', at:0})
+  const saving = useRef(false)
+  const [automatic,setAutomatic] = useState(false)
+  const [failure,setFailure] = useState('')
+  const [lastAuto,setLastAuto] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [preview, setPreview] = useState(false)
@@ -55,7 +64,7 @@ export function Editor({ db, initial, assets, review = false }: {
   const [mode, setMode] = useState<'title' | 'body' | ''>('')
   const [after, setAfter] = useState(0)
   const [drag, setDrag] = useState('')
-  const [panel, setPanel] = useState<'add' | 'settings' | 'image' | 'sections' | 'options' | ''>('')
+  const [panel, setPanel] = useState<'versions' | 'library' | 'add' | 'settings' | 'image' | 'sections' | 'options' | ''>('')
   const dialog = useRef<HTMLDialogElement>(null)
   const canvas = useRef<HTMLDivElement>(null)
   function show(value: typeof panel) {
@@ -94,13 +103,44 @@ export function Editor({ db, initial, assets, review = false }: {
     return () => { window.removeEventListener('beforeunload', warn); document.removeEventListener('click', check, true) }
   }, [dirty])
 
-  function change(patch: Partial<typeof doc>) {
-    setDirty(true)
+  function remember(field = '') {
+    const now = Date.now()
+    const merge = !!field && field === typing.current.field && now - typing.current.at < 800
+    typing.current = {field, at:now}
+    setTimeline(t => record(t,doc,merge))
+  }
+  function undo(redo: boolean) {
+    const next = travel(timeline,doc,redo)
+    if (!next || busy) return
+    typing.current.field = ''
+    setTimeline(next.timeline)
+    setSnapshot(prev => ({...prev,doc:next.doc}))
+    setMessage('')
+    select()
+  }
+  async function restore(version: typeof doc) {
+    if (!window.confirm('현재 초안의 공개 항목을 교체하고 자동 저장합니다. 숨긴 블록은 유지됩니다. 불러올까요?')) return
+    setBusy(true)
+    try {
+      const loaded = await loadImages(db,version)
+      for (const id of Object.keys(loaded)) uploaded.current.add(id)
+      setImages(prev => ({...prev,...loaded}))
+      change(restored(doc,version))
+      dialog.current?.close()
+      select()
+      setMessage('초안에 불러왔습니다. 미리보기에서 확인한 뒤 반영해 주세요.')
+    } catch { setMessage('이미지를 읽지 못해 기존 초안을 유지했습니다.') }
+    finally { setBusy(false) }
+  }
+  function change(patch: Partial<typeof doc>, field = '') {
+    remember(field || (!patch.blocks ? Object.keys(patch)[0] : ''))
     setMessage('')
     setSnapshot(prev => ({ ...prev, doc: { ...prev.doc, ...patch } }))
   }
   function update(patch: Partial<Block>) {
-    change({ blocks: doc.blocks.map(b => b.id === active ? { ...b, ...patch } : b) })
+    const key = Object.keys(patch)[0]
+    const field = ['title','text','alt','menu','link'].includes(key) ? active + key : ''
+    change({ blocks: doc.blocks.map(b => b.id === active ? { ...b, ...patch } : b) }, field)
   }
   function add(position = doc.blocks.length - 1) {
     setAfter(position)
@@ -121,15 +161,27 @@ export function Editor({ db, initial, assets, review = false }: {
     if (copy || (!photo && !options)) dialog.current?.close()
     else setPanel(photo ? 'image' : 'options')
   }
-  async function upload(files: FileList | null) {
-    if (!files?.length || busy || !current) return
-    const many = gallery(current)
+  function choose(id: string, src: string) {
+    if (!current) return
+    const photos = current.photos || []
+    if (photos.some(p => p.image === id)) return setMessage('이미 추가한 사진입니다.')
+    if (gallery(current) && photos.length >= 12) return setMessage('최대 12장까지 등록할 수 있습니다.')
+    uploaded.current.add(id)
+    setImages(prev => ({...prev,[id]:src}))
+    const photo = {image:id,alt:''}
+    update(gallery(current) ? {photos:[...photos,photo]} : current.image === id ? {} : photo)
+    setPanel('image')
+  }
+  async function upload(files: FileList | null, target = current) {
+    if (!files?.length || busy || !target) return
+    const many = gallery(target)
+    if (!many && files.length > 1) return setMessage('여러 장은 2열, 3열 또는 슬라이드 블록에 넣어 주세요.')
     const list = Array.from(files)
-    if (many && (current.photos?.length || 0) + list.length > 12) return setMessage('한 블록에 사진은 12장까지 넣을 수 있습니다.')
+    if (many && (target.photos?.length || 0) + list.length > 12) return setMessage('한 블록에 사진은 12장까지 넣을 수 있습니다.')
     setBusy(true)
     try {
       const additions: Images = {}
-      const photos = [...current.photos || []]
+      const photos = [...target.photos || []]
       for (const file of list) {
         const image = crypto.randomUUID() + '.webp'
         additions[image] = await compress(file)
@@ -137,13 +189,21 @@ export function Editor({ db, initial, assets, review = false }: {
         if (!many) break
       }
       setImages(prev => ({ ...prev, ...additions }))
-      update(many ? {photos} : photos[photos.length-1])
+      const patch = many ? {photos} : photos[photos.length-1]
+      change({blocks:doc.blocks.map(b => b.id === target.id ? {...b,...patch} : b)})
       setMode('')
     } catch (e) { setMessage(e instanceof Error ? e.message : '이미지를 열 수 없습니다.') }
     finally { setBusy(false) }
   }
-  async function save(publish: boolean) {
-    if (busy) return
+  const autosave = useEffectEvent(() => { void save(false,true) })
+  useEffect(() => {
+    if (!dirty || busy || automatic || failure) return
+    const timer = window.setTimeout(() => autosave(), 2200)
+    return () => window.clearTimeout(timer)
+  },[dirty,busy,automatic,failure,doc])
+
+  async function save(publish: boolean, auto = false) {
+    if (busy || saving.current || (auto && !dirty)) return
     const long = doc.blocks.find(b => b.text.length > 2500)
     if (long) { select(long.id, 'body', true); return setMessage('내용을 2,500자 이내로 줄여 주세요.') }
     if (publish) {
@@ -152,16 +212,25 @@ export function Editor({ db, initial, assets, review = false }: {
       if (warning) return setMessage(warning)
       if (!window.confirm(publicUrl + '에 표시한 항목을 공개합니다. 시간표와 연락처를 확인하셨나요?')) return
     }
-    setBusy(true)
-    setMessage('저장 중…')
+    saving.current = true
+    setFailure('')
+    if (auto) setAutomatic(true)
+    else { setBusy(true); setMessage('저장 중…') }
     try {
       const revision = await persist(db, snapshot, images, publish, uploaded.current)
       const updated = new Date().toISOString()
-      setSnapshot({ ...snapshot, revision, updated, live: publish ? updated : snapshot.live })
-      setDirty(false)
-      setMessage(publish ? '홈페이지에 반영했습니다.' : '초안을 저장했습니다. 공개 화면은 그대로입니다.')
-    } catch (e) { setMessage(e instanceof Error ? e.message : '저장 실패. 다시 시도해 주세요.') }
-    finally { setBusy(false) }
+      setSnapshot(prev => ({ ...prev, revision, updated, live: publish ? updated : prev.live }))
+      setSaved(doc)
+      setLastAuto(auto)
+      if (!auto) setMessage(publish ? '홈페이지에 반영했습니다.' : '초안을 저장했습니다. 공개 화면은 그대로입니다.')
+    } catch (e) {
+      if (!auto) setMessage('')
+      setFailure(e instanceof Error ? e.message : '저장 실패. 다시 시도해 주세요.')
+    } finally {
+      saving.current = false
+      if (auto) setAutomatic(false)
+      else setBusy(false)
+    }
   }
 
   function removeSection(item: Block) {
@@ -184,6 +253,19 @@ export function Editor({ db, initial, assets, review = false }: {
       onChange={e => update({ title: e.target.value })} />,
     body: current && mode === 'body' && <BodyField key={active} body={current} change={update} />,
     section: (b, content) => <div key={b.id} id={'edit-' + b.id}
+      onDragOver={e => {
+        if (!e.dataTransfer.types.includes('Files')) return
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'copy'
+      }}
+      onDrop={e => {
+        if (!e.dataTransfer.files.length) return
+        e.preventDefault()
+        if (decoration(b) || ['button','video','faq'].includes(b.kind || '')) return setMessage('이미지를 넣을 수 있는 블록에 놓아 주세요.')
+        select(b.id)
+        show('image')
+        void upload(e.dataTransfer.files,b)
+      }}
       className={'edit-part' + (active === b.id ? ' chosen' : '')}
       onClickCapture={e => {
         const el = e.target as Element
@@ -223,15 +305,18 @@ export function Editor({ db, initial, assets, review = false }: {
       }}>
       <div className="hp-bar" inert={busy}>
         <div><h1>홈페이지 관리</h1>
-          <small>{dirty ? '저장하지 않은 변경사항' : '초안 ' + formatDate(snapshot.updated)} · 최근 반영 {formatDate(snapshot.live)}</small>
+          <small className="hp-saved" role="status">{automatic ? '초안 자동 저장 중…' : failure ? '저장 실패' : dirty ? '자동 저장 대기 중' : (lastAuto ? '자동 저장됨 ' : '초안 ') + formatDate(snapshot.updated)} · 최근 반영 {formatDate(snapshot.live)}</small>
         </div>
         <div className="hp-actions">
+          <button title="실행 취소" aria-label="실행 취소" disabled={!timeline.past.length} onClick={() => undo(false)}><Undo2 size={18} /></button>
+          <button title="다시 실행" aria-label="다시 실행" disabled={!timeline.future.length} onClick={() => undo(true)}><Redo2 size={18} /></button>
+          <button className="hp-history" onClick={() => show('versions')}><History size={17}/>공개 기록</button>
           <button aria-pressed={!mobile} onClick={() => setMobile(false)}>PC</button>
           <button aria-pressed={mobile} onClick={() => setMobile(true)}>모바일</button>
           <button onClick={() => setFull(!full)}>{full ? '전체화면 닫기' : '전체화면'}</button>
           <button onClick={() => { setActive(''); setMode(''); setPreview(!preview) }}>{preview ? '편집으로' : '미리보기'}</button>
-          <button title="초안만 저장합니다" onClick={() => save(false)}>임시저장</button>
-          {publicUrl && <button className="hp-primary" title="확인 후 변경사항을 바로 공개합니다" onClick={() => save(true)}>홈페이지 반영</button>}
+          <button disabled={automatic} title="초안만 저장합니다" onClick={() => save(false)}>임시저장</button>
+          {publicUrl && <button disabled={automatic} className="hp-primary" title="확인 후 변경사항을 바로 공개합니다" onClick={() => save(true)}>홈페이지 반영</button>}
         </div>
       </div>
       <div className="hp-actions hp-context" inert={busy}>
@@ -262,6 +347,7 @@ export function Editor({ db, initial, assets, review = false }: {
         </>}
         {publicUrl && !current && <a href={publicUrl} target="_blank" rel="noopener noreferrer">공개 화면 ↗</a>}
       </div>
+      {failure && <div className="hp-result hp-failure" role="alert">{failure} <button disabled={busy || automatic} onClick={() => save(false)}>초안 저장 재시도</button></div>}
       {message && <div className="hp-result" role="status">{message}</div>}
       <div className="hp-stage" inert={busy}>
         <Landing doc={{ ...doc, blocks: shown }} images={images} editing={editing} mobile={mobile} />
@@ -269,14 +355,18 @@ export function Editor({ db, initial, assets, review = false }: {
       <dialog ref={dialog} className={'hp-panel-' + panel} onClose={() => setPanel('')} onCancel={e => { if (busy) e.preventDefault() }}>
         <fieldset disabled={busy} className="hp-tools">
           <div className="hp-row">
-            <b>{panel === 'settings' ? '기본 설정 · 상담 연락처' : panel === 'sections' ? '블록 목록' : panel === 'add' ? '블록 추가' : label}</b>
+            <b>{panel === 'versions' ? '공개 기록' : panel === 'library' ? '이미지 보관함' : panel === 'settings' ? '기본 설정 · 상담 연락처' : panel === 'sections' ? '블록 목록' : panel === 'add' ? '블록 추가' : label}</b>
             <button onClick={() => dialog.current?.close()}>닫기 ×</button>
           </div>
+          {failure && <small role="alert">{failure}</small>}
+          {panel === 'versions' && <Versions db={db} restore={restore} />}
+          {panel === 'library' && <><button onClick={() => show('image')}>← 이미지 편집</button><Library db={db} images={images} choose={choose}/></>}
+          {(panel === 'library' || panel === 'versions') && message && <small role="status">{message}</small>}
           {panel === 'add' && <>
             <small>{after < 0 ? '페이지 맨 위' : '‘' + nameOf(doc.blocks[after]).slice(0,24) + '’ 아래'}에 추가합니다.</small>
             <div className="hp-picker">{(Object.keys(kinds) as Kind[]).map(kind => {
               const Icon = icons[kind]
-              return <button key={kind} onClick={() => insert(kind)}><Icon size={23} strokeWidth={1.6} />{kinds[kind]}</button>
+              return <button key={kind} onClick={() => insert(kind)}><span className={'hp-example ex-' + kind} aria-hidden="true"><Icon size={23} strokeWidth={1.6} /><i/><i/></span>{kinds[kind]}</button>
             })}</div>
           </>}
           {panel === 'sections' && <>
@@ -336,6 +426,7 @@ export function Editor({ db, initial, assets, review = false }: {
             <button className="hp-minus" onClick={() => removeSection(current)}>섹션 삭제</button>
           </>}
           {panel === 'image' && current && <>
+            <button onClick={() => show('library')}>이미지 보관함에서 선택</button>
             <label className="hp-drop" onDragOver={e => e.preventDefault()} onDrop={e => {
               e.preventDefault(); void upload(e.dataTransfer.files)
             }}>

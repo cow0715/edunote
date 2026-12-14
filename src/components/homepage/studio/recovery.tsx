@@ -1,0 +1,79 @@
+import { useEffect, useState } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { block, hydrate, imageBucket, isFile, isAsset, loadImages, type Document, type Images } from './model'
+
+type Version = { published_at: string; body: Document }
+export function Versions({ db, restore }: { db: SupabaseClient; restore: (version: Document) => void }) {
+  const [rows,setRows] = useState<Version[]>()
+  const [error,setError] = useState('')
+  useEffect(() => {
+    let active = true
+    async function load() {
+      const [live,older] = await Promise.all([
+        db.from('homepage_document').select('published_at:updated_at,body').eq('kind','public'),
+        db.from('homepage_history').select('published_at,body').order('id',{ascending:false}).limit(5),
+      ])
+      if (live.error || older.error) throw new Error()
+      if (active) setRows([...(live.data || []), ...(older.data || [])])
+    }
+    load().catch(() => { if (active) setError('공개 기록을 불러오지 못했습니다. 창을 닫고 다시 시도해 주세요.') })
+    return () => { active = false }
+  },[db])
+  return <>
+    <small>현재 공개본과 이전 공개본 최대 5개를 보관합니다. 초안으로 불러온 뒤 ‘홈페이지 반영’을 눌러야 방문자에게 보입니다.</small>
+    {error || (!rows ? '기록 확인 중…' : !rows.length ? '아직 공개한 기록이 없습니다.' : rows.map((row,i) => {
+      const version = hydrate(row.body)
+      return <button className="hp-version" key={i} onClick={() => restore(version)}>
+        <strong>{i ? i+'회 전' : '현재 공개본'} · {new Date(row.published_at).toLocaleString('ko-KR',{ timeZone:'Asia/Seoul' })}</strong>
+        <small>{version.blocks.length}개 블록 · {version.blocks.map(b => b.title || b.alt || b.text).filter(Boolean).join(' / ').slice(0,60)}</small>
+        <span>초안으로 불러오기</span>
+      </button>
+    }))}
+  </>
+}
+
+const size = 8
+export function Library({ db, images, choose }: { db: SupabaseClient; images: Images; choose: (id: string, src: string) => void }) {
+  const [page,setPage] = useState(0)
+  const [rows,setRows] = useState<Images>()
+  const [next,setNext] = useState(false)
+  const [error,setError] = useState('')
+  useEffect(() => {
+    let active = true
+    async function load() {
+      const opts = { limit:size+1, offset:page*size, sortBy:{column:'created_at',order:'desc'} }
+      const [files,legacy] = await Promise.all([
+        db.storage.from(imageBucket).list('',opts),
+        db.from('homepage_media').select('id').order('created_at',{ascending:false}).range(page*size,page*size+size),
+      ])
+      if (files.error || legacy.error) throw new Error()
+      const ids = [...files.data.slice(0,size).map(f => f.name).filter(isFile), ...legacy.data.slice(0,size).map(f => f.id).filter(isAsset)]
+      const blocks = ids.filter(id => !images[id]).map(id => block(id,'','',id))
+      const loaded = await loadImages(db,{brand:'',channel:'',phones:'',blocks})
+      if (active) {
+        setRows(Object.fromEntries(ids.map(id => [id,images[id] || loaded[id]])))
+        setNext(files.data.length>size || legacy.data.length>size)
+      }
+    }
+    load().catch(() => { if (active) setError('보관함을 불러오지 못했습니다. 다시 열어 주세요.') })
+    return () => { active = false }
+  },[db,page,images])
+  function move(to: number) {
+    setRows(undefined)
+    setError('')
+    setPage(to)
+  }
+  return <>
+    <small>사진을 선택하면 다시 업로드하지 않고 사용합니다.</small>
+    {error || (!rows ? '사진 불러오는 중…' : !Object.keys(rows).length ? '저장된 사진이 없습니다.' :
+      <div className="hp-library">{Object.entries(rows).map(([id,src],i) =>
+        <button key={id} onClick={() => choose(id,src)}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- private in-memory thumbnails */}
+          <img src={src} alt={(i+1)+'번 사진 사용'} />
+        </button>)}</div>)}
+    <div className="hp-row">
+      <button disabled={!page} onClick={() => move(page-1)}>이전</button>{page+1}
+      <button disabled={!next || !rows} onClick={() => move(page+1)}>다음</button>
+    </div>
+  </>
+}
