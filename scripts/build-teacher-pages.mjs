@@ -30,7 +30,7 @@ writeFileSync(dir + '/index.html', `<!doctype html>
 <body><div id="home"><main class="hp-site hp-wait"><strong>추지혜 영어</strong><h1>수능 영어</h1><p id="notice">강의 안내를 불러오고 있습니다.</p></main></div></body></html>`)
 writeFileSync(dir + '/404.html', '<!doctype html><html lang="ko"><meta charset="utf-8"><title>추지혜 영어</title><a href="/">강의 안내로 돌아가기</a></html>')
 writeFileSync(dir + '/_headers', `/*
-  Content-Security-Policy: default-src 'self'; connect-src ${origin}; img-src 'self' data: blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'
+  Content-Security-Policy: default-src 'self'; connect-src ${origin}; img-src 'self' data: blob:; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; object-src 'none'; base-uri 'none'
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
   Cache-Control: no-cache

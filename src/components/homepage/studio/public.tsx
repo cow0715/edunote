@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { imageBucket, isFile, isAsset, toPublic, type Document, type Images } from './model'
+import { flatten, hydrate, imageBucket, isFile, isAsset, toPublic, type Document, type Images } from './model'
 import { Site } from './site'
 
 const endpoint = process.env.HOMEPAGE_REST_URL!
@@ -18,9 +18,9 @@ async function start() {
     document.getElementById('notice')!.textContent = '새 강의 안내를 준비하고 있습니다.'
     return
   }
-  const doc = toPublic(row.body)
+  const doc = toPublic(hydrate(row.body))
   const images: Images = { syntax: '/syntax.webp', collection: '/collection.webp' }
-  const ids = [...new Set(doc.blocks.map(b => b.image).filter(id => isAsset(id) || isFile(id)))]
+  const ids = [...new Set(flatten(doc).blocks.map(b => b.image).filter(id => isAsset(id) || isFile(id)))]
   document.title = doc.brand
   const root = createRoot(document.getElementById('home')!)
   let failed = false

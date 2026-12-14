@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { imageBucket, isFile, block, persist, reorder, safeLink, homepageUrl, sampleWarning, starter, toPublic } from '@/components/homepage/studio/model'
+import { flatten, hydrate, youtubeId, imageBucket, isFile, block, persist, reorder, safeLink, homepageUrl, sampleWarning, starter, toPublic } from '@/components/homepage/studio/model'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 describe('homepage editorial workflow', () => {
@@ -83,5 +83,34 @@ describe('homepage editorial workflow', () => {
       await expect(persist(db, { doc, revision:null }, images, true, new Set())).rejects.toThrow('이미지')
     }
     expect(rpc).not.toHaveBeenCalled()
+  })
+})
+
+describe('homepage blocks', () => {
+  it('round-trips albums with flat image references for storage policies', () => {
+    const photos = [{ image:'one', alt:'시간표' },{image:'two',alt:'교재'}]
+    const album = {...block('pictures'),kind:'slides' as const,photos}
+    const doc = {...starter(), blocks:[album,{...album,id:'hidden',visible:false}]}
+    expect(hydrate(flatten(doc))).toEqual(doc)
+    const live = flatten(toPublic(doc))
+    expect(live.blocks.map(x=>x.image)).toEqual(['','one','two'])
+    expect(live.blocks.every(x => x.visible)).toBe(true)
+    expect(toPublic(hydrate(live)).blocks).toEqual([album])
+    expect(() => toPublic({...doc,blocks:[{...album,photos:[{image:'one',alt:''}]}]})).toThrow('설명')
+  })
+  it('requires content beyond separators and validates actionable blocks', () => {
+    const line = {...block('l'),kind:'line' as const}
+    expect(() => toPublic({...starter(),blocks:[line]})).toThrow()
+    expect(toPublic({...starter(),blocks:[line,block('a','내용')]}).blocks[0]).toEqual(line)
+    for (const kind of ['video','button','faq'] as const) {
+      expect(() => toPublic({...starter(),blocks:[{...block('a','제목'),kind}]})).toThrow()
+    }
+  })
+  it('restricts video embeds to IDs from supported YouTube URLs', () => {
+    for (const url of ['youtu.be/abcdefghijk?t=1','www.youtube.com/watch?v=abcdefghijk','youtube.com/shorts/abcdefghijk']) {
+      expect(youtubeId('https://' + url)).toBe('abcdefghijk')
+    }
+    expect(youtubeId('https://youtube.com.invalid/watch?v=abcdefghijk')).toBe('')
+    expect(youtubeId('https://youtu.be/abc/def')).toBe('')
   })
 })

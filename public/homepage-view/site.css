@@ -229,3 +229,39 @@ html{scroll-padding-top:112px}
 @media(min-width:761px){
   .hp-public .layout-row.side{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 }
+
+.hp-public .hp-frame{display:flow-root}
+.hp-frame.gray{background:#f2f4f6}
+.hp-frame.blue{background:#e8f3ff}
+.hp-frame.white,.hp-frame:is(.white,.gray,.blue) .lead{background:white}
+.hp-frame:is(.gray,.blue) .lead{background:transparent}
+.hp-frame.left{text-align:left}
+.hp-frame.center{text-align:center}
+.hp-frame.right{text-align:right}
+.hp-frame.medium .wrap{max-width:840px}
+.hp-frame.small .wrap{max-width:560px}
+.hp-frame.left .wrap{margin-left:max(6%,(100% - 1160px)/2);margin-right:auto}
+.hp-frame.right .wrap{margin-right:max(6%,(100% - 1160px)/2)}
+.hp-public .hp-custom{margin-block:0;padding-block:clamp(24px,4vw,56px);scroll-margin-top:120px}
+.hp-public .hp-frame.tight>section{padding-block:8px}
+.hp-public .hp-frame.normal>section{padding-block:32px}
+.hp-public .hp-frame.loose>section{padding-block:72px}
+.hp-public .hp-custom :is(h2,h1)+*{margin-top:18px}
+.hp-custom p,.hp-custom :is(h1,h2){white-space:pre-wrap}
+.hp-custom iframe{display:block;width:100%;aspect-ratio:16/9;border:none}
+.hp-custom hr{margin:0;border:none;border-top:1px solid #d1d6db}
+.hp-public .hp-custom .hp-cta{display:inline-flex;justify-content:center;margin:0;padding:14px 28px;background:#1b64da;color:white;border-radius:12px;font-weight:700;max-width:100%}
+.hp-compose,.hp-album{display:grid;gap:clamp(16px,3vw,44px);align-items:center;grid-template-columns:minmax(0,1fr)}
+.hp-compose:is(.left,.right),.hp-album.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.hp-compose:is(.bottom,.right) figure{order:2}
+.hp-album{gap:16px;align-items:start}
+.hp-album.grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.hp-custom .hp-picture img{width:100%;height:auto;object-fit:contain}
+.hp-custom .slides img{max-height:75dvh}
+.hp-public .hp-pager{display:flex;align-items:center;justify-content:center;gap:18px;font-variant-numeric:tabular-nums}
+.hp-public .hp-pager button{display:grid;place-items:center;width:44px;height:44px;border:1px solid #d1d6db;border-radius:50%}
+.hp-public .hp-empty{display:grid;place-items:center;min-height:140px;background:#f9fafb;border:1px dashed #b0b8c1;width:100%;cursor:pointer;color:#1b64da}
+@media(max-width:700px){
+.hp-public .hp-compose,.hp-public .hp-album{grid-template-columns:minmax(0,1fr)}
+.hp-public .hp-frame .wrap{margin-inline:auto}
+}
