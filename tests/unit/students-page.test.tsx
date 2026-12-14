@@ -1,23 +1,51 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import {defaults} from '@/lib/notice-center'
+import {InviteManager} from '@/components/course/invite-manager'
+import {RegistrationInvite,InviteDrawer} from '@/components/course/registration-invite'
+import {NoticeCenter} from '@/components/course/notice-center'
 import StudentsPage from '@/app/(admin)/students/page'
+vi.mock('@/components/course/review-actions',()=>({reviewTalk:vi.fn(),reviewOptions:async()=>({categories:[],asset:null,online:false})}))
+const saveStudent=vi.fn()
+const createStudent=vi.fn().mockResolvedValue({id:'a'})
+const params=new URLSearchParams()
+vi.mock('next/navigation',()=>({useSearchParams:()=>params,useRouter:()=>({push:vi.fn()})}))
+vi.mock('@/components/course/notice-actions',()=>({planningRoster:vi.fn(async()=>[]),studentAccounts:vi.fn(),saveNotice:vi.fn(),guardianInvitePath:vi.fn(),issueStudentLink:vi.fn()}))
+vi.mock('@tanstack/react-query',()=>({useQuery:()=>({refetch:vi.fn(),data:{
+  classes:[{id:'first',name:'첫 반'},{id:'second',name:'두 번째 반'}],smsEnabled:false,
+  students:[
+    {id:'a',name:'가상 A',classIds:['first','second'],status:'미가입',guardians:[{role:'mother',label:'어머니',linked:false}]},
+    {id:'b',name:'가상 B',classIds:[],status:'미가입',guardians:[]}
+  ]
+}})}))
 vi.mock('@/hooks/use-students', () => ({
   useStudents: () => ({ data: [
     { id: 'a', name: '가상 A', class_student: [] },
     { id: 'b', name: '가상 B', class_student: [] },
   ], isLoading: false }),
+  useCreateStudent:()=>({mutateAsync:createStudent}),useUpdateStudent:()=>({mutateAsync:saveStudent}),
+  useWithdrawStudent:()=>({}),useUpdateJoinedAt:()=>({}),useReenrollClassStudent:()=>({}),
+  useStudentEnrollments:()=>({data:[]}),
   useDeleteStudent: () => ({ mutate: vi.fn(), isPending: false }),
   useClassStudents: () => ({ data: [] }),
 }))
-vi.mock('@/hooks/use-classes', () => ({ useClasses: () => ({ data: [] }) }))
-vi.mock('@/components/students/student-form-dialog', () => ({ StudentFormDialog: () => null }))
+vi.mock('@/hooks/use-classes', () => ({ useClasses: () => ({ data: [{id:'first',name:'첫 반'}] }) }))
 vi.mock('@/components/report-cards/report-card-list-dialog', () => ({ ReportCardListDialog: () => null }))
-afterEach(() => { cleanup(); localStorage.clear() })
+afterEach(() => { cleanup(); localStorage.clear(); params.delete('view'); params.delete('classId') })
 it('offers named actions and native sortable buttons with the current direction', () => {
   render(<StudentsPage />)
   expect(screen.getByRole('button', { name: '가상 A 정보 수정' })).toBeTruthy()
-  expect(screen.getByRole('button', { name: '가상 B 삭제' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '가상 B 삭제' })).toBeNull()
+  const row=within(screen.getAllByRole('row')[2])
+  expect(row.getByRole('button',{name:'리포트'})).toBeTruthy()
+  expect(row.queryByRole('button',{name:'성적표'})).toBeNull()
+  fireEvent.click(row.getByRole('button',{name:'연락처·상세'}))
+  expect(screen.getByRole('button',{name:'성적표'})).toBeTruthy()
+  fireEvent.click(screen.getByText('퇴원·삭제 관리'))
+  expect(screen.getByRole('button',{name:'가상 B 삭제'})).toBeTruthy()
+  fireEvent.click(screen.getByRole('button',{name:'Close'}))
+  expect(row.queryByRole('button',{name:'가상 B 삭제'})).toBeNull()
   const sort = screen.getByRole('button', { name: '이름' })
   expect(sort.closest('th')?.getAttribute('aria-sort')).toBe('ascending')
   fireEvent.click(sort)
@@ -26,9 +54,235 @@ it('offers named actions and native sortable buttons with the current direction'
 })
 it('names search and filter controls and restores an empty result with reset', () => {
   render(<StudentsPage />)
-  for (const label of ['이름 검색', '전화번호 검색', '학년 필터', '반 필터', '재원 상태 필터']) expect(screen.getByLabelText(label)).toBeTruthy()
-  fireEvent.change(screen.getByLabelText('이름 검색'), { target: { value: '없는 학생' } })
+  for (const label of ['이름, 학교, 반, 연락처 검색', '학년 필터', '반 필터', '재원 상태 필터']) expect(screen.getByLabelText(label)).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('이름, 학교, 반, 연락처 검색'), { target: { value: '없는 학생' } })
   expect(screen.queryByText('가상 A')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: '초기화' }))
   expect(screen.getByText('가상 A')).toBeTruthy()
+})
+
+it('shows one family per student and clears the selection when changing classes',()=>{
+  params.set('view','accounts')
+  const view=render(<StudentsPage/>)
+  expect(screen.getByRole('button',{name:'전체 2명'})).toBeTruthy()
+  expect(screen.getByText('어머니')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button',{name:'여러 명 선택'}))
+  fireEvent.click(screen.getByLabelText('가상 A 선택'))
+  expect(screen.getByRole('button',{name:'받는 사람 선택 · 2건'})).toBeTruthy()
+  params.set('classId','second')
+  view.rerender(<StudentsPage/>)
+  expect(screen.getByRole('button',{name:'전체 1명'})).toBeTruthy()
+  expect(screen.queryByLabelText('가상 A 선택')).toBeNull()
+  expect(screen.queryByText('가상 B')).toBeNull()
+})
+
+it('shows contact details on demand without losing the selected sort',()=>{
+  render(<StudentsPage/>)
+  const row=within(screen.getAllByRole('row')[1])
+  fireEvent.click(row.getByRole('button',{name:'연락처·상세'}))
+  expect(within(screen.getByRole('dialog')).getByText('수강 이력')).toBeTruthy()
+})
+it('separates manual invitations and previews a rule using sample data',()=>{
+  render(<NoticeCenter classId="all" classes={[]} base={defaults()} history={[]} connected={false}/>)
+  expect(screen.queryByLabelText('가입 안내 받는 사람')).toBeNull()
+  expect(screen.getByText('자동 발송 중지')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button',{name:'자동 발송'}))
+  fireEvent.click(screen.getByRole('button',{name:/숙제 미완료/}))
+  fireEvent.change(screen.getByLabelText('숙제 미완료 받는 사람'),{target:{value:'parent'}})
+  fireEvent.click(screen.getByRole('button',{name:'숙제 미완료 미리보기'}))
+  const dialog=within(screen.getByRole('dialog'))
+  expect(dialog.getByText(/김민수/)).toBeTruthy()
+  expect(dialog.getByText(/보호자 ·/)).toBeTruthy()
+})
+
+it('opens the signup preview without issuing links or sending messages',async()=>{
+  const actions=await import('@/components/course/notice-actions')
+  params.set('view','accounts')
+  render(<StudentsPage/>)
+  fireEvent.click(screen.getByRole('button',{name:'가입 안내'}))
+  const individual=within(screen.getByRole('dialog'))
+  expect(individual.getByText('가입 링크 복사')).toBeTruthy()
+  expect(individual.getByText('2건 알림톡 보내기')).toBeTruthy()
+  expect(individual.getByText('알림톡 도착')).toBeTruthy()
+  const picker=individual.getByLabelText('미리 볼 사람') as HTMLSelectElement
+  fireEvent.change(picker,{target:{value:picker.options[1].value}})
+  expect(individual.getByText('보호자 인증하기')).toBeTruthy()
+  fireEvent.click(individual.getByRole('checkbox',{name:/어머니/}))
+  expect(individual.getByText('학습관 가입하기')).toBeTruthy()
+  expect(individual.queryByRole('link')).toBeNull()
+  fireEvent.click(individual.getByRole('button',{name:'가입 링크 복사'}))
+  expect(individual.queryByText('2건 알림톡 보내기')).toBeNull()
+  expect(individual.getByRole('button',{name:'학생 링크 발급·복사'})).toBeTruthy()
+  expect(actions.issueStudentLink).not.toHaveBeenCalled()
+  expect(actions.guardianInvitePath).not.toHaveBeenCalled()
+  fireEvent.click(individual.getByRole('button',{name:'알림톡 미리보기'}))
+  expect(individual.queryByRole('button',{name:'학생 링크 발급·복사'})).toBeNull()
+  fireEvent.click(individual.getByText('닫기'))
+  fireEvent.click(screen.getByRole('button',{name:'여러 명 선택'}))
+  fireEvent.click(screen.getByLabelText('가상 A 선택'))
+  fireEvent.change(screen.getByLabelText('이름 검색'),{target:{value:'없는 이름'}})
+  expect(screen.getByText(/목록 밖 1명/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button',{name:'받는 사람 선택 · 2건'}))
+  expect(screen.getByText('2건 알림톡 보내기')).toBeTruthy()
+  expect(actions.issueStudentLink).not.toHaveBeenCalled()
+  expect(actions.guardianInvitePath).not.toHaveBeenCalled()
+})
+
+it('counts checked contacts and blocks delivery pending approval',async()=>{
+  const actions=await import('@/components/course/notice-actions')
+  vi.clearAllMocks()
+  const close=vi.fn()
+  render(<RegistrationInvite id="a" close={close}/>)
+  expect(screen.getByText('2건 알림톡 보내기')).toBeTruthy()
+  fireEvent.click(screen.getByRole('checkbox',{name:/어머니/}))
+  const send=screen.getByRole('button',{name:'1건 알림톡 보내기'}) as HTMLButtonElement
+  expect(send.disabled).toBe(true)
+  fireEvent.click(send)
+  expect(close).not.toHaveBeenCalled()
+  expect(actions.guardianInvitePath).not.toHaveBeenCalled()
+  expect(actions.issueStudentLink).not.toHaveBeenCalled()
+})
+
+it('opens the compact filter controls and the individual invite from the roster',()=>{
+  render(<StudentsPage/>)
+  const toggle=screen.getByRole('button',{name:/필터·정렬/})
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(toggle)
+  expect(toggle.getAttribute('aria-expanded')).toBe('true')
+  fireEvent.click(screen.getByRole('button',{name:'보호자 미가입 1명'}))
+  expect(screen.queryByText('가상 B')).toBeNull()
+  fireEvent.click(screen.getByRole('button',{name:'가입 안내'}))
+  expect(within(screen.getByRole('dialog')).getByText('카카오 가입 안내')).toBeTruthy()
+})
+
+it('separates held invitations from legacy text records without showing signup SMS settings',()=>{
+  render(<NoticeCenter classId="all" classes={[]} base={defaults()} history={[
+    {id:'1',classId:'',date:'2026-12-12',status:'승인 대기',kind:'invite',name:'테스트A',detail:'학생 가입 알림톡'},
+    {id:'2',classId:'',date:'2026-12-13',status:'문자 발송 기록',kind:'sms',name:'테스트B',detail:'일반·클리닉 문자'}
+  ]} connected={false}/>)
+  fireEvent.click(screen.getByRole('button',{name:'발송 이력'}))
+  fireEvent.click(screen.getByRole('button',{name:'보류'}))
+  expect(screen.getByText('보류 · 미발송')).toBeTruthy()
+  expect(screen.queryByText('일반·클리닉 문자')).toBeNull()
+  fireEvent.click(screen.getByRole('button',{name:'문자'}))
+  expect(screen.getByText('일반·클리닉 문자')).toBeTruthy()
+  expect(screen.queryByText('보류 · 미발송')).toBeNull()
+  fireEvent.click(screen.getByRole('button',{name:'메시지 관리'}))
+  expect(screen.queryByRole('button',{name:'가입 문자'})).toBeNull()
+})
+
+it('groups identical rules but keeps a different recipient setting visible',async()=>{
+  const {planningRoster}=await import('@/components/course/notice-actions')
+  vi.mocked(planningRoster).mockResolvedValueOnce([{id:'x',classIds:['a','b','c'],name:'테스트',phone:'',status:'미가입',guardians:[]}])
+  const special=defaults()
+  special.rules.homework.parent=false
+  render(<NoticeCenter classId="all" classes={['a','b','c'].map(id=>({id,name:id}))} base={defaults()} overrides={{c:special}} history={[]} connected={false}/>)
+  await screen.findByText(/조건별 알림 ·/)
+  expect(screen.getAllByText('숙제 미완료')).toHaveLength(2)
+  expect(screen.getAllByText('단어 재시험')).toHaveLength(1)
+  expect(screen.getByText('2개 수업')).toBeTruthy()
+})
+
+it('counts active students under the current search and toggles a quick filter',()=>{
+  render(<StudentsPage/>)
+  const toggle=screen.getByRole('button',{name:'보호자 미가입 1명'})
+  fireEvent.click(toggle)
+  expect(screen.queryByText('가상 B')).toBeNull()
+  fireEvent.click(toggle)
+  expect(screen.getByText('가상 B')).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('이름, 학교, 반, 연락처 검색'),{target:{value:'가상 B'}})
+  expect(screen.getByRole('button',{name:'보호자 미가입 0명'})).toBeTruthy()
+})
+
+it('opens only the failed student by id and keeps the search after closing',()=>{
+  render(<NoticeCenter showHistory classId="all" classes={[]} base={defaults()} history={[
+    {id:'1',studentId:'a',classId:'',date:'2026-12-12',status:'failed',kind:'vocab',name:'동명이인',detail:'재시험'},
+    {id:'2',studentId:'b',classId:'',date:'2026-12-13',status:'delivered',kind:'vocab',name:'동명이인',detail:'재시험'}
+  ]} connected={false}/>)
+  const search=screen.getByLabelText('발송 이력 검색') as HTMLInputElement
+  fireEvent.change(search,{target:{value:'동명이인'}})
+  fireEvent.click(screen.getByRole('button',{name:'동명이인 연락처 확인'}))
+  expect((screen.getByLabelText('이름 *') as HTMLInputElement).value).toBe('가상 A')
+  fireEvent.click(screen.getByRole('button',{name:'닫기'}))
+  expect(search.value).toBe('동명이인')
+})
+
+it('shows unsaved automation controls only after a change and restores the saved rule',()=>{
+  render(<NoticeCenter classId="all" classes={[]} base={defaults()} history={[]} connected={false}/>)
+  fireEvent.click(screen.getByRole('button',{name:'자동 발송'}))
+  expect(screen.queryByRole('button',{name:'설정 저장'})).toBeNull()
+  fireEvent.click(screen.getByRole('button',{name:/숙제 미완료/}))
+  const field=screen.getByLabelText('숙제 미완료 받는 사람') as HTMLSelectElement
+  fireEvent.change(field,{target:{value:'off'}})
+  expect(screen.getByRole('button',{name:'설정 저장'})).toBeTruthy()
+  fireEvent.click(screen.getByRole('button',{name:'변경 취소'}))
+  expect(field.value).toBe('both')
+  expect(screen.queryByRole('button',{name:'설정 저장'})).toBeNull()
+})
+
+it('updates the phone in one side panel and protects unsaved changes',async()=>{
+  saveStudent.mockClear()
+  render(<StudentsPage/>)
+  fireEvent.click(screen.getByRole('button',{name:'가상 A 정보 수정'}))
+  expect(screen.getAllByRole('dialog')).toHaveLength(1)
+  const phone=screen.getByLabelText('학생 연락처') as HTMLInputElement
+  fireEvent.change(phone,{target:{value:'01012341234'}})
+  fireEvent.click(screen.getByRole('button',{name:'취소'}))
+  fireEvent.click(screen.getByRole('button',{name:'계속 수정'}))
+  expect(phone.value).toBe('01012341234')
+  fireEvent.click(screen.getByRole('button',{name:'변경사항 저장'}))
+  await vi.waitFor(()=>expect(saveStudent).toHaveBeenCalledWith(expect.objectContaining({id:'a',phone:'01012341234'})))
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('registers with only a name from a single panel without an invitation',async()=>{
+  createStudent.mockClear()
+  render(<StudentsPage/>)
+  expect(screen.queryByText(/일괄 등록/)).toBeNull()
+  fireEvent.click(screen.getByRole('button',{name:'학생 등록'}))
+  const panel=within(screen.getByRole('dialog'))
+  expect(panel.queryByLabelText('수강 시작일')).toBeNull()
+  expect(panel.queryByText('등록 후 카카오 가입 안내 열기')).toBeNull()
+  fireEvent.change(panel.getByLabelText('이름 *'),{target:{value:'신규 학생'}})
+  fireEvent.click(panel.getByRole('button',{name:'학생 등록'}))
+  await vi.waitFor(()=>expect(createStudent).toHaveBeenCalledWith(expect.objectContaining({name:'신규 학생',class_id:undefined,joined_at:undefined})))
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+it('returns to unassigned, clears invite choice and protects an unfinished registration',()=>{
+  render(<StudentsPage/>)
+  fireEvent.click(screen.getByRole('button',{name:'학생 등록'}))
+  const panel=within(screen.getByRole('dialog'))
+  const group=panel.getByLabelText('수강 반')
+  fireEvent.change(group,{target:{value:'first'}})
+  expect(panel.getByLabelText('수강 시작일')).toBeTruthy()
+  fireEvent.click(panel.getByText('등록 후 카카오 가입 안내 열기'))
+  expect(panel.getByRole('button',{name:'등록 후 가입 안내'})).toBeTruthy()
+  fireEvent.change(group,{target:{value:''}})
+  expect(panel.queryByText('등록 후 카카오 가입 안내 열기')).toBeNull()
+  fireEvent.change(panel.getByLabelText('이름 *'),{target:{value:'임시'}})
+  fireEvent.click(panel.getByRole('button',{name:'취소'}))
+  fireEvent.click(panel.getByRole('button',{name:'변경사항 버리기'}))
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('shows all unregistered contacts without a hold list',()=>{
+  render(<InviteManager classId="all" classes={[{id:'c',name:'테스트반'}]} students={[
+    {id:'a',name:'가상',classIds:['c'],guardians:[{label:'어머니',phone:'010-****-1111',role:'mother',linked:false,verified:''}],linked:false,phone:'010-****-2222',verified:'',parents:[],status:'미가입',invited:false,confirmed:false}
+  ]} editMember={vi.fn()} refreshAccounts={vi.fn()}/>)
+  expect(screen.queryByText(/보관 명단/)).toBeNull()
+  fireEvent.click(screen.getByRole('button',{name:'가입 안내'}))
+  const panel=within(screen.getByRole('dialog'))
+  expect((panel.getByRole('checkbox',{name:/학생/}) as HTMLInputElement).checked).toBe(true)
+  expect(panel.getByText('2건 알림톡 보내기')).toBeTruthy()
+})
+
+it('separates recipient counts from student counts and respects individual opt-outs',()=>{
+  render(<InviteDrawer classId="all" members={['a','b'].map(id=>({
+    id,name:id,classIds:['c'],guardians:[{label:'어머니',phone:'010-****-1111',role:'mother',linked:false,verified:''}],linked:false,phone:'010-****-2222',verified:'',parents:[],status:'미가입',invited:false,confirmed:false
+  }))} close={vi.fn()}/>)
+  expect(screen.getByText('학생 2건 · 보호자 2건')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button',{name:'보호자만'}))
+  expect(screen.getByText('학생 0건 · 보호자 2건')).toBeTruthy()
+  fireEvent.click(screen.getAllByRole('checkbox',{name:/어머니/})[0])
+  expect(screen.getByText('학생 0건 · 보호자 1건')).toBeTruthy()
 })

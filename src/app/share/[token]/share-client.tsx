@@ -8,12 +8,16 @@
 // 색상은 공통 라이트/다크 토큰을 따른다.
 
 import { use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import Link from 'next/link'
+import { CalendarCheck, MessageCircle, ClipboardList } from 'lucide-react'
+import { PortalAttendance, ParentMetrics } from './portal-cards'
 import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { BookOpen, History, Home, Languages, PieChart } from 'lucide-react'
 import { ThemeToggle } from '@/components/layout/theme-toggle'
 import { shareErrorMessage } from './share-feedback'
+import {noticeTab} from '@/lib/notice-links'
 import { ShareData, TabId } from './share-types'
 import { INITIAL_VOCAB_FILTER, VocabFilterState, VocabStudyMode } from './share-utils'
 import { PRESS, T } from './share-tokens'
@@ -45,8 +49,9 @@ class ShareError extends Error {
   }
 }
 
-export function useShareData(token: string, periodId: string | null) {
+export function useShareData(token: string, periodId: string | null, enabled=true) {
   return useQuery<ShareData, ShareError>({
+    enabled,
     queryKey: ['share', token, periodId],
     queryFn: async () => {
       const query = periodId ? `?periodId=${encodeURIComponent(periodId)}` : ''
@@ -76,19 +81,23 @@ function fmtPeriodRange(start: string, end: string | null) {
   return `${dot(start)} ~ ${end ? dot(end) : '진행 중'}`
 }
 
-export default function ShareClient({ params, coursePanels, courseVocab, courseExam, canSubmit = false }: { params: Promise<{ token: string }>; courseVocab?:{count:number;panel:ReactNode}; coursePanels?:Partial<Record<TabId, ReactNode>>; courseExam?:{wrong:number;weekIds:string[]}; canSubmit?:boolean }) {
+type PortalProps={audience?:'student'|'parent';rates?:{homework:number|null;vocab:number|null}}
+export default function ShareClient({ report,audience,rates,params, coursePanels, courseVocab, courseExam, canSubmit = false }: PortalProps & { report?:ShareData; params: Promise<{ token: string }>; courseVocab?:{count:number;panel:ReactNode}; coursePanels?:Partial<Record<TabId, ReactNode>>; courseExam?:{wrong:number;weekIds:string[]}; canSubmit?:boolean }) {
   const { token } = use(params)
   const router = useRouter()
   const searchParams = useSearchParams()
   const selectedPeriodId = searchParams.get('periodId')
-  const { data, isLoading, error, refetch, isFetching, isPlaceholderData } = useShareData(token, selectedPeriodId)
-  const [activeTab, setActiveTab] = useState<TabId>('home')
+  const query = useShareData(token, selectedPeriodId, !report)
+  const data = report ?? query.data
+  const {isLoading,error,refetch,isFetching,isPlaceholderData}=query
+  const [activeTab, setActiveTab] = useState<TabId>(()=>noticeTab(searchParams.get('notice'),audience==='parent'))
+  const base = audience==='student'?'/course':'/share/'+token
 
-  if (isLoading || error || !data) return (
+  if ((!report && (isLoading || error)) || !data) return (
     <ShareLoadState loading={isLoading} status={error?.status} retry={() => void refetch()} retrying={isFetching} />
   )
   return (
-    <ShareReport
+    <ShareReport audience={audience} rates={rates}
       data={data}
       courseVocab={courseVocab} coursePanels={coursePanels} courseExam={courseExam}
       loading={isPlaceholderData}
@@ -96,7 +105,12 @@ export default function ShareClient({ params, coursePanels, courseVocab, courseE
       selectedPeriodId={selectedPeriodId}
       activeTab={activeTab}
       onTabChange={setActiveTab}
-      onSelectPeriod={(id) => router.push(id ? `/share/${token}?periodId=${id}` : `/share/${token}`)}
+      onSelectPeriod={id=>{
+        const next=new URLSearchParams()
+        if(id)next.set('periodId',id)
+        if(process.env.NODE_ENV==='development'&&searchParams.get('preview')==='own')next.set('preview','own')
+        router.push(base+(next.size?'?'+next:''))
+      }}
       onStartRetake={canSubmit ? (weekId) => router.push(`/share/${token}/retake/${weekId}`) : undefined}
     />
   )
@@ -138,7 +152,7 @@ export function ShareLoadState({ loading, status, retry, retrying }: {
   )
 }
 
-export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onStartRetake, initialTab = 'home', activeTab: controlledTab, onTabChange, renderAnalysis, historyAllData, loading = false, coursePanels, courseVocab, courseExam }: {
+export function ShareReport({ audience,rates,data, token, selectedPeriodId, onSelectPeriod, onStartRetake, initialTab = 'home', activeTab: controlledTab, onTabChange, renderAnalysis, historyAllData, loading = false, coursePanels, courseVocab, courseExam }: PortalProps & {
   data: ShareData
   token: string
   selectedPeriodId: string | null
@@ -315,7 +329,16 @@ export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onS
   const periodLabel = selectedPeriod?.label ?? currentPeriod?.label ?? '전체'
   const className = selectedPeriod?.class_name ?? model.classes[0]?.name ?? ''
   const headerLine = [student.grade, student.school, className].filter(Boolean).join(' · ')
-  const activeIndex = TABS.findIndex((t) => t.id === activeTab)
+  const parent=audience==='parent'
+  const studentMode=audience==='student'
+  const tabs:typeof TABS=parent ? [
+    TABS[0],{...TABS[1],label:'주간기록'},{...TABS[2],label:'성적분석'},{id:'attendance',label:'출결',Icon:CalendarCheck}
+  ]:studentMode?[
+    TABS[0],{id:'lessons',label:'수업',Icon:BookOpen},{id:'score',label:'시험',Icon:ClipboardList},TABS[2],
+  ]:TABS
+  const activeIndex = tabs.findIndex(t=>t.id===(activeTab==='wrongnote'?'analysis':activeTab==='vocab'?'lessons':activeTab))
+  const tabIndex=audience?activeIndex:TABS.findIndex(t=>t.id===activeTab)
+  const tabWidth=100/(tabs.length+(studentMode?1:0))
 
   const selectPeriod = (id: string | null) => {
     onSelectPeriod(id)
@@ -336,7 +359,7 @@ export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onS
       {/* ── 헤더 ──────────────────────────────────────────────────── */}
       <header className="flex items-center justify-between gap-3 px-5 pt-[18px] pb-2">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-[12px] font-medium text-[var(--share-muted2)]">{headerLine || '학습 리포트'}</span>
+          <span className="truncate text-[12px] font-medium text-[var(--share-muted2)]">{parent?'학부모 리포트':studentMode?'학생 학습관':headerLine || '학습 리포트'}</span>
           <span className="text-[20px] font-extrabold tracking-[-0.01em]">{student.name}</span>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -358,8 +381,17 @@ export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onS
 
       {/* ── 탭 콘텐츠 ─────────────────────────────────────────────── */}
       <main className="flex flex-col gap-3 px-4 pt-2">
-        {!loading && (activeTab!=='home' || !courseExam) && !(courseExam && activeTab==='wrongnote') && coursePanels?.[activeTab]}
-        {activeTab === 'home' && (
+        {audience&&<p className="truncate px-1 text-xs text-[var(--share-muted)]">{headerLine}</p>}
+        {parent&&activeTab==='home'&&!loading&&<ParentMetrics data={data} rates={rates} onOpen={()=>setActiveTab('attendance')}/>}
+        {activeTab==='attendance'&&<PortalAttendance data={data}/>}
+        {studentMode&&['home','score','analysis','lessons','wrongnote','vocab'].includes(activeTab)&&<div className="flex gap-2">
+          {(activeTab==='wrongnote'||activeTab==='vocab')&&<button className="min-h-11 flex-1 rounded-xl bg-[var(--share-box)] text-sm font-bold" onClick={()=>setActiveTab(activeTab==='vocab'?'lessons':'analysis')}>← 돌아가기</button>}
+          {['home','lessons'].includes(activeTab)&&<button className="min-h-11 flex-1 rounded-xl bg-[var(--share-blue-bg)] text-sm font-bold text-[var(--share-blue-deep)]" onClick={()=>setActiveTab('vocab')}>단어장</button>}
+          {['home','analysis','score'].includes(activeTab)&&<button className="min-h-11 flex-1 rounded-xl bg-[var(--share-box)] text-sm font-bold" onClick={()=>openWrongNote('reading')}>오답노트</button>}
+        </div>}
+        {audience && !loading && activeTab==='home' && coursePanels?.home}
+        {!loading && (!audience||activeTab!=='home') && (activeTab!=='home' || !courseExam) && !(courseExam && activeTab==='wrongnote') && coursePanels?.[activeTab]}
+        {activeTab === 'home' && !audience && (
           <HomeTab
             courseHome={!loading && courseExam ? coursePanels?.home : undefined}
             model={model}
@@ -419,11 +451,11 @@ export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onS
         <span
           aria-hidden
           className="absolute top-0 h-[3px] w-[22px] rounded-full bg-[var(--share-blue)] transition-[left] duration-[280ms] ease-[cubic-bezier(.2,.8,.2,1)]"
-          style={{ left: `calc(${activeIndex * 20}% + 10% - 11px)` }}
+          style={{ left: `calc(${(tabIndex+0.5)*tabWidth}% - 11px)` }}
         />
         <div className="flex pb-safe">
-          {TABS.map(({ id, label, Icon }) => {
-            const active = activeTab === id
+          {tabs.map(({ id, label, Icon },index) => {
+            const active = tabIndex === index
             return (
               <button
                 key={id}
@@ -438,6 +470,7 @@ export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onS
               </button>
             )
           })}
+          {studentMode&&<Link href="/course/questions" className="flex flex-1 flex-col items-center gap-1 pt-3 pb-2.5 text-[var(--share-muted2)]"><MessageCircle className="size-5"/><span className="text-[10px] font-medium">질문</span></Link>}
         </div>
       </nav>
 

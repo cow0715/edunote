@@ -1,10 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { gradeQuizAnswer, retryChoices, vocabMistakes, paperResult, retryRound, roundStatus, type QuizRound } from '@/lib/course-vocab-quiz'
+import { confirmationRound, gradeQuizAnswer, retryChoices, vocabMistakes, paperResult, retryRound, roundStatus, type QuizRound } from '@/lib/course-vocab-quiz'
 
 const words = Array.from({length:30}, (_,i)=>({id:String(i), word:'word'+i, meaning:'구매하다, 구입하다'}))
 const marks = (missed:number)=>words.map((w,i)=>({id:w.id, missed:i<missed}))
 
 describe('수능반 단어 온라인시험',()=>{
+  it('온라인 확인시험에 오답 전체와 정답 20%를 중복 없이 출제하고 90%부터 통과한다',()=>{
+    const round=confirmationRound(words,marks(5))
+    expect(new Set(round.map(w=>w.id)).size).toBe(10)
+    expect(round.map(w=>w.id)).toEqual(expect.arrayContaining(['0','1','2','3','4']))
+    expect(roundStatus(round,0)).toBe('open')
+    expect(confirmationRound(words,marks(0))).toHaveLength(6)
+    expect(confirmationRound(words,marks(30))).toHaveLength(30)
+    const form=new FormData()
+    round.forEach((w,i)=>form.set('choice-'+w.id,i===0?'':String(retryChoices(w,round,0).indexOf(w.meaning)+1)))
+    const graded=round.map(w=>gradeQuizAnswer(w,round,0,form))
+    expect(roundStatus(graded,0)).toBe('passed')
+    expect(roundStatus(graded,1)).toBe('retry')
+  })
   it('종이시험은 1개만 틀려도 해당 번호만 재시험에 포함한다',()=>{
     const paper=paperResult(words,marks(1))
     expect(roundStatus(paper,0)).toBe('retry')

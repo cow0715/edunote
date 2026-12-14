@@ -26,6 +26,7 @@ it('normalizes a consented Korean Kakao mobile number and rejects missing or unu
 describe('course retry Alimtalk', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    vi.stubEnv('COURSE_ALIMTALK_RELEASE','approved')
     vi.stubGlobal('fetch',mocks.fetch)
     mocks.from.mockReturnValue({ update: mocks.update })
     for (const key of ['SOLAPI_API_KEY','SOLAPI_API_SECRET','SOLAPI_KAKAO_PF_ID','SOLAPI_VOCAB_RETRY_TEMPLATE_ID']) {
@@ -35,30 +36,50 @@ describe('course retry Alimtalk', () => {
     mocks.update.mockReturnValue({ match: () => ({ eq: () => ({ error: null }) }) })
   })
   afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
+  it('does not claim or send while approval is pending even with credentials',async()=>{
+    vi.stubEnv('COURSE_ALIMTALK_RELEASE','')
+    await dispatchCourseRetryNotice('test','student')
+    await dispatchHomeworkNotice('notice','student')
+    expect(mocks.rpc).not.toHaveBeenCalled()
+    expect(mocks.fetch).not.toHaveBeenCalled()
+  })
   it('submits only outstanding homework items to the consented number on recheck',async()=>{
     vi.stubEnv('SOLAPI_HOMEWORK_TEMPLATE_ID','homework')
     const finish=vi.fn().mockReturnValue({error:null})
     mocks.from.mockImplementation((table:string)=>table==='course_membership'
       ? {select:()=>({eq:()=>({maybeSingle:()=>({data:{kakao_phone:'01012345678'}})})})}
-      : {update:(row:{status:string})=>row.status==='sending'
+      : {select:()=>({eq:()=>({maybeSingle:()=>({data:{revision:1,course_homework_sheet:{revision:1,week_id:'01234567-1234-1234-1234-123456789abc',student_id:'student'}}})})}),
+        update:(row:{status:string})=>row.status==='sending'
         ? {eq:()=>({eq:()=>({select:()=>({maybeSingle:()=>({data:{stage:1,items:['듣기']}})})})})}
         : {eq:finish}})
     mocks.fetch.mockResolvedValue(Response.json({messageId:'homework-1',statusCode:'2000'}))
     await dispatchHomeworkNotice('notice','student')
     const message=JSON.parse(mocks.fetch.mock.calls[0][1].body).message
-    expect(message.kakaoOptions).toMatchObject({templateId:'homework',variables:{'#{확인단계}':'재확인','#{미완료항목}':'듣기'}})
+    expect(message.kakaoOptions).toMatchObject({templateId:'homework',variables:{'#{이동경로}':'course?notice=check~01234567-1234-1234-1234-123456789abc','#{확인단계}':'재확인','#{미완료항목}':'듣기'}})
     expect(message.to).toBe('01012345678')
     expect(finish).toHaveBeenCalledWith('id','notice')
   })
+  it('does not send a stale reminder after the sheet was received',async()=>{
+    vi.stubEnv('SOLAPI_HOMEWORK_TEMPLATE_ID','homework')
+    const stop=vi.fn().mockReturnValue({eq:()=>({eq:()=>({error:null})})})
+    mocks.from.mockImplementation((table:string)=>({
+      select:()=>({eq:()=>({maybeSingle:()=>({data:table==='course_membership'?{kakao_phone:'01012345678'}:
+        {revision:0,course_homework_sheet:{revision:1,week_id:'01234567-1234-1234-1234-123456789abc',student_id:'student'}}})})}),
+      update:stop,
+    }))
+    await dispatchHomeworkNotice('notice','student')
+    expect(stop).toHaveBeenCalledWith({status:'superseded'})
+    expect(mocks.fetch).not.toHaveBeenCalled()
+  })
   it('sends only the consented phone with the approved template and records acceptance separately', async () => {
     mocks.fetch.mockResolvedValue(Response.json({ statusCode: '2000', messageId: 'receipt' }))
-    await dispatchCourseRetryNotice('test-id','student-id')
+    await dispatchCourseRetryNotice('01234567-1234-1234-1234-123456789abc','student-id')
     const [endpoint, request] = mocks.fetch.mock.calls[0]
     expect(endpoint).toBe('https://api.solapi.com/messages/v4/send')
     const [,date,salt,signature] = request.headers.Authorization.match(/^HMAC-SHA256 apiKey=test, date=(.+), salt=([a-f0-9]+), signature=([a-f0-9]+)$/)
     expect(signature).toBe(createHmac('sha256','test').update(date+salt).digest('hex'))
     expect(JSON.parse(request.body).message).toEqual({ type: 'ATA', to: '01012345678', kakaoOptions: {
-      pfId: 'test', templateId: 'test', disableSms: true, variables: { '#{시험명}': '3주차', '#{오답수}': '2' },
+      pfId: 'test', templateId: 'test', disableSms: true, variables: { '#{이동경로}':'course?notice=vocab~01234567-1234-1234-1234-123456789abc', '#{시험명}': '3주차', '#{오답수}': '2' },
     } })
     expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ delivery_status: 'accepted', provider_message_id: 'receipt' }))
     expect(['2000','3000','4000','3014','1010','2011',''].map(solapiDeliveryStatus))
@@ -66,16 +87,16 @@ describe('course retry Alimtalk', () => {
   })
   it('leaves the notice queued until settings exist and ignores an already claimed notice', async () => {
     vi.stubEnv('SOLAPI_KAKAO_PF_ID','')
-    await dispatchCourseRetryNotice('a','b')
+    await dispatchCourseRetryNotice('01234567-1234-1234-1234-123456789abc','b')
     expect(mocks.rpc).not.toHaveBeenCalled()
     vi.stubEnv('SOLAPI_KAKAO_PF_ID','test')
     mocks.rpc.mockReturnValue({ maybeSingle: () => ({ data: null }) })
-    await dispatchCourseRetryNotice('a','b')
+    await dispatchCourseRetryNotice('01234567-1234-1234-1234-123456789abc','b')
     expect(mocks.fetch).not.toHaveBeenCalled()
   })
   it('marks an ambiguous submission for verification without issuing a second request', async () => {
     mocks.fetch.mockRejectedValue(new Error('connection closed'))
-    await dispatchCourseRetryNotice('a','b')
+    await dispatchCourseRetryNotice('01234567-1234-1234-1234-123456789abc','b')
     expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ delivery_status: 'unknown' }))
     expect(mocks.fetch).toHaveBeenCalledTimes(1)
   })

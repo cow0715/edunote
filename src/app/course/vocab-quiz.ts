@@ -1,7 +1,7 @@
 import { createServiceClient } from '@/lib/supabase/service'
 import { after } from 'next/server'
 import { dispatchCourseRetryNotice } from '@/lib/course-retry-delivery'
-import { paperResult, sourceWords, gradeQuizAnswer, retryRound, roundStatus, type SourceItem, type QuizRound, type SelfMark } from '@/lib/course-vocab-quiz'
+import { vocabMistakes, paperResult, sourceWords, gradeQuizAnswer, retryRound, roundStatus, type SourceItem, type QuizRound, type SelfMark } from '@/lib/course-vocab-quiz'
 
 export function notifyVocabRetry(testId:string,studentId:string) {
   after(async () => {
@@ -10,21 +10,51 @@ export function notifyVocabRetry(testId:string,studentId:string) {
   })
 }
 
-export async function changeVocabQuiz(form: FormData, studentId: string, weekId: string, op: string) {
+export async function readQuiz(testId:string, studentId:string, weekId:string) {
+  const db=createServiceClient()
+  return Promise.all([
+    db.from('vocab_test').select('id').eq('id', testId).eq('week_id', weekId).eq('is_active', true).single(),
+    db.from('course_vocab_check').select('revision,marked_items,online_rounds')
+      .eq('test_id', testId).eq('student_id', studentId).single(),
+  ] as const)
+}
+
+function receipt(rounds:QuizRound[],revision:number,message:string) {
+  const index=rounds.length-1
+  const current=rounds[index]
+  const status=roundStatus(current,index)
+  return {message,quiz:{
+    revision,status,total:current.length,correct:current.filter(item=>item.verdict==='correct').length,
+    completed:status==='passed' && index>0?vocabMistakes([],rounds,[]).filter(item=>item.completed):[],
+    wrong:current.filter(item=>item.verdict==='wrong').map(item=>({word:item.word,answer:item.answer})),
+  }}
+}
+
+export async function changeVocabQuiz(
+  form: FormData, studentId: string, weekId: string, op: string,
+  loaded?: Awaited<ReturnType<typeof readQuiz>>,
+) {
   const db = createServiceClient()
   const testId = String(form.get('testId') ?? '')
-  const test = await db.from('vocab_test').select('id').eq('id', testId).eq('week_id', weekId).eq('is_active', true).single()
+  const [test,check] = loaded ?? await readQuiz(testId,studentId,weekId)
+  if (test.error && test.error.code!=='PGRST116') throw test.error
   if (test.error) throw new Error('현재 주차의 활성 단어시험을 확인해 주세요.')
-  const check = await db.from('course_vocab_check').select('revision,marked_items,online_rounds')
-    .eq('test_id', testId).eq('student_id', studentId).single()
-  if (check.error || String(check.data.revision) !== form.get('revision')) {
+  if (check.error) throw check.error
+  const original = form.get('revision')
+  if (String(check.data.revision) !== original) {
+    // A committed write may lose its HTTP response. Only acknowledge the exact same answers.
+    const rounds = check.data.online_rounds as QuizRound[]
+    const index = rounds.length - 1
+    if (op==='vocabSubmit' && original!==null && check.data.revision===Number(original)+1 &&
+        rounds[index]?.length && rounds[index].every(item=>!item.paper && item.verdict &&
+          item.answer===gradeQuizAnswer(item,rounds[0],index,form).answer)) return receipt(rounds,check.data.revision,'이미 제출한 답안입니다.')
     throw new Error('기록이 변경되었습니다. 새로고침 후 확인해 주세요.')
   }
   const rounds = check.data.online_rounds as QuizRound[]
   const index = rounds.length - 1
   const current = rounds[index]
   let next: QuizRound[]
-  if (op === 'vocabStart' && (!current || (index===0 && roundStatus(current,index)==='open'))) {
+  if (op === 'vocabStart' && !current) {
     const source = await db.from('vocab_test_item').select('id,vocab_word(english_word,correct_answer),vocab_word_variant(word,meaning)')
       .eq('vocab_test_id', testId)
     if (source.error) throw new Error('단어 목록을 읽지 못했습니다.')
@@ -44,11 +74,15 @@ export async function changeVocabQuiz(form: FormData, studentId: string, weekId:
     })
     next = [...rounds.slice(0,index), reviewed]
   } else throw new Error('현재 시험 상태를 다시 확인해 주세요.')
-  const saved = await db.from('course_vocab_check').update({ online_rounds: next, revision: check.data.revision + 1 })
+  const started=performance.now()
+  const saved = await db.from('course_vocab_check').update({ updated_at:new Date().toISOString(), online_rounds: next, revision: check.data.revision + 1 })
     .eq('test_id', testId).eq('student_id', studentId).eq('revision',check.data.revision).select('revision').single()
+  if (process.env.NODE_ENV==='development') console.info('[course] quiz update '+Math.round(performance.now()-started)+'ms')
+  if (saved.error && saved.error.code!=='PGRST116') throw saved.error
   if (saved.error) throw new Error('저장하지 못했습니다. 새로고침 후 다시 확인해 주세요.')
   if ((op === 'vocabReview' || op === 'vocabSubmit') && roundStatus(next[index],index) === 'retry') {
     notifyVocabRetry(testId,studentId)
   }
+  if (op==='vocabSubmit') return receipt(next,saved.data.revision,'시험 기록을 반영했습니다.')
   return '시험 기록을 반영했습니다.'
 }

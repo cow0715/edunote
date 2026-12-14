@@ -1,8 +1,11 @@
 'use server'
 
+import { dayLabel, missingPaper, validateSheet } from '@/lib/homework-sheet'
 import { paperResult, sourceWords, type SourceItem } from '@/lib/course-vocab-quiz'
-import { changeVocabQuiz, notifyVocabRetry } from './vocab-quiz'
-import { dispatchHomeworkNotice } from '@/lib/course-retry-delivery'
+import { changeVocabQuiz, readQuiz, notifyVocabRetry } from './vocab-quiz'
+import { after } from 'next/server'
+import { nextMockRound, pendingMock } from '@/lib/mock-retries'
+import { dispatchMockNotice, dispatchHomeworkNotice } from '@/lib/course-retry-delivery'
 import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import { requiresCoursePhone } from "@/lib/course-kakao-phone"
@@ -17,7 +20,9 @@ const required = (f:FormData,k:string,limit:number) => {
   return value
 }
 function checked(error:{message:string}|null) {
-  if (error) {console.error('[course]',error.message);throw new Error('저장하지 못했습니다. 다시 확인해 주세요.')}
+  if (error) {
+    if (transient(error)) throw error
+    console.error('[course]',error.message);throw new Error('저장하지 못했습니다. 다시 확인해 주세요.')}
 }
 async function mutate(f:FormData) {
   const db=createServiceClient()
@@ -57,18 +62,39 @@ async function mutate(f:FormData) {
     return '연결했습니다.'
   }
   const classId=required(f,'classId',40)
-  const studentOps=['attempt','respond','ask','vocabCheck','vocabStart','vocabSubmit','vocabRetry']
+  const studentOps=['attempt','mockRetry','respond','ask','vocabCheck','vocabStart','vocabSubmit','vocabRetry']
+  const beforeSession=performance.now()
   const ownStudent=studentOps.includes(op)?await studentAccount():null
   let teacher=false
+  let authorizedWeek: {id:string;start_date:string}|null=null
   if(studentOps.includes(op)){
-    if(!ownStudent || !(await activeClasses(ownStudent)).includes(classId)) throw new Error('수강 권한이 필요합니다.')
+    if(!ownStudent) throw new Error('수강 권한이 필요합니다.')
+    const beforeChecks=performance.now()
+    const weekId=required(f,'weekId',40)
+    const quizOp=['vocabStart','vocabSubmit','vocabRetry'].includes(op)
+    // Read only this account's answers in parallel. Validate enrollment and week before grading.
+    const [classes,weekResult,quiz]=await Promise.all([
+      activeClasses(ownStudent),
+      db.from('week').select('id,start_date').eq('id',weekId).eq('class_id',classId).maybeSingle(),
+      quizOp?readQuiz(required(f,'testId',40),ownStudent,weekId):undefined,
+    ])
+    if(!classes.includes(classId)) throw new Error('수강 권한이 필요합니다.')
+    checked(weekResult.error)
+    if(!weekResult.data) throw new Error('주차를 확인해 주세요.')
+    if (quiz) {
+      if (process.env.NODE_ENV==='development') {
+        console.info('[course] session '+Math.round(beforeChecks-beforeSession)+'ms, quiz checks '+Math.round(performance.now()-beforeChecks)+'ms')
+      }
+      return changeVocabQuiz(f,ownStudent,weekId,op,quiz)
+    }
+    authorizedWeek=weekResult.data
   }else{
     const staff=await staffClasses(field(f,'role')==='assistant')
     if(!staff.classes.some(c=>c.id===classId)) throw new Error('담당 반 권한이 필요합니다.')
     teacher=staff.teacher
   }
   const target=ownStudent || field(f,'studentId')
-  if(target && !(await activeClasses(target)).includes(classId)) throw new Error('수강 명단을 확인해 주세요.')
+  if(!ownStudent && target && !(await activeClasses(target)).includes(classId)) throw new Error('수강 명단을 확인해 주세요.')
 
   if(op==='invite'){
     if(!teacher) throw new Error('강사 권한이 필요합니다.')
@@ -92,7 +118,7 @@ async function mutate(f:FormData) {
     return '연결 또는 초대를 해제했습니다.'
   }
   const weekId=required(f,'weekId',40)
-  const {data:week,error:weekError}=await db.from('week').select('id,start_date').eq('id',weekId).eq('class_id',classId).maybeSingle()
+  const {data:week,error:weekError}=authorizedWeek?{data:authorizedWeek,error:null}:await db.from('week').select('id,start_date').eq('id',weekId).eq('class_id',classId).maybeSingle()
   checked(weekError)
   if(!week) throw new Error('주차를 확인해 주세요.')
   if(op==='vocabVisibility'){
@@ -107,12 +133,16 @@ async function mutate(f:FormData) {
   }
   if(op==='homeworkSheet'){
     if(!target) throw new Error('학생을 선택해 주세요.')
+    const {data:previous,error:lookupError}=await db.from('course_homework_sheet')
+      .select('id,submitted,completed,remaining,revision,checks').eq('week_id',weekId).eq('student_id',target).maybeSingle()
+    checked(lookupError)
+    validateSheet(f,previous)
     const lines=(key:string)=>f.getAll(key).flatMap(v=>String(v).split(/\r?\n/)).map(v=>v.trim()).filter(Boolean)
     const completed=lines('completed'), remaining=lines('remaining'), items=[...completed,...remaining]
     const paper=f.has('dayStatus0') && field(f,'submitted')==='yes'
     const dayRows=Array.from({length:5},(_,i)=>{
       const status=field(f,'dayStatus'+i)
-      const label='Day '+(i+1)+' · '+(5*i+1)+'~'+(5*i+5)+'번'
+      const label=dayLabel(i)
       if(paper&&status==='완료') completed.push(label)
       if(paper&&status==='미완료') remaining.push(label)
       return {date:field(f,'date'+i),duration:field(f,'duration'+i),graded:field(f,'graded'+i),review:field(f,'review'+i)}
@@ -134,13 +164,26 @@ async function mutate(f:FormData) {
       p_submitted:field(f,'submitted')==='yes',p_completed:completed,p_remaining:remaining,p_question:question}
     const saved=paper?await db.rpc('save_course_learning_log',{...args,p_log:log}):await db.rpc('save_homework_sheet',args)
     if(saved.error) throw new Error('접수 기록을 저장하지 못했습니다. 최신 기록을 확인해 주세요.')
-    if(saved.data){
-      try { await dispatchHomeworkNotice(saved.data,target) }
+    let notice=saved.data
+    // The existing RPC enqueues incomplete checklist items only. Keep the checklist
+    // empty for a missing sheet and record its single notice separately.
+    if (!notice && !args.p_submitted) {
+      const {data:missing}=await db.from('course_homework_sheet').select('id')
+        .eq('week_id',weekId).eq('student_id',target).eq('revision',revision+1).eq('submitted',false).maybeSingle()
+      if (!missing) return '미제출 기록을 저장했습니다. 알림 상태를 확인해 주세요.'
+      const queued=await db.from('course_homework_notice').insert({
+        sheet_id:missing.id,revision:revision+1,stage:revision+1,items:[missingPaper],
+      }).select('id').single()
+      if (queued.error) return '미제출 기록은 저장됐지만 알림 등록에 실패했습니다.'
+      notice=queued.data.id
+    }
+    if(notice){
+      try { await dispatchHomeworkNotice(notice,target) }
       catch { return '접수 기록을 저장했습니다. 알림톡 상태를 확인해 주세요.' }
     }
     return '숙제지 확인 기록을 저장했습니다.'
   }
-  if (['vocabStart','vocabSubmit','vocabRetry','vocabReview'].includes(op)) {
+  if (op==='vocabReview') {
     if (!target) throw new Error('학생을 확인해 주세요.')
     return changeVocabQuiz(f,target,weekId,op)
   }
@@ -164,8 +207,8 @@ async function mutate(f:FormData) {
           .eq('test_id',testId).eq('student_id',ownStudent).eq('revision',Number(revision))
           .eq('online_rounds','[]').select('test_id').single()
     checked(saved.error)
-    if (missed.size && ownStudent) notifyVocabRetry(testId,ownStudent)
-    return missed.size?'오답을 저장했습니다. 재시험을 시작해 주세요.':'모두 맞혔어요. 종이시험 통과!'
+    if(missed.size&&ownStudent) notifyVocabRetry(testId,ownStudent)
+    return missed.size?'오답 '+missed.size+'개를 다시 풀어 주세요.':'단어시험을 통과했어요.'
   }
   if(op==='exam'){
     if(!teacher) throw new Error('강사 권한이 필요합니다.')
@@ -173,8 +216,8 @@ async function mutate(f:FormData) {
     checked((await db.from('course_exam').insert({week_id:weekId,title:required(f,'title',120),items})).error)
     return '시험을 열었습니다.'
   }
-  if(op==='publish'||op==='attempt'){
-    const {data:exam,error}=await db.from('course_exam').select('id,items').eq('id',field(f,'exam')).eq('week_id',weekId).single()
+  if(op==='publish'||op==='attempt'||op==='mockRetry'){
+    const {data:exam,error}=await db.from('course_exam').select('id,title,items').eq('id',field(f,'exam')).eq('week_id',weekId).single()
     checked(error)
     if(!exam) throw new Error('시험을 확인해 주세요.')
     if(op==='publish'){
@@ -182,12 +225,37 @@ async function mutate(f:FormData) {
       checked((await db.from('course_exam').update({results_public:true}).eq('id',exam.id)).error)
       return '학부모에게 결과를 공개했습니다.'
     }
+    if(!ownStudent) throw new Error('학생 계정이 필요합니다.')
+    const studentId=ownStudent
+    const notify=(revision:number,count:number)=>{
+      if(count) after(async()=>{
+        try{await dispatchMockNotice(exam.id,studentId,exam.title,revision,count)}
+        catch{console.error('[course] 모의고사 재시험 알림 처리 실패')}
+      })
+    }
+    if(op==='mockRetry'){
+      const key={exam_id:exam.id,student_id:studentId}
+      const {data:original,error}=await db.from('course_attempt').select('*').match(key).single()
+      checked(error)
+      if(!original?.retry_rounds) throw new Error('재시험 설정을 확인해 주세요.')
+      const rounds=original.retry_rounds
+      const round=nextMockRound(exam.items,original.answers,rounds,f)
+      const saved=await db.from('course_attempt').update({retry_rounds:[...rounds,round],retry_notice:null,retry_message_id:null})
+        .match(key).eq('retry_count',rounds.length).select('exam_id').maybeSingle()
+      checked(saved.error)
+      if(!saved.data) throw new Error('이미 제출한 회차입니다. 새로고침해 주세요.')
+      notify(rounds.length+1,round.remaining.length)
+      return round.remaining.length?'남은 오답 '+round.remaining.length+'개를 다시 풀어 주세요.':'모든 오답을 해결했어요.'
+    }
     const answers:unknown=JSON.parse(field(f,'answers'))
     if(!validCourseAnswers(answers,exam.items.length)) throw new Error('답안 형식을 확인해 주세요.')
-    const saved=await db.from('course_attempt').insert({exam_id:exam.id,student_id:ownStudent,answers})
+    const saved=await db.from('course_attempt').insert({exam_id:exam.id,student_id:studentId,answers})
     if(saved.error?.code==='23503') throw new Error('이 회차의 응시 대상이 아닙니다.')
-    if(saved.error?.code!=='23505') checked(saved.error)
-    return '최종 답안이 기록되었습니다.'
+    if(saved.error?.code==='23505') return '이미 제출한 시험입니다. 최초 답안을 유지합니다.'
+    checked(saved.error)
+    const left=pendingMock(exam.items,answers,[]).length
+    notify(0,left)
+    return left?'오답 '+left+'개가 있어요. 다시 풀어 주세요.':'모든 문제를 맞혔어요.'
   }
   if(op==='activity'||op==='ask'){
     const kind=op==='ask'?'question':field(f,'kind')
@@ -233,9 +301,27 @@ async function mutate(f:FormData) {
   }
   throw new Error('지원하지 않는 요청입니다.')
 }
+function transient(error:unknown) {
+  return !!error && typeof error==='object' && 'message' in error &&
+    /fetch failed|network error|timeout|timed out|ECONNRESET|connection reset/i.test(String(error.message))
+}
+
 export async function courseAction(_: {ok:boolean;message:string},f:FormData) {
   try{
-    const message=await mutate(f)
+    const started=performance.now()
+    const message=await mutate(f).catch(async error=>{
+      if (field(f,'op')!=='vocabSubmit' || !transient(error)) throw error
+      // The original revision still guards this retry against concurrent submissions.
+      return mutate(f)
+    })
+    const op=field(f,'op')
+    if (process.env.NODE_ENV==='development' && ['vocabCheck','vocabRetry','vocabSubmit','attempt'].includes(op)) {
+      console.info('[course] '+op+' saved in '+Math.round(performance.now()-started)+'ms')
+    }
+    // Return the committed result directly. Task and report reads are request-scoped.
+    if (typeof message!=='string') return {ok:true,...message}
+    if (op==='attempt') return {ok:true,message}
+    if(op==='mockRetry') revalidatePath('/course/task/omr/'+field(f,'exam'))
     revalidatePath('/course')
     revalidatePath('/course/manage')
     revalidatePath('/dashboard/[classId]/weeks/[weekId]/operations','page')
@@ -246,5 +332,9 @@ export async function courseAction(_: {ok:boolean;message:string},f:FormData) {
     }
     revalidatePath('/share/[token]','page')
     return {ok:true,message}
-  }catch(error){return {ok:false,message:error instanceof Error?error.message:'저장하지 못했습니다.'}}
+  }catch(error){
+    if (transient(error)) return {ok:false,message:field(f,'op')==='vocabSubmit'?'연결이 불안정합니다. 선택한 답을 유지했으니 다시 제출해 주세요.':'연결이 불안정합니다. 저장 여부를 확인해 주세요.'}
+    if (!(error instanceof Error)) console.error('[course] action failed',field(f,'op'),error && typeof error==='object' && 'code' in error ? error.code : 'unknown')
+    return {ok:false,message:error instanceof Error?error.message:'저장하지 못했습니다.'}
+  }
 }

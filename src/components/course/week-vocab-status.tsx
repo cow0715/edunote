@@ -1,6 +1,7 @@
 import { createServiceClient } from '@/lib/supabase/service'
 import { roundStatus, type QuizRound, type SelfMark } from '@/lib/course-vocab-quiz'
 import { StaffVocabReview } from './vocab-quiz'
+import {RetryPanel} from './retry-panel'
 import { RefreshStatus } from './refresh-status'
 import { retryDeliveryLabels } from '@/lib/course-retry-delivery'
 
@@ -46,6 +47,11 @@ export async function WeekVocabStatus({classId,weekId,assistant=false,archived=f
       }).sort((a,b)=>Number(b.state==='review')-Number(a.state==='review') || a.name.localeCompare(b.name,'ko'))
       return <article key={test.id} className="grid min-w-0 gap-4 border-t pt-4">
         <h3 className="font-bold">{test.title} <span className="text-xs font-normal text-muted-foreground">{test.is_active?'':'종료 · '}학생 {rows.length}명</span></h3>
+        {!assistant&&!archived&&test.is_active&&<RetryPanel classId={classId} weekId={weekId} kind="vocab" title={test.title} rows={rows.flatMap(({id,name,state,rounds,check})=>{
+          if(state!=='retry'||!current.has(id))return []
+          const wrong=rounds.at(-1)?.filter(i=>i.verdict==='wrong').length??(check?.marked_items as SelfMark[]).filter(m=>m.missed).length
+          return wrong?[{id,name,wrong}]:[]
+        })}/>}
         <dl className="grid grid-cols-3 gap-2">{([rows.some(r=>r.state==='review')?'review':'retryOpen','retry','passed'] as const).map(key=><div key={key} className="rounded-xl bg-muted px-2 py-3 text-center">
           <dt className="text-xs">{labels[key]}</dt><dd className="mt-1 text-xl font-bold tabular-nums">{rows.filter(r=>r.state===key).length}명</dd>
         </div>)}</dl>

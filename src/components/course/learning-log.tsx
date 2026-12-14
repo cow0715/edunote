@@ -55,11 +55,16 @@ export function LearningLogFields(){
   </div>
 }
 
-export function SavedLearningLog({log}:{log:LearningLog}){
+export function SavedLearningLog({log,questions}:{log:LearningLog;questions:{title:string;staff_note:string|null}[]}){
   return <details><summary>접수한 학습 기록 보기</summary>
     {log.days.map((d,i)=><p key={i}>Day {i+1} · {d.date||'날짜 미기입'} · {d.duration||'시간 미기입'} · 채점 {d.graded||'미기입'} · 다시 볼 문항 {d.review||'—'}</p>)}
     <p>맞힌 문항 {log.correct||'—'} / 25</p>
-    {log.questions.map((q,i)=><p key={i}>{q.number}번 · {q.text} · 답변 {q.answer||'대기'}</p>)}
+    {log.questions.map((q,i)=>{
+      const title=q.number+'번 · '+q.text
+      const matches=questions.filter(item=>item.title===title)
+      const answer=matches.length===1?matches[0].staff_note:q.answer
+      return <p key={i}>{title} · 답변 {answer||(matches.length>1?'질문 답변 탭에서 확인':'대기')}</p>
+    })}
     <p>가장 오래 걸린 문항 {log.longest||'—'} · {log.reason}</p><p>선생님 확인 · {log.teacher||'—'}</p>
   </details>
 }

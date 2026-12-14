@@ -1,3 +1,4 @@
+import {noticePath} from './notice-links'
 import { createHmac, randomBytes } from 'node:crypto'
 import { SolapiMessageService } from 'solapi'
 import { createServiceClient } from '@/lib/supabase/service'
@@ -16,7 +17,9 @@ export function solapiDeliveryStatus(code?: string) {
   return /^[123]\d{3}$/.test(code ?? '') ? 'failed' : 'unknown'
 }
 
+// No live course delivery until Kakao review and a separate release.
 function deliveryConfig() {
+  if(process.env.COURSE_ALIMTALK_RELEASE!=='approved') return null
   const { SOLAPI_API_KEY: key, SOLAPI_API_SECRET: secret, SOLAPI_KAKAO_PF_ID: pfId,
     SOLAPI_VOCAB_RETRY_TEMPLATE_ID: templateId } = process.env
   return key && secret && pfId && templateId ? { key, secret, pfId, templateId } : null
@@ -52,7 +55,7 @@ async function sendNotice(key: NoticeKey, config: NonNullable<ReturnType<typeof 
   let status: keyof typeof retryDeliveryLabels = 'unknown'
   let messageId: string | null = null
   try {
-    const response = await submitCourseAlimtalk(config, phone, { '#{시험명}': title, '#{오답수}': String(mistakes) })
+    const response = await submitCourseAlimtalk(config, phone, { '#{이동경로}':noticePath('vocab',key.test_id).slice(1), '#{시험명}': title, '#{오답수}': String(mistakes) })
     if (response.ok) {
       const result = await response.json()
       if (typeof result.messageId === 'string' && result.messageId) {
@@ -79,11 +82,21 @@ export async function dispatchCourseRetryNotice(testId: string, studentId: strin
 
 export async function dispatchHomeworkNotice(id:string, studentId:string) {
   const db=createServiceClient()
+  if(process.env.COURSE_ALIMTALK_RELEASE!=='approved')return
   const {SOLAPI_API_KEY:key,SOLAPI_API_SECRET:secret,SOLAPI_KAKAO_PF_ID:pfId,SOLAPI_HOMEWORK_TEMPLATE_ID:templateId}=process.env
   const member=await db.from('course_membership').select('kakao_phone').eq('student_id',studentId).maybeSingle()
   if(member.error) throw new Error('알림 수신처 조회 실패')
   const phone=member.data?.kakao_phone
   const status=!phone?'no_phone':key&&secret&&pfId&&templateId?'sending':'no_config'
+  // Ignore notices superseded by a later staff check.
+  const current=await db.from('course_homework_notice')
+    .select('revision,course_homework_sheet!inner(revision,student_id,week_id)').eq('id',id).maybeSingle()
+  if(current.error || !current.data) throw new Error('숙제 알림 조회 실패')
+  const sheet=current.data.course_homework_sheet as unknown as {revision:number;student_id:string;week_id:string}
+  if(sheet.student_id!==studentId || sheet.revision!==current.data.revision) {
+    await db.from('course_homework_notice').update({status:'superseded'}).eq('id',id).eq('status','pending')
+    return
+  }
   const claim=await db.from('course_homework_notice').update({status}).eq('id',id).eq('status','pending').select('stage,items').maybeSingle()
   if(claim.error) throw new Error('알림 상태 저장 실패')
   if(!claim.data||status!=='sending'||!key||!secret||!pfId||!templateId) return
@@ -91,6 +104,7 @@ export async function dispatchHomeworkNotice(id:string, studentId:string) {
   let messageId=null
   try {
     const response=await submitCourseAlimtalk({key,secret,pfId,templateId},phone,{
+      '#{이동경로}':noticePath((['homework','check','again'] as const)[claim.data.stage],sheet.week_id).slice(1),
       '#{확인단계}':['최초 확인','재확인','재재확인'][claim.data.stage],
       '#{미완료항목}':claim.data.items.join(', '),
     })
@@ -111,12 +125,14 @@ export async function maintainCourseRetryDelivery() {
   if (expired.error) throw new Error('만료된 카카오 세션 정리 실패')
   const config = deliveryConfig()
   if (!config) return
+  // Only future notices from an explicitly dated rollout can enter the retry job.
+  const released=Date.parse(process.env.COURSE_ALIMTALK_START_AT??'')
   // A terminated function might have reached SOLAPI before recording its message ID.
   const interrupted = await db.from('course_vocab_retry_notice').update({ delivery_status: 'unknown', status_updated_at: now.toISOString() })
     .eq('delivery_status','sending').lt('status_updated_at',new Date(now.getTime()-15*60_000).toISOString())
   if (interrupted.error) throw new Error('중단된 알림톡 상태 확인 실패')
   const [pending, accepted] = await Promise.all([
-    db.from('course_vocab_retry_notice').select('test_id,student_id').eq('delivery_status','pending').order('created_at').limit(100),
+    Number.isFinite(released)?db.from('course_vocab_retry_notice').select('test_id,student_id').eq('delivery_status','pending').gte('created_at',new Date(released).toISOString()).order('created_at').limit(100):{data:[],error:null},
     db.from('course_vocab_retry_notice').select('provider_message_id').eq('delivery_status','accepted').order('status_updated_at').limit(100),
   ])
   if (pending.error || accepted.error) throw new Error('재시험 알림 목록 조회 실패')
@@ -135,4 +151,34 @@ export async function maintainCourseRetryDelivery() {
     }).eq('provider_message_id',id).eq('delivery_status','accepted')
     if (change.error) throw new Error('알림톡 전달 결과 저장 실패')
   }
+}
+
+export async function dispatchMockNotice(examId:string,studentId:string,title:string,revision:number,count:number){
+  const db=createServiceClient()
+  if(process.env.COURSE_ALIMTALK_RELEASE!=='approved')return
+  const {SOLAPI_API_KEY:key,SOLAPI_API_SECRET:secret,SOLAPI_KAKAO_PF_ID:pfId,SOLAPI_MOCK_RETRY_TEMPLATE_ID:templateId}=process.env
+  const member=await db.from('course_membership').select('kakao_phone').eq('student_id',studentId).maybeSingle()
+  if(member.error) throw member.error
+  const phone=member.data?.kakao_phone
+  const match={exam_id:examId,student_id:studentId,retry_count:revision}
+  const status=!phone?'no_phone':key&&secret&&pfId&&templateId?'sending':'no_config'
+  const claim=await db.from('course_attempt').update({retry_notice:status}).match(match)
+    .is('retry_notice',null).select('exam_id').maybeSingle()
+  if(claim.error) throw claim.error
+  if(!claim.data||!phone||!key||!secret||!pfId||!templateId)return
+  let result='unknown',messageId=null
+  try{
+    const response=await submitCourseAlimtalk({key,secret,pfId,templateId},phone,{
+      '#{이동경로}':noticePath('mock',examId).slice(1),
+      '#{시험명}':title,'#{오답수}':String(count),'#{재시험차수}':String(revision+1),
+    })
+    if(response.ok){
+      const receipt=await response.json()
+      result=solapiDeliveryStatus(receipt.statusCode)
+      messageId=receipt.messageId??null
+    }else if(response.status>=400&&response.status<500&&response.status!==408) result='failed'
+  }catch{result='unknown'}
+  const saved=await db.from('course_attempt').update({retry_notice:result,retry_message_id:messageId})
+    .match(match).eq('retry_notice','sending')
+  if(saved.error) throw saved.error
 }

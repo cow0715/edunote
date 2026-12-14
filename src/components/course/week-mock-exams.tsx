@@ -1,5 +1,7 @@
 import { createServiceClient } from '@/lib/supabase/service'
 import { gradeCourseAttempt, type CourseItem } from '@/lib/course-exam'
+import {RetryPanel} from './retry-panel'
+import {pendingMock} from '@/lib/mock-retries'
 import { PackageUpload } from './package-upload'
 import { ExamKeyForm } from './exam-key-form'
 import { ActionForm } from './action-form'
@@ -14,7 +16,7 @@ export async function WeekMockExams({classId,weekId,teacher,date,resultsOnly=fal
   const examIds=exams.data.map(exam=>exam.id)
   const [roster,attempts]=examIds.length ? await Promise.all([
     db.from('course_exam_recipient').select('exam_id,student_id,student!inner(name)').in('exam_id',examIds),
-    db.from('course_attempt').select('exam_id,student_id,answers,submitted_at').in('exam_id',examIds),
+    db.from('course_attempt').select('exam_id,student_id,answers,retry_rounds,submitted_at').in('exam_id',examIds),
   ]) : [{data:[],error:null},{data:[],error:null}]
   if(roster.error || attempts.error) throw roster.error || attempts.error
   if (resultsOnly) return <WeekStudentTable classId={classId} weekId={weekId} date={date??null}
@@ -32,6 +34,11 @@ export async function WeekMockExams({classId,weekId,teacher,date,resultsOnly=fal
       const students=new Map(roster.data.filter(r=>r.exam_id===exam.id).map(r=>[r.student_id,(r.student as unknown as {name:string}).name]))
       return <article key={exam.id} className="grid gap-2"><div><h4 className="font-bold">{exam.title}</h4>
         <p className="text-sm text-muted-foreground">{keys.length===45?'풀':'하프'} · {keys.length}문항 · 제출 {submitted.size}명 · 미제출 {students.size-submitted.size}명</p></div>
+        {teacher&&<RetryPanel classId={classId} weekId={weekId} title={exam.title} kind="mock" rows={[...students].flatMap(([id,name])=>{
+          const attempt=submitted.get(id)
+          const wrong=attempt?pendingMock(keys,attempt.answers,attempt.retry_rounds??[]).length:0
+          return wrong?[{id,name,wrong}]:[]
+        })}/>}
         <div className="overflow-x-auto rounded-xl border"><table className="w-full whitespace-nowrap text-left text-sm">
           <caption className="sr-only">{exam.title} 학생별 채점 현황</caption>
           <thead className="bg-muted"><tr>{['학생','OMR','제출 시각','채점','점수','정답 수'].map(h=><th key={h} scope="col" className="px-3 py-2">{h}</th>)}</tr></thead>

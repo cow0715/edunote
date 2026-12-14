@@ -6,7 +6,7 @@ import { sql } from 'drizzle-orm'
 import type { TeacherTransaction } from '@/lib/db/transaction'
 import { executeStatements, insertRows, updateRows, deleteRows } from '@/lib/db/statements'
 import { replaceVocabTest } from '@/lib/services/vocab-tests'
-import { registerStudent, enrollStudent, changeEnrollment } from '@/lib/services/students'
+import { saveRosterBatch, registerStudent, enrollStudent, changeEnrollment } from '@/lib/services/students'
 import { confirmGrades } from '@/lib/services/grade-confirm'
 import { saveMockResult, captureMockInputs } from '@/lib/services/mock-results'
 import { replaceMockQuestions, createMockExam } from '@/lib/services/mock-questions'
@@ -58,6 +58,19 @@ describe('compound saves on PostgreSQL with the actual role migration', () => {
     await tx.execute(sql`set local role edunote_app`)
     await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({sub:user})}, true)`)
     return work({ tx: tx as unknown as TeacherTransaction['tx'], teacherId: teacher })
+  })
+
+  it('checks duplicates and preserves prior enrollment in bulk operations',async()=>{
+    const row={name:'bulk',phone:'01011112222',mother_phone:'',father_phone:'',school:'',grade:''}
+    const common={classId:cls,date:'2026-02-01'}
+    const create={...common,mode:'create',confirmed:false,rows:[row]}
+    await expect(run(c=>saveRosterBatch(c,{...common,mode:'assign',ids:[foreignStudent]}))).rejects.toThrow()
+    await expect(run(c=>saveRosterBatch(c,{...common,mode:'assign',ids:[student]}))).resolves.toMatchObject({assigned:0,skipped:1})
+    await expect(run(async c=>{
+      await saveRosterBatch(c,create)
+      await registerStudent(c,{name:'again',phone:'010-1111-2222'})
+    })).rejects.toThrow(/중복|이미/)
+    expect((await db.query("select id from student where name='bulk'")).rows).toEqual([])
   })
 
   it('rolls back test deactivation and totals when item insertion fails', async () => {

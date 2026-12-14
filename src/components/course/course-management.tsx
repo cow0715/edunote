@@ -1,3 +1,4 @@
+import {AssistantRoster} from './assistant-roster'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { WeekVocabStatus } from '@/components/course/week-vocab-status'
@@ -9,7 +10,7 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { WeekMockExams } from '@/components/course/week-mock-exams'
 import { ActionForm } from '@/components/course/action-form'
 
-type CourseManageParams = {classId?:string;weekId?:string;role?:string;tab?:string}
+type CourseManageParams = {result?:string;classId?:string;weekId?:string;role?:string;tab?:string}
 
 export async function CourseManagement({params,embedded=false}:{params:CourseManageParams;embedded?:boolean}) {
   const assistantOnly=params.role==='assistant'
@@ -30,6 +31,7 @@ export async function CourseManagement({params,embedded=false}:{params:CourseMan
   const header=<header className="flex flex-wrap items-center justify-between"><h1 className="text-[23px] font-bold tracking-tight">수업 운영</h1><Link href={teacher?'/dashboard':'/course/account'}>{teacher?'수업 목록':'내 계정'}</Link></header>
   if(!selected)return <main className="p-5">{header}<p>먼저 수업 목록에서 반과 주차를 등록해 주세요.</p></main>
   const classId=selected.id as string
+  if(!teacher&&params.tab==='roster')return <AssistantRoster classId={classId} result={params.result}/>
   const db=createServiceClient()
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
   const account = embedded && params.tab === 'account'
@@ -37,7 +39,7 @@ export async function CourseManagement({params,embedded=false}:{params:CourseMan
     const { data, error } = await db.from('week').select('*').eq('class_id', classId).eq('id', params.weekId).single()
     if (error || !data) throw new Error('주차를 확인해 주세요.')
     if (params.tab !== 'vocab') return <WeekMockExams resultsOnly={params.tab === 'results'} date={data.start_date} classId={classId} weekId={data.id} teacher={teacher}/>
-    return <WeekVocabStatus classId={classId} weekId={data.id}/>
+    return <WeekVocabStatus classId={classId} weekId={data.id} assistant={!teacher}/>
   }
   const [weekRows,roster,assistants]=await Promise.all([
     db.from('week').select('id,week_number,start_date').eq('class_id',classId).order('start_date',{ascending:false}),
@@ -56,6 +58,7 @@ export async function CourseManagement({params,embedded=false}:{params:CourseMan
   const selector=<label>학생 <select name="studentId" required defaultValue=""><option value="" disabled>학생 선택</option>{students.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
   if (account) return (
     <section className="grid gap-2">
+      <Link className="text-sm font-bold text-primary" href={'/students?view=accounts&classId='+classId}>가입 현황 및 초대 관리 →</Link>
       <ActionForm fields={{op:'invite',classId}} label="학생 초대코드 발급">{selector}</ActionForm>
       <ActionForm fields={{op:'invite',classId}} label="이 반 조교 초대코드 발급"/>
       {assistants.data.map(m=><ActionForm key={m.id} fields={{op:'revoke',classId,membership:m.id}} label={'조교 '+(m.kakao_id?'연결':'초대')+' 해제 · '+m.id.slice(-6)}/>)}
@@ -69,7 +72,7 @@ export async function CourseManagement({params,embedded=false}:{params:CourseMan
   if(tasks.error)throw tasks.error
   const panels = <div className="min-w-0 text-sm [&_summary]:cursor-pointer [&_summary]:py-2 [&_section]:grid [&_section]:gap-3">
     <TabsContent forceMount className="data-[state=inactive]:hidden" value="sheets">
-    {week ? <HomeworkSheets fields={fields} students={students}/> : <p>주차를 먼저 등록해 주세요.</p>}
+    {week ? <HomeworkSheets questions={tasks.data.filter(t=>t.kind==='question')} fields={fields} students={students}/> : <p>주차를 먼저 등록해 주세요.</p>}
     </TabsContent>
     <TabsContent forceMount className="data-[state=inactive]:hidden" value="questions">
     <section><h2 className="font-bold">{selected.name} 미답변 질문 · {pending.data.length}건</h2>
@@ -127,6 +130,7 @@ export async function CourseManagement({params,embedded=false}:{params:CourseMan
   </Tabs>
   const content=<div className="mx-auto grid w-full max-w-6xl gap-5 text-foreground [&_select]:min-h-10 [&_select]:max-w-full [&_select]:rounded-xl [&_select]:border [&_select]:bg-background [&_select]:px-3 [&_input:not([type=hidden]):not([type=checkbox]):not([type=file])]:rounded-xl [&_input:not([type=hidden]):not([type=checkbox]):not([type=file])]:border [&_input:not([type=hidden]):not([type=checkbox]):not([type=file])]:p-2">
     {header}
+    {!teacher&&<Link className="inline-flex min-h-11 items-center font-semibold underline" href={'/course/manage?role=assistant&tab=roster&classId='+classId}>{selected.name} · 학생 관리 및 알림 확인</Link>}
     {!embedded && <form className="flex flex-wrap items-end gap-3">{assistantOnly&&<input type="hidden" name="role" value="assistant"/>}
       <label className="grid min-w-0 gap-1 text-xs font-medium text-muted-foreground">반<select className="text-sm text-foreground" name="classId" defaultValue={classId}>{classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
       <label className="grid gap-1 text-xs font-medium text-muted-foreground">주차<select className="text-sm text-foreground" name="weekId" defaultValue={week?.id}>{weekRows.data.map(w=><option key={w.id} value={w.id}>{w.week_number}주차</option>)}</select></label>

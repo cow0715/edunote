@@ -2,6 +2,8 @@
 
 import { useActionState, useState } from 'react'
 import { BookOpen, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ActionForm, SubmissionStatus } from './action-form'
+import { ReviewWords } from './vocab-history'
 import { courseAction } from '@/app/course/actions'
 
 type Props = {
@@ -14,7 +16,20 @@ type Props = {
 export function WordCards({words,title,fields,submitAction=courseAction}: Props) {
   const [index,setIndex] = useState(0)
   const [answers,setAnswers] = useState<Record<string,string>>({})
-  const [result,action,pending] = useActionState(submitAction,{ok:false,message:''})
+  const [result,action,pending] = useActionState<Awaited<ReturnType<typeof courseAction>>,FormData>(submitAction,{ok:false,message:''})
+  if(result.ok && 'quiz' in result && result.quiz) {
+    const {status,correct,total,revision,wrong,completed}=result.quiz
+    return <section className="grid gap-3">
+      <div role="status" className="grid gap-2 rounded-xl bg-secondary p-4">
+        <h3 className="font-bold">{title} · {status==='passed'?'통과':'재시험 대상'}</h3>
+        <p>정답 {correct} / {total}개</p>
+      </div>
+      {status==='retry'?<ActionForm fields={{...fields,revision:String(revision),op:'vocabRetry'}} label="틀린 단어 다시 풀기"/>:<>
+        {wrong.map((item,i)=><p key={i}>{item.word} · 내 답 {item.answer || '미응답'} · 오답</p>)}
+        {!!completed.length&&<ReviewWords mistakes={completed}/>}
+      </>}
+    </section>
+  }
   const current = words[index]
   const last = index === words.length-1
   const answered = words.filter(w=>answers[w.id]?.trim()).length
@@ -41,9 +56,9 @@ export function WordCards({words,title,fields,submitAction=courseAction}: Props)
     <small className="text-muted-foreground">{last?'제출 시 미응답 '+(words.length-answered)+'개는 오답으로 처리됩니다.':'모르는 단어는 비워 두고 다음으로 넘어가세요.'}</small>
     <div className="flex gap-2">
       <button type="button" disabled={!index||pending} className="flex min-h-12 items-center rounded-xl border px-4 disabled:opacity-40" onClick={()=>setIndex(index-1)}><ChevronLeft size={18}/>이전</button>
-      {last?<button key="submit" type="submit" disabled={pending} className="min-h-12 flex-1 rounded-xl bg-primary font-bold text-primary-foreground">{pending?'제출 중…':'답안 제출'}</button>
+      {last?<button key="submit" type="submit" disabled={pending} className="min-h-12 flex-1 rounded-xl bg-primary font-bold text-primary-foreground">{pending?<SubmissionStatus/>:'답안 제출'}</button>
         :<button key="next" type="button" className="flex min-h-12 flex-1 items-center justify-center rounded-xl bg-secondary font-bold" onClick={event=>{event.preventDefault();setIndex(index+1)}}>다음 단어<ChevronRight size={18}/></button>}
     </div>
-    {result.message&&<p role="status">{result.message}</p>}
+    {!pending&&result.message&&<p role="status">{result.message}</p>}
   </form>
 }

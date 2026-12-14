@@ -1,0 +1,37 @@
+import {events,type Config} from './notice-center'
+import {listItems,presets,type TalkKey} from './talk-presets'
+
+export const states={creating:'등록 확인 필요',PENDING:'등록 완료',INSPECTING:'검수 중',APPROVED:'승인 완료',REJECTED:'반려'} as const
+export function copyFor(config:Config,key:TalkKey){
+  const r=config.rules[key==='guardian'?'invite':key]
+  return {...(r.format==='list'&&r.listLabels?{listLabels:r.listLabels}:{}),content:key==='guardian'?config.parentInvite:r.text,format:r.format||(r.headline?'title':'plain'),
+    title:r.headline||'',button:key==='guardian'||key==='invite'?presets[key].button:r.buttonLabel||'',
+    url:key==='guardian'||key==='invite'?'#{이동경로}':r.buttonUrl||''}
+}
+type Copy=ReturnType<typeof copyFor>
+export type Version={n:number,copy:Copy,category:string,image:string,status:keyof typeof states,id?:string,reason?:string}
+export type Review={latest:Version,approved?:Version}
+export type Reviews=Partial<Record<TalkKey,Review>>
+export function registration(key:TalkKey,v:Version,channelId:string,origin:string){
+  const {content,format,title,button,url}=v.copy
+  const link=url==='#{이동경로}'?origin+'/#{이동경로}':url
+  if(!channelId||!/^\d{6}$/.test(v.category)||!content.trim()||content.length>1000||
+    (button&&(!/^https:\/\/[^/\s]+/.test(link)||button.length>14)))throw Error('invalid template')
+  const list=listItems(key,v.copy.listLabels).map(([title,description])=>({title,description}))
+  if((format==='image'&&!/^[\w-]{1,100}$/.test(v.image))||(format==='title'&&!title)||(format==='list'&&!list?.length))throw Error('invalid emphasis')
+  return {channelId,name:(key==='guardian'?'학부모 초대':events[key][0])+' v'+v.n,content,categoryCode:v.category,messageType:'BA',
+    buttons:button?[{buttonType:'WL',buttonName:button,linkMo:link,linkPc:link}]:[],
+    ...(format==='image'?{emphasizeType:'IMAGE',imageId:v.image}:format==='list'?{emphasizeType:'ITEM_LIST',header:title,item:{list}}:
+      format==='title'?{emphasizeType:'TEXT',emphasizeTitle:title,emphasizeSubtitle:'추지혜영어'}:{emphasizeType:'NONE'})}
+}
+export type Remote={templateId:string,status:Exclude<Version['status'],'creating'>,content?:string,channelId?:string,comments?:{isAdmin:boolean,content:string|null,dateCreated:string}[]}
+export function reconcile(review:Review,result:Remote,channel:string):Review{
+  const v=review.latest
+  if(!/^[\w-]{1,100}$/.test(result.templateId||'')||(v.id&&v.id!==result.templateId)||
+    !['PENDING','INSPECTING','APPROVED','REJECTED'].includes(result.status)||
+    (result.channelId&&result.channelId!==channel)||(result.content&&result.content!==v.copy.content)||
+    (result.status==='APPROVED'&&(result.content!==v.copy.content||result.channelId!==channel)))throw Error('unexpected response')
+  const reason=result.status==='REJECTED'?result.comments?.filter(c=>c.isAdmin&&c.content).sort((a,b)=>b.dateCreated.localeCompare(a.dateCreated))[0]?.content||'SOLAPI에서 반려 사유를 확인하세요.':''
+  const latest={...v,id:result.templateId,status:result.status,reason}
+  return {latest,approved:latest.status==='APPROVED'?latest:review.approved}
+}

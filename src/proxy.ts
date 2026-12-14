@@ -4,6 +4,19 @@ import { NextResponse, type NextRequest } from 'next/server'
 export async function proxy(request: NextRequest) {
   // These routes verify their own signatures or secrets and must work without a browser session.
   const pathname = request.nextUrl.pathname
+  // These endpoints validate their own question session, independently of staff auth.
+  if (
+    (pathname === '/ask' && ['GET', 'HEAD'].includes(request.method)) ||
+    (pathname === '/api/homepage/questions' && ['GET', 'POST'].includes(request.method)) ||
+    (pathname === '/api/homepage/logout' && request.method === 'POST')
+  ) return NextResponse.next({request})
+  if (pathname === '/teacher' || pathname.startsWith('/teacher/')) {
+    return NextResponse.next({ request })
+  }
+  // OAuth validates its own login state. Do not refresh a staff session here.
+  if (request.method === 'GET' && (pathname === '/api/auth/course/login' || pathname === '/api/auth/course/callback')) {
+    return NextResponse.next({ request })
+  }
   if (pathname === '/api/webhooks/sentry-alert' || pathname === '/api/cron/kakao-alerts') {
     return NextResponse.next({ request })
   }

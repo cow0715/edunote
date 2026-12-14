@@ -1,7 +1,14 @@
 'use client'
 
-import { useEffect, useState, useMemo } from 'react'
-import { Plus, Users, Pencil, Trash2, ExternalLink, Search, Download, ChevronUp, ChevronDown, ChevronsUpDown, FileText } from 'lucide-react'
+import styles from './roster.module.css'
+import {useQuery} from '@tanstack/react-query'
+import {useSearchParams} from 'next/navigation'
+import Link from 'next/link'
+import {RegistrationInvite} from '@/components/course/registration-invite'
+import {InviteManager} from '@/components/course/invite-manager'
+import {studentAccounts} from '@/components/course/notice-actions'
+import { Suspense, useEffect, useState, useMemo } from 'react'
+import { Plus, ArrowLeft, Users, Trash2, ExternalLink, Send, Search, Download, ChevronUp, ChevronDown, ChevronRight, ChevronsUpDown, FileText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -78,19 +85,35 @@ function parseStoredListState(raw: string): StoredListState | null {
   }
 }
 
-export default function StudentsPage() {
+export default function StudentsPage(){
+  return <Suspense fallback={<p>학생 명부 불러오는 중…</p>}><StudentList/></Suspense>
+}
+
+function StudentList() {
+  const params=useSearchParams()
+  const accounts=params.get('view')==='accounts'
+  const {data:roster,isError:accountError,refetch}=useQuery({queryKey:['students','accounts'],queryFn:()=>studentAccounts()})
+  const classId=roster?.classes.find(c=>c.id===params.get('classId'))?.id??'all'
+  const byId=useMemo(()=>new Map(roster?.students.map(s=>[s.id,s])),[roster])
   const { data: students, isLoading } = useStudents()
   const { data: classes = [] } = useClasses()
   const deleteStudent = useDeleteStudent()
 
+  const [newId,setNewId]=useState<string>()
+  const [inviteId,setInviteId]=useState<string>()
+  const [detailId,setDetailId]=useState<string>()
+  const detail=students?.find(s=>s.id===detailId)
+  const account=detail?byId.get(detail.id):undefined
+  const [showFilters,setShowFilters]=useState(false)
+  const [connection,setConnection]=useState('all')
+
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [editTarget, setEditTarget] = useState<Student | undefined>()
   const [reportCardTarget, setReportCardTarget] = useState<Student | null>(null)
   const [searchName, setSearchName] = useState('')
-  const [searchPhone, setSearchPhone] = useState('')
+
   const [searchGrade, setSearchGrade] = useState('')
   const [searchClass, setSearchClass] = useState('')
-  const [searchStatus, setSearchStatus] = useState<'all' | 'active' | 'withdrawn'>('all')
+  const [searchStatus, setSearchStatus] = useState<'all' | 'active' | 'withdrawn'>('active')
   const [sortKey, setSortKey] = useState<SortKey>('name')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
   const [listStateRestored, setListStateRestored] = useState(false)
@@ -108,11 +131,10 @@ export default function StudentsPage() {
     if (!state) {
       window.localStorage.removeItem(STUDENT_LIST_STATE_KEY)
     } else {
-      setSearchName(state.searchName ?? '')
-      setSearchPhone(state.searchPhone ?? '')
+      setSearchName(state.searchName || state.searchPhone || '')
       setSearchGrade(state.searchGrade ?? '')
       setSearchClass(state.searchClass ?? '')
-      setSearchStatus(state.searchStatus ?? 'all')
+      setSearchStatus(state.searchStatus ?? 'active')
       setSortKey(state.sortKey ?? 'name')
       setSortDir(state.sortDir ?? 'asc')
     }
@@ -124,14 +146,13 @@ export default function StudentsPage() {
     if (!listStateRestored) return
     window.localStorage.setItem(STUDENT_LIST_STATE_KEY, JSON.stringify({
       searchName,
-      searchPhone,
       searchGrade,
       searchClass,
       searchStatus,
       sortKey,
       sortDir,
     }))
-  }, [listStateRestored, searchName, searchPhone, searchGrade, searchClass, searchStatus, sortKey, sortDir])
+  }, [listStateRestored, searchName, searchGrade, searchClass, searchStatus, sortKey, sortDir])
 
   const { data: classStudents } = useClassStudents(searchClass)
   const classStudentIds = useMemo(
@@ -144,12 +165,13 @@ export default function StudentsPage() {
     return [...new Set(grades)].sort()
   }, [students])
 
-  const filtered = useMemo(() => {
-    const phoneQuery = searchPhone.replace(/\D/g, '')
+  const matching = useMemo(() => {
+    const term=searchName.trim().toLowerCase()
+    const phoneQuery = term.replace(/\D/g, '')
     let list = (students ?? []).filter((s) => {
-      const nameMatch = !searchName || s.name.includes(searchName)
+      const nameMatch = !term || [s.name,s.school,getActiveClasses(s)].some(value=>value?.toLowerCase().includes(term))
       const phoneMatch =
-        !phoneQuery ||
+        !!phoneQuery && /^[\d\s()+-]+$/.test(term) &&
         [s.phone, s.father_phone, s.mother_phone].some(
           (p) => p && p.replace(/\D/g, '').includes(phoneQuery)
         )
@@ -160,7 +182,7 @@ export default function StudentsPage() {
         searchStatus === 'all' ||
         (searchStatus === 'active' && !withdrawn) ||
         (searchStatus === 'withdrawn' && withdrawn)
-      return nameMatch && phoneMatch && gradeMatch && classMatch && statusMatch
+      return (nameMatch || phoneMatch) && gradeMatch && classMatch && statusMatch
     })
 
     list = [...list].sort((a, b) => {
@@ -176,13 +198,27 @@ export default function StudentsPage() {
     })
 
     return list
-  }, [students, searchName, searchPhone, searchGrade, searchClass, searchStatus, classStudentIds, sortKey, sortDir])
+  }, [students, searchName, searchGrade, searchClass, searchStatus, classStudentIds, sortKey, sortDir])
 
-  const hasFilter = !!(searchName || searchPhone || searchGrade || searchClass || searchStatus !== 'all')
+  const segments = useMemo(() => {
+    const result:Record<string,StudentWithEnrollments[]>={student:[],guardian:[],attention:[]}
+    for(const student of matching){
+      const m=byId.get(student.id)
+      if(!m?.classIds.length)continue
+      if(m.status==='미가입')result.student.push(student)
+      if(m.guardians.some(g=>!g.linked))result.guardian.push(student)
+      if(!['연결 완료','미가입'].includes(m.status)||!m.guardians.length)result.attention.push(student)
+    }
+    return result
+  },[matching,byId])
+  const filtered=segments[connection]??matching
+
+  const filtersUsed=[!!searchGrade,!!searchClass,searchStatus!=='all'].filter(Boolean).length
+  const hasFilter = !!(searchName || connection!=='all' || searchGrade || searchClass || searchStatus !== 'all')
 
   function resetFilters() {
     setSearchName('')
-    setSearchPhone('')
+    setConnection('all')
     setSearchGrade('')
     setSearchClass('')
     setSearchStatus('all')
@@ -198,8 +234,7 @@ export default function StudentsPage() {
   }
 
   function handleEdit(s: Student) {
-    setEditTarget(s)
-    setDialogOpen(true)
+    setDetailId(s.id)
   }
 
   function handleDelete(id: string) {
@@ -209,7 +244,6 @@ export default function StudentsPage() {
   }
 
   function handleCreate() {
-    setEditTarget(undefined)
     setDialogOpen(true)
   }
 
@@ -228,50 +262,48 @@ export default function StudentsPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap gap-3 items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">학생 관리</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            전체 {students?.length ?? 0}명
-            {hasFilter && ` · 검색 결과 ${filtered.length}명`}
-          </p>
+          <h1 className="text-2xl font-bold text-foreground">{accounts?'카카오 가입 현황':'학생 관리'}</h1>
+          {!accounts&&<p className="mt-1 text-sm text-muted-foreground">
+            전체 {students?.length??0}명{hasFilter&&` · 검색 결과 ${filtered.length}명`}
+          </p>}
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={handleExportExcel} disabled={!students?.length}>
-            <Download className="mr-2 h-4 w-4" />
-            엑셀 내보내기
-          </Button>
-          <Button onClick={handleCreate}>
-            <Plus className="mr-2 h-4 w-4" />
-            학생 등록
-          </Button>
-        </div>
+        {accounts?<Button asChild variant="ghost" className="min-h-11 px-2"><Link href="/students"><ArrowLeft/>학생 명부</Link></Button>:
+          <Button className="min-h-11" onClick={handleCreate}><Plus/>학생 등록</Button>}
       </div>
-
+      {accounts&&<div className="h-3"/>}
+      {accountError&&<Button variant="outline" onClick={()=>refetch()}>가입 상태 다시 불러오기</Button>}
+      {accounts?roster?<InviteManager key={classId+':'+(params.get('studentId')??'roster')} {...roster} classId={classId}
+        focusId={params.get('studentId')??undefined} refreshAccounts={()=>void refetch()} editMember={id=>{const s=students?.find(row=>row.id===id);if(s)handleEdit(s)}}/>:!accountError&&<p>가입 상태 확인 중…</p>:<>
+      {roster&&!!students?.length&&<div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <div role="group" aria-label="수강 중인 학생 가입 상태" className="grid flex-1 basis-80 grid-cols-3 gap-1 rounded-xl bg-muted p-1 sm:max-w-lg">
+        {([['attention','연락처 확인'],['student','학생 미가입'],['guardian','보호자 미가입']] as const).map(([key,label])=>{
+          const active=connection===key
+          return <button key={key} type="button" aria-pressed={active}
+            className={'flex min-h-11 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-xs font-medium sm:flex-row sm:gap-2 sm:text-sm '+(active?'bg-background text-primary':'text-muted-foreground hover:text-foreground')}
+            onClick={()=>setConnection(active?'all':key)}>
+            <span>{label}</span><b className="text-sm tabular-nums text-foreground">{segments[key].length}명</b>
+          </button>
+        })}
+        </div>
+        <Button asChild variant="ghost" className="min-h-11 px-2"><Link href="/students?view=accounts"><Send/>카카오 가입 현황</Link></Button>
+      </div>}
+      {roster&&connection==='attention'&&<p className="mt-2 text-sm text-muted-foreground">학생 번호·동의 상태 또는 보호자 번호를 확인해 주세요. 이름을 누르면 수정할 수 있어요.</p>}
       {/* 검색 필터 */}
-      <div className="mt-5 flex flex-wrap gap-2">
-        <div className="relative w-44">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-          <Input
-            placeholder="이름 검색" aria-label="이름 검색"
-            value={searchName}
-            onChange={(e) => setSearchName(e.target.value)}
-            className="pl-9"
-          />
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="relative min-w-0 flex-1 basis-44">
+          <Search className="absolute left-3 top-3.5 size-4 text-muted-foreground" />
+          <Input placeholder="이름, 학교, 반, 연락처 검색" aria-label="이름, 학교, 반, 연락처 검색"
+            value={searchName} onChange={e=>setSearchName(e.target.value)} className="min-h-11 pl-9 text-base"/>
         </div>
-        <div className="relative w-44">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-          <Input
-            placeholder="전화번호 검색" aria-label="전화번호 검색" type="tel"
-            value={searchPhone}
-            onChange={(e) => setSearchPhone(e.target.value)}
-            className="pl-9"
-          />
-        </div>
+        <Button className="min-h-11" variant="secondary" aria-expanded={showFilters} aria-controls="student-filters" onClick={()=>setShowFilters(!showFilters)}>필터·정렬{filtersUsed?' '+filtersUsed:''}</Button>
+        {hasFilter&&<Button variant="ghost" className="min-h-11 px-2" onClick={resetFilters}>초기화</Button>}
+        <div id="student-filters" className={'basis-full grid-cols-2 gap-2 max-sm:[&_select]:text-base '+(showFilters?'grid sm:grid-cols-4':'hidden')}>
         <select
           aria-label="학년 필터" value={searchGrade}
           onChange={(e) => setSearchGrade(e.target.value)}
-          className="rounded-md border border-input bg-white px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+          className="min-h-11 min-w-0 max-w-full rounded-xl border border-input bg-background px-2 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
         >
           <option value="">전체 학년</option>
           {gradeOptions.map((g) => (
@@ -281,7 +313,7 @@ export default function StudentsPage() {
         <select
           aria-label="반 필터" value={searchClass}
           onChange={(e) => setSearchClass(e.target.value)}
-          className="rounded-md border border-input bg-white px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+          className="min-h-11 min-w-0 max-w-full rounded-xl border border-input bg-background px-2 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
         >
           <option value="">전체 반</option>
           {classes.map((c) => (
@@ -291,18 +323,16 @@ export default function StudentsPage() {
         <select
           aria-label="재원 상태 필터" value={searchStatus}
           onChange={(e) => setSearchStatus(e.target.value as 'all' | 'active' | 'withdrawn')}
-          className="rounded-md border border-input bg-white px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+          className="min-h-11 min-w-0 max-w-full rounded-xl border border-input bg-background px-2 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
         >
           <option value="all">전체 상태</option>
-          <option value="active">재원</option>
+          <option value="active">재원·미배정</option>
           <option value="withdrawn">퇴원</option>
         </select>
-        {hasFilter && (
-          <Button variant="ghost" size="sm" onClick={resetFilters}>
-            초기화
-          </Button>
-        )}
+        <Button className="min-h-11 px-2" variant="ghost" onClick={handleExportExcel} disabled={!students?.length}><Download/>엑셀 내보내기</Button>
+        </div>
       </div>
+      {!showFilters&&filtersUsed>0&&<p className="mt-2 break-words text-xs text-muted-foreground">{[searchStatus==='active'?'재원·미배정':searchStatus==='withdrawn'?'퇴원':'',searchGrade,classes.find(c=>c.id===searchClass)?.name].filter(Boolean).join(' · ')}</p>}
 
       <div className="mt-4">
         {isLoading ? (
@@ -324,9 +354,9 @@ export default function StudentsPage() {
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
+          <div className={styles.roster+" rounded-xl border bg-card"}>
             <table className="w-full text-sm">
-              <thead className="border-b border-gray-100 bg-gray-50/70">
+              <thead className={'border-b border-gray-100 bg-gray-50/70 '+(showFilters?'':'max-lg:hidden!')}>
                 <tr>
                   <th className={thSortClass} aria-sort={sortKey === 'name' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
                     <button type="button" className="flex items-center focus-visible:outline-2 focus-visible:outline-ring" onClick={() => handleSort('name')}>
@@ -357,7 +387,7 @@ export default function StudentsPage() {
                   </th>
                   <th className={thSortClass} aria-sort={sortKey === 'joined_at' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
                     <button type="button" className="flex items-center focus-visible:outline-2 focus-visible:outline-ring" onClick={() => handleSort('joined_at')}>
-                      입원일
+                      등록일
                       <SortIcon col="joined_at" sortKey={sortKey} sortDir={sortDir} />
                     </button>
                   </th>
@@ -368,19 +398,23 @@ export default function StudentsPage() {
                     </button>
                   </th>
                   <th className={thClass}>상태</th>
-                  <th className={`${thClass} text-right`}>액션</th>
+                  <th className={`${thClass} text-right`}>관리</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {filtered.map((s) => {
+                  const member=byId.get(s.id)
                   const withdrawn = isWithdrawn(s)
                   return (
-                    <tr key={s.id} className="hover:bg-[var(--control-bg)] transition-colors group">
+                    <tr key={s.id} data-expanded="false" className="hover:bg-[var(--control-bg)] transition-colors group">
                       <td className="px-4 py-3 font-medium text-gray-900 whitespace-nowrap">
-                        {s.name}
+                        <button className="inline-flex min-h-10 items-center gap-1 text-left font-semibold hover:underline" aria-label={`${s.name} 정보 수정`} title="학생 정보 수정" onClick={()=>handleEdit(s)}>
+                          {s.name}
+                        </button>
+                        {member&&<div className="text-xs text-muted-foreground">학생 {member.status} · 보호자 {member.guardians.length?member.guardians.filter(g=>g.linked).length+'/'+member.guardians.length+'명 연결':'번호 없음'}</div>}
                       </td>
                       <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
-                        {s.school || '-'}
+                        {[s.school,s.grade].filter(Boolean).join(' · ')}
                       </td>
                       <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
                         {s.grade || '-'}
@@ -390,9 +424,11 @@ export default function StudentsPage() {
                       </td>
                       <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
                         {s.father_phone || '-'}
+                        {member?.guardians.filter(g=>g.role==='father').map(g=><span className="block text-xs text-muted-foreground" key={g.role}>{g.linked?'연결 완료':'미가입'}</span>)}
                       </td>
                       <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
                         {s.mother_phone || '-'}
+                        {member?.guardians.filter(g=>g.role==='mother').map(g=><span className="block text-xs text-muted-foreground" key={g.role}>{g.linked?'연결 완료':'미가입'}</span>)}
                       </td>
                       <td className="min-w-56 max-w-72 px-4 py-3 text-gray-600 break-keep leading-relaxed">
                         {getActiveClasses(s) || (withdrawn ? <span className="text-gray-400 text-xs">퇴원</span> : '-')}
@@ -413,44 +449,11 @@ export default function StudentsPage() {
                         )}
                       </td>
                       <td className="px-4 py-3">
-                        <div className="flex gap-1 justify-end">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 px-2 text-blue-500 hover:text-blue-600"
-                            onClick={() => window.open(`/share/${s.share_token}`, '_blank')}
-                            title="학부모 공유 페이지"
-                          >
-                            <ExternalLink className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 px-2 text-gray-600 hover:text-primary"
-                            onClick={() => setReportCardTarget(s)}
-                            title="성적표"
-                          >
-                            <FileText className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 px-2 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
-                            aria-label={`${s.name} 정보 수정`}
-                            onClick={() => handleEdit(s)}
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 px-2 text-red-500 hover:text-red-600 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
-                            disabled={deleteStudent.isPending}
-                            aria-label={`${s.name} 삭제`}
-                            onClick={() => handleDelete(s.id)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                        <div className="flex flex-wrap items-center gap-1">
+                          {member&&member.classIds.length>0&&(member.status==='미가입'||member.guardians.some(g=>!g.linked))&&
+                            <Button variant="secondary" className="min-h-11 px-3" onClick={()=>setInviteId(s.id)}>가입 안내</Button>}
+                          <Button variant="secondary" className="min-h-11 px-3" onClick={()=>setDetailId(s.id)}>연락처·상세</Button>
+                          <Button variant="ghost" className="min-h-11 px-3" onClick={()=>window.open('/share/'+s.share_token,'_blank','noopener,noreferrer')}>리포트</Button>
                         </div>
                       </td>
                     </tr>
@@ -462,7 +465,24 @@ export default function StudentsPage() {
         )}
       </div>
 
-      <StudentFormDialog open={dialogOpen} onClose={() => setDialogOpen(false)} editTarget={editTarget} />
+      </>}
+      {detail&&<StudentFormDialog key={detail.id} open editTarget={detail} roster={students} account={account}
+        description={isWithdrawn(detail)?'퇴원':getActiveClasses(detail)||'미배정'}
+        onClose={()=>setDetailId(undefined)}
+        actions={<>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="secondary" onClick={()=>{setDetailId(undefined);setReportCardTarget(detail)}}><FileText/>성적표</Button>
+            <Button variant="secondary" onClick={()=>window.open('/share/'+detail.share_token,'_blank','noopener,noreferrer')}><ExternalLink/>학부모 리포트</Button>
+          </div>
+          {account&&<div className="flex flex-wrap items-center justify-between gap-2">
+            <Link className="inline-flex min-h-11 items-center text-sm font-medium text-primary" href={'/students?view=accounts&studentId='+detail.id} onClick={()=>setDetailId(undefined)}>가족별 가입 상태 <ChevronRight className="size-4"/></Link>
+            {!!account.classIds.length&&(account.status==='미가입'||account.guardians.some(g=>!g.linked))&&
+              <Button variant="secondary" onClick={()=>{setDetailId(undefined);setInviteId(detail.id)}}><Send/>가입 안내</Button>}
+          </div>}
+        </>}
+        removeAction={<Button type="button" className="text-destructive" variant="ghost" aria-label={detail.name+' 삭제'} disabled={deleteStudent.isPending} onClick={()=>handleDelete(detail.id)}><Trash2/>학생 삭제</Button>}/>}
+      {inviteId&&<RegistrationInvite existing={inviteId!==newId} id={inviteId} close={()=>{setInviteId(undefined);setNewId(undefined);void refetch()}}/>}
+      {dialogOpen&&<StudentFormDialog roster={students} onInvite={id=>{setNewId(id);setInviteId(id)}} open onClose={() => setDialogOpen(false)} />}
       {reportCardTarget && (
         <ReportCardListDialog
           open={!!reportCardTarget}

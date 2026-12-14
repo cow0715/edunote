@@ -10,7 +10,7 @@ type Props = {dedicated?:boolean; rounds: QuizRound[]; fields: Record<string,str
 export function StudentVocabQuiz({rounds,fields,submitAction,dedicated=false}:Props) {
   const index = rounds.length - 1
   const round = rounds[index]
-  if (!round || (index===0 && roundStatus(round,index)==='open')) return <ActionForm submitAction={submitAction} fields={{...fields,op:'vocabStart'}} label="종이시험 결과 확인">
+  if (!round) return <ActionForm submitAction={submitAction} fields={{...fields,op:'vocabStart'}} label="종이시험 결과 확인">
     <p>종이시험에서 체크한 오답만 4지선다로 다시 풉니다.</p>
   </ActionForm>
   const status = roundStatus(round,index)
@@ -18,7 +18,7 @@ export function StudentVocabQuiz({rounds,fields,submitAction,dedicated=false}:Pr
   const cards = status==='open' && <WordCards key={index} title={title} fields={{...fields,op:'vocabSubmit'}} submitAction={submitAction}
     words={round.map(item=>({id:item.id,word:item.word,choices:retryChoices(item,rounds[0],index)}))}/>
   if (dedicated && status==='open') return cards
-  if (dedicated && status==='retry') return <ActionForm submitAction={submitAction} fields={{...fields,op:'vocabRetry'}} label="틀린 단어 다시 풀기"/>
+  if (dedicated && status==='retry') return <ActionForm submitAction={submitAction} fields={{...fields,op:'vocabRetry'}} label={(index+1)+'차 재시험 · 오답 '+round.filter(item=>item.verdict==='wrong').length+'개 다시 풀기'}/>
   if (status === 'retry' || (status === 'open' && index > 0)) {
     const active = status === 'open'
     return <RetryFocus active={active} title={'오답 재시험 '+(active ? index : index+1)+'회'}>

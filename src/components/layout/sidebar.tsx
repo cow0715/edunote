@@ -1,8 +1,10 @@
 'use client'
 
+import { ThemeToggle } from './theme-toggle'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
+  Bell,
   BookOpen,
   CalendarCheck,
   ClipboardCheck,
@@ -10,7 +12,6 @@ import {
   GraduationCap,
   LibraryBig,
   LogOut,
-  MessageSquare,
   ScanText,
   Send,
   Settings,
@@ -32,10 +33,10 @@ const navSections = [
       { href: '/dashboard', label: '수업 목록', icon: BookOpen },
       { href: '/clinic', label: '클리닉 관리', icon: CalendarCheck },
       { href: '/students', label: '학생 관리', icon: Users },
+      { href: '/notifications', label: '알림 관리', icon: Bell },
       { href: '/analysis', label: '학생 현황', icon: TrendingUp },
       { href: '/mock-exams', label: '모의고사', icon: ClipboardCheck },
       { href: '/report-dispatch', label: '성적표 발송', icon: Send },
-      { href: '/messages', label: '메시지', icon: MessageSquare },
     ],
   },
   {
@@ -106,6 +107,7 @@ export function Sidebar() {
       </nav>
 
       <div className="space-y-1 border-t p-3">
+        <div className="flex items-center justify-between px-2 text-sm">다크 모드<ThemeToggle /></div>
         {devItems.map(({ href, label, icon: Icon }) => (
           <Link
             key={href}

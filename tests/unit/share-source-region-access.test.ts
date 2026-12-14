@@ -1,3 +1,4 @@
+vi.mock('@/lib/parent-access',()=>({canReadReport:async()=>true}))
 import {beforeEach,describe,it,expect,vi} from 'vitest'
 const state=vi.hoisted(()=>({allowed:true,enrolled:true,locate:vi.fn(),store:vi.fn(),download:vi.fn(),signed:vi.fn()}))
 vi.mock('@/lib/pdf-question-region',()=>({locateQuestionRegion:state.locate}))

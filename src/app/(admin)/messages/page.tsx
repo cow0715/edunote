@@ -214,10 +214,10 @@ export default function MessagesPage() {
 
   return (
     <div>
-      <div className="mb-6 flex items-start justify-between">
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">메시지</h1>
-          <p className="mt-1 text-sm text-gray-400">학부모 문자 발송 및 내역</p>
+          <h1 className="text-2xl font-bold text-gray-900">메시지</h1><p className="text-sm">일반·클리닉 문자 내역입니다. 가입 초대와 수업 알림은 <a className="underline" href="/notifications?view=history">알림 관리 → 발송 이력</a>에서 확인하세요.</p>
+
         </div>
         <BroadcastDialog />
       </div>

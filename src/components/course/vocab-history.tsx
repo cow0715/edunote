@@ -12,7 +12,7 @@ export type VocabHistoryEntry = {
 }
 
 const statusLabels = {open:'응시 중', review:'조교 확인 중', passed:'통과', retry:'재시험 대상'}
-const stageName = (index:number) => index === 0 ? '온라인시험' : '재시험 '+index+'회'
+const stageName = (index:number) => index === 0 ? '온라인시험' : index+'차 재시험'
 
 function ScoreTimeline({marks, rounds}:Pick<VocabHistoryEntry,'marks'|'rounds'>) {
   const steps = [
@@ -25,11 +25,23 @@ function ScoreTimeline({marks, rounds}:Pick<VocabHistoryEntry,'marks'|'rounds'>)
   ]
   const latest = steps[steps.length-1]
   const passed = latest.status === '통과'
+  const original=steps[0]
+  const retries=Math.max(0,rounds.length-1)
+  const left=latest.correct===null?latest.total:latest.total-latest.correct
+  const label=passed?(retries?retries+'차 재시험 통과':'통과')
+    :latest.status==='조교 확인 중'?latest.status
+    :latest.correct===null?latest.name+' 응시 중'
+    :(retries+1)+'차 재시험 대기'
   return <>
-    <div className={'mt-3 flex items-center gap-2 rounded-[14px] px-3.5 py-3 '+(passed?'bg-[var(--share-blue-bg)] text-[var(--share-blue-deep)]':'bg-[var(--share-box)]')}>
-      {passed && <Check size={20} strokeWidth={3} aria-hidden="true"/>}
-      <strong className="text-[20px] leading-tight tracking-tight">{latest.name} {latest.status}</strong>
+    <div className="mt-3 grid grid-cols-2 gap-3 rounded-[14px] bg-[var(--share-box)] p-3.5">
+      <div><p className="text-xs text-[var(--share-muted)]">최초 종이시험</p>
+        <p className="mt-1 text-xl font-extrabold tabular-nums">{original.correct} / {original.total}</p></div>
+      <div><p className="text-xs text-[var(--share-muted)]">{label}</p>
+        <p className="mt-1 flex items-center gap-1 text-base font-bold text-[var(--share-blue-deep)]">
+          {passed?<><Check size={18} aria-hidden="true"/>통과</>:latest.status==='조교 확인 중'?'판정 대기':latest.correct===null?left+'문항':('남은 오답 '+left+'개')}</p></div>
     </div>
+    {steps.length>1&&<details>
+    <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">응시 기록 보기 · {steps.length}회</summary>
     <ol className="mt-3 rounded-[14px] bg-[var(--share-box-on-card)] px-3.5 py-1">
       {steps.map((step,i)=><li key={step.name} className="relative grid min-h-12 grid-cols-[14px_minmax(0,1fr)_auto] items-center gap-2.5">
         <span aria-hidden="true" className="relative flex h-full items-center justify-center">
@@ -40,7 +52,7 @@ function ScoreTimeline({marks, rounds}:Pick<VocabHistoryEntry,'marks'|'rounds'>)
         <div className="py-2"><p className="text-sm font-bold">{step.name}</p><p className="text-xs text-[var(--share-muted)]">{step.status}</p></div>
         {step.correct!==null && <p className="text-xs text-[var(--share-body2)]"><b className="text-base tabular-nums text-[var(--share-ink)]">{step.correct}/{step.total}</b> {step.status==='조교 확인 중'?'확정':'정답'}</p>}
       </li>)}
-    </ol>
+    </ol></details>}
   </>
 }
 
