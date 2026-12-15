@@ -337,7 +337,13 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
     {toast}
     <div className="hm-head hm-top">
       <div>
-        <h1>홈페이지·게시판 관리{demo && <span>시안</span>}</h1>
+        <div className="hm-title-row">
+          <h1>홈페이지·게시판 관리{demo && <span>시안</span>}</h1>
+          <a className="hm-live-link" href="https://chujihye.pages.dev/" target="_blank" rel="noopener noreferrer"
+            aria-label="홈페이지 열기 (새 탭)" title="홈페이지 열기 (새 탭)">
+            <span>홈페이지</span><ArrowUpRight size={18} aria-hidden />
+          </a>
+        </div>
         {!onBoard && <div className="hm-revision">
           <b data-changed={!!changes}>{changes ? '반영 대기' : '반영 완료'}</b>
           <small>최근 저장 {date(snapshot.updated)}</small>
