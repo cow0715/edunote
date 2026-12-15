@@ -10,13 +10,14 @@ const app = 'https://edunote-psi.vercel.app'
 const askStatusUrl = app + '/teacher/ask-status'
 const brand = '추지혜 영어'
 const title = brand + ' | 수능 영어 강의 안내'
-const description = '추지혜 선생님의 수능 영어 커리큘럼과 교재, 지역별 시간표, 출강 학원과 수강 문의처를 확인하세요.'
+const description = '지역별 시간표 · 연간 커리큘럼 · 교재 · 수강 문의'
 const assets = {
   'site.css': 'public/homepage-view/site.css',
   'kakao-consult.png': 'public/homepage-view/kakao-consult.png',
   'PretendardVariable.woff2': 'public/homepage-view/PretendardVariable.woff2',
   'Pretendard-LICENSE.txt': 'public/homepage-view/LICENSE.txt',
   'book.svg': 'public/teacher/book.svg',
+  'collection-small.webp': 'public/homepage-view/collection-small.webp',
   'share.png': 'public/teacher/share.png',
   'syntax.webp': 'src/components/homepage/syntax.webp',
   'collection.webp': 'src/components/homepage/collection.webp',
@@ -33,9 +34,10 @@ const html = `<!doctype html>
 <meta property="og:locale" content="ko_KR">
 <meta property="og:site_name" content="${brand}">
 <meta property="og:url" content="${site}">
-<meta property="og:title" content="${title}">
+<meta property="og:title" content="${brand} | 수능 영어 시간표와 수업 안내">
 <meta property="og:description" content="${description}">
 <meta property="og:image" content="${site}share.png">
+<meta property="og:image:secure_url" content="${site}share.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
