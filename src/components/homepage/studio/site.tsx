@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Download, LoaderCircle, RotateCw, Pin, ArrowRight, ArrowUp, ArrowUpRight, ChevronDown, ChevronUp, Menu, X, Search, PenLine, MessageSquareText, Megaphone } from 'lucide-react'
 import { category, publicItems, type Item, type Section } from './catalog'
 import { safeLink, youtubeId, type Document, type Images } from './model'
@@ -22,6 +22,26 @@ function Out({url,children}:{url?:string;children:string}){
   return href?<a className="ext" target="_blank" rel="noopener noreferrer" href={href}>{children} <ArrowUpRight size={15} aria-hidden/></a>:null
 }
 function name(b:Item){return b.title||b.alt||b.text.slice(0,28)}
+
+function useSwipe(index:number,count:number,select:(i:number)=>void){
+  const start=useRef<{x:number;y:number}|null>(null)
+  return {
+    onTouchStart(e:TouchEvent){
+      const point=e.touches[0]
+      start.current=e.touches.length===1?{x:point.clientX,y:point.clientY}:null
+    },
+    onTouchCancel(){start.current=null},
+    onTouchEnd(e:TouchEvent){
+      const from=start.current
+      start.current=null
+      if(!from||e.touches.length||count<2)return
+      const dx=e.changedTouches[0].clientX-from.x
+      const dy=e.changedTouches[0].clientY-from.y
+      if(Math.abs(dx)>Math.max(48,Math.abs(dy)*1.5))
+        select((index+(dx<0?1:-1)+count)%count)
+    }
+  }
+}
 
 function Pager({index,count,label,select}:{index:number;count:number;label:string;select:(i:number)=>void}){
   if(count<2)return null
@@ -87,7 +107,8 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
   const [modal,setModal]=useState('')
   const [board,setBoard]=useState('board')
   const [dock,setDock]=useState(false)
-  const swipe=useRef<{x:number;y:number}|null>(null)
+  const track=useRef<HTMLDivElement>(null)
+  const [step,setStep]=useState(0)
   const dialog=useRef<HTMLDialogElement>(null)
   const items=publicItems(doc)
   const get=(key:Section)=>items.filter(b=>category(b)===key)
@@ -107,6 +128,7 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
   const reviews=get('review')
   const faq=get('faq')
   const featured=reviews[review]||reviews[0]
+  const reviewSwipe=useSwipe(reviews.indexOf(featured),reviews.length,setReview)
   const matchingBook=(course:Item)=>books.find(b=>course.fields?.book && b.title===course.fields.book)
   const channel=safeLink(doc.channel,true)
   const questions=answers.filter(q=>(filter==='전체'||q.category===filter)&&[q.title,q.body,q.answer].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
@@ -197,6 +219,7 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
   }
 
   const notices=get('notice').sort((a,b)=>Number(b.fields?.pin==='yes')-Number(a.fields?.pin==='yes') || (b.fields?.date||'').localeCompare(a.fields?.date||''))
+  const noticeSwipe=useSwipe(notices[headline]?headline:0,notices.length,setHeadline)
   const bulletin=notices[headline]||notices[0]
   const resources=get('resource').sort((a,b)=>Number(b.fields?.pin==='yes')-Number(a.fields?.pin==='yes') || (b.fields?.date||'').localeCompare(a.fields?.date||''))
   function more(id:string,count:number){
@@ -309,9 +332,9 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
       </section>
       {bulletin&&<div className="headline">
         <div className="wrap">
-          <button onClick={jumpToNotice}>
+          <button {...noticeSwipe} onClick={jumpToNotice}>
             <strong><Megaphone aria-hidden size={19}/> 공지사항</strong>
-            <span aria-live="polite">{name(bulletin)}</span>
+            <span aria-live="polite" key={bulletin.id}>{name(bulletin)}</span>
             <time>{bulletin.fields?.date?.replaceAll('-','.')}</time>
           </button>
           <Pager index={notices.indexOf(bulletin)} count={notices.length} label="공지" select={setHeadline}/>
@@ -352,8 +375,25 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
         {academies.length>0&&<a className="jump" href="#contact">{area&&area+' '}학원 위치와 연락처 <ArrowRight size={16} aria-hidden/></a>}
       </section>}
       {hasProgram&&<section id="program" className="tint"><div className="unit wrap">
-        <h2>커리큘럼과 교재</h2>
-        {!!courses.length&&<div className="seasons">{courses.map((b,i)=>{
+        <div className="course-heading">
+          <h2>커리큘럼과 교재</h2>
+          <Pager index={Math.min(step,courses.length-1)} count={courses.length} label="단계" select={i=>{
+            const rail=track.current
+            const slide=rail?.children[i]
+            if(rail&&slide)rail.scrollTo({left:rail.scrollLeft+slide.getBoundingClientRect().left-rail.getBoundingClientRect().left})
+          }}/>
+        </div>
+        {!!courses.length&&<div ref={track} className="seasons" onScroll={e=>{
+          const rail=e.currentTarget
+          const left=rail.getBoundingClientRect().left
+          let nearest=0
+          let distance=Infinity
+          Array.from(rail.children).forEach((node,i)=>{
+            const delta=Math.abs(node.getBoundingClientRect().left-left)
+            if(delta<distance){nearest=i;distance=delta}
+          })
+          setStep(nearest)
+        }}>{courses.map((b,i)=>{
           const book=matchingBook(b)
           return <article key={b.id}>
             <div className="season-tag"><span>STEP {String(i+1).padStart(2,'0')}</span>{b.fields?.period}</div>
@@ -377,22 +417,8 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
         <div><h2>수강후기</h2>
           <Pager index={reviews.indexOf(featured)} count={reviews.length} select={setReview} label="후기"/>
         </div>
-        <article aria-live="polite"
-          onTouchStart={e=>{
-            const start=e.touches[0]
-            swipe.current=e.touches.length===1?{x:start.clientX,y:start.clientY}:null
-          }}
-          onTouchCancel={()=>{swipe.current=null}}
-          onTouchEnd={e=>{
-            const start=swipe.current
-            swipe.current=null
-            if(!start||e.touches.length||reviews.length<2)return
-            const dx=e.changedTouches[0].clientX-start.x
-            const dy=e.changedTouches[0].clientY-start.y
-            if(Math.abs(dx)>Math.max(48,Math.abs(dy)*1.5))
-              setReview((reviews.indexOf(featured)+(dx<0?1:-1)+reviews.length)%reviews.length)
-          }}>
-          <h3>{featured.title}</h3>{body(featured)}<span>{featured.fields?.author}</span>
+        <article aria-live="polite" {...reviewSwipe}>
+            <h3 key={featured.id}>{featured.title}</h3>{body(featured)}<span>{featured.fields?.author}</span>
         </article>
       </div></section>}
       <div className="unit wrap boards">

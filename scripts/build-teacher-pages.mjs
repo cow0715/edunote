@@ -53,11 +53,11 @@ const html = `<!doctype html>
 <meta name="twitter:description" content="${description}">
 <meta name="twitter:image" content="${site}share.png">
 <meta name="twitter:image:alt" content="${title}">
+<link rel="preconnect" href="${origin}" crossorigin>
 <link rel="preload" href="/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site.css"><script defer src="/site.js"></script></head>
-<body><div id="homepage-root"><main class="hp-site hp-wait"><h1>${brand}</h1>
-<p>${description}</p><p id="notice" role="status"></p>
-<noscript>수업 일정을 보려면 자바스크립트를 켜 주세요. <a href="${app}/course">내 수업</a></noscript>
+<body><div id="homepage-root"><main class="hp-site hp-wait"><p id="notice" role="status"></p>
+<noscript><h1>${brand}</h1><p>${description}</p>수업 일정을 보려면 자바스크립트를 켜 주세요. <a href="${app}/course">내 수업</a></noscript>
 </main></div></body></html>`
 
 // Only the public homepage is a crawlable page. Hashes are sections of the same document.
