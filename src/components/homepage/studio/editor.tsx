@@ -386,7 +386,7 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
       </div>
     </div>
     {mode && <dialog ref={dialog} aria-labelledby="hm-dialog-title" className={'hm-panel hp-editor ' + mode}
-      onCancel={e => { e.preventDefault(); cancel() }}>
+      onCancel={e => { if (e.target === e.currentTarget) { e.preventDefault(); cancel() } }}>
       <fieldset disabled={busy} className="hp-tools">
         <div className="hm-head hm-modal-head">
           <h2 id="hm-dialog-title">{title}</h2>
@@ -428,7 +428,7 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
             e.preventDefault()
             const button = (e.nativeEvent as SubmitEvent).submitter
             submitForm(!!isEntry && button?.getAttribute('value') !== 'post')
-          }} onChange={() => setDirty(true)}>
+          }} onChange={e => { if (!(e.target instanceof HTMLInputElement && e.target.type === 'file')) setDirty(true) }}>
             {mode === 'settings' ? <>
               <label>홈페이지 이름<input required maxLength={50} value={settings.brand}
                 onChange={e => setSettings({ ...settings, brand: e.target.value })} /></label>
@@ -476,7 +476,7 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
                   <input type="url" value={item.link} onChange={e => patch({ link: e.target.value.trim() })} placeholder="https://" />
                 </label>
                 {['notice', 'resource'].includes(key) && <div className="hm-files">
-                  <FilePicker kind="attachment" pending={attachment} onPick={setAttachment}
+                  <FilePicker kind="attachment" pending={attachment} onPick={file => { setAttachment(file); setDirty(true) }}
                     savedName={item.fields?.file ? item.fields.filename || '첨부파일' : undefined}
                     onRemove={() => attachment ? setAttachment(undefined) : patch({ fields: { ...item.fields, file: '', filename: '' } })} />
                 </div>}
