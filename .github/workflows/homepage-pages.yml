@@ -1,0 +1,75 @@
+name: Homepage Pages
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/homepage-pages.yml'
+      - 'scripts/build-teacher-pages.mjs'
+      - 'public/teacher/book.svg'
+      - 'public/teacher/share.png'
+      - 'tests/unit/homepage-pages.test.ts'
+      - 'public/homepage-view/site.css'
+      - 'public/homepage-view/kakao-consult.png'
+      - 'public/homepage-view/*.woff2'
+      - 'public/homepage-view/LICENSE.txt'
+      - 'src/components/homepage/*.webp'
+      - 'src/components/homepage/content.ts'
+      - 'src/components/homepage/public-info.ts'
+      - 'src/components/homepage/studio/public.tsx'
+      - 'src/components/homepage/studio/public-refresh.ts'
+      - 'src/components/homepage/studio/ask-status.ts'
+      - 'src/components/homepage/studio/site.tsx'
+      - 'src/components/homepage/studio/rich.tsx'
+      - 'src/components/homepage/studio/format.ts'
+      - 'src/components/homepage/studio/model.ts'
+      - 'src/components/homepage/studio/catalog.ts'
+      - 'src/components/homepage/studio/audience.ts'
+      - 'src/components/homepage/studio/asset-keys.ts'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chujihye-pages
+  cancel-in-progress: false
+
+jobs:
+  pages:
+    if: github.ref == 'refs/heads/main' && github.repository == 'cow0715/edunote' && github.event.repository.visibility == 'public'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - name: Build and check the public site
+        env:
+          HOMEPAGE_PUBLISHABLE_KEY: ${{ vars.HOMEPAGE_PUBLISHABLE_KEY }}
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install vitest run tests/unit/homepage-pages.test.ts tests/unit/homepage-pages-runtime.test.ts tests/unit/homepage-editor.test.ts tests/unit/homepage-format.test.ts tests/unit/homepage-catalog.test.ts
+          node scripts/build-teacher-pages.mjs
+          test -s tmp/teacher-pages/dist/index.html
+          test -s tmp/teacher-pages/dist/site.css
+          test -s tmp/teacher-pages/dist/site.js
+          test -s tmp/teacher-pages/dist/share.png
+          test -s tmp/teacher-pages/dist/robots.txt
+          test -s tmp/teacher-pages/dist/sitemap.xml
+          if grep -Eq 'save_homepage|sb_secret_|signInWithPassword|homepage_editor' tmp/teacher-pages/dist/site.js; then exit 1; fi
+      - name: Install pinned Pages CLI outside the project
+        run: npm install --prefix "$RUNNER_TEMP/pages-cli" --no-audit --no-fund --ignore-scripts wrangler@4.173.1
+      - name: Deploy to chujihye
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Set the CLOUDFLARE_API_TOKEN repository secret and re-run this workflow."
+            exit 1
+          fi
+          "$RUNNER_TEMP/pages-cli/node_modules/.bin/wrangler" pages deploy tmp/teacher-pages/dist --project-name=chujihye --branch=main --commit-hash="$GITHUB_SHA" --commit-message="Homepage $GITHUB_SHA"

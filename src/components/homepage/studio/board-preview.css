@@ -1,0 +1,21 @@
+.hm .hm-preview-switch { display: flex; gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--edge) }
+.hm .hm-preview-switch button { flex: 1; border: 0; min-height: 44px; background: transparent; color: var(--body) }
+.hm .hm-preview-switch button[aria-pressed=true] { color: var(--accent); background: var(--tint) }
+.hm .hm-board-preview { width: min(100%, 620px); margin: auto; padding: 18px 0 26px; min-height: 55dvh }
+.hm .hm-board-preview > div { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px }
+.hm .hm-board-preview [data-hp-select] { min-height: 48px }
+.hm .hm-board-preview h3 { margin-top: 26px; padding-bottom: 12px; border-bottom: 1px solid var(--edge); font-size: 17px }
+.hm .hm-board-preview h3 small, .hm .hm-board-preview strong span { color: var(--accent) }
+.hm .hm-board-preview details { border-bottom: 1px solid var(--edge); padding-bottom: 4px }
+.hm .hm-board-preview summary { cursor: pointer; min-height: 48px; padding: 12px 0 }
+.hm .hm-board-preview summary small { display: block; margin: 4px 0 0 16px }
+.hm .hm-board-preview p { padding: 14px 0; color: var(--body); font-size: 15px; white-space: pre-wrap }
+.hm .hm-board-preview button { margin-block: 10px; overflow-wrap: anywhere; min-height: 48px; white-space: normal }
+.hm .hm-board-preview a { display: block; color: var(--accent); line-height: 44px }
+.hm .hm-board-preview img { display: block; width: 100%; height: auto }
+.hm .hm-panel.preview .hp-canvas { height: min(70dvh, calc(90dvh - 152px)) }
+@container management (max-width: 710px) {
+  .hm .hm-panel.preview .hm-preview-switch { padding-inline: 12px }
+  .hm .hm-board-preview { padding-inline: 16px }
+  .hm .hm-panel.preview .hp-canvas { height: calc(95dvh - 130px - env(safe-area-inset-bottom)) }
+}

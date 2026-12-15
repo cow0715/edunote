@@ -1,0 +1,120 @@
+.inbox {
+  container-type: inline-size;
+  --muted: var(--share-muted, #6b7684);
+  --accent: var(--share-blue-deep, #1b64da);
+  --subtle: var(--share-card, #f9fafb);
+  --grid: 84px 54px minmax(0, 1fr) 100px 94px 20px;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+}
+
+.header, .toolbar, .tabs, .pages, .actions, .answerLabel,
+.inbox button, .answered, .visibility, .private, .photo, .pending {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.inbox button { justify-content: center }
+.inbox svg { flex-shrink: 0 }
+.header, .answerLabel { justify-content: space-between; margin-bottom: 6px }
+.header h2 { flex-wrap: wrap; scroll-margin-top: 12px }
+.total { display: none }
+.header button { flex-shrink: 0; color: var(--share-body2, #4e5968) }
+.toolbar { gap: 10px; margin: 22px 0 14px; flex-wrap: wrap }
+.tabs { margin-right: auto; gap: 2px }
+.inbox .tabs button { background: none; border: none; color: var(--muted) }
+.tabs button span { color: var(--accent); font-size: 13px }
+.inbox .tabs button[aria-pressed=true] { background: var(--share-blue-bg, #e8f3ff); color: var(--accent) }
+.search { position: relative; display: block; min-width: 0; width: 210px }
+.search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted) }
+.inbox .search input[type=search] { padding-left: 36px; width: 100%; min-width: 0 }
+.inbox .notice:not(:empty) { margin: 10px 0; color: var(--share-body, #333d4b); font-weight: 600 }
+.columns, .row {
+  display: grid;
+  grid-template-columns: var(--grid);
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.columns { background: var(--subtle); font-size: 12px; font-weight: 650; border-radius: 12px }
+.item { border-bottom: 1px solid var(--share-line, #eef1f4) }
+.row { padding-block: 18px; cursor: pointer; list-style: none }
+.row::-webkit-details-marker { display: none }
+.row:hover, .inbox .tabs button:hover { background: var(--subtle) }
+.title { color: var(--share-ink, #191f28); font-size: 15px; font-weight: 640; overflow-wrap: anywhere }
+.title .draft { margin-left: 8px; color: var(--accent); font-size: 12px; font-weight: 650; white-space: nowrap }
+.item[open] .chevron { transform: rotate(180deg) }
+.pending { color: var(--accent); font-weight: 700 }
+.pending::before { content: ''; height: 6px; width: 6px; border-radius: 50%; background: currentColor }
+.answered { gap: 4px; font-weight: 600 }
+.detail { padding: 0 12px 24px }
+.inbox .question {
+  padding: 18px;
+  border-radius: 12px;
+  background: var(--subtle);
+  color: var(--share-body, #333d4b);
+  line-height: 1.75;
+  font-size: 15px;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.photo, .detail > small { margin-top: 10px; width: fit-content; font-size: 14px }
+.detail > small { display: block }
+.photo { color: var(--accent); font-weight: 650 }
+.inbox .form { margin-top: 18px; grid-template-columns: minmax(0, 1fr); gap: 10px }
+.inbox .form textarea { display: block; width: 100%; line-height: 1.75; min-height: 110px }
+.answerLabel { min-height: 36px; font-size: 14px; font-weight: 700 }
+.answerLabel span { margin-right: auto }
+.inbox .answerLabel button { min-height: 36px; padding: 6px; font-size: 13px; color: var(--muted); border: none; background: none }
+.inbox .answerLabel button:hover { text-decoration: underline }
+.inbox .conflict p { margin-top: 12px; overflow-wrap: anywhere; font-size: 14px; color: var(--share-body, #333d4b) }
+.inbox .conflict [role=alert] { color: var(--share-red-deep, #d22030); font-weight: 650 }
+.answerLabel span, .approval span, .private { font-size: 13px; color: var(--muted); font-weight: 500 }
+.inbox .approval { min-height: 44px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-weight: 600; font-size: 14px; cursor: pointer }
+
+.actions { justify-content: flex-end; margin-top: 4px; gap: 8px }
+.inbox .remove { margin-right: auto; color: var(--share-red-deep, #d22030); background: none; border: none; padding-inline: 0 }
+.inbox .remove:hover { text-decoration: underline }
+.empty, .pages { display: flex; align-items: center; justify-content: center; gap: 16px; padding-top: 22px; font-size: 14px }
+.empty { flex-direction: column; padding-block: 44px }
+
+@container (max-width: 760px) {
+  .inbox button, .inbox input[type=search], .inbox .approval { min-height: 48px }
+  .answerLabel, .inbox .answerLabel button { min-height: 44px }
+  .inbox .form textarea, .inbox .toolbar [data-hp-select], .inbox input[type=search] { font-size: 16px }
+  .inbox .photo { min-height: 44px }
+  .toolbar { display: grid; grid-template-columns: max-content minmax(0, 1fr); margin-top: 14px }
+  .tabs { grid-column: 1 / -1; width: 100% }
+  .tabs button { flex: 1 0 auto }
+  .search { width: 100% }
+  .columns { display: none }
+  .header .total { display: inline }
+  .header h2 { font-size: 18px }
+  .header h2 small { font-size: 13px }
+  .item:first-of-type { border-top: 1px solid var(--share-line-strong, #e5e8eb) }
+  .row { grid-template-columns: auto auto 1fr auto 18px; gap: 8px 12px; padding: 16px 0; font-size: 12px }
+  .title { grid-row: 2; grid-column: 1 / 5 }
+  .category { grid-column: 2 }
+  .chevron { grid-column: 5; grid-row: 1 / 3 }
+  .detail { padding-inline: 0 }
+  .approval span { margin-left: 28px }
+  .inbox .actions button { padding: 8px 10px }
+  .inbox .actions .remove { padding-inline: 0 }
+}
+
+@container (max-width: 375px) {
+  .row { gap: 7px }
+  .row time { white-space: nowrap }
+  .row .visibility svg, .actions .remove svg { display: none }
+  .inbox .actions button { font-size: 13px; padding-inline: 8px }
+  .actions { gap: 4px }
+  .inbox .tabs button { padding-inline: 8px }
+  .toolbar { gap: 6px }
+  .inbox .toolbar [data-hp-select] { padding-inline: 6px }
+}

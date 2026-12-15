@@ -1,0 +1,60 @@
+import { beforeAll, expect, it } from 'vitest'
+import { buildTeacherPages } from '../../scripts/build-teacher-pages.mjs'
+
+const canonical = 'https://chujihye.pages.dev/'
+const fixture = 'sb_publishable_offline_fixture'
+let pages: ReturnType<typeof buildTeacherPages>
+
+beforeAll(() => {
+  pages = buildTeacherPages(fixture)
+}, 60_000)
+
+it('only accepts a single Supabase publishable key', () => {
+  for (const key of ['', 'sb_secret_fixture', 'sb_publishable_', fixture + ' sb_secret_bad', fixture + '\n']) {
+    expect(() => buildTeacherPages(key)).toThrow(/public Supabase key/)
+  }
+})
+
+it('ships a Korean social card at the absolute URL named in the initial HTML', () => {
+  const html = pages['index.html'].toString()
+  expect(html).toContain('<html lang="ko">')
+  expect(html).toContain('<link rel="canonical" href="' + canonical + '">')
+  expect(html).toContain('property="og:url" content="' + canonical + '"')
+  expect(html).toContain('property="og:image" content="' + canonical + 'share.png"')
+  expect(html).toContain('name="twitter:image" content="' + canonical + 'share.png"')
+  expect(html).toContain('property="og:locale" content="ko_KR"')
+  expect(html).toContain('href="/book.svg"')
+  const png = Buffer.from(pages['share.png'])
+  expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
+  for (const [dimension, offset, expected] of [['width', 16, 1200], ['height', 20, 630]] as const) {
+    expect(png.readUInt32BE(offset)).toBe(expected)
+    expect(html).toContain('property="og:image:' + dimension + '" content="' + expected + '"')
+  }
+})
+
+it('serves the chat artwork locally and leaves login on the question page', () => {
+  const png = Buffer.from(pages['kakao-consult.png'])
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([188, 84])
+  expect(pages['site.css'].toString()).toContain('url(./kakao-consult.png)')
+  expect(pages['kakao-login.png']).toBeUndefined()
+})
+
+it('only lists the canonical homepage for crawlers', () => {
+  expect(pages['robots.txt']).toContain('Sitemap: ' + canonical + 'sitemap.xml')
+  expect(pages['sitemap.xml'].toString().match(/<loc>.*?<\/loc>/g)).toEqual(['<loc>' + canonical + '</loc>'])
+  expect(pages['404.html']).toContain('name="robots" content="noindex"')
+  expect(pages['index.html']).not.toMatch(/\/teacher\/manage|noindex|127\.0\.0\.1|localhost|demo=1/)
+})
+
+it('excludes demo posts, management, private boards and their credentials from Pages', () => {
+  expect(Object.keys(pages).sort()).toEqual([
+    '404.html', 'Pretendard-LICENSE.txt', 'PretendardVariable.woff2', '_headers', 'book.svg',
+    'collection.webp', 'index.html', 'kakao-consult.png', 'robots.txt', 'share.png', 'site.css', 'site.js', 'sitemap.xml', 'syntax.webp',
+  ].sort())
+  const js = pages['site.js'].toString()
+  expect(js).toContain(fixture)
+  expect(js).toContain('/homepage_document?kind=eq.public')
+  expect(js).not.toMatch(/2026\.12\.10|schedule\.csv|resource-monday|sample-syntax|\/teacher\/manage|\/api\/share\/|homepage_course_post|sb_secret_|save_homepage/)
+  expect(pages._headers).toMatch(/connect-src https:\/\/[a-z]+\.supabase\.co https:\/\/edunote-psi\.vercel\.app\/teacher\/ask-status;/)
+  expect(pages._headers).toContain("frame-ancestors 'none'")
+})

@@ -1,0 +1,38 @@
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+@container management (max-width: 490px) {
+  .row small { flex-basis: 100% }
+  .row button[type=button] { flex: 1 0 auto; padding-inline: 8px }
+}
+.row button, .file button {
+  scroll-margin-block: 96px;
+}
+.row input[hidden] {
+  display: none;
+}
+.file {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 0 12px;
+  border-radius: 12px;
+  color: var(--body);
+  background: var(--wash);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.file span {
+  padding-block: 8px;
+}
+.file button[type="button"] {
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}

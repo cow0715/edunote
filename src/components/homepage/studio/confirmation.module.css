@@ -1,0 +1,32 @@
+html:has(.prompt[open]) { overflow: hidden; scrollbar-gutter: stable }
+.prompt {
+  box-sizing: border-box;
+  width: min(380px, 100% - 32px);
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 24px 20px 20px;
+  margin: auto;
+  border: 0;
+  border-radius: 20px;
+  color: var(--ink, #191f28);
+  background: var(--sheet, #fff);
+  font: 500 15px/1.55 HomepageAdmin, "Pretendard Variable", Pretendard, sans-serif;
+  letter-spacing: -.025em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased;
+}
+.prompt::backdrop { background: #191f2870 }
+dialog.prompt h2 { display: block; margin: 0; font-weight: 700; font-size: 20px; line-height: 1.4; color: inherit }
+dialog.prompt p { margin: 10px 0 0; font-size: 15px; color: var(--body, #4e5968); white-space: pre-line }
+.prompt .actions { display: grid; grid-template-columns: 1fr 1.25fr; gap: 8px; margin-top: 24px }
+.prompt .actions button {
+  border: 0; padding: 8px; min-height: 48px; border-radius: 12px;
+  font: inherit; font-weight: 650; letter-spacing: inherit; cursor: pointer;
+  color: var(--body, #4e5968); background: var(--wash, #f2f4f6);
+}
+.prompt .actions .accept { color: #fff; background: var(--share-blue-solid, #1b64da) }
+.prompt .actions .accept[data-danger=true] { background: #d22030 }
+.prompt button:focus-visible { outline: 2px solid var(--accent, #1b64da); outline-offset: 2px }

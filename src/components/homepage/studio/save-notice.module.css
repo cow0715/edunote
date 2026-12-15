@@ -1,0 +1,31 @@
+.host {
+  position: fixed;
+  z-index: 1300;
+  inset-inline: 16px;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.message {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 380px;
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: var(--share-ink, #191f28);
+  color: var(--share-canvas, #fff);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+.message svg { flex-shrink: 0 }
+@media (prefers-reduced-motion: no-preference) {
+  .message { animation: appear 140ms ease-out }
+  @keyframes appear {
+    from { opacity: 0; transform: translateY(6px) }
+    to { opacity: 1; transform: translateY(0) }
+  }
+}
