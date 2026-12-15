@@ -200,7 +200,8 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
     if(!images[id])return <div key={id} className="missing">{failed?'사진을 불러오지 못했습니다.':'사진 불러오는 중…'}</div>
     return <button key={id} className={'photo'+(bookKeys.includes(id)?' crop '+id:'')} aria-label={alt+' 확대'} onClick={()=>open(alt,id)}>
       {/* eslint-disable-next-line @next/next/no-img-element -- Cloudflare static build and private object URLs */}
-      <img src={images[id]} alt={alt} width={id==='lesson'?1536:undefined} height={id==='lesson'?1024:undefined} loading={(banner?.image===id||id==='lesson')?'eager':'lazy'}/></button>
+      <img src={images[id]==='/collection.webp' && bookKeys.includes(id)?'/collection-small.webp':images[id]}
+        fetchPriority={banner?.image===id?'high':'auto'} decoding="async" alt={alt} width={id==='lesson'?1536:undefined} height={id==='lesson'?1024:undefined} loading={banner?.image===id?'eager':'lazy'}/></button>
   }
   function body(b:Item,paired=false,inlineFile=true){
     const f=b.fields||{}

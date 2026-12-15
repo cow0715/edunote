@@ -24,6 +24,9 @@ it('ships a Korean social card at the absolute URL named in the initial HTML', (
   expect(html).toContain('name="twitter:image" content="' + canonical + 'share.png"')
   expect(html).toContain('property="og:locale" content="ko_KR"')
   expect(html).toContain('href="/book.svg"')
+  expect(html).toContain('property="og:title" content="추지혜 영어 | 수능 영어 시간표와 수업 안내"')
+  expect(html).toContain('property="og:image:secure_url" content="' + canonical + 'share.png"')
+  expect(pages['collection-small.webp'].length).toBeLessThan(pages['collection.webp'].length / 2)
   const png = Buffer.from(pages['share.png'])
   expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
   for (const [dimension, offset, expected] of [['width', 16, 1200], ['height', 20, 630]] as const) {
@@ -49,7 +52,7 @@ it('only lists the canonical homepage for crawlers', () => {
 it('excludes demo posts, management, private boards and their credentials from Pages', () => {
   expect(Object.keys(pages).sort()).toEqual([
     '404.html', 'Pretendard-LICENSE.txt', 'PretendardVariable.woff2', '_headers', 'book.svg',
-    'collection.webp', 'index.html', 'kakao-consult.png', 'lesson.webp', 'portrait.webp', 'robots.txt', 'sample-blank.html', 'sample-order.html', 'sample-review.csv', 'sample-schedule.csv', 'sample-syntax.html', 'sample-vocab.csv', 'share.png', 'site.css', 'site.js', 'sitemap.xml', 'syntax.webp',
+    'collection-small.webp', 'collection.webp', 'index.html', 'kakao-consult.png', 'lesson.webp', 'portrait.webp', 'robots.txt', 'sample-blank.html', 'sample-order.html', 'sample-review.csv', 'sample-schedule.csv', 'sample-syntax.html', 'sample-vocab.csv', 'share.png', 'site.css', 'site.js', 'sitemap.xml', 'syntax.webp',
   ].sort())
   const js = pages['site.js'].toString()
   expect(js).toContain(fixture)
