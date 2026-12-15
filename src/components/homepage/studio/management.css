@@ -74,6 +74,14 @@
   gap: 10px;
 }
 .hm .hm-tools { gap: 8px; justify-content: flex-start }
+.hm .hm-title-row { display: flex; align-items: center; gap: 8px }
+.hm .hm-live-link {
+  display: inline-flex; align-items: center; justify-content: center; gap: 2px;
+  min-height: 44px; min-width: 44px; color: var(--accent); text-decoration: none;
+  border-radius: 8px; font-size: 14px; font-weight: 600;
+}
+.hm .hm-live-link:hover { background: var(--tint) }
+.hm .hm-live-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 .hm .hm-top { gap: 18px; padding: 8px 0 20px }
 .hm .hm-top h1 span, .hm .hm-tabs button .hm-badge {
   display: inline-block;
@@ -361,6 +369,9 @@
   .hm .hm-demo .hm-tools { margin-left: auto }
 }
 @container management (max-width: 710px) {
+  .hm .hm-top > div:first-child { width: 100% }
+  .hm .hm-live-link { margin-left: auto; flex-shrink: 0 }
+  .hm .hm-live-link span { display: none }
   .hm button, .hm input, .hm textarea, .hm-demo a { min-height: 48px }
   .hm button { padding-inline: 10px }
   .hm .hm-content { margin: 6px -6px 0; padding: 10px }
