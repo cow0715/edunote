@@ -16,6 +16,7 @@ import { BoardPreview } from './board-preview'
 import { Library, Versions } from './recovery'
 import { restored } from './changes'
 import { Landing } from './landing'
+import { trialQuestions } from './trial-questions'
 import { Inbox, useReplyDrafts } from './inbox'
 import { Dashboard, itemTitle, ManagementNav, Records, type Filter, type Page } from './dashboard'
 import type { DemoControls } from './demo-types'
@@ -69,7 +70,7 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
   const { notify, toast } = useSaveNotice()
   const [showExtras, setShowExtras] = useState(false)
   const [error, setError] = useState('')
-  const [pending, setPending] = useState<number>()
+  const [trial, setTrial] = useState(trialQuestions)
   const [attachment, setAttachment] = useState<File>()
   const [photo, setPhoto] = useState<string>()
   const [dirty, setDirty] = useState(false)
@@ -87,7 +88,7 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
   const schools = rows.filter(b => category(b) === 'academy')
   const key = item && category(item)
   const existing = rows.some(b => b.id === item?.id)
-  const unanswered = demo ? demo.questions.filter(q => q.answer === null).length : pending
+  const unanswered = (demo?.questions ?? trial).filter(q => q.answer === null).length
   const changes = snapshot.sitePending ?? (!snapshot.live || !!snapshot.updated && Date.parse(snapshot.updated) > Date.parse(snapshot.live))
   const publishLabel = demo ? '시안에 반영' : '변경사항 반영'
   const board = item && isBoard(item)
@@ -107,13 +108,7 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty, busy])
 
-  useEffect(() => {
-    if (!db || demo || page === 'questions') return
-    let active = true
-    void db.from('homepage_question').select('id', { head: true, count: 'exact' }).is('answer', null)
-      .then(({ count, error }) => { if (active) setPending(error ? undefined : count ?? 0) })
-    return () => { active = false }
-  }, [db, demo, page])
+
 
   useLayoutEffect(() => {
     const panel = workspace.current
@@ -374,7 +369,10 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
       {!mode && feedback}
       <div className="hm-content">
         {page === 'home' ? <Dashboard doc={doc} classes={classes} pending={unanswered} go={go} edit={edit} add={add} />
-          : page === 'questions' ? <Inbox key={filter} drafts={drafts} db={db} demo={demo} onPendingChange={setPending} initialPending={filter === 'pending'} />
+          : page === 'questions' ? <>
+            {!demo && <p role="status">예시 질문입니다. 답변은 홈페이지에 공개되지 않으며 새로고침하면 초기화됩니다.</p>}
+            <Inbox key={filter} drafts={drafts} db={null} demo={demo ?? { questions: trial, changeQuestions: async rows => setTrial(rows) }} initialPending={filter === 'pending'} />
+          </>
           : page === 'settings' ? <>
             <div className="hm-head hm-heading"><h2>기본 설정</h2><button onClick={() => show('settings')}>정보 수정</button></div>
             <dl className="hm-settings">
@@ -387,7 +385,7 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
       </div>
     </div>
     {mode && <dialog ref={dialog} aria-labelledby="hm-dialog-title" className={'hm-panel hp-editor ' + mode}
-      onCancel={e => { e.preventDefault(); cancel() }}>
+      onCancel={e => { if (e.target === e.currentTarget) { e.preventDefault(); cancel() } }}>
       <fieldset disabled={busy} className="hp-tools">
         <div className="hm-head hm-modal-head">
           <h2 id="hm-dialog-title">{title}</h2>
@@ -429,7 +427,7 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
             e.preventDefault()
             const button = (e.nativeEvent as SubmitEvent).submitter
             submitForm(!!isEntry && button?.getAttribute('value') !== 'post')
-          }} onChange={() => setDirty(true)}>
+          }} onChange={e => { if (!(e.target instanceof HTMLInputElement && e.target.type === 'file')) setDirty(true) }}>
             {mode === 'settings' ? <>
               <label>홈페이지 이름<input required maxLength={50} value={settings.brand}
                 onChange={e => setSettings({ ...settings, brand: e.target.value })} /></label>
@@ -477,7 +475,7 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
                   <input type="url" value={item.link} onChange={e => patch({ link: e.target.value.trim() })} placeholder="https://" />
                 </label>
                 {['notice', 'resource'].includes(key) && <div className="hm-files">
-                  <FilePicker kind="attachment" pending={attachment} onPick={setAttachment}
+                  <FilePicker kind="attachment" pending={attachment} onPick={file => { setAttachment(file); setDirty(true) }}
                     savedName={item.fields?.file ? item.fields.filename || '첨부파일' : undefined}
                     onRemove={() => attachment ? setAttachment(undefined) : patch({ fields: { ...item.fields, file: '', filename: '' } })} />
                 </div>}

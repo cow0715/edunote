@@ -23,7 +23,7 @@ type Filters = {
 type Props = {
   db: SupabaseClient | null
   drafts: ReturnType<typeof useReplyDrafts>
-  demo?: DemoControls
+  demo?: Pick<DemoControls, 'questions' | 'changeQuestions'>
   initialPending?: boolean
   onPendingChange?: (count: number) => void
 }

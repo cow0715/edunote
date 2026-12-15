@@ -25,7 +25,7 @@ const groups: { name: string; short?: string; icon: typeof House; pages: Page[] 
 export function ManagementNav({ page, pending, go }: { page: Page; pending?: number; go: Go }) {
   const group = groups.find(g => g.pages.includes(page))
   return <nav aria-label="홈페이지 관리 메뉴">
-    <div className="hm-tabs">{groups.filter(g => !g.pages.includes('questions')).map(({ name, short, icon: Icon, pages }) =>
+    <div className="hm-tabs">{groups.map(({ name, short, icon: Icon, pages }) =>
       <button key={name} aria-label={pages[0] === 'questions' && pending ? name + ' 미답변 ' + pending + '건' : name}
         aria-pressed={pages.includes(page)} onClick={() => go(pages[0])}>
         <Icon size={17} aria-hidden />
@@ -102,7 +102,7 @@ export function Dashboard({ doc, pending, go, edit, add, classes }: CollectionPr
   const schools = visible.filter(b => category(b) === 'academy')
   const resources = rows.filter(b => category(b) === 'resource')
   const stats = [
-    { name: '미답변 질문', value: pending ?? '—', to: 'questions', filter: 'pending' },
+    { name: '미답변 질문 (예시)', value: pending ?? '—', to: 'questions', filter: 'pending' },
     { name: '승인 대기 후기', value: unapproved.length, to: 'review', filter: 'pending' },
     { name: '출강 학원', value: schools.length, to: 'academy', filter: 'visible' },
     { name: '자료실', value: resources.length, to: 'resource', filter: 'all' },
@@ -115,7 +115,7 @@ export function Dashboard({ doc, pending, go, edit, add, classes }: CollectionPr
         <button onClick={() => add('notice')}><PenLine size={16} />공지 작성</button>
       </div>
     </div>
-    <div className="hm-stats">{stats.filter(s => s.to !== 'questions').map(({ name, value, to, filter }) =>
+    <div className="hm-stats">{stats.map(({ name, value, to, filter }) =>
       <button key={to} onClick={() => go(to, filter)}>
         <span>{name}<ChevronRight size={15} /></span>
         <strong data-active={filter === 'pending' && !!value}>{value}</strong>
