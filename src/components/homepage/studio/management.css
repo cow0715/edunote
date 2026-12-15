@@ -1,9 +1,448 @@
-.hm{color:var(--share-ink,#191f28);font:15px/1.6 Pretendard,sans-serif;letter-spacing:-.025em;max-width:1160px;margin:auto;--edge:var(--share-line-strong,#e5e8eb);--sheet:var(--share-canvas,white)}
-.hm h1{font-size:26px;font-weight:780}.hm h2{font-size:21px;font-weight:730}.hm h3{font-size:17px;font-weight:650}.hm small,.hm p{font-size:14px;color:var(--share-muted,#526071);white-space:pre-wrap;overflow-wrap:anywhere}.hm .hm-head,.hm .hm-tools,.hm-entry,.hm .hm-ledger{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.hm button,.hm input,.hm select,.hm textarea{min-height:42px;padding:8px 13px;border:1px solid var(--edge);border-radius:12px;font-size:14px;background:var(--sheet);color:inherit;max-width:100%}
-.hm button{cursor:pointer;font-weight:600}.hm button:hover{border-color:#3182f6}.hm button:disabled{opacity:.5}.hm .primary{color:white;background:#1b64da;border-color:#1b64da}.hm .danger,.hm .hm-state{color:var(--share-red-deep,#d22030)}.hm .hm-state{padding:10px 0;color:inherit;font-weight:650}
-.hm nav{display:flex;flex-wrap:wrap;gap:5px;padding:18px 0}.hm nav button{border:0;background:none}.hm nav button[aria-pressed=true]{color:#1b64da;background:#e8f3ff}
-.hm .hm-content{padding:24px;border:1px solid var(--edge);border-radius:20px;background:var(--sheet)}.hm-content>.hm-head{margin-bottom:18px}.hm .hm-ledger,.hm-entry{border:0;border-bottom:1px solid var(--edge);width:100%;padding:17px 0;border-radius:0;overflow-wrap:anywhere}.hm-ledger span{color:var(--share-muted,#526071)}.hm-entry>div:first-child{flex:1;min-width:170px}.hm-entry .hm-tools{justify-content:flex-start}
-.hm .hm-empty{padding:48px 0;text-align:center}.hm .hm-panel{width:min(94vw,570px);max-height:90dvh;border-radius:20px;margin:auto;color:inherit;background:var(--sheet)}.hm-panel::backdrop{background:#191f2870}.hm .hm-panel.preview{width:94vw;max-width:none}.hm .preview iframe{height:71dvh}.hm form,.hm .hm-reply{display:grid;gap:14px}.hm form img{max-height:180px;max-width:100%;object-fit:contain}.hm .hm-check{display:flex;gap:8px;align-items:center}.hm-check input{width:19px}.hm .hm-reply{padding:16px 0;border-top:1px solid var(--edge)}.hm .hm-reply textarea{width:100%}.hm .hm-reply summary{cursor:pointer;font-weight:650}.hm .hm-reply p{margin-block:12px}
-@media(max-width:650px){.hm .hm-content{padding:14px}.hm nav{flex-wrap:nowrap;overflow:auto}.hm nav button{flex-shrink:0}.hm .hm-tools{gap:6px}.hm button{padding:8px 10px}.hm input[type=search]{width:150px}.hm-entry>div:first-child{flex-basis:100%}}
-.hm,.hm *{box-sizing:border-box}.hm .hm-panel{padding:0;border:none}.hm-panel form,.hm-panel label,.hm-panel input,.hm-panel select,.hm-panel textarea,.hm-panel fieldset{min-width:0;width:100%}.hm-panel form{grid-template-columns:minmax(0,1fr)}.hm-panel .hm-check input,.hm-reply input[type=checkbox]{width:18px;min-height:18px}.hm .hm-tools input{min-width:0}.hm-panel .hm-state{overflow-wrap:anywhere}
+@font-face {
+  font-family: HomepageAdmin;
+  src: url('/homepage-view/PretendardVariable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+.hm {
+  --edge: var(--share-line-strong, #e5e8eb);
+  --rule: var(--share-line, #eef1f4);
+  --sheet: var(--share-canvas, white);
+  --wash: var(--share-card, #f9fafb);
+  --ink: var(--share-ink, #191f28);
+  --body: var(--share-body2, #4e5968);
+  --muted: var(--share-muted, #6b7684);
+  --accent: var(--share-blue-deep, #1b64da);
+  --tint: var(--share-blue-bg, #e8f3ff);
+  --danger: var(--share-red-deep, #d22030);
+  max-width: 1080px;
+  margin: auto;
+  color: var(--ink);
+  font: 500 15px/1.55 HomepageAdmin, "Pretendard Variable", Pretendard, sans-serif;
+  letter-spacing: -.025em;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  container: management / inline-size;
+}
+.hm, .hm * { box-sizing: border-box }
+.hm svg { flex-shrink: 0 }
+.hm h1, .hm h2, .hm h3, .hm p, .hm dl, .hm dd { margin: 0 }
+.hm h1, .hm h2, .hm h3 { display: flex; gap: 8px; align-items: center }
+.hm h1 { font-size: 23px; line-height: 1.32; font-weight: 700 }
+.hm h2 { font-size: 20px; font-weight: 700 }
+.hm h3 { font-size: 15px; font-weight: 800 }
+.hm h3 svg { color: var(--body) }
+.hm small, .hm p { font-size: 13px; color: var(--muted) }
+.hm p { white-space: pre-wrap }
+.hm h2 small { color: var(--accent); font-size: 15px }
+.hm button, .hm input, .hm textarea, .hm-demo a {
+  min-height: 42px;
+  padding: 8px 13px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  font: inherit;
+  font-size: 14px;
+  letter-spacing: inherit;
+  background: var(--sheet);
+  color: inherit;
+  max-width: 100%;
+  min-width: 0;
+}
+.hm button, .hm-demo a {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  font-weight: 650;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 120ms, border-color 120ms, transform 120ms;
+}
+.hm button:hover:not(:disabled) { border-color: var(--accent) }
+.hm :is(button, a, input, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.hm button:active { transform: scale(.985) }
+.hm button:disabled { opacity: .5; cursor: default }
+.hm .primary { color: white; background: var(--share-blue-solid, #1b64da); border-color: transparent }
+.hm .danger { color: var(--danger) }
+.hm .hm-head, .hm .hm-tools, .hm-demo, .hm-revision, .hm-settings div, .hm-fields, .hm-form-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.hm .hm-tools { gap: 8px; justify-content: flex-start }
+.hm .hm-top { gap: 18px; padding: 8px 0 20px }
+.hm .hm-top h1 span, .hm .hm-tabs button .hm-badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--accent);
+  background: var(--tint);
+  font-weight: 700;
+}
+.hm-revision { margin-top: 7px; gap: 12px; justify-content: flex-start }
+.hm-revision small, .hm-revision b { font-size: 12px }
+.hm-revision b { display: inline-flex; align-items: center; gap: 6px; color: var(--body) }
+.hm-revision b[data-changed=true] { color: var(--accent) }
+.hm-revision b::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor }
+.hm-revision small + small { position: relative }
+.hm-revision small + small::before { content: '·'; position: absolute; left: -8px }
+.hm-demo { background: var(--wash); padding: 5px 16px; border-radius: 12px; margin-bottom: 14px; gap: 0 14px }
+.hm-demo p { color: var(--body) }
+.hm .hm-demo button, .hm .hm-demo a, .hm .hm-link {
+  font-size: 13px;
+  gap: 4px;
+  color: var(--body);
+  background: none;
+  padding-inline: 5px;
+  border: 0;
+}
+.hm .hm-demo a, .hm .hm-link:hover, .hm .hm-demo button:hover { color: var(--accent) }
+.hm .hm-workspace { scroll-margin-top: 8px }
+.hm .hm-tabs .hm-short { display: none }
+.hm .hm-tabs, .hm .hm-subtabs { display: flex; gap: 6px; border-bottom: 1px solid var(--edge) }
+.hm .hm-tabs button, .hm .hm-subtabs button {
+  border: 0;
+  border-radius: 0;
+  min-height: 50px;
+  background: none;
+  color: var(--muted);
+  padding: 10px 15px;
+  position: relative;
+  font-size: 15px;
+}
+.hm .hm-tabs button .hm-badge { padding: 1px 6px }
+.hm .hm-tabs button[aria-pressed=true], .hm .hm-tabs button:hover { color: var(--accent) }
+.hm .hm-tabs button[aria-pressed=true]::after {
+  content: '';
+  height: 2px;
+  position: absolute;
+  inset: auto 6px -1px;
+  background: var(--accent);
+}
+.hm .hm-subtabs { border: 0; margin-top: 18px; gap: 4px; flex-wrap: wrap }
+.hm .hm-subtabs button { font-size: 14px; min-height: 40px; padding: 8px 14px; border-radius: 12px }
+.hm .hm-subtabs button[aria-pressed=true], .hm .hm-subtabs button:hover { color: var(--accent); background: var(--tint) }
+.hm .hm-state, .hm .hm-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  color: var(--accent);
+  background: var(--tint);
+  font-size: 14px;
+  margin-top: 18px;
+}
+.hm .hm-state.hm-error { color: var(--danger); background: var(--share-red-bg, #fee) }
+.hm .hm-content { padding: 24px; background: var(--sheet); margin-top: 8px; border-radius: 20px }
+.hm .hm-heading { margin-bottom: 18px }
+.hm .hm-content form { display: grid }
+.hm .hm-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--wash);
+  padding: 18px 0;
+  border-radius: 20px;
+}
+.hm .hm-stats button {
+  display: grid;
+  gap: 6px;
+  justify-content: stretch;
+  text-align: left;
+  border: 0;
+  padding: 4px 24px;
+  background: none;
+  border-radius: 0;
+}
+.hm .hm-stats button + button { border-left: 1px solid var(--edge) }
+.hm .hm-stats button + button:hover { border-color: var(--edge) }
+.hm .hm-stats button span { display: flex; justify-content: space-between; align-items: center; color: var(--body); font-size: 14px }
+.hm .hm-stats strong { font-size: 20px; line-height: 1.35; font-weight: 700 }
+.hm .hm-stats strong[data-active=true], .hm .hm-stats button:hover span { color: var(--accent) }
+.hm .hm-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; margin-top: 24px }
+.hm .hm-columns .hm-head { padding-bottom: 5px; border-bottom: 1px solid var(--edge) }
+.hm .hm-note { background: none; color: var(--muted); margin-top: 20px; padding: 0; font-size: 13px }
+.hm .hm-brief, .hm .hm-body {
+  display: flex;
+  width: 100%;
+  gap: 12px;
+  text-align: left;
+  justify-content: flex-start;
+  border-radius: 0;
+  border: 0;
+  padding: 15px 4px;
+  background: transparent;
+}
+.hm .hm-brief { border-bottom: 1px solid var(--rule) }
+.hm .hm-brief:hover:not(:disabled), .hm .hm-body:hover { border-color: var(--rule); color: var(--accent) }
+.hm .hm-brief > svg { color: var(--muted) }
+.hm .hm-brief span, .hm .hm-body span { min-width: 0; flex: 1 }
+.hm .hm-brief b, .hm .hm-body b, .hm .hm-brief small, .hm .hm-body small {
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.hm .hm-brief b, .hm .hm-body b { font-size: 15px; font-weight: 650 }
+.hm .hm-brief small, .hm .hm-body small { margin-top: 3px; font-weight: 500 }
+.hm .hm-brief b svg, .hm .hm-body b svg { display: inline; vertical-align: -2px; margin-right: 5px; color: var(--accent) }
+.hm .hm-body b svg:last-child { margin: 0 0 0 6px; color: var(--muted) }
+.hm .hm-brief em { color: var(--body); font-size: 12px; font-style: normal; max-width: 30% }
+.hm .hm-start { margin-block: 18px }
+.hm .hm-help { margin: -6px 0 16px }
+.hm .hm-filters { display: flex; gap: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--edge) }
+.hm .hm-filters [data-hp-select] { flex-shrink: 0; }
+.hm .hm-filters label { flex: 1; position: relative; min-width: 0 }
+.hm .hm-filters input { padding-left: 38px; width: 100% }
+.hm .hm-filters label svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--muted) }
+.hm .hm-empty { display: grid; justify-items: center; gap: 12px; color: var(--muted); padding-block: 40px }
+.hm .hm-record { display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--rule); padding: 10px 0 }
+.hm .hm-record .hm-body { flex: 1; min-width: 0; padding-block: 6px }
+.hm .hm-body img { width: 60px; height: 60px; object-fit: cover; border-radius: 12px; background: var(--wash) }
+.hm .hm-body img[data-image^="book-"] { object-fit: cover; width: 45px }
+.hm .hm-body img[data-image="book-syntax"] { object-position: 8% center }
+.hm .hm-body img[data-image="book-final"] { object-position: 94% center }
+.hm .hm-record .hm-tools { flex-shrink: 0 }
+.hm .hm-remove { color: var(--muted) }
+.hm .hm-remove:hover:not(:disabled) { color: var(--danger); border-color: var(--danger) }
+.hm .hm-toggle, .hm .hm-review { color: var(--muted); background: var(--wash); border-color: transparent }
+.hm .hm-toggle[aria-pressed=true], .hm .hm-review { color: var(--accent); background: var(--tint) }
+.hm .hm-settings div { padding: 18px 0; align-items: start; border-bottom: 1px solid var(--rule) }
+.hm .hm-settings dt { width: 140px; font-weight: 650 }
+.hm .hm-settings dd { flex: 1 1 210px; white-space: pre-wrap; color: var(--body) }
+.hm .hm-panel {
+  width: min(94vw, 610px);
+  max-height: 90dvh;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  color: inherit;
+  background: var(--sheet);
+  overscroll-behavior: contain;
+}
+.hm-panel::backdrop { background: #191f2870 }
+.hm .hm-panel.preview { width: 94vw; max-width: none }
+.hm .preview iframe { height: 74dvh }
+.hm .hm-panel .hp-tools { padding: 0 24px 22px; width: 100%; min-width: 0; border: none }
+.hm .hm-modal-head, .hm .hm-form-end {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--edge);
+  background: var(--sheet);
+}
+.hm .hm-modal-head > button { padding: 8px; border: 0; background: var(--wash) }
+.hm .hm-modal-head h2 { margin-right: auto }
+.hm .hm-form-end { top: auto; bottom: 0; border: 0; border-top: 1px solid var(--edge); gap: 6px }
+.hm .hm-form-end button { margin-left: auto; min-width: 110px }
+.hm .hm-form-end.hm-post-actions { justify-content: flex-end; gap: 8px }
+.hm .hm-form-end.hm-post-actions small { margin-right: auto; color: var(--muted) }
+.hm .hm-form-end.hm-post-actions button { margin: 0; min-height: 48px }
+@container management (max-width: 590px) {
+  .hm .hm-form-end.hm-post-actions small { flex-basis: 100%; text-align: center }
+  .hm .hm-form-end.hm-post-actions button { flex: 1 }
+  .hm .hm-form-end.hm-post-actions .primary { flex: 1.4 }
+}
+.hm .hm-panel form, .hm .hm-fields, .hm-files { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) }
+.hm .hm-panel form { margin-bottom: -22px }
+.hm .hm-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start }
+.hm .hm-fields label[data-wide=true] { grid-column: 1 / -1 }
+.hm .hm-panel :is(form, label, input, textarea), .hm .hm-panel [data-hp-select] { min-width: 0; width: 100% }
+.hm .hm-panel :is(input, textarea), .hm .hm-panel [data-hp-select] { font-weight: 500; background: var(--sheet) }
+.hm .hm-panel textarea { resize: none; min-height: 46px }
+.hm .hm-panel textarea[rows="2"] { min-height: 70px }
+.hm .hm-panel textarea[rows="4"] { min-height: 118px }
+.hm .hm-panel .hm-add-extras { justify-self: start; min-height: 44px }
+.hm .hm-files { gap: 10px; padding-top: 16px; border-top: 1px solid var(--rule) }
+.hm .hm-photo { position: relative; min-height: 48px }
+.hm .hm-photo button {
+  position: absolute; top: 0; right: 0; width: 48px; height: 48px; padding: 0;
+  color: var(--body); background: var(--sheet);
+}
+.hm .hm-panel form img { max-height: 180px; width: 100%; object-fit: contain; background: var(--wash); border-radius: 12px }
+.hm .hm-panel .hm-check { display: flex; width: auto; gap: 8px; align-items: center; min-height: 48px; cursor: pointer }
+.hm .hm-panel .hm-check:has(:disabled) { color: var(--muted); cursor: default }
+.hm label input[type=checkbox] {
+  display: inline-grid; place-items: center; appearance: none;
+  flex: none; width: 20px; height: 20px; min-height: 20px;
+  padding: 0; margin: 0; border: 1.5px solid var(--share-muted, #8b95a1);
+  border-radius: 6px; cursor: pointer; background: var(--sheet);
+}
+.hm label input[type=checkbox]:checked {
+  background: var(--share-blue-solid, #1b64da); border-color: transparent;
+}
+.hm label input[type=checkbox]:checked::after {
+  content: ''; width: 11px; height: 6px;
+  border: solid white; border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+.hm label input[type=checkbox]:disabled { opacity: .5; cursor: default }
+.hm .hm-panel .hp-version { justify-content: start }
+.hm .hm-panel .hp-library img { min-width: 0 }
+.hm .hm-panel img[data-image^="book-"] { width: auto; aspect-ratio: .75; object-fit: cover; margin: auto; border-radius: 4px }
+.hm .hm-panel form img[data-image^="book-"] { height: 180px; max-width: 100% }
+.hm .hm-panel img[data-image="book-syntax"] { object-position: 8% center }
+.hm .hm-panel img[data-image="book-final"] { object-position: 94% center }
+.hm .hm-panel .hm-state { margin: 0 }
+.hm .hm-brief .hm-target, .hm .hm-record .hm-body small.hm-target {
+  display: block;
+  white-space: normal;
+  color: var(--body);
+  font-weight: 650;
+}
+.hm .hm-audience, .hm .hm-audience fieldset {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.hm .hm-audience legend { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 650 }
+.hm .hm-audience fieldset { margin-top: 14px }
+.hm .hm-audience .hm-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
+.hm .hm-audience label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding-block: 6px;
+  cursor: pointer;
+}
+.hm .hm-options label { padding-inline: 12px; border-radius: 12px; border: 1px solid var(--edge) }
+.hm .hm-options label:has(:checked) { color: var(--accent); background: var(--tint); border-color: transparent }
+/* Keep native radio semantics and arrow keys under the two-option selector. */
+.hm .hm-audience fieldset .hm-options {
+  padding: 4px; border-radius: 16px; background: var(--wash); gap: 4px;
+}
+.hm .hm-audience fieldset .hm-options label {
+  position: relative; justify-content: center;
+  color: var(--body); border-color: transparent; font-weight: 500;
+}
+.hm .hm-audience fieldset .hm-options label:has(:checked) {
+  background: var(--sheet); color: var(--accent); font-weight: 700; border-color: var(--edge);
+}
+.hm .hm-audience .hm-options input[type=radio] {
+  position: absolute; inset: 0; margin: 0; height: 100%; opacity: 0; cursor: pointer;
+}
+.hm .hm-options label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px }
+.hm .hm-options input:focus-visible { outline: none }
+@media (forced-colors: active) {
+  .hm label input[type=checkbox] { appearance: auto }
+  .hm label input[type=checkbox]:checked::after { content: none }
+  .hm .hm-audience fieldset .hm-options label:has(:checked) { border: 2px solid Highlight }
+}
+.hm .hm-audience p { margin-top: 8px }
+.hm .hm-audience .hm-public-warning, .hm .hm-audience [role=alert] { color: var(--danger); font-weight: 650 }
+.hm .hm-audience .hm-head { margin-top: 8px }
+.hm .hm-audience .hm-head p { margin: 0 }
+.hm .hm-class-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 12px;
+  max-height: 240px;
+  overflow: auto;
+  margin-top: 4px;
+  padding-inline: 4px;
+  border-block: 1px solid var(--rule);
+}
+.hm .hm-class-list label { font-weight: 500; overflow-wrap: anywhere }
+@container management (max-width: 890px) {
+  .hm .hm-tabs { gap: 0 }
+  .hm .hm-tabs button { padding-inline: 9px; font-size: 14px; gap: 4px }
+  .hm .hm-columns { gap: 24px }
+  .hm .hm-stats button { padding-inline: 16px }
+  .hm .hm-demo .hm-tools { margin-left: auto }
+}
+@container management (max-width: 710px) {
+  .hm button, .hm input, .hm textarea, .hm-demo a { min-height: 48px }
+  .hm button { padding-inline: 10px }
+  .hm .hm-content { margin: 6px -6px 0; padding: 10px }
+  .hm .hm-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) }
+  .hm .hm-tabs button { flex-direction: column; padding: 6px 0; font-size: 13px; line-height: 1.35; gap: 3px }
+  .hm .hm-tabs .hm-long { display: none }
+  .hm .hm-tabs .hm-short { display: inline }
+  .hm .hm-tabs button:has(.hm-badge) svg { margin-right: 16px }
+  .hm .hm-tabs button .hm-badge { position: absolute; top: 4px; left: 50%; font-size: 11px; padding: 1px 4px }
+  .hm .hm-subtabs { margin-top: 4px }
+  .hm .hm-subtabs button { min-height: 48px; padding-inline: 8px; font-size: 13px }
+  .hm .hm-filters { gap: 6px; padding-bottom: 10px }
+  .hm .hm-filters :is(input, [data-hp-select]) { font-size: 16px }
+  .hm .hm-filters input { padding-inline: 32px 6px }
+  .hm .hm-filters label svg { left: 10px }
+  .hm .hm-top { padding-top: 4px; padding-bottom: 5px; gap: 10px }
+  .hm .hm-top .hm-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 6px }
+  .hm .hm-top .hm-tools button { padding-inline: 2px; font-size: 13px; gap: 4px }
+  .hm .hm-demo { padding: 0; margin-bottom: 5px; gap: 0 5px }
+  .hm .hm-demo p { font-size: 12px; flex: 1 }
+  .hm .hm-demo button, .hm .hm-demo a { min-height: 48px; font-size: 12px; padding-inline: 2px }
+  .hm .hm-demo p span { display: none }
+  .hm .hm-panel.preview { width: 100% }
+  .hm .hm-panel.preview .hp-tools { padding: 0; gap: 0 }
+  .hm .preview .hm-modal-head { padding-inline: 16px }
+  .hm .preview .hp-canvas { max-width: none; height: calc(95dvh - 69px - env(safe-area-inset-bottom)) }
+  .hm .preview .hm-modal-head .hm-tools { display: none }
+  .hm .hm-heading { margin-bottom: 8px }
+  .hm .hm-heading h2 { font-size: 18px }
+  .hm .hm-heading h2 small { font-size: 13px }
+  .hm .hm-heading .hm-tools { gap: 4px }
+  .hm .hm-heading .hm-tools button { padding-inline: 8px; font-size: 13px }
+  .hm .hm-columns { grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 18px }
+  .hm .hm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 6px 0 }
+  .hm .hm-stats button { padding: 12px 18px; gap: 2px }
+  .hm .hm-stats button:nth-child(odd) { border-left: 0 }
+  .hm .hm-record { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding-block: 8px }
+  .hm .hm-record .hm-tools { gap: 6px }
+  .hm .hm-record .hm-tools button { font-size: 13px }
+  .hm .hm-remove { margin-left: auto; min-width: 48px }
+  .hm .hm-record .hm-body { padding: 2px 0 }
+  .hm .hm-record .hm-body b, .hm .hm-record .hm-body small {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+  .hm .hm-panel { width: 100%; max-width: none; max-height: 95dvh; margin: auto 0 0; border-radius: 20px 20px 0 0 }
+  .hm .hm-panel .hp-tools { padding: 0 16px 22px }
+  .hm .hm-panel .hm-form-end { padding-bottom: calc(14px + env(safe-area-inset-bottom)) }
+  .hm .hm-panel .hm-form-end button { min-width: 90px }
+  .hm .hm-modal-head { gap: 6px; padding-block: 10px }
+  .hm .hm-modal-head > button { min-width: 48px }
+  .hm .hm-modal-head h2 { font-size: 17px }
+  .hm .hm-modal-head .hm-tools { gap: 4px }
+  .hm .hm-fields { grid-template-columns: minmax(0, 1fr) }
+  .hm .hm-panel input:not([type=file]), .hm .hm-panel textarea, .hm .hm-panel [data-hp-select] { font-size: 16px }
+}
+@container management (max-width: 490px) {
+  .hm .hm-class-list { grid-template-columns: minmax(0, 1fr); max-height: 196px }
+  .hm .hm-audience > .hm-options { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr) }
+  .hm .hm-options label { padding-inline: 8px; font-size: 13px; gap: 6px }
+}
+@container management (max-width: 380px) {
+  .hm .hm-top .hm-tools button svg { display: none }
+  .hm .hm-subtabs { display: flex; gap: 2px }
+  .hm .hm-subtabs button { font-size: 13px; flex: auto; padding-inline: 2px }
+  .hm .hm-revision small + small::before { content: none }
+  .hm .hm-revision b[data-changed=false] + small { display: none }
+
+  .hm .hm-heading .hm-tools svg { display: none }
+  .hm .hm-stats button { padding-inline: 12px }
+  .hm .hm-revision { gap: 2px 10px }
+  .hm .hm-revision small { font-size: 11px }
+}
+@container management (min-width: 264px) and (max-width: 300px) {
+  .hm .hm-tabs { margin-inline: -6px }
+}
+@container management (max-width: 263px) {
+  .hm .hm-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hm button, .hm-demo a { transition: none }
+  .hm button:active { transform: none }
+}

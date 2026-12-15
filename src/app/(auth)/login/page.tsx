@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -70,12 +69,6 @@ export default function LoginPage() {
               {loading ? '로그인 중...' : '로그인'}
             </Button>
           </form>
-          <p className="mt-4 text-center text-sm text-[var(--legacy-muted)]">
-            계정이 없나요?{' '}
-            <Link href="/signup" className="text-[var(--legacy-blue)] underline">
-              회원가입
-            </Link>
-          </p>
         </CardContent>
       </Card>
     </div>

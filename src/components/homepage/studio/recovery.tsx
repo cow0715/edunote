@@ -1,14 +1,18 @@
+import { siteOnly } from './audience'
+import type { DemoControls } from './demo-types'
 import { useEffect, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { block, hydrate, imageBucket, isFile, isAsset, loadImages, type Document, type Images } from './model'
 
 type Version = { published_at: string; body: Document }
-export function Versions({ db, restore }: { db: SupabaseClient; restore: (version: Document) => void }) {
-  const [rows,setRows] = useState<Version[]>()
+export function Versions({ db, demo, restore }: { db: SupabaseClient | null; demo?: DemoControls; restore: (version: Document) => void }) {
+  const [saved,setRows] = useState<Version[]>()
+  const rows = demo?.history ?? saved
   const [error,setError] = useState('')
   useEffect(() => {
     let active = true
     async function load() {
+      if (!db) return
       const [live,older] = await Promise.all([
         db.from('homepage_document').select('published_at:updated_at,body').eq('kind','public'),
         db.from('homepage_history').select('published_at,body').order('id',{ascending:false}).limit(5),
@@ -20,12 +24,12 @@ export function Versions({ db, restore }: { db: SupabaseClient; restore: (versio
     return () => { active = false }
   },[db])
   return <>
-    <small>현재 공개본과 이전 공개본 최대 5개를 보관합니다. 초안으로 불러온 뒤 ‘홈페이지 반영’을 눌러야 방문자에게 보입니다.</small>
+    <small>홈페이지 초안만 복원됩니다. 게시판 글은 그대로 유지됩니다.</small>
     {error || (!rows ? '기록 확인 중…' : !rows.length ? '아직 공개한 기록이 없습니다.' : rows.map((row,i) => {
-      const version = hydrate(row.body)
+      const version = siteOnly(hydrate(row.body))
       return <button className="hp-version" key={i} onClick={() => restore(version)}>
         <strong>{i ? i+'회 전' : '현재 공개본'} · {new Date(row.published_at).toLocaleString('ko-KR',{ timeZone:'Asia/Seoul' })}</strong>
-        <small>{version.blocks.length}개 블록 · {version.blocks.map(b => b.title || b.alt || b.text).filter(Boolean).join(' / ').slice(0,60)}</small>
+        <small>{version.blocks.length}개 항목 · {version.blocks.map(b => b.title || b.alt || b.text).filter(Boolean).join(' / ').slice(0,60)}</small>
         <span>초안으로 불러오기</span>
       </button>
     }))}
@@ -33,14 +37,18 @@ export function Versions({ db, restore }: { db: SupabaseClient; restore: (versio
 }
 
 const size = 8
-export function Library({ db, images, choose }: { db: SupabaseClient; images: Images; choose: (id: string, src: string) => void }) {
+export function Library({ db, demo, images, choose }: { db: SupabaseClient | null; demo?: DemoControls; images: Images; choose: (id: string, src: string) => void }) {
   const [page,setPage] = useState(0)
-  const [rows,setRows] = useState<Images>()
-  const [next,setNext] = useState(false)
+  const [loadedRows,setRows] = useState<Images>()
+  const local = Object.entries(images)
+  const rows = demo ? Object.fromEntries(local.slice(page*size, (page+1)*size)) : loadedRows
+  const [more,setNext] = useState(false)
+  const next = demo ? local.length>(page+1)*size : more
   const [error,setError] = useState('')
   useEffect(() => {
     let active = true
     async function load() {
+      if (!db) return
       const opts = { limit:size+1, offset:page*size, sortBy:{column:'created_at',order:'desc'} }
       const [files,legacy] = await Promise.all([
         db.storage.from(imageBucket).list('',opts),
@@ -64,12 +72,11 @@ export function Library({ db, images, choose }: { db: SupabaseClient; images: Im
     setPage(to)
   }
   return <>
-    <small>사진을 선택하면 다시 업로드하지 않고 사용합니다.</small>
     {error || (!rows ? '사진 불러오는 중…' : !Object.keys(rows).length ? '저장된 사진이 없습니다.' :
       <div className="hp-library">{Object.entries(rows).map(([id,src],i) =>
         <button key={id} onClick={() => choose(id,src)}>
           {/* eslint-disable-next-line @next/next/no-img-element -- private in-memory thumbnails */}
-          <img src={src} alt={(i+1)+'번 사진 사용'} />
+          <img data-image={id} src={src} alt={(i+1)+'번 사진 사용'} />
         </button>)}</div>)}
     <div className="hp-row">
       <button disabled={!page} onClick={() => move(page-1)}>이전</button>{page+1}

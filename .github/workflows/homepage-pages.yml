@@ -5,18 +5,26 @@ on:
     paths:
       - '.github/workflows/homepage-pages.yml'
       - 'scripts/build-teacher-pages.mjs'
+      - 'public/teacher/book.svg'
+      - 'public/teacher/share.png'
+      - 'tests/unit/homepage-pages.test.ts'
       - 'public/homepage-view/site.css'
+      - 'public/homepage-view/kakao-consult.png'
       - 'public/homepage-view/*.woff2'
       - 'public/homepage-view/LICENSE.txt'
       - 'src/components/homepage/*.webp'
       - 'src/components/homepage/content.ts'
       - 'src/components/homepage/public-info.ts'
       - 'src/components/homepage/studio/public.tsx'
+      - 'src/components/homepage/studio/public-refresh.ts'
+      - 'src/components/homepage/studio/ask-status.ts'
       - 'src/components/homepage/studio/site.tsx'
       - 'src/components/homepage/studio/rich.tsx'
       - 'src/components/homepage/studio/format.ts'
       - 'src/components/homepage/studio/model.ts'
       - 'src/components/homepage/studio/catalog.ts'
+      - 'src/components/homepage/studio/audience.ts'
+      - 'src/components/homepage/studio/asset-keys.ts'
   workflow_dispatch:
 
 permissions:
@@ -43,11 +51,14 @@ jobs:
           HOMEPAGE_PUBLISHABLE_KEY: ${{ vars.HOMEPAGE_PUBLISHABLE_KEY }}
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
-          npx --no-install vitest run tests/unit/homepage-editor.test.ts tests/unit/homepage-format.test.ts tests/unit/homepage-catalog.test.ts
+          npx --no-install vitest run tests/unit/homepage-pages.test.ts tests/unit/homepage-pages-runtime.test.ts tests/unit/homepage-editor.test.ts tests/unit/homepage-format.test.ts tests/unit/homepage-catalog.test.ts
           node scripts/build-teacher-pages.mjs
           test -s tmp/teacher-pages/dist/index.html
           test -s tmp/teacher-pages/dist/site.css
           test -s tmp/teacher-pages/dist/site.js
+          test -s tmp/teacher-pages/dist/share.png
+          test -s tmp/teacher-pages/dist/robots.txt
+          test -s tmp/teacher-pages/dist/sitemap.xml
           if grep -Eq 'save_homepage|sb_secret_|signInWithPassword|homepage_editor' tmp/teacher-pages/dist/site.js; then exit 1; fi
       - name: Install pinned Pages CLI outside the project
         run: npm install --prefix "$RUNNER_TEMP/pages-cli" --no-audit --no-fund --ignore-scripts wrangler@4.173.1

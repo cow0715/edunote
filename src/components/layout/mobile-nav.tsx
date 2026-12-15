@@ -15,8 +15,7 @@ import {
   MessageSquare,
   ScanText,
   Send,
-  Settings,
-  ShieldCheck,
+  Globe,
   Tag,
   TrendingUp,
   Users,
@@ -51,10 +50,9 @@ const navSections = [
     ],
   },
   {
-    title: '설정',
+    title: '운영 관리',
     items: [
-      { href: '/settings', label: '학원 정보 설정', icon: Settings },
-      { href: '/settings/approvals', label: '가입 승인', icon: ShieldCheck },
+      { href: '/homepage', label: '홈페이지 관리', icon: Globe },
       { href: '/settings/costs', label: '비용 관리', icon: TrendingUp },
     ],
   },
@@ -85,7 +83,7 @@ export function MobileNav() {
 
   const currentLabel = navItems.find(
     (item) => pathname === item.href || pathname.startsWith(item.href + '/')
-  )?.label ?? '학원 관리'
+  )?.label ?? 'EduNote'
 
   return (
     <>
@@ -113,7 +111,7 @@ export function MobileNav() {
           <SheetDescription className="sr-only">이동할 관리 화면을 선택하세요.</SheetDescription>
           <div className="flex items-center gap-2 border-b px-4 py-5">
             <GraduationCap className="h-6 w-6 text-primary" />
-            <span className="font-semibold text-gray-900">학원 관리</span>
+            <span className="font-semibold text-gray-900">EduNote</span>
           </div>
 
           <nav className="flex-1 space-y-5 overflow-y-auto p-3">

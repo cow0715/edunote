@@ -26,7 +26,7 @@ describe('homepage recovery', () => {
     const doc = restored({...a,blocks:[hidden]},b)
     expect(doc.blocks.at(-1)).toMatchObject({title:'비공개',visible:false})
     expect(doc.blocks.at(-1)?.id).not.toBe(hidden.id)
-    expect(doc.blocks.filter(block=>block.visible)).toEqual(b.blocks)
+    expect(doc.blocks.filter(block=>block.visible)).toEqual(b.blocks.filter(block=>block.id!=='news'))
     expect(b.blocks).toHaveLength(5)
   })
 })
