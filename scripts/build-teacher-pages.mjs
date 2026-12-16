@@ -51,8 +51,8 @@ const html = `<!doctype html>
 <link rel="preload" href="/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site.css"><script defer src="/site.js"></script></head>
 <body><div id="homepage-root"><main class="hp-site hp-wait"><p id="notice" role="status"></p>
-<noscript><h1>${brand}</h1><p>${description}</p>수업 일정을 보려면 자바스크립트를 켜 주세요. <a href="${app}/course">내 수업</a>
-<footer>상호명 추에이펙스 · 대표자 추지혜 · 사업자등록번호 749-16-02797 · 브랜드명 추지혜영어 · 카카오톡 채널 검색어 추지혜영어</footer></noscript>
+<noscript><h1>${brand}</h1><p>${description}</p>수업 일정을 보려면 자바스크립트를 켜 주세요.
+<footer>상호명 추에이펙스 · 대표자 추지혜 · 사업자등록번호 749-16-02797 · 브랜드명 추지혜영어</footer></noscript>
 </main></div></body></html>`
 
 // Only the public homepage is a crawlable page. Hashes are sections of the same document.

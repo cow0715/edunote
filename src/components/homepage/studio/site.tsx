@@ -78,10 +78,10 @@ function Attachment({item,download,children}:{item:Item;download?:DownloadFile;c
   </>
 }
 
-export function Site({doc,images,failed,answers=[],download,qaError=false,loading=false,askBase=app,example=false,askStatus='ready'}:{
+export function Site({doc,images,failed,answers=[],download,qaError=false,loading=false,askBase=app,courseReady=false,example=false,askStatus='ready'}:{
   doc:Document; images:Images; failed:boolean; answers?:Answer[]
   download?:DownloadFile; askStatus?:AskStatus
-  qaError?:boolean; loading?:boolean; askBase?:string; example?:boolean
+  qaError?:boolean; loading?:boolean; askBase?:string; courseReady?:boolean; example?:boolean
 }){
   const [menu,setMenu]=useState(false)
   const [preferredArea,setArea]=useState('')
@@ -421,6 +421,10 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
             {i?<h3>{name(b)}</h3>:<h2>{name(b)}</h2>}
             {body(i?b:{...b,image:''})}
           </article>)}
+          <article>
+            <h3>수업이 끝난 뒤에도 이어지는 학습 관리</h3>
+            <p>매주 모의고사와 단어시험을 보고, 학생마다 자주 틀리는 문제를 분석합니다. 학부모님께는 학습 리포트로 수업 진도와 시험 결과를 전합니다.</p>
+          </article>
         </div>
       </section>}
       {featured&&<section id="reviews"><div className="unit wrap">
@@ -495,7 +499,8 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
       </div>
     </div>}
     <footer className="wrap"><b>© {doc.brand}</b>
-      <a className="course-link" href={app+'/course'}>내 수업 <ArrowUpRight aria-hidden size={15}/></a>
+      {courseReady?<a className="course-link" href={app+'/course'}>내 수업 <ArrowUpRight aria-hidden size={15}/></a>
+        :<button type="button" className="course-link" aria-haspopup="dialog" onClick={()=>open('내 수업')}>내 수업</button>}
       <button onClick={()=>open('이용약관')}>이용약관</button>
       <button className="privacy-link" onClick={()=>open('개인정보 처리방침')}>개인정보 처리방침</button>
       <a className="to-top" href="#home" aria-label="맨 위로" title="맨 위로"><ArrowUp size={21} aria-hidden/></a>
@@ -506,7 +511,6 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
           <div><dt>대표자</dt><dd>추지혜</dd></div>
           <div><dt>사업자등록번호</dt><dd>749-16-02797</dd></div>
           <div><dt>브랜드명</dt><dd>추지혜영어</dd></div>
-          <div><dt>카카오톡 채널 검색어</dt><dd>추지혜영어</dd></div>
         </dl>
         <a href="#lesson">수능 영어 구문 해설 <ArrowRight size={15} aria-hidden/></a>
       </div>
@@ -521,7 +525,7 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
         // eslint-disable-next-line @next/next/no-img-element -- full-size image
         <img src={images[zoom]} alt={modal} className={bookKeys.includes(zoom)?'zoom-book '+zoom:undefined}/>
       ):modal&&<article className="policy">
-        {modal==='이용약관'?<>
+        {modal==='내 수업'?<p>수강생 전용 학습 공간을 준비하고 있습니다. 오픈 일정은 공지사항에서 안내할게요.</p>:modal==='이용약관'?<>
           <h3>수업 안내와 등록</h3>
           <p>{doc.brand} 홈페이지에서 강좌와 시간표를 확인하고 자료를 내려받을 수 있습니다. 등록·결제·환불은 수강할 학원에 문의해 주세요.</p>
           <h3>자료 이용</h3>
@@ -538,7 +542,7 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
           <p><strong>질문은 기본 비공개입니다.</strong> 작성자가 동의하고 선생님이 승인한 경우에만 제목과 본문, 답변을 공개합니다. 사진은 공개하지 않습니다.</p>
           <h3>보관과 삭제</h3>
           <p>글과 답변은 질문 등록 후 1년까지 보관합니다. 사진은 첫 답변 후 30일과 질문 등록 후 90일 중 이른 날까지 보관합니다. 내 질문에서 공개 동의를 철회하거나 삭제를 요청할 수 있습니다.</p>
-          <a className="ext" href={askBase+'/ask/privacy'}>개인정보 처리 안내와 문의처</a>
+          {askStatus!=='offline'&&<a className="ext" href={askBase+'/ask/privacy'}>개인정보 처리 안내와 문의처</a>}
         </>}
       </article>}
     </dialog>
