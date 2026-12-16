@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { onlyPages } from '../../scripts/ignore-homepage-build.mjs'
 import { beforeAll, expect, it } from 'vitest'
 import { buildTeacherPages } from '../../scripts/build-teacher-pages.mjs'
@@ -73,4 +74,10 @@ it('skips the app build for public presentation changes only', () => {
     'package-lock.json', 'vercel.json', 'src/app/api/homepage/questions/route.ts',
   ]) expect(onlyPages([site, path])).toBe(false)
   expect(onlyPages([])).toBe(false)
+})
+
+it('keeps Git history available for the Vercel build decision', () => {
+  expect(readFileSync('.vercelignore', 'utf8').split(/\r?\n/)).not.toContain('.git/')
+  expect(onlyPages(['.vercelignore'])).toBe(false)
+  expect(onlyPages(['public/homepage-view/collection-small.webp'])).toBe(true)
 })
