@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   ANALYSIS_MIN_APPEARANCES, ANALYSIS_MIN_QUESTIONS, ANALYSIS_RECENT_APPEARANCES,
-  ANALYSIS_STATUS_LABELS, buildShareAnalysis,
+  ANALYSIS_STATUS_LABELS, analysisStatuses, buildShareAnalysis, needsAnalysisReview,
 } from '@/lib/share-analysis'
 import { analysisAnswer as answer, analysisWeek as week, analysisTag as tag, analysisFixture } from '../fixtures/share-analysis'
 
@@ -348,4 +348,15 @@ describe('share 분석의 실제 데이터 해석', () => {
     ], period(8))
     expect(result.priorities.map((type) => type.id)).toEqual(['short', 'long'])
   })
+})
+
+it('모의고사도 문항 수와 출제 횟수가 모두 충분할 때만 보완을 추천한다', () => {
+  const missed = {correct: 0, total: 5}
+  const correct = {correct: 5, total: 5}
+  expect(analysisStatuses([missed, missed]).status).toBe('insufficient')
+  expect(analysisStatuses(Array(4).fill({correct: 0, total: 2})).status).toBe('insufficient')
+  expect(needsAnalysisReview(analysisStatuses([missed, missed, correct]))).toBe(true)
+  const improved = analysisStatuses([missed, missed, missed, correct, correct, correct, correct])
+  expect(improved).toEqual({status: 'priority', recentStatus: 'stable'})
+  expect(needsAnalysisReview(improved)).toBe(false)
 })

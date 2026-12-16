@@ -12,7 +12,8 @@ create table class (
   name text not null, description text, start_date date not null, end_date date not null,
   schedule_days text[] default '{}', created_at timestamptz default now(),
   academic_year int, school_name text, grade_level int, archived_at timestamptz,
-  class_type text not null default 'regular'
+  class_type text not null default 'regular',
+  learning_mode text not null default 'legacy' check (learning_mode in ('legacy','csat'))
 );
 create table class_period (
   id uuid primary key default gen_random_uuid(), class_id uuid not null references class on delete cascade,

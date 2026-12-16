@@ -3,7 +3,7 @@ import { Suspense } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import WeekDetailPage from '@/app/(admin)/dashboard/[classId]/weeks/[weekId]/page'
+import WeekDetailPage from '@/app/(admin)/dashboard/[classId]/weeks/[weekId]/week-screen'
 
 const fixture = vi.hoisted(() => ({
  week: {id:'w',class_id:'c',week_number:1,start_date:'2026-07-15',vocab_total:0,reading_total:0,homework_total:0},

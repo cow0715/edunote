@@ -1,15 +1,19 @@
+'use client'
+
+import { useState } from 'react'
 import { ConceptTagManager } from '@/components/concept-tags/concept-tag-manager'
+import { ConceptTagManager as SchoolManager } from '@/components/concept-tags/school-manager'
+import { Button } from '@/components/ui/button'
 
 export default function ConceptTagsPage() {
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">문제 유형</h1>
-        <p className="mt-1 text-sm text-gray-500">
-          대분류와 소분류로 유형을 관리해요. 문제 세팅 시 유형을 지정하면 학생별 취약 유형 분석에 활용됩니다.
-        </p>
-      </div>
-      <ConceptTagManager />
-    </div>
-  )
+  const [csat,setCsat]=useState(true)
+  return <div className="max-w-4xl space-y-5 break-keep">
+    <header className="flex flex-wrap items-center justify-between gap-3">
+      <h1 className="text-2xl font-bold">문제 유형</h1>
+      <div className="flex gap-2">{[false,true].map(mode=><Button key={String(mode)}
+        variant={csat===mode?'default':'outline'} aria-pressed={csat===mode}
+        onClick={()=>setCsat(mode)}>{mode?'수능반':'내신반'}</Button>)}</div>
+    </header>
+    {csat ? <ConceptTagManager/> : <SchoolManager/>}
+  </div>
 }

@@ -256,12 +256,14 @@ export async function fetchTeacherTagContext(
     .from('concept_category')
     .select('id, name')
     .eq('teacher_id', teacherId)
+    .eq('exam_scope', 'legacy')
     .order('sort_order')
 
   const { data: tags } = await supabase
     .from('concept_tag')
     .select('id, name, concept_category_id')
     .eq('teacher_id', teacherId)
+    .eq('exam_scope', 'legacy')
     .order('sort_order')
 
   const categoryNameById = new Map((categories ?? []).map((category) => [category.id, category.name]))

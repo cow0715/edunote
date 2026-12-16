@@ -67,7 +67,9 @@ export type ShareAnalysisSummary = {
   statusCounts: Record<AnalysisStatus, number>
 }
 
-function combinePoints(points: AnalysisPoint[]): AnalysisWindow {
+type Counts = Pick<AnalysisPoint, 'correct' | 'total'>
+
+function combinePoints(points: Counts[]): AnalysisWindow {
   const correct = points.reduce((sum, point) => sum + point.correct, 0)
   const total = points.reduce((sum, point) => sum + point.total, 0)
   return { correct, total, wrong: total - correct, rate: total > 0 ? Math.round(correct / total * 100) : 0 }
@@ -90,6 +92,20 @@ function classifyStatus(window: AnalysisWindow, appearances: number): AnalysisSt
   if (window.correct * 100 >= window.total * 80) return 'stable'
   if (window.correct * 100 < window.total * 60) return 'priority'
   return 'review'
+}
+
+/** 모의고사와 기존 리포트 모두 실제로 출제된 회차만 표본에 포함한다. */
+export function analysisStatuses(points: Counts[]) {
+  const recent = points.slice(-ANALYSIS_RECENT_APPEARANCES)
+  return {
+    status: classifyStatus(combinePoints(points), points.length),
+    recentStatus: classifyStatus(combinePoints(recent), recent.length),
+  }
+}
+
+export function needsAnalysisReview({status, recentStatus}: Pick<AnalysisType, 'status' | 'recentStatus'>) {
+  return ((status === 'priority' || status === 'review') && recentStatus !== 'stable')
+    || (status === 'stable' && recentStatus === 'priority')
 }
 
 function compareCumulativeResults(a: AnalysisType, b: AnalysisType): number {
@@ -181,8 +197,7 @@ export function buildShareAnalysis(answers: StudentAnswer[], weeks: Week[]): Sha
   const candidates = types.filter((type) => type.wrong > 0)
   // Cumulative classification stays visible, while recovered types do not
   // displace current review needs and a recent concern can surface despite a high period average.
-  const needsReview = candidates.filter((type) => ((type.status === 'priority' || type.status === 'review') && type.recentStatus !== 'stable')
-    || (type.status === 'stable' && type.recentStatus === 'priority')).sort(compareRecommendations)
+  const needsReview = candidates.filter(needsAnalysisReview).sort(compareRecommendations)
   const needsEvidence = candidates.filter((type) => type.status === 'insufficient')
   const priorities = (needsReview.length > 0 ? needsReview : needsEvidence.length > 0 ? needsEvidence : candidates).slice(0, 3)
   const focus = priorities[0] ?? null

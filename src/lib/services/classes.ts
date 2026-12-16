@@ -17,6 +17,7 @@ export async function createClass({ tx, teacherId }: TeacherTransaction, input: 
     academic_year: optionalNumber,
     school_name: z.string().nullable().optional(),
     grade_level: optionalNumber,
+    learning_mode: z.enum(['legacy', 'csat']).default('legacy'),
     class_type: z.enum(['regular', 'special']).default('regular'),
     period_label: z.string().trim().min(1).max(200).default('1학기 중간'),
   }), input)

@@ -43,6 +43,7 @@ export function ClassFormDialog({ open, onClose, editTarget }: Props) {
   const createClass = useCreateClass()
   const updateClass = useUpdateClass()
   const [scheduleDays, setScheduleDays] = useState<string[]>([])
+  const [mode,setMode] = useState<'legacy'|'csat'>('legacy')
   const [classType, setClassType] = useState<'regular' | 'special'>('regular')
 
   const { register, handleSubmit, reset, formState: { errors } } = useForm<FormValues>()
@@ -55,6 +56,7 @@ export function ClassFormDialog({ open, onClose, editTarget }: Props) {
     setSyncedKey(targetKey)
     if (open) {
       setScheduleDays(editTarget?.schedule_days ?? [])
+      setMode(editTarget?.learning_mode ?? 'legacy')
       setClassType(editTarget?.class_type ?? 'regular')
     }
   }
@@ -87,7 +89,7 @@ export function ClassFormDialog({ open, onClose, editTarget }: Props) {
     if (isEdit && editTarget) {
       await updateClass.mutateAsync({ id: editTarget.id, ...values, schedule_days: scheduleDays, class_type: classType })
     } else {
-      await createClass.mutateAsync({ ...values, schedule_days: scheduleDays, class_type: classType, period_label: '1학기 중간' })
+      await createClass.mutateAsync({ ...values, schedule_days: scheduleDays, class_type: classType, learning_mode: mode, period_label: mode==='csat'?'수능 과정':'1학기 중간' })
     }
     onClose()
   }
@@ -112,6 +114,17 @@ export function ClassFormDialog({ open, onClose, editTarget }: Props) {
             {errors.name && <p className="text-xs text-red-500">{errors.name.message}</p>}
           </div>
 
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">운영 방식</legend>
+            {editTarget ? <p className="text-sm">{mode==='csat'?'수능반':'내신반'}</p> :
+              <div className="grid grid-cols-2 gap-2">
+                {(['legacy','csat'] as const).map(value=><Button type="button" className="min-h-11" key={value}
+                  variant={mode===value?'default':'outline'} aria-pressed={mode===value} onClick={()=>setMode(value)}>
+                  {value==='legacy'?'내신반':'수능반'}
+                </Button>)}
+              </div>}
+            <p className="text-xs text-muted-foreground">{mode==='csat'?'모의고사 · 학생 직접 입력 · 카카오 인증':'진단평가 · 사진 채점 · 기존 공유 링크'}</p>
+          </fieldset>
           <div className="space-y-2">
             <Label>수업 구분</Label>
             <div className="flex gap-1.5">

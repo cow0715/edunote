@@ -1,1 +1,1 @@
-export { default } from './week-screen'
+export { default } from './week-router'

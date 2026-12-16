@@ -32,6 +32,40 @@ describe('transaction services against isolated PostgreSQL (PGlite)', () => {
     return work({ tx: tx as unknown as TeacherTransaction['tx'], teacherId })
   })
 
+  it('defaults existing and newly created school classes to legacy and opts in only the CSAT class', async () => {
+    const input={name:'고1 수요일반',start_date:'2027-01-01',end_date:'2027-03-03',schedule_days:['wed']}
+    await expect(run(async ctx=>{
+      const school=await createClass(ctx,input)
+      const course=await createClass(ctx,{...input,name:'수능반',learning_mode:'csat'})
+      expect(school.learning_mode).toBe('legacy')
+      expect(course.learning_mode).toBe('csat')
+      const rows = await ctx.tx.select().from(schema.weeks).orderBy(schema.weeks.week_number)
+      const schoolWeeks = rows.filter(row => row.class_id === school.id)
+      const courseWeeks = rows.filter(row => row.class_id === course.id)
+      const dates = ['2027-01-06', '2027-01-13', '2027-01-20', '2027-01-27']
+      for (const [index, date] of dates.entries()) {
+        for (const [weeks, base] of [[schoolWeeks, 10], [courseWeeks, 30]] as const) {
+          const week = weeks[index]
+          expect(week.start_date).toBe(date)
+          await updateWeek(ctx, week.id, {
+            vocab_total: base + index, homework_total: index + 1, reading_total: base,
+          })
+        }
+      }
+      const saved = await ctx.tx.select().from(schema.weeks).orderBy(schema.weeks.week_number)
+      for (const [group, base] of [[school, 10], [course, 30]] as const) {
+        const history = saved.filter(row => row.class_id === group.id)
+        expect(history.slice(0, 4)).toMatchObject(dates.map((date, index) => ({
+          start_date: date, week_number: index + 1, vocab_total: base + index,
+          reading_total: base, homework_total: index + 1,
+        })))
+        expect(history.slice(4)).toEqual(rows.filter(row => row.class_id === group.id).slice(4))
+      }
+      throw new Error('rollback dual class fixture')
+    })).rejects.toThrow('rollback dual class fixture')
+    await expect(run(ctx=>createClass(ctx,{...input,learning_mode:'unknown'}))).rejects.toThrow()
+  })
+
   it('keeps dates on default changes and rolls back earlier writes when insertion fails', async () => {
     const old = await run(c => managePeriod(c, classId, 'create', undefined, { label: 'old', semester: 1, start_date: '2026-01-01' }))
     const current = await run(c => managePeriod(c, classId, 'create', undefined, { label: 'current', semester: 2, start_date: '2026-08-01' }))

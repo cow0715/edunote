@@ -18,8 +18,8 @@ describe('concept defaults and clinic enrollment transactions under RLS',()=>{
     for(const file of ['tests/fixtures/transaction-schema.sql','tests/fixtures/compound-transaction-schema.sql',
       'supabase/migrations/20260929101449_server_transaction_role.sql','supabase/migrations/20261019000002_expand_transaction_writes.sql'])
       await db.exec(readFileSync(file,'utf8'))
-    await db.exec(`create table concept_category(id uuid primary key default gen_random_uuid(),teacher_id uuid references teacher,name text not null,sort_order int default 0);
-      alter table concept_tag add column concept_category_id uuid references concept_category on delete set null,add column sort_order int default 0;
+    await db.exec(`create table concept_category(exam_scope text default 'legacy',id uuid primary key default gen_random_uuid(),teacher_id uuid references teacher,name text not null,sort_order int default 0);
+      alter table concept_tag add column exam_scope text default 'legacy',add column concept_category_id uuid references concept_category on delete set null,add column sort_order int default 0;
       alter table clinic_slot add column is_active boolean default true;
       create table tag_reference(id int primary key,concept_tag_id uuid references concept_tag on delete cascade);
       insert into student(id,teacher_id,name) values('${student}','${teacher}','own'),('${id(42)}','${id(2)}','foreign');
@@ -47,7 +47,9 @@ describe('concept defaults and clinic enrollment transactions under RLS',()=>{
     await db.exec('drop trigger fail_tag on concept_tag')
   })
   it('replaces only own defaults with the unchanged category/tag order and can repeat',async()=>{
+    await db.exec(`insert into concept_category(teacher_id,name,exam_scope) values('${teacher}','csat','csat')`)
     await run(resetConceptDefaults)
+    expect((await db.query("select name from concept_category where exam_scope='csat'")).rows).toEqual([{name:'csat'}])
     const rows=()=>db.query<{name:string;sort_order:number;tags:string[]}>(`select c.name,c.sort_order,json_agg(t.name order by t.sort_order) as tags from concept_category c join concept_tag t on t.concept_category_id=c.id where c.teacher_id='${teacher}' group by c.id order by c.sort_order`)
     expect((await rows()).rows.map(r=>({name:r.name,tags:r.tags}))).toEqual(DEFAULT_CATEGORIES)
     await run(resetConceptDefaults)

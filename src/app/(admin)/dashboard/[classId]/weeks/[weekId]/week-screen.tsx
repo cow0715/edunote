@@ -206,7 +206,7 @@ export default function WeekDetailPage({ params, view = 'home' }: { view?: 'home
             </TabsContent>}
 
             {legacy && <TabsContent value="answer-sheet" forceMount className="data-[state=inactive]:hidden pt-4 space-y-0">
-              <AnswerSheetUploader
+              <AnswerSheetUploader autoAnalyze
                 weekId={weekId}
                 savedFilePath={week?.answer_sheet_path}
                 readingTotal={week?.reading_total}

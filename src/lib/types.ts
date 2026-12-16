@@ -42,6 +42,7 @@ export interface Class {
   academic_year: number | null;
   school_name: string | null;
   grade_level: number | null;
+  learning_mode?: 'legacy' | 'csat'
   class_type: 'regular' | 'special';
   archived_at: string | null;
   created_at: string;
@@ -93,6 +94,7 @@ export interface Week {
 }
 
 export interface ConceptCategory {
+  exam_scope?: 'csat' | 'legacy';
   id: string;
   teacher_id: string;
   name: string;
@@ -101,6 +103,8 @@ export interface ConceptCategory {
 }
 
 export interface ConceptTag {
+  exam_scope?: 'csat' | 'legacy';
+  course_code?: string | null;
   id: string;
   teacher_id: string;
   concept_category_id: string | null;

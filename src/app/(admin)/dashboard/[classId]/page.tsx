@@ -749,7 +749,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
             학생 <span className="text-gray-400 font-normal">({classStudents.length})</span>
           </h2>
           <div className="flex flex-wrap gap-2">
-          {!cls.archived_at && <CourseDialog classId={classId} />}
+          {cls.learning_mode==='csat' && !cls.archived_at && <CourseDialog classId={classId} />}
           <Button size="sm" variant="outline" onClick={() => setAddOpen(true)}>
             <UserPlus className="mr-1.5 h-3.5 w-3.5" />
             학생 추가

@@ -64,8 +64,8 @@ export const DEFAULT_CATEGORIES = [
 /** Deletion (including FK cascades) and replacement must either all commit or all roll back. */
 export async function resetConceptDefaults({ tx, teacherId }: TeacherTransaction) {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'concept-defaults:' + teacherId},0))`)
-  await tx.execute(sql`delete from public.concept_tag where teacher_id=${teacherId}::uuid`)
-  await tx.execute(sql`delete from public.concept_category where teacher_id=${teacherId}::uuid`)
+  await tx.execute(sql`delete from public.concept_tag where teacher_id=${teacherId}::uuid and exam_scope='legacy'`)
+  await tx.execute(sql`delete from public.concept_category where teacher_id=${teacherId}::uuid and exam_scope='legacy'`)
   for (const [sortOrder, category] of DEFAULT_CATEGORIES.entries()) {
     const created = (await tx.execute(sql`insert into public.concept_category(teacher_id,name,sort_order)
       values(${teacherId}::uuid,${category.name},${sortOrder}) returning id`)).rows[0]

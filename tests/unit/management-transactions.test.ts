@@ -12,10 +12,10 @@ let db: PGlite
 beforeAll(async () => {
   db = new PGlite()
   await db.exec(`
-    create table concept_category (
+    create table concept_category (exam_scope text default 'legacy',
       id uuid primary key default gen_random_uuid(), teacher_id uuid, name text, sort_order int
     );
-    create table concept_tag (
+    create table concept_tag (exam_scope text default 'legacy',
       teacher_id uuid, concept_category_id uuid references concept_category, name text, sort_order int
     );
   `)
