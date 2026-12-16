@@ -505,7 +505,6 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
       <button className="privacy-link" onClick={()=>open('개인정보 처리방침')}>개인정보 처리방침</button>
       <a className="to-top" href="#home" aria-label="맨 위로" title="맨 위로"><ArrowUp size={21} aria-hidden/></a>
       <div className="operator" id="business" role="group" aria-label="사업자 정보">
-        <p>추에이펙스는 수능 영어 교육 브랜드 추지혜영어를 운영합니다.</p>
         <dl>
           <div><dt>상호명</dt><dd>추에이펙스</dd></div>
           <div><dt>대표자</dt><dd>추지혜</dd></div>
