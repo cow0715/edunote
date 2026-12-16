@@ -7,7 +7,7 @@ import { starter } from '@/components/homepage/studio/model'
 afterEach(cleanup)
 
 it('keeps public sections and the course entry separate from private question actions', () => {
-  render(<Site doc={starter()} images={{}} failed={false} />)
+  render(<Site doc={starter()} images={{}} failed={false} courseReady />)
   const link = (name:string) => screen.getByRole('link',{name}).getAttribute('href')
   expect(link('공지사항')).toBe('#board')
   expect(link('자료실')).toBe('#resources')
@@ -69,8 +69,16 @@ it('connects the business identity to a public English lesson without a street a
   render(<Site doc={starter()} images={{}} failed={false} />)
   const info=screen.getByRole('group',{name:'사업자 정보'})
   expect(info.closest('footer')).toBeTruthy()
-  for(const value of ['추에이펙스','추지혜','749-16-02797','추지혜영어','카카오톡 채널 검색어']) expect(info.textContent).toContain(value)
+  for(const value of ['추에이펙스','추지혜','749-16-02797','추지혜영어']) expect(info.textContent).toContain(value)
   expect(info.textContent).not.toContain('주소')
+  expect(info.querySelectorAll('dt')).toHaveLength(4)
+  expect(info.textContent).not.toContain('검색어')
+  expect(screen.queryByRole('link',{name:'내 수업'})).toBeNull()
+  const button=screen.getByRole('button',{name:'내 수업'})
+  const dialog=document.querySelector('dialog')!
+  dialog.showModal=()=>dialog.setAttribute('open','')
+  fireEvent.click(button)
+  expect(dialog.textContent).toContain('준비하고 있습니다')
   expect(info.querySelector('a')?.getAttribute('href')).toBe('#lesson')
   expect(document.querySelector('#lesson [lang=en]')?.textContent).toContain('choices')
 })
