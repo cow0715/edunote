@@ -1,3 +1,4 @@
+import { courseTypeLabel } from '@/lib/course-domain-scores'
 import { PackageReview } from './package-review'
 import { CoursePractice } from './course-practice'
 import type { ComponentProps } from 'react'
@@ -16,7 +17,7 @@ export function packageQuestions({items, wrong, ...styles}:PracticeProps, exam?:
     const choiceMode = grid.length===1 && grid[0].items.length===5 ? 'grid' :
       !grid.length && markers==='①②③④⑤' ? 'markers' : undefined
     return {
-      id:exam ? exam.id+'-'+q.number : String(q.number), number:q.number, numberLabel:(exam ? exam.title+' · ' : '')+q.number+'번', typeName:q.type,
+      id:exam ? exam.id+'-'+q.number : String(q.number), number:q.number, numberLabel:(exam ? exam.title+' · ' : '')+q.number+'번', typeName:courseTypeLabel(q),
       passage:null, stem:'', choices:['①','②','③','④','⑤'], layout:'markers' as const,
       correct:q.answer, mine:q.selected || null, explanation:null,
       inlineChoices:!!choiceMode, paper:<PackageReview {...props} part="paper" choiceMode={choiceMode}/>, commentary:<PackageReview {...props} part="commentary"/>,

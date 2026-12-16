@@ -60,7 +60,7 @@ export function StudentInstall({studentKey}:{studentKey:string}){
     ios?'Safari에서 공유 → 홈 화면에 추가를 누르세요.':'Chrome 메뉴에서 홈 화면에 추가 → 설치를 누르세요.',
   ]:ios?['Safari에서 하단 또는 상단의 공유 버튼을 누르세요.','홈 화면에 추가를 선택하세요.','웹 앱으로 열기를 켜고 추가를 누르세요.']
     :/Android/i.test(ua)?['Chrome 오른쪽 위 메뉴를 누르세요.','홈 화면에 추가 또는 앱 설치를 선택하세요.','설치를 눌러 완료하세요.']
-    :['Chrome 또는 Edge에서 학습관을 여세요.','주소창의 설치 아이콘 또는 브라우저 메뉴에서 앱 설치를 선택하세요.']
+    :['Chrome 또는 Edge에서 ‘내 수업’을 여세요.','주소창의 설치 아이콘 또는 브라우저 메뉴에서 앱 설치를 선택하세요.']
   function close(){
     try{localStorage.setItem(key,'seen')}catch{}
     setOpen(false)
@@ -75,15 +75,15 @@ export function StudentInstall({studentKey}:{studentKey:string}){
     finally{setPrompt(null);setBusy(false)}
   }
   async function copy(){
-    try{await navigator.clipboard.writeText(url);setMessage('학습관 주소를 복사했어요.')}
+    try{await navigator.clipboard.writeText(url);setMessage('내 수업 주소를 복사했어요.')}
     catch{setMessage(url)}
   }
   return <Dialog open onOpenChange={value=>{if(!value)close()}}>
-    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[380px]">
+    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[380px] [&>[data-slot=dialog-close]]:right-1.5 [&>[data-slot=dialog-close]]:top-1.5 [&>[data-slot=dialog-close]]:grid [&>[data-slot=dialog-close]]:size-11 [&>[data-slot=dialog-close]]:place-items-center">
       <div className="grid size-12 place-items-center rounded-2xl bg-primary text-primary-foreground"><BookOpenCheck size={26}/></div>
       <DialogHeader className="text-left">
-        <DialogTitle className="text-xl font-extrabold">학습관을 홈 화면에 추가하세요</DialogTitle>
-        <DialogDescription>에듀노트 아이콘을 누르면 이번 주 시험과 숙제를 바로 확인할 수 있어요.</DialogDescription>
+        <DialogTitle className="text-xl font-extrabold">홈 화면에 ‘내 수업’ 추가</DialogTitle>
+        <DialogDescription>아이콘을 누르면 이번 주 시험과 숙제를 바로 확인할 수 있어요.</DialogDescription>
       </DialogHeader>
       {!native&&<div className="rounded-2xl bg-muted p-4 text-sm">
         {kakao&&<p className="mb-3 font-bold">카카오톡에서는 먼저 외부 브라우저로 열어 주세요.</p>}
@@ -95,7 +95,7 @@ export function StudentInstall({studentKey}:{studentKey:string}){
       </div>}
       {message&&<p className="select-text break-all text-sm" role="status">{message}</p>}
       {native&&<button disabled={busy} className="min-h-12 rounded-xl bg-primary font-bold text-primary-foreground" onClick={install}>앱 설치하기</button>}
-      {kakao&&<button className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary font-bold text-primary-foreground" onClick={copy}><Copy size={16}/>학습관 주소 복사</button>}
+      {kakao&&<button className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary font-bold text-primary-foreground" onClick={copy}><Copy size={16}/>내 수업 주소 복사</button>}
       <button className="min-h-11 rounded-xl bg-secondary text-sm font-bold" onClick={close}>지금은 웹으로 계속하기</button>
     </DialogContent>
   </Dialog>

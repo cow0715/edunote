@@ -28,7 +28,7 @@ export async function CourseManagement({params,embedded=false}:{params:CourseMan
     redirect(weekPath+'?'+query)
   }
   const selected=classes.find(c=>c.id===params.classId)??classes[0]
-  const header=<header className="flex flex-wrap items-center justify-between"><h1 className="text-[23px] font-bold tracking-tight">수업 운영</h1><Link href={teacher?'/dashboard':'/course/account'}>{teacher?'수업 목록':'내 계정'}</Link></header>
+  const header=<header className="flex flex-wrap items-center justify-between"><h1 className="text-[23px] font-bold tracking-tight">수업 운영</h1><Link className="inline-flex min-h-11 items-center" href={teacher?'/dashboard':'/course/account'}>{teacher?'수업 목록':'내 계정'}</Link></header>
   if(!selected)return <main className="p-5">{header}<p>먼저 수업 목록에서 반과 주차를 등록해 주세요.</p></main>
   const classId=selected.id as string
   if(!teacher&&params.tab==='roster')return <AssistantRoster classId={classId} result={params.result}/>
@@ -120,7 +120,7 @@ export async function CourseManagement({params,embedded=false}:{params:CourseMan
   </div>
   if (embedded) return panels
   const records = <Tabs defaultValue="sheets" className="grid min-w-0 gap-3 text-sm [&_summary]:cursor-pointer [&_summary]:py-2 [&_section]:grid [&_section]:gap-3">
-    <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4">
+    <TabsList className="grid h-auto w-full grid-cols-2 gap-1 group-data-[orientation=horizontal]/tabs:h-auto sm:grid-cols-4 [&_button]:min-h-11">
       <TabsTrigger value="sheets">숙제지 받기</TabsTrigger>
       <TabsTrigger value="questions">질문 답변 {pending.data.length}</TabsTrigger>
       <TabsTrigger value="add">자료·보강·질문</TabsTrigger>
@@ -128,16 +128,16 @@ export async function CourseManagement({params,embedded=false}:{params:CourseMan
     </TabsList>
     {panels}
   </Tabs>
-  const content=<div className="mx-auto grid w-full max-w-6xl gap-5 text-foreground [&_select]:min-h-10 [&_select]:max-w-full [&_select]:rounded-xl [&_select]:border [&_select]:bg-background [&_select]:px-3 [&_input:not([type=hidden]):not([type=checkbox]):not([type=file])]:rounded-xl [&_input:not([type=hidden]):not([type=checkbox]):not([type=file])]:border [&_input:not([type=hidden]):not([type=checkbox]):not([type=file])]:p-2">
+  const content=<div className="mx-auto grid w-full min-w-0 max-w-6xl grid-cols-1 gap-5 text-foreground [&_select]:min-h-11 [&_select]:max-w-full [&_select]:rounded-xl [&_select]:border [&_select]:bg-background [&_select]:px-3 [&_input:not([type=hidden]):not([type=checkbox]):not([type=file])]:rounded-xl [&_input:not([type=hidden]):not([type=checkbox]):not([type=file])]:border [&_input:not([type=hidden]):not([type=checkbox]):not([type=file])]:p-2">
     {header}
     {!teacher&&<Link className="inline-flex min-h-11 items-center font-semibold underline" href={'/course/manage?role=assistant&tab=roster&classId='+classId}>{selected.name} · 학생 관리 및 알림 확인</Link>}
     {!embedded && <form className="flex flex-wrap items-end gap-3">{assistantOnly&&<input type="hidden" name="role" value="assistant"/>}
-      <label className="grid min-w-0 gap-1 text-xs font-medium text-muted-foreground">반<select className="text-sm text-foreground" name="classId" defaultValue={classId}>{classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-      <label className="grid gap-1 text-xs font-medium text-muted-foreground">주차<select className="text-sm text-foreground" name="weekId" defaultValue={week?.id}>{weekRows.data.map(w=><option key={w.id} value={w.id}>{w.week_number}주차</option>)}</select></label>
-      <Button variant="outline" type="submit">조회</Button>
+      <label className="grid min-w-0 gap-1 text-xs font-medium text-muted-foreground">반<select className="min-w-0 text-base text-foreground sm:text-sm" name="classId" defaultValue={classId}>{classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      <label className="grid gap-1 text-xs font-medium text-muted-foreground">주차<select className="text-base text-foreground sm:text-sm" name="weekId" defaultValue={week?.id}>{weekRows.data.map(w=><option key={w.id} value={w.id}>{w.week_number}주차</option>)}</select></label>
+      <Button className="min-h-11" variant="outline" type="submit">조회</Button>
     </form>}
     <Tabs defaultValue={initialTab} key={week?.id??classId}>
-      <TabsList className="max-w-full" aria-label="주차별 수업 운영">
+      <TabsList className="max-w-full group-data-[orientation=horizontal]/tabs:h-13 [&_button]:min-h-11" aria-label="주차별 수업 운영">
         {week&&<><TabsTrigger value="vocab">단어시험</TabsTrigger><TabsTrigger value="mock">모의고사</TabsTrigger></>}
         <TabsTrigger value="work">수업 기록</TabsTrigger>
       </TabsList>

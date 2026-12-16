@@ -1,7 +1,7 @@
 'use server'
 
 import { dayLabel, missingPaper, validateSheet } from '@/lib/homework-sheet'
-import { paperResult, sourceWords, type SourceItem } from '@/lib/course-vocab-quiz'
+import { paperResult, sourceWords, type SelfMark, type SourceItem } from '@/lib/course-vocab-quiz'
 import { changeVocabQuiz, readQuiz, notifyVocabRetry } from './vocab-quiz'
 import { after } from 'next/server'
 import { nextMockRound, pendingMock } from '@/lib/mock-retries'
@@ -10,7 +10,8 @@ import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import { requiresCoursePhone } from "@/lib/course-kakao-phone"
 import { activeClasses, courseIdentity, courseToken, hashToken, sessionCookie, staffClasses, studentAccount } from '@/lib/course-access'
-import { parseCourseItems, validCourseAnswers } from '@/lib/course-exam'
+import { courseItemTag, parseCourseItems, validCourseAnswers, type CourseItem } from '@/lib/course-exam'
+import { loadClassTags } from '@/lib/course-taxonomy-server'
 import { createServiceClient } from '@/lib/supabase/service'
 
 const field = (f:FormData,k:string) => String(f.get(k) ?? '').trim()
@@ -81,6 +82,12 @@ async function mutate(f:FormData) {
     if(!classes.includes(classId)) throw new Error('수강 권한이 필요합니다.')
     checked(weekResult.error)
     if(!weekResult.data) throw new Error('주차를 확인해 주세요.')
+    if(quizOp || op==='vocabCheck' || op==='attempt' || op==='mockRetry'){
+      // A form opened before a schedule change must follow the same date gate as the task page.
+      const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
+      if(!weekResult.data.start_date || weekResult.data.start_date>today)
+        throw new Error('해당 주차가 시작된 후에 제출할 수 있어요.')
+    }
     if (quiz) {
       if (process.env.NODE_ENV==='development') {
         console.info('[course] session '+Math.round(beforeChecks-beforeSession)+'ms, quiz checks '+Math.round(performance.now()-beforeChecks)+'ms')
@@ -206,15 +213,58 @@ async function mutate(f:FormData) {
       : await db.from('course_vocab_check').update({...row,revision:Number(revision)+1})
           .eq('test_id',testId).eq('student_id',ownStudent).eq('revision',Number(revision))
           .eq('online_rounds','[]').select('test_id').single()
+    if(revision==='' && saved.error?.code==='23505'){
+      // A retried first submission must not replace the paper result or restart the quiz.
+      const previous=await db.from('course_vocab_check').select('marked_items')
+        .eq('test_id',testId).eq('student_id',ownStudent).single()
+      checked(previous.error)
+      const original=(previous.data?.marked_items ?? []) as SelfMark[]
+      const byId=new Map(original.map(item=>[item.id,item.missed]))
+      if(original.length===marked.length && marked.every(item=>byId.get(item.id)===item.missed))
+        return '이미 같은 단어시험 결과가 저장되어 있어요.'
+      throw new Error('이미 제출한 시험이에요. 이번 입력은 반영되지 않고 최초 결과가 유지돼요.')
+    }
     checked(saved.error)
     if(missed.size&&ownStudent) notifyVocabRetry(testId,ownStudent)
     return missed.size?'오답 '+missed.size+'개를 다시 풀어 주세요.':'단어시험을 통과했어요.'
   }
   if(op==='exam'){
     if(!teacher) throw new Error('강사 권한이 필요합니다.')
-    const items=parseCourseItems(f)
+    const items=parseCourseItems(f,await loadClassTags(classId))
     checked((await db.from('course_exam').insert({week_id:weekId,title:required(f,'title',120),items})).error)
     return '시험을 열었습니다.'
+  }
+  if (op === 'examTypes') {
+    if (!teacher) throw new Error('강사 권한이 필요합니다.')
+    const examId = required(f,'exam',40)
+    const [exam,tags] = await Promise.all([
+      db.from('course_exam').select('items').eq('id',examId).eq('week_id',weekId).maybeSingle(),
+      loadClassTags(classId),
+    ])
+    checked(exam.error)
+    if (!exam.data) throw new Error('시험을 확인해 주세요.')
+    const keys = exam.data.items as CourseItem[]
+    let count = 0
+    const items = keys.map((item,index) => {
+      const tagId = field(f,'tagId'+index)
+      if (!tagId) return item
+      if (!tags.some(tag=>tag.id===tagId) || courseItemTag(item,tags,keys.length,index)) {
+        throw new Error((index+1)+'번의 유형이 변경되었습니다. 새로고침 후 확인해 주세요.')
+      }
+      count++
+      return {...item,tagId}
+    })
+    if (!count) throw new Error('연결할 유형을 선택해 주세요.')
+    // Only IDs can change. Guard against a concurrent edit without putting the answer key in the URL.
+    let change = db.from('course_exam').update({items}).eq('id',examId).eq('week_id',weekId)
+    for (const [index,item] of keys.entries()) {
+      const path = 'items->'+index+'->>tagId'
+      change = item.tagId ? change.eq(path,item.tagId) : change.is(path,null)
+    }
+    const saved = await change.select('id')
+    checked(saved.error)
+    if (saved.data?.length !== 1) throw new Error('시험 유형이 변경되었습니다. 새로고침 후 확인해 주세요.')
+    return count+'문항의 유형을 연결했습니다.'
   }
   if(op==='publish'||op==='attempt'||op==='mockRetry'){
     const {data:exam,error}=await db.from('course_exam').select('id,title,items').eq('id',field(f,'exam')).eq('week_id',weekId).single()
@@ -327,7 +377,7 @@ export async function courseAction(_: {ok:boolean;message:string},f:FormData) {
     revalidatePath('/dashboard/[classId]/weeks/[weekId]/operations','page')
     revalidatePath('/course/questions')
     revalidatePath('/course/task/[kind]/[id]','page')
-    if (['exam','publish','attempt','vocabCheck','vocabStart','vocabSubmit','vocabRetry','vocabReview'].includes(String(f.get('op')))) {
+    if (['exam','examTypes','publish','attempt','vocabCheck','vocabStart','vocabSubmit','vocabRetry','vocabReview'].includes(String(f.get('op')))) {
       revalidatePath('/dashboard/'+f.get('classId')+'/weeks/'+f.get('weekId'))
     }
     revalidatePath('/share/[token]','page')

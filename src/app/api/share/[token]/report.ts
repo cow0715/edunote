@@ -116,7 +116,7 @@ export const reportAccess = cache(async (token:string,parentOnly=false) => {
   const access = await loadShareAccess(supabase, found.student.id)
   if (!access.canView) return {status:'closed'} as const
   const {canReadReport}=await import('@/lib/parent-access')
-  if(!await canReadReport(found.student,parentOnly))return {status:'auth'} as const
+  if(!access.legacy && !await canReadReport(found.student,parentOnly))return {status:'auth'} as const
   const {id,teacher_id,name,school,grade}=found.student
   return {status:'ok',student:{id,teacher_id,name,school,grade},access} as const
 })
@@ -130,6 +130,10 @@ export async function loadReport(token:string,periodId:string|null,allScope=fals
   if (found.status!=='ok') return NextResponse.json({error:SHARE_NOT_FOUND_ERROR},{status:404})
   const {student,access}=found
   const enrollments = access.enrollments as EnrollmentRow[]
+  if (access.legacy) {
+    const { schoolReport } = await import('./school-report')
+    return schoolReport(student,enrollments,periodId,allScope)
+  }
   const allClassIds = [...new Set(enrollments.map((cs) => cs.class_id).filter(Boolean))]
 
   // 반 정보와 기간은 서로 무관 — 같이 던진다
@@ -229,16 +233,26 @@ export async function loadReport(token:string,periodId:string|null,allScope=fals
   const allSelectedWeeks = (rawWeeks ?? []) as ShareWeekRow[]
 
   const selectedPeriodByClassId = new Map(selectedPeriods.map((period) => [period.class_id, period]))
+  // 출결은 주차 점수가 없어도 유효하다. 정규 수업은 반별 기간, 반 구분이 없는 클리닉은 선택한 기간들의 합집합을 쓴다.
+  const includesDate = (period: ClassPeriod, date: string) =>
+    period.start_date <= date && (!period.end_date || date <= period.end_date)
+  const attendance = (attendanceRecords ?? []).filter(row => {
+    const period = selectedPeriodByClassId.get(row.class_id)
+    return allScope || !period || includesDate(period, row.date)
+  })
+  const clinicAttendance = (clinicAttendanceRecords ?? []).filter(row =>
+    allScope || !selectedPeriods.length || selectedPeriods.some(period => includesDate(period, row.date))
+  )
   // scope=all 이면 기간 경계를 무시하고 그 반의 회차를 전부 준다.
   // 기간별 그룹 헤더는 week.class_period_id 로 클라이언트가 나눈다.
-  const filteredWeeks = allScope
-    ? allSelectedWeeks
-    : selectedPeriods.length > 0
-      ? allSelectedWeeks.filter((week) => {
-          const period = selectedPeriodByClassId.get(week.class_id)
-          return period ? isWeekInPeriod(week, period) : false
-        })
-      : []
+  // Match loadCourse for enrolled classes that have not set up a period yet.
+  // A failed period lookup must never broaden the report.
+  const classesWithPeriods = new Set(allPeriods.map(period => period.class_id))
+  const filteredWeeks = allScope ? allSelectedWeeks : allSelectedWeeks.filter(week => {
+    const period = selectedPeriodByClassId.get(week.class_id)
+    if (period) return isWeekInPeriod(week, period)
+    return !periodId && allPeriodsData != null && !classesWithPeriods.has(week.class_id)
+  })
 
   const displayMap = buildWeekDisplayMap(
     allSelectedWeeks,
@@ -509,8 +523,8 @@ export async function loadReport(token:string,periodId:string|null,allScope=fals
     studentAnswers,
     vocabAnswers: displayVocabAnswers,
     vocabWords: vocabWords ?? [],
-    attendance: attendanceRecords ?? [],
-    clinicAttendance: clinicAttendanceRecords ?? [],
+    attendance,
+    clinicAttendance,
     classAverages,
   })
 }

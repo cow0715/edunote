@@ -1,6 +1,7 @@
+import { courseTypeLabel } from '@/lib/course-domain-scores'
 import { CoursePractice } from "@/components/course/course-practice"
 import { PackagePractice, packageQuestions } from "@/components/course/package-practice"
-import { CourseTypeAnalysis, CourseWrongExam } from '@/components/course/course-type-analysis'
+import { CourseTypeAnalysis, CourseWrongNote } from '@/components/course/course-type-analysis'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import Link from 'next/link'
@@ -53,7 +54,7 @@ export default async function DemoPage({searchParams}:{searchParams:Promise<{sea
   const {view,omr}=await searchParams
   const parent=view==='parent'
   const seat=parent?0:Number((await searchParams).seat)
-  if(omr && !parent && !result) return <main className="mx-auto grid max-w-[430px] gap-4 p-4"><Link href={url}>‹ 홈으로</Link><h1 className="text-xl font-extrabold">{pkg.material.title} · OMR</h1><StudentOmr id="demo" exam={pkg.material.name} weekId="demo" classId="demo" size={12} submitAction={submit}/><Link href={url} className="min-h-11 text-center font-bold">홈으로 돌아가기</Link></main>
+  if(omr && !parent && !result) return <main className="mx-auto grid max-w-[430px] gap-4 p-4 md:max-w-[800px]"><Link href={url}>‹ 홈으로</Link><h1 className="text-xl font-extrabold">{pkg.material.title} · OMR</h1><StudentOmr id="demo" exam={pkg.material.name} weekId="demo" classId="demo" size={12} submitAction={submit}/><Link href={url} className="min-h-11 text-center font-bold">홈으로 돌아가기</Link></main>
   const wrong=result?.wrong.find(q=>q.number===seat)
   const practice=(await searchParams).practice
   const results=latest?[...samples,{exam:{id:'demo',title:pkg.material.title,package_name:pkg.material.name},items:pkg.keys,result:latest}]:[]
@@ -62,21 +63,21 @@ export default async function DemoPage({searchParams}:{searchParams:Promise<{sea
     if(parent) notFound()
     const {type}=await searchParams
     const questions=results.flatMap(({exam,result})=>packageQuestions({items:pkg.items,tokens:pkg.tokens,assets:{},textStyles:pkg.textStyles,
-      wrong:result.wrong.filter(q=>q.type===type)},exam))
+      wrong:result.wrong.filter(q=>courseTypeLabel(q.type)===courseTypeLabel(type ?? ''))},exam))
     if(!questions.length) notFound()
     return <CoursePractice questions={questions} fallback={fallback}/>
   }
   if(wrong && result && (practice==='one'||practice==='all'||practice==='type')) return <PackagePractice items={pkg.items} tokens={pkg.tokens} assets={{}} textStyles={pkg.textStyles}
-    wrong={practice==='all'?result.wrong:practice==='type'?result.wrong.filter(q=>q.type===wrong.type):[wrong]} fallback={sample?url+'?'+sampleParam:url}/>
+    wrong={practice==='all'?result.wrong:practice==='type'?result.wrong.filter(q=>courseTypeLabel(q.type)===courseTypeLabel(wrong.type)):[wrong]} fallback={sample?url+'?'+sampleParam:url}/>
   const retry=!sample && <form action={restart}><button className="min-h-11 underline">체험 OMR 초기화</button></form>
-  if(wrong)return <main className="mx-auto grid max-w-[540px] gap-4 p-4"><Link href={url}>← 학생 홈</Link>
+  if(wrong)return <main className="mx-auto grid max-w-[540px] gap-4 p-4"><Link href={url}>← 내 수업</Link>
     <header><h1 className="text-xl font-bold">{pkg.material.title} · {seat}번</h1><p>{wrong.type} · 내 답 {wrong.selected||'미응답'} · 정답 {wrong.answer} · {pkg.keys[seat-1].points}점</p></header>
     <Link className="min-h-11 underline" href={reviewHref(seat)+'&practice=one'}>이 문제 다시 풀기</Link>
     <PackageReview textStyles={pkg.textStyles} question={pkg.items[seat-1]} tokens={pkg.tokens} assets={{}}/>{retry}</main>
   const card="grid gap-3 rounded-[20px] bg-[var(--share-card)] p-5"
   return <DemoShell initialTab={sample?'analysis':'home'} parent={parent} submitted={!!result} wrongCount={result?.wrong.length ?? 0} score={result && <p>{pkg.material.title} · {result.score}/{result.total}점</p>} analysis={result && <section className={card}><h2 className="font-extrabold">모의고사 학습 분석</h2>
     {sample && <Link href={url+(multi?'?sample=review':'?sample=trend')} className="text-sm text-[var(--share-blue)]">{multi?'3회 예시 · 첫 회차 보기':'3회 누적 예시 보기'}</Link>}
-    <CourseTypeAnalysis typePracticeHref={parent?undefined:type=>url+'?'+new URLSearchParams({...(sample?{sample:multi?'trend':'review'}:{}),practice:'type-set',type})} practiceHref={parent?undefined:(id,n)=>reviewHref(n)+'&practice=type'+(id==='demo'?'':'&paper='+id)} results={results}
+    <CourseTypeAnalysis parent={parent} typePracticeHref={parent?undefined:type=>url+'?'+new URLSearchParams({...(sample?{sample:multi?'trend':'review'}:{}),practice:'type-set',type})} results={results}
       /></section>} home={result?<p>{pkg.material.title} · {result.score}/{result.total}점</p>:parent?<p>하프 A형 1회 · 미제출</p>:<Link className="flex min-h-11 items-center justify-between rounded-xl bg-[var(--share-box-on-card)] px-3 text-sm font-bold text-[var(--share-blue-deep)]" href={url+'?omr=1'}>하프 A형 1회 · 12문항 <span>OMR 열기 ›</span></Link>}
-    wrong={parent?<p>모의고사 오답 {result?.wrong.length??0}문항</p>:result?<CourseWrongExam exam={{id:'demo',title:pkg.material.title,package_name:pkg.material.name}} result={result} reviewHref={reviewHref}/>:<p className={card}>OMR을 제출하면 틀린 문항이 여기에 모여요.</p>}/>
+    wrong={parent?<p>모의고사 오답 {result?.wrong.length??0}문항</p>:result?<CourseWrongNote results={[{exam:{id:'demo',title:pkg.material.title,package_name:pkg.material.name}, result}]} reviewHref={reviewHref}/>:<p className={card}>OMR을 제출하면 틀린 문항이 여기에 모여요.</p>}/>
 }

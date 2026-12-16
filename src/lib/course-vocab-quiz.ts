@@ -76,7 +76,7 @@ export function retryChoices(item: QuizWord, pool: QuizWord[], roundIndex: numbe
 }
 
 export function gradeQuizAnswer(item: QuizItem, pool: QuizWord[], index: number, form: FormData): QuizItem {
-  if (index<0 || item.paper) throw new Error('첫 시험은 종이시험 오답 번호를 체크해 주세요.')
+  if (index<0 || item.paper) throw new Error('첫 시험에서 틀린 번호만 선택해 주세요.')
   const choices=retryChoices(item,pool,index)
   const value=form.get('choice-'+item.id)
   if (typeof value!=='string' || (value!=='' && !choices.some((_,i)=>String(i+1)===value))) {

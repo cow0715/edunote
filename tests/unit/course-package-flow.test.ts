@@ -9,10 +9,15 @@ import ReviewPage from '@/app/course/review/[exam]/[seat]/page'
 import { CourseSummary } from '@/components/course/course-summary'
 
 const auth = vi.hoisted(()=>({ teacher:true, student:'student' as string|null, classes:['class'] }))
+const catalog = vi.hoisted(() => ({tags:[] as import('@/lib/course-taxonomy').CourseTag[]}))
+vi.mock('@/lib/course-taxonomy-server',()=>({
+  loadCourseTags:async()=>catalog.tags, loadClassTags:async()=>catalog.tags,
+}))
 vi.mock('@/lib/course-access',()=>({
   staffClasses:async()=>({teacher:auth.teacher,classes:auth.classes.map(id=>({id}))}),
   activeClasses:async()=>auth.classes, studentAccount:async()=>auth.student,
 }))
+vi.mock('next/navigation',async load => ({...await load<typeof import('next/navigation')>(),useRouter:()=>({replace:vi.fn(),back:vi.fn()})}))
 vi.mock('next/cache',()=>({revalidatePath:vi.fn()}))
 const notifyMock=vi.hoisted(()=>vi.fn().mockResolvedValue(undefined))
 const notifyRetry = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
@@ -30,6 +35,9 @@ const db = createClient('http://localhost:54321','test-key',{global:{fetch: asyn
   if (options?.method==='POST') {
     const row = JSON.parse(String(options.body))
     if (table==='course_exam' && rows.some(r=>r.week_id===row.week_id && r.package_name===row.package_name)) {
+      return Response.json({code:'23505',message:'duplicate'},{status:409})
+    }
+    if (table==='course_vocab_check' && rows.some(r=>r.test_id===row.test_id && r.student_id===row.student_id)) {
       return Response.json({code:'23505',message:'duplicate'},{status:409})
     }
     rows.push({id:'exam',...row})
@@ -62,13 +70,32 @@ function upload() {
   return POST(new Request('http://localhost/import',{method:'POST',body}),{params:Promise.resolve({classId:'class',weekId:'week'})})
 }
 const review = ()=>ReviewPage({params:Promise.resolve({exam:'exam',seat:'1'})})
+const startedWeek = {id:'week',class_id:'class',start_date:'2025-01-01'}
 describe('주차 등록 → 학생 OMR → 해설',()=>{
   beforeEach(()=>{
-    tables.set('week',[{id:'week',class_id:'class'}])
+    catalog.tags=[]
+    tables.set('week',[startedWeek])
     tables.set('course_exam',[])
     tables.set('course_attempt',[])
     tables.set('course_exam_recipient',[{exam_id:'exam',student_id:'student'}])
     Object.assign(auth,{teacher:true,student:'student',classes:['class']})
+  })
+  it.each(['2099-12-31',null])('시작 전 또는 날짜 미정인 주차(%s)의 시험 제출과 재응시를 막는다',async start_date=>{
+    tables.set('week',[{...startedWeek,start_date}])
+    tables.set('course_exam',[{id:'exam',week_id:'week',items:[{type:'요지',answer:1,points:2}]}])
+    tables.set('vocab_test',[{id:'vocab',week_id:'week',is_active:true}])
+    tables.set('course_vocab_check',[{test_id:'vocab',student_id:'student',revision:0,online_rounds:[]}])
+    notifyMock.mockClear()
+    notifyRetry.mockClear()
+    for(const op of ['attempt','mockRetry','vocabCheck','vocabStart','vocabRetry','vocabSubmit']){
+      const form=new FormData()
+      for(const [k,v] of Object.entries({op,classId:'class',weekId:'week',exam:'exam',testId:'vocab',answers:'[0]'})) form.set(k,v)
+      expect(await courseAction({ok:false,message:''},form)).toMatchObject({ok:false,message:expect.stringContaining('시작')})
+    }
+    expect(tables.get('course_attempt')).toHaveLength(0)
+    expect(tables.get('course_vocab_check')![0].revision).toBe(0)
+    expect(notifyMock).not.toHaveBeenCalled()
+    expect(notifyRetry).not.toHaveBeenCalled()
   })
   it('모의고사 최초 성적과 오답 재시험을 분리하고 학부모 공개 범위를 지킨다',async()=>{
     notifyMock.mockClear()
@@ -89,15 +116,35 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
     expect((await submit('0',{pick2:'2',pick3:'5'})).ok).toBe(true)
     expect(notifyMock).toHaveBeenCalledWith('exam','student','하프',1,1)
     expect(await score(false)).toContain('2차 재시험 대기 · 남은 오답 1개')
+    const analysis=async(parent:boolean)=>renderToStaticMarkup(await CourseSummary({studentId:'student',view:'analysis',parent}))
+    expect(await analysis(false)).not.toContain('/course/task/omr/')
+    const pending=await score(false)
+    expect(pending).toContain('2차 재시험 시작 · 1문제')
+    expect(pending).toContain('/course/task/omr/exam')
+    const privateReport=await analysis(true)
+    expect(privateReport).not.toContain('/course/task/omr/')
+    expect(privateReport).not.toContain('남은 문제')
+    exam.results_public=true
+    const parent=await score(true)
+    expect(parent).toContain('2차 재시험 대기 · 남은 문제 1개')
+    expect(parent).toContain('3번')
+    expect(parent).not.toContain('2번')
+    expect(parent).not.toContain('/course/task/omr/')
+    exam.results_public=false
     expect(await score(true)).not.toContain('재시험 대기')
     expect((await submit('0',{pick3:'3'})).ok).toBe(false)
     expect((await submit('1',{pick3:'3'})).ok).toBe(true)
     expect(notifyMock).toHaveBeenCalledTimes(1)
     expect(attempt.answers).toEqual([1,3,0])
     exam.results_public=true
-    for(const parent of [true,false])expect(await score(parent)).toContain('2차 재시험 통과')
+    for(const guardian of [true,false]) {
+      expect(await score(guardian)).toContain('2차 재시험 통과')
+      const summary=await analysis(guardian)
+      expect(summary).not.toContain('재시험')
+      expect(summary).not.toContain('/course/task/omr/')
+    }
   })
-  it('공개된 분석에는 유형별 정답률을 표시하고 학생 오답노트에서 해당 문항만 연결한다',async()=>{
+  it('공개된 분석은 정답률을 표시하고 학생의 오답노트에만 문제 링크를 포함한다',async()=>{
     tables.set('class',[{id:'class',class_type:'regular'}])
     tables.set('class_period',[])
     tables.set('course_activity',[])
@@ -106,17 +153,28 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
     tables.set('course_attempt',[{student_id:'student',exam_id:'exam',answers:[2,1]}])
     const renderView=async(view:'analysis'|'wrongnote')=>renderToStaticMarkup(await CourseSummary({studentId:'student',view}))
     const student=await renderView('analysis')
-    expect(student).toContain('빈칸 정답률')
-    expect(student).toContain('1/2 정답 · 50%')
+    expect(student).toContain('오답이 있는 유형')
+    expect(student).toContain('빈칸')
+    expect(student).not.toContain('1/2 오답')
+    expect(student).toContain('50%')
+    expect(student).not.toContain('/course/review/')
+    expect(student).not.toContain('/course/review/exam/2')
     const wrongnote=await renderView('wrongnote')
     expect(wrongnote).toContain('/course/review/exam/1')
     expect(wrongnote).not.toContain('/course/review/exam/2')
     auth.student=null
     const parent=await renderView('analysis')
-    expect(parent).toContain('빈칸 정답률')
-    expect(parent).toContain('1/2 정답 · 50%')
+    expect(parent).toContain('오답이 있는 유형')
+    expect(parent).toContain('빈칸')
+    expect(parent).not.toContain('1/2 오답')
+    expect(parent).toContain('50%')
     expect(parent).not.toContain('/course/review/')
     expect(await renderView('wrongnote')).not.toContain('/course/review/')
+    tables.get('course_exam')![0].results_public = false
+    const hidden = renderToStaticMarkup(await CourseSummary({studentId:'student', view:'analysis', parent:true}))
+    expect(hidden).toContain('공개된 모의고사 결과가 아직 없어요')
+    expect(hidden).not.toContain('하프 A형')
+    expect(hidden).not.toContain('빈칸')
   })
   it('홈은 이번 주 학생 과제만 집계하고 지난 미제출과 학부모 조회를 분리한다',async()=>{
     const date = (days:number)=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(Date.now()+days*86400000)
@@ -148,6 +206,84 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
     expect(parent).not.toContain('/course/task/')
     expect(parent).not.toContain('자가채점 저장')
   })
+  it('학생 홈은 이번 주 시험 두 건과 조교가 기록한 숙제만 집계하고 지난 미완료는 따로 표시한다',async()=>{
+    const date=(days:number)=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(Date.now()+days*86400000)
+    tables.set('class',[{id:'class',class_type:'regular'}])
+    tables.set('class_period',[])
+    tables.set('course_activity',[])
+    tables.set('course_vocab_check',[])
+    tables.set('week',[-8,0].map((days,i)=>({id:'w'+i,class_id:'class',week_number:i+1,start_date:date(days)})))
+    tables.set('course_exam',[{id:'exam',week_id:'w1',title:'주간 하프',items:[]}])
+    tables.set('vocab_test',[{id:'words',week_id:'w1',is_active:true,title:'단어시험',vocab_test_item:[{id:'v',test_number:1}]}])
+    const current={week_id:'w1',submitted:true,completed:['Day 1','Day 2'],remaining:[] as string[],checks:0,revision:0}
+    const past={...current,week_id:'w0',completed:[],remaining:['지난주 복습']}
+    const tasks=async(sheet:typeof current,parent=false)=>renderToStaticMarkup(await CourseSummary({
+      studentId:'student',view:'tasks',sheets:[past,sheet],parent,
+    }))
+    const complete=await tasks(current)
+    expect(complete).toContain('1 / 3 완료')
+    expect(complete).toContain('/course/task/omr/exam')
+    expect(complete).toContain('/course/task/vocab/words')
+    expect(complete).toContain('지난 주차 남은 할 일 1개')
+    expect(complete).toContain('지난주 복습')
+    const partial={...current,completed:['Day 1'],remaining:['Day 2']}
+    const incomplete=await tasks(partial)
+    expect(incomplete).toContain('0 / 3 완료')
+    expect(incomplete).toMatch(/미완료 1개.*?남은 숙제 확인하기.*?Day 2/)
+    const guardian=await tasks(partial,true)
+    auth.student=null
+    const staff=await tasks(partial)
+    for(const markup of [guardian,staff]){
+      expect(markup).not.toMatch(/지난주 복습|Day 2|남은 숙제 확인하기|\/course\/task\//)
+    }
+  })
+  it('홈에는 당장 가능한 시험부터 표시하고, 보호자에게는 읽기 전용 요약만 제공한다',async()=>{
+    const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
+    tables.set('class',[{id:'class',class_type:'regular'}])
+    tables.set('class_period',[])
+    tables.set('week',[{...startedWeek,week_number:6,start_date:today}])
+    tables.set('course_activity',[])
+    tables.set('course_exam',[{id:'exam',week_id:'week',title:'이번 주 모의고사',results_public:true,
+      items:[{type:'빈칸',answer:2,points:3}]}])
+    tables.set('vocab_test',[{id:'words',week_id:'week',is_active:true,title:'어휘 1회',vocab_test_item:[{id:'v',test_number:1}]}])
+    tables.set('course_vocab_check',[])
+    const sheet={week_id:'week',submitted:true,remaining:['Day 5'],completed:['Day 1'],revision:0,checks:0}
+    const view=async(parent:boolean,item=sheet)=>renderToStaticMarkup(await CourseSummary({
+      studentId:'student',view:'tasks',parent,sheets:parent?undefined:[item],
+      overview:{attendance:[{date:today,class_id:'class',status:'present'}],familySheets:parent?[item]:undefined},
+    }))
+    const before=await view(true)
+    expect(before).toContain('두 시험 모두 입력 전이에요.')
+    expect(before).not.toMatch(/<form|\/course\/task\//)
+    tables.set('course_attempt',[{exam_id:'exam',student_id:'student',answers:[2],retry_rounds:[]}])
+    const active=await view(false)
+    expect(active).toContain('단어시험 결과 입력')
+    expect(active.indexOf('단어시험 결과 입력')).toBeLessThan(active.indexOf('이번 주 모의고사'))
+    expect(active).toContain('남은 범위 · Day 5')
+    expect(active).not.toContain('남은 숙제 확인하기')
+    const closed=await view(false,{...sheet,submitted:false,completed:[],remaining:[]})
+    expect(closed).toContain('1 / 2 완료')
+    expect(closed).toContain('미제출 · 마감')
+    tables.set('course_vocab_check',[{test_id:'words',student_id:'student',marked_items:[{id:'v',missed:false}],online_rounds:[]}])
+    const finished={...sheet,remaining:[]}
+    expect(await view(false,finished)).toContain('이번 주 학습 완료')
+    expect(await view(true,finished)).toContain('이번 주 학습을 모두 마쳤어요.')
+    tables.get('course_exam')![0].results_public=false
+    const waiting=await view(true,finished)
+    expect(waiting).toContain('결과 공개 전')
+    expect(waiting).not.toContain('3 / 3점')
+  })
+  it('미제출로 마감한 숙제는 학생 홈에 재접수나 편집 동작을 제공하지 않는다',async()=>{
+    tables.set('class',[{id:'class',class_type:'regular'}])
+    tables.set('class_period',[])
+    tables.set('course_activity',[])
+    tables.set('vocab_test',[])
+    tables.set('week',[{...startedWeek,week_number:1,start_date:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())}])
+    const sheet={week_id:'week',submitted:false,completed:[],remaining:[],checks:0,revision:0}
+    const html=renderToStaticMarkup(await CourseSummary({studentId:'student',view:'tasks',sheets:[sheet]}))
+    expect(html).toContain('미제출 · 마감')
+    expect(html).not.toMatch(/<form|<input|<button|<textarea|재제출|재접수|남은 숙제 확인하기/)
+  })
   it('강사만 회차를 열고 제출 학생만 본인 오답 원문을 읽는다',async()=>{
     auth.teacher=false
     expect((await upload()).status).toBe(403)
@@ -178,7 +314,7 @@ it('단어시험을 고정하고 종이시험 오답만 재응시한다', async 
   }))
   const record = {test_id:'vocab',student_id:'student',revision:0,online_rounds:[] as QuizRound[],
     marked_items:words.map(word=>({id:word.id,missed:word.id==="2"}))}
-  tables.set('week',[{id:'week',class_id:'class'}])
+  tables.set('week',[startedWeek])
   tables.set('vocab_test',[{id:'vocab',week_id:'week',is_active:true}])
   tables.set('vocab_test_item',words)
   tables.set('course_vocab_check',[record])
@@ -189,7 +325,7 @@ it('단어시험을 고정하고 종이시험 오답만 재응시한다', async 
     return courseAction({ok:false,message:''},form)
   }
   expect((await act('vocabStart',{classId:'other'})).ok).toBe(false)
-  tables.set('week',[{id:'week',class_id:'class'},{id:'other-week',class_id:'class'}])
+  tables.set('week',[startedWeek,{...startedWeek,id:'other-week'}])
   expect((await act('vocabStart',{weekId:'other-week'})).ok).toBe(false)
   expect((await act('vocabStart',{weekId:''})).ok).toBe(false)
   expect(record.revision).toBe(0)
@@ -218,7 +354,7 @@ it('단어시험을 고정하고 종이시험 오답만 재응시한다', async 
 
 it('종이시험 만점은 즉시 통과하고 오답이 있을 때만 알림을 요청한다',async()=>{
   Object.assign(auth,{teacher:false,student:'student',classes:['class']})
-  tables.set('week',[{id:'week',class_id:'class'}])
+  tables.set('week',[startedWeek])
   const words=['read','buy'].map((word,i)=>({id:String(i),test_number:i+1,vocab_word:{english_word:word,correct_answer:['읽다','사다'][i]},vocab_word_variant:null}))
   tables.set('vocab_test',[{id:'vocab',week_id:'week',is_active:true,vocab_test_item:words}])
   for(const missed of [false,true]){
@@ -231,6 +367,14 @@ it('종이시험 만점은 즉시 통과하고 오답이 있을 때만 알림을
     const rounds=tables.get('course_vocab_check')![0].online_rounds as QuizRound[]
     expect(rounds).toHaveLength(1)
     expect(rounds[0].map(item=>item.verdict)).toEqual(['correct',missed?'wrong':'correct'])
+    // A second tab may load the same questions in a different database order.
+    const original=structuredClone(tables.get('course_vocab_check'))
+    words.reverse()
+    expect(await courseAction({ok:false,message:''},form)).toMatchObject({ok:true,message:expect.stringContaining('이미')})
+    form.set('missed','0')
+    expect(await courseAction({ok:false,message:''},form)).toMatchObject({ok:false,message:expect.stringContaining('최초')})
+    words.reverse()
+    expect(tables.get('course_vocab_check')).toEqual(original)
     expect(notifyRetry).toHaveBeenCalledTimes(missed?1:0)
   }
 })

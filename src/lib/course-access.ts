@@ -28,7 +28,7 @@ export const studentAccount = cache(async () => {
 })
 
 export const activeClasses = cache(async (studentId: string) => {
-  const { data, error } = await createServiceClient().from('class_student').select('class_id,class!inner(archived_at)').eq('student_id',studentId).is('left_at',null).is('class.archived_at',null).lte('joined_at',new Date().toISOString())
+  const { data, error } = await createServiceClient().from('class_student').select('class_id,class!inner(archived_at,learning_mode)').eq('class.learning_mode','csat').eq('student_id',studentId).is('left_at',null).is('class.archived_at',null).lte('joined_at',new Date().toISOString())
   if (error) throw error
   return (data ?? []).map(row => String(row.class_id))
 })
@@ -37,7 +37,7 @@ export async function staffClasses(assistantOnly = false) {
   const auth = assistantOnly ? null : await getAuth()
   const teacher = auth?.user && await getTeacherId(auth.supabase,auth.user.id)
   const db = createServiceClient()
-  let classes = db.from('class').select('id,name').is('archived_at',null).order('name')
+  let classes = db.from('class').select('id,name').eq('learning_mode','csat').is('archived_at',null).order('name')
   if (teacher) classes = classes.eq('teacher_id',teacher)
   else {
     const account = await courseIdentity()

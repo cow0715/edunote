@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import type { mockRetryProgress } from '@/lib/mock-retries'
 import { useSearchParams } from 'next/navigation'
 import { useState } from 'react'
 import { ChevronRight, RefreshCw } from 'lucide-react'
@@ -12,7 +13,7 @@ import { usePanelRefresh } from './course-panel'
 
 type Student = {
   id:string; name:string; attendance:string; note:string|null
-  mock:{title:string;assigned:boolean;score:string|null;answers:{answer:number;selected:number;type:string}[]}[]
+  mock:{title:string;assigned:boolean;score:string|null;retry:ReturnType<typeof mockRetryProgress>;answers:{answer:number;selected:number;type:string}[]}[]
   vocab:{title:string;score:string|null;state:string;retry:boolean;missed:number[]
     rounds:{paper:boolean;total:number;correct:number;wrong:string[];pending:number}[]}[]
 }
@@ -26,7 +27,7 @@ function Scores({row,part}:{row:Student;part:'mock'|'vocab'}){
     <p>{test.score && '자가채점 '+test.score+' · '}{test.state}</p>
     {!!test.missed.length&&<p>틀린 문항 · {test.missed.join(', ')}번</p>}
     {test.rounds.map((round,j)=><div key={j} className="border-t pt-2">
-      <p>{round.paper?'종이시험':j?'재시험 '+j+'회':'온라인 시험'} · {round.correct} / {round.total}{round.pending>0&&' · 확인 중 '+round.pending+'개'}</p>
+      <p>{round.paper?'첫 시험':j?'재시험 '+j+'회':'온라인 시험'} · {round.correct} / {round.total}{round.pending>0&&' · 확인 중 '+round.pending+'개'}</p>
       {!!round.wrong.length&&<p className="text-muted-foreground">오답 · {round.wrong.join(', ')}</p>}
     </div>)}
   </article>)}</>
@@ -34,7 +35,8 @@ function Scores({row,part}:{row:Student;part:'mock'|'vocab'}){
     <h3 className="font-semibold">{exam.title}</h3>
     <p>{exam.score??(exam.assigned?'미제출':'미배정')}</p>
     {exam.score&&<>
-      <p className="text-muted-foreground">오답 {exam.answers.filter(a=>a.selected!==a.answer).length}문항</p>
+      <p className="text-muted-foreground">최초 오답 {exam.answers.filter(a=>a.selected!==a.answer).length}문항</p>
+      {exam.retry && <p className="font-semibold">{exam.retry.label}{exam.retry.remaining.length>0 && ' · 남은 오답 '+exam.retry.remaining.join(', ')+'번'}</p>}
       <table className="w-full text-center text-sm">
         <thead className="bg-muted"><tr>{['번호','유형','학생 답','정답'].map(label=><th key={label} className="py-2">{label}</th>)}</tr></thead>
         <tbody>{exam.answers.map((a,k)=><tr key={k} className={a.answer!==a.selected?'bg-destructive/5 font-bold text-destructive':'border-t'}>
@@ -85,7 +87,10 @@ export function WeekOverview({rows,classId,weekId,date}:{rows:Student[];classId:
           const open=(part:Part)=>{save.reset();setDetail({row,part})}
           return <tr key={row.id} className="border-t hover:bg-muted/30 [&_button]:min-h-12 [&_button]:w-full [&_button]:hover:underline">
             <th scope="row" className="pl-3 text-left font-medium"><Link className="flex min-h-12 items-center hover:underline" href={base+'?student='+row.id}>{row.name}<ChevronRight className="size-3 shrink-0 text-muted-foreground"/></Link></th>
-            <td>{exam?<button aria-label={row.name+' 모의고사 상세'} onClick={()=>open('mock')}>{exam.score??(exam.assigned?'미제출':'미배정')}</button>:'—'}</td>
+            <td>{exam?<button aria-label={row.name+' 모의고사 상세'} onClick={()=>open('mock')}>
+              {exam.score??(exam.assigned?'미제출':'미배정')}
+              {exam.retry&&<span className={'block text-xs '+(exam.retry.remaining.length?'font-semibold text-destructive':'text-muted-foreground')}>{exam.retry.label}</span>}
+            </button>:'—'}</td>
             <td>{word?<button aria-label={row.name+' 단어 시험 상세'} onClick={()=>open('vocab')}>{word.score} <span className={row.vocab.some(t=>t.retry)?'text-xs font-semibold text-destructive':'text-xs text-muted-foreground'}>{row.vocab.some(t=>t.retry)?'재시험':word.state}</span></button>:'—'}</td>
             <td><button disabled={!date} aria-label={row.name+' 출결 수정'} onClick={()=>open('attendance')}><AttendanceStatus studentName={row.name} status={row.attendance}/></button></td>
           </tr>

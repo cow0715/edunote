@@ -1,7 +1,7 @@
 {
   "id": "/course",
-  "name": "에듀노트 학생 학습관",
-  "short_name": "에듀노트",
+  "name": "에듀노트 내 수업",
+  "short_name": "내 수업",
   "description": "이번 주 숙제와 시험, 오답 재시험을 확인하세요.",
   "lang": "ko",
   "start_url": "/course",

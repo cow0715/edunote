@@ -1,3 +1,6 @@
+import { classifyCourseItems } from '@/lib/course-taxonomy'
+import { loadClassTags } from '@/lib/course-taxonomy-server'
+import type { CourseItem } from '@/lib/course-exam'
 import { PackageReview } from '@/components/course/package-review'
 import { pendingMock } from '@/lib/mock-retries'
 import type { ReactNode } from 'react'
@@ -8,13 +11,15 @@ import { activeClasses, studentAccount } from '@/lib/course-access'
 import { createServiceClient } from '@/lib/supabase/service'
 import type { QuizRound, SelfMark } from '@/lib/course-vocab-quiz'
 import { ActionForm } from '@/components/course/action-form'
+import { VocabPaper } from '@/components/course/vocab-paper'
 import { StudentOmr } from '@/components/course/student-omr'
 import { StudentVocabQuiz } from '@/components/course/vocab-quiz'
 
-function TaskScreen({title,week,kind,children}:{title:string;week:number;kind:string;children:ReactNode}) {
-  return <main className="mx-auto min-h-dvh w-full max-w-[430px] bg-background px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(8px,env(safe-area-inset-top))] text-foreground">
-    <Link prefetch={false} href="/course" className="mb-4 inline-flex min-h-11 items-center gap-1 text-sm font-semibold"><ChevronLeft size={18}/>홈으로</Link>
-    <header className="mb-6"><p className="text-sm font-bold text-muted-foreground">{week}주차 · {title}</p>
+function TaskScreen({title,week,kind,children,omrSize}:{title:string;week:number;kind:string;children:ReactNode;omrSize?:number}) {
+  const tabletWidth=omrSize===45?'md:max-w-[1040px]':omrSize===12?'md:max-w-[800px]':'md:max-w-[720px]'
+  return <main className={`mx-auto min-h-dvh w-full max-w-[430px] bg-background px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(8px,env(safe-area-inset-top))] text-foreground md:px-6 ${tabletWidth}`}>
+    <Link prefetch={false} href="/course" className="mb-4 [@media(max-height:680px)]:mb-0 inline-flex min-h-11 items-center gap-1 text-sm font-semibold"><ChevronLeft size={18}/>홈으로</Link>
+    <header className="mb-6 [@media(max-height:680px)]:mb-3"><p className="text-sm font-bold text-muted-foreground [overflow-wrap:anywhere]">{title.startsWith(week+'주차')?title:week+'주차 · '+title}</p>
       <h1 className="mt-1 text-2xl font-extrabold tracking-tight">{kind}</h1></header>
     {children}
   </main>
@@ -39,7 +44,7 @@ export default async function StudentTaskPage({params}:{params:Promise<{kind:str
     if (!exam) notFound()
     const week=exam.week as unknown as {id:string;class_id:string;week_number:number}
     const attempt=exam.course_attempt[0]
-    if(!attempt) return <TaskScreen title={exam.title} week={week.week_number} kind="모의고사 답안지">
+    if(!attempt) return <TaskScreen title={exam.title} week={week.week_number} kind="모의고사 답안지" omrSize={exam.items.length}>
       <StudentOmr classId={week.class_id} weekId={week.id} id={studentId} exam={id} size={exam.items.length}/>
     </TaskScreen>
     const rounds=attempt.retry_rounds
@@ -47,16 +52,20 @@ export default async function StudentTaskPage({params}:{params:Promise<{kind:str
     if(!rounds||!left.length) return <TaskScreen title={exam.title} week={week.week_number} kind="답안 제출 완료">
       <p role="status">{left.length?'최초 답안을 저장했어요.':rounds?.length?rounds.length+'차 재시험 통과':'모든 문제를 맞혔어요.'}</p>
     </TaskScreen>
-    const source=await db.from('course_exam').select('package_review').eq('id',id).single()
+    const [source,tags] = await Promise.all([
+      db.from('course_exam').select('package_review').eq('id',id).single(),
+      loadClassTags(week.class_id),
+    ])
     if(source.error) throw source.error
     const paper=source.data.package_review
+    const items=classifyCourseItems(exam.items as CourseItem[],tags)
     return <TaskScreen title={exam.title} week={week.week_number} kind={(rounds.length+1)+'차 모의고사 재시험'}>
       <p role="status" className="mb-2 text-sm">남은 오답 {left.length}개 · 최초 성적은 그대로 유지돼요.</p>
       <ActionForm key={rounds.length} fields={{op:'mockRetry',classId:week.class_id,weekId:week.id,exam:id,revision:String(rounds.length)}} label="재시험 제출">
-        {left.map(n=><fieldset key={n} className="min-w-0 rounded-xl border p-3">
-          <legend className="px-1 text-sm font-bold">{n}번 · {exam.items[n-1].type}</legend>
+        {left.map(n=><fieldset key={n} className="min-w-0 rounded-xl border p-3 md:rounded-[20px] md:p-5">
+          <legend className="px-1 text-sm font-bold">{n}번 · {items[n-1].type}</legend>
           {paper?.items?.[n-1]?.seat===n?<PackageReview question={paper.items[n-1]} part="paper" tokens={paper.tokens} assets={paper.assets} textStyles={paper.text_styles}/>:<p className="text-sm">종이 시험지의 {n}번 문제를 보고 답을 선택하세요.</p>}
-          <div className="mt-2 grid grid-cols-5 gap-1">{[1,2,3,4,5].map(value=><label key={value} className="grid min-h-11 cursor-pointer place-items-center rounded-xl bg-secondary text-lg has-[:checked]:bg-primary has-[:checked]:text-primary-foreground focus-within:ring-2">
+          <div className="mt-2 grid grid-cols-5 gap-1 md:mt-4 md:gap-3">{[1,2,3,4,5].map(value=><label key={value} className="grid min-h-11 md:min-h-12 cursor-pointer place-items-center rounded-xl bg-secondary text-lg has-[:checked]:bg-primary has-[:checked]:text-primary-foreground focus-within:ring-2">
             <input type="radio" className="sr-only" name={'pick'+n} value={value} required aria-label={n+'번 답 '+value}/>{'①②③④⑤'[value-1]}
           </label>)}</div>
         </fieldset>)}
@@ -75,11 +84,7 @@ export default async function StudentTaskPage({params}:{params:Promise<{kind:str
   const rounds=(check?.online_rounds ?? []) as QuizRound[]
   const items=[...test.vocab_test_item].sort((a,b)=>a.test_number-b.test_number)
   const marks=(check?.marked_items ?? []) as SelfMark[]
-  const selfCheck=<ActionForm fields={{...fields,op:'vocabCheck',itemIds:items.map(i=>i.id).sort().join(',')}} label="종이시험 결과 저장">
-    <fieldset><legend className="mb-3">종이에 한글 뜻을 쓴 뒤, 틀린 번호만 눌러 주세요. 모두 맞았다면 바로 저장하세요.</legend>
-      <div className="grid grid-cols-4 gap-2">{items.map(i=><label key={i.id} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-secondary">
-        <input type="checkbox" name="missed" value={i.id} defaultChecked={marks.some(m=>m.id===i.id && m.missed)}/>{i.test_number}번
-      </label>)}</div></fieldset></ActionForm>
+  const selfCheck=<VocabPaper fields={fields} items={items} initial={marks.filter(m=>m.missed).map(m=>m.id)}/>
   return <TaskScreen title={test.title} week={week.week_number} kind={!check?'단어 자가채점':rounds.length>1?'단어 재시험':'단어시험'}>
     {check ? <><StudentVocabQuiz dedicated rounds={rounds} fields={fields}/>
       {!rounds.length && <details className="mt-4"><summary className="min-h-11">자가채점 수정</summary>{selfCheck}</details>}</> : selfCheck}

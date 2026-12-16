@@ -62,7 +62,7 @@ export async function WeekVocabStatus({classId,weekId,assistant=false,archived=f
           return <li key={id} className="py-4">
             <div className="flex items-center justify-between gap-2"><b>{name}</b><strong className="rounded-full bg-secondary px-2.5 py-1 text-xs">{labels[state]}</strong></div>
             {marks && <p className="mt-1 text-xs text-muted-foreground">자가채점 {marks.filter(m=>!m.missed).length}/{marks.length}
-              {round && ' · '+(rounds.length===1?(round[0]?.paper?'종이시험':'온라인시험'):'재시험 '+(rounds.length-1)+'회')}
+              {round && ' · '+(rounds.length===1?(round[0]?.paper?'첫 시험':'온라인시험'):'재시험 '+(rounds.length-1)+'회')}
               {state==='review' && ' · 판정 대기 '+round?.filter(item=>item.verdict==='review').length+'개'}</p>}
             {notice && <details className="mt-2 rounded-xl bg-muted px-3 text-sm">
               <summary className="min-h-11 cursor-pointer content-center font-semibold">재시험 알림톡 · {retryDeliveryLabels[notice.delivery_status as keyof typeof retryDeliveryLabels] ?? retryDeliveryLabels.preview}</summary>

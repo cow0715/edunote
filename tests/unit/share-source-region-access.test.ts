@@ -3,7 +3,7 @@ import {beforeEach,describe,it,expect,vi} from 'vitest'
 const state=vi.hoisted(()=>({allowed:true,enrolled:true,locate:vi.fn(),store:vi.fn(),download:vi.fn(),signed:vi.fn()}))
 vi.mock('@/lib/pdf-question-region',()=>({locateQuestionRegion:state.locate}))
 vi.mock('@/lib/source-image-storage',()=>({storeSourceRegions:state.store}))
-vi.mock('@/lib/share-access',()=>({SHARE_CLOSED_ERROR:'closed',SHARE_EXPIRED_ERROR:'expired',resolveShareToken:async()=>({status:'ok',student:{id:'student'}}),canViewShareByStudentId:async()=>state.allowed}))
+vi.mock('@/lib/share-access',()=>({SHARE_CLOSED_ERROR:'closed',SHARE_EXPIRED_ERROR:'expired',resolveShareToken:async()=>({status:'ok',student:{id:'student'}}),loadShareAccess:async()=>({canView:state.allowed,legacy:false})}))
 vi.mock('@/lib/supabase/server',()=>({createServiceClient:()=>({from:(table:string)=>{
  const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:table==='exam_question'?{id:'q',question_number:25,source_page:1,source_bbox:null,source_image_path:'source-images/old.png',week:{class_id:'c',answer_sheet_path:'original.pdf'}}:state.enrolled?{class_id:'c'}:null})};return q
 },storage:{from:()=>({download:state.download,upload:vi.fn(),createSignedUrl:state.signed})}})}))

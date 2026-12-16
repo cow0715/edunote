@@ -1,7 +1,7 @@
 import { it,expect } from 'vitest'
 import { PGlite } from '@electric-sql/pglite'
 import { readFile } from 'node:fs/promises'
-import { nextMockRound, pendingMock } from '@/lib/mock-retries'
+import { mockRetryProgress, nextMockRound, pendingMock } from '@/lib/mock-retries'
 
 const items=[1,2,3].map(answer=>({answer,type:'독해',points:2}))
 const original=[1,0,4]
@@ -23,6 +23,15 @@ it('retries only unresolved mistakes, including blanks, and keeps the original i
   expect(final.remaining).toEqual([])
   expect(()=>nextMockRound(items,original,[...rounds,final],submit(5,{3:1}))).toThrow()
   expect(original).toEqual([1,0,4])
+})
+it('distinguishes original mistakes, outstanding work and final completion for the weekly roster',()=>{
+  const wrong=[{number:2},{number:3}]
+  expect(mockRetryProgress([])).toBeNull()
+  expect(mockRetryProgress(wrong)).toEqual({label:'1차 재시험',remaining:[2,3]})
+  const first=nextMockRound(items,original,[],submit(0,{2:2,3:5}))
+  expect(mockRetryProgress(wrong,[first])).toEqual({label:'2차 재시험',remaining:[3]})
+  const last=nextMockRound(items,original,[first],submit(1,{3:3}))
+  expect(mockRetryProgress(wrong,[first,last])).toEqual({label:'2차 통과',remaining:[]})
 })
 it('migrates existing OMR records and guards concurrent retries and duplicate notices',async()=>{
   const db=new PGlite()

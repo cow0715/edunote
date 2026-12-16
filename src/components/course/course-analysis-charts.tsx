@@ -1,99 +1,305 @@
 'use client'
 
+import { ReportPicker } from '@/components/course/report-picker'
 import Link from 'next/link'
-import { Fragment, useState } from 'react'
-import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Bar, BarChart, CartesianGrid, LineChart, Line, XAxis, YAxis } from 'recharts'
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
+import { useContext, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { BookOpen, ChevronRight, CircleCheck, LayoutGrid, Search, Target } from 'lucide-react'
+import { SURFACE_CLASS } from '@/app/share/[token]/share-components'
+import { Chevron, Segmented } from '@/app/share/[token]/share-ui'
+import { PRESS_ROW, T, riseStyle } from '@/app/share/[token]/share-tokens'
 import { sortByWeakness } from '@/lib/wrong-rate'
-import { courseDomainScores, courseDomainForType } from '@/lib/course-domain-scores'
-import { T } from '@/app/share/[token]/share-tokens'
+import { courseDomainKey, courseDomainScores } from '@/lib/course-domain-scores'
+import {
+  ANALYSIS_MIN_APPEARANCES, ANALYSIS_MIN_QUESTIONS, ANALYSIS_STATUS_LABELS, ANALYSIS_RECENT_APPEARANCES,
+  needsAnalysisReview, type AnalysisStatus,
+} from '@/lib/share-analysis'
+import { CourseNoteContext } from './course-wrong-note'
 
-export type TypePoint = { title:string; correct:number; total:number; available:boolean }
-export type TypeSeries = { name:string; total:number; misses:number; points:TypePoint[]; practiceHref?:string }
+type Series = {
+  id: string
+  name: string
+  categoryId?: string
+  categoryName?: string
+  typeCode?: string
+  total: number
+  misses: number
+  status: AnalysisStatus
+  recentStatus: AnalysisStatus
+  recentCorrect: number
+  recentTotal: number
+  practiceHref?: string
+}
 
-export function CourseAnalysisCharts({series}:{series:TypeSeries[]}) {
-  const [domain,setDomain] = useState<string|null>(null)
-  const [domainsOpen,setDomainsOpen] = useState(false)
-  const [choice,setChoice] = useState('')
-  const [pointIndex,setPointIndex] = useState<number|null>(null)
-  const selected = series.find(row=>row.name===choice) ?? series[0]
-  if (!selected) return null
-  const sorted = sortByWeakness(series.map(row=>({...row,id:row.name,wrong:row.misses})))
-  const domains = domainsOpen ? courseDomainScores(series) : []
-  const plotted = domains.filter(d=>d.total>0 && d.name!=='기타')
-  function comparison(rows:TypeSeries[]) {
-    const data=rows.map(row=>({...row,rate:Math.round(100*row.misses/row.total)}))
-    return <ChartContainer config={{rate:{label:'오답률',color:T.muted}}} className="aspect-auto w-full" style={{height:data.length*38+12}}>
-      <BarChart accessibilityLayer layout="vertical" data={data} margin={{left:0,right:4,top:4,bottom:4}}>
-        <XAxis type="number" hide domain={[0,100]}/>
-        <YAxis type="category" dataKey="name" width={92} tick={{fontSize:11}} interval={0} tickLine={false} axisLine={false}/>
-        <ChartTooltip content={<ChartTooltipContent hideLabel formatter={(_,__,item)=>{const row=item.payload;return row.name+' · '+row.misses+'/'+row.total+' 오답 ('+row.rate+'%)'}}/>}/>
-        <Bar dataKey="rate" fill="var(--color-rate)" radius={4} barSize={9} isAnimationActive={false}/>
-      </BarChart>
-    </ChartContainer>
+const tips: Record<string, string> = {
+  '글의순서': '대명사가 가리키는 말을 찾고, 연결어를 따라 문단을 이어 보세요.',
+  '문장삽입': '주어진 문장의 지시어가 앞 문장과 연결되는지 확인해 보세요.',
+  '빈칸추론': '보기를 가리고, 빈칸 앞뒤의 단서로 들어갈 말을 먼저 떠올려 보세요.',
+  '어법': '주어와 동사를 먼저 찾고, 수와 시제가 맞는지 확인해 보세요.',
+  '어휘': '밑줄 친 낱말을 가리고, 문맥에 어울리는 뜻을 먼저 적어 보세요.',
+  '제목': '글의 주제와 글쓴이의 생각이 모두 담긴 제목을 찾아보세요.',
+  '주제': '반복되는 표현에 표시하고 글의 중심 생각을 한 문장으로 정리해 보세요.',
+  '요지': '글쓴이가 예시를 통해 무엇을 말하려는지 한 문장으로 적어 보세요.',
+  '듣기': '답을 고르게 한 표현을 다시 듣고, 비슷하게 들린 보기를 비교해 보세요.',
+  '내용일치': '보기마다 근거 문장을 찾고, 숫자와 비교 표현을 대조해 보세요.',
+}
+
+// These keys choose advice only. A teacher can rename a tag or move it to another area.
+const hintByCode = new Map([
+  ['order','글의순서'], ['insert','문장삽입'], ['blank','빈칸추론'],
+  ['grammar','어법'], ['vocabulary','어휘'], ['title','제목'],
+  ['topic','주제'], ['gist','요지'], ['content_match','내용일치'],
+])
+
+function hintKey(row: Series) {
+  if (!row.typeCode) return row.categoryName ? '' : row.name.replace(/\s/g, '')
+  if (row.typeCode.startsWith('listen_')) return '듣기'
+  if (row.typeCode.startsWith('blank_')) return '빈칸추론'
+  return hintByCode.get(row.typeCode.replace(/^long_/, '')) ?? ''
+}
+
+function practiceTip(name: string) {
+  const key = name.replace(/\s/g, '')
+  if (key.startsWith('빈칸')) return tips.빈칸추론
+  if (key.startsWith('순서')) return tips.글의순서
+  if (key.startsWith('삽입')) return tips.문장삽입
+  return Object.hasOwn(tips, key) ? tips[key] : '틀린 문제에서 답을 고른 이유와 정답의 근거를 나란히 적어 보세요.'
+}
+
+function accuracy(row: Series) {
+  return Math.round((row.total - row.misses) * 100 / row.total)
+}
+
+// A small stationery illustration, in the same ink and paper colors as the report.
+function StudyMark() {
+  return <svg aria-hidden="true" className="w-[29%] max-w-28 shrink-0" viewBox="0 0 116 110" fill="none">
+    <circle cx="59" cy="55" r="46" fill={T.blueBg}/>
+    <g transform="rotate(-11 54 57)">
+      <rect x="23" y="19" width="62" height="79" rx="9" fill={T.blueDeep}/>
+      <rect x="28" y="24" width="55" height="70" rx="6" fill={T.canvas}/>
+      <rect x="23" y="15" width="60" height="75" rx="7" fill={T.blue}/>
+      <path d="M33 15v75" stroke={T.blueDeep} strokeWidth="2"/>
+      <rect x="40" y="28" width="34" height="25" rx="4" fill={T.onSolid}/>
+      <path d="M47 36h19m-19 8h12" stroke={T.blueDeep} strokeWidth="3" strokeLinecap="round"/>
+      <path d="M47 90v13l6-4 6 4V90" fill={T.blueDeep}/>
+    </g>
+    <g transform="rotate(32 85 65)">
+      <path d="M77 39h14v48l-7 13-7-13z" fill={T.ink}/>
+      <path d="M77 87h14l-7 13z" fill={T.muted2}/>
+      <path d="M81 94h6l-3 6z" fill={T.ink}/>
+      <rect x="77" y="31" width="14" height="14" rx="5" fill={T.blueDeep}/>
+      <path d="M77 42h14" stroke={T.onSolid} strokeWidth="5"/>
+      <path d="M81 48v36" stroke={T.muted2} strokeWidth="2" strokeLinecap="round"/>
+    </g>
+    <path d="M89 6q0 11 11 11-11 0-11 11 0-11-11-11 11 0 11-11M12 46q0 8 8 8-8 0-8 8 0-8-8-8 8 0 8-8" fill={T.blue}/>
+    <circle cx="105" cy="31" r="3" fill={T.blue}/>
+  </svg>
+}
+
+function ReportLead({focus, examCount, perfect, recovered, parent, early, total, missed}: {
+  parent: boolean
+  focus?: Series; examCount: number; perfect: boolean; early: boolean; total: number; missed: number; recovered?: Series
+}) {
+  let title: ReactNode
+  let tip: string
+  if (focus) {
+    title = parent
+      ? <>집중할 유형은<br/><span style={{color:T.blueDeep}}>{focus.name}</span></>
+      : <><span style={{color:T.blueDeep}}>{focus.name}</span>부터<br/>복습해요</>
+    if (early && parent) title = <>오답이 가장 많은 유형<br/><span style={{color:T.blueDeep}}>{focus.name}</span></>
+    const skill = hintKey(focus)
+    if (!parent) tip = practiceTip(skill)
+    else if (skill.includes('순서')) tip = '대명사와 연결어를 단서로 문단 사이의 흐름을 파악하는 연습이 도움이 돼요.'
+    else if (skill.includes('빈칸')) tip = '보기부터 읽기보다 앞뒤 문장에서 빈칸의 의미를 먼저 짚어 보는 연습이 도움이 돼요.'
+    else if (skill.includes('삽입')) tip = '주어진 문장의 지시어와 앞 문장의 연결을 확인하는 연습이 도움이 돼요.'
+    else tip = '틀린 문제에서 어떤 단서를 놓쳤는지 확인하고 비슷한 문제를 다시 풀어 보는 단계예요.'
+  } else if (perfect) {
+    title = <>모든 문제를<br/><span style={{color:T.blueDeep}}>맞혔어요</span></>
+    tip = parent ? '선택한 기간에 제출한 모의고사에서 모든 문항에 정확히 답했어요.' : '헷갈렸던 문제도 정답의 근거를 설명할 수 있는지 확인해 보세요.'
+  } else if (recovered) {
+    title = <><span style={{color:T.blueDeep}}>{recovered.name}</span><br/>최근에 잘 풀고 있어요</>
+    tip = `최근 ${ANALYSIS_RECENT_APPEARANCES}회 출제된 ${recovered.recentTotal}문제 중 ${recovered.recentCorrect}문제를 맞혔어요.`
+  } else {
+    title = <>잘 풀고 있는<br/><span style={{color:T.blueDeep}}>유형이 있어요</span></>
+    tip = parent ? '정답률이 높은 유형은 유지하고, 놓친 문제는 풀이 근거를 다시 확인하면 좋아요.' : '잘 풀었던 문제와 틀린 문제에서 어떤 단서를 다르게 봤는지 비교해 보세요.'
   }
-  const points=selected.points.map((p,i)=>({...p,index:i+1,rate:Math.round(100*p.correct/p.total)}))
-  const last=points[pointIndex??points.length-1]??points[points.length-1]
-  return <>
-    <section className="rounded-[16px] bg-[var(--share-box-on-card)] p-4">
-      <h3 className="font-extrabold">유형별 오답률 비교</h3>
-      <p className="mt-1 text-xs text-[var(--share-muted)]">출제 수를 반영한 순서 · 막대는 실제 오답률</p>
-      {comparison(sorted.slice(0,3))}
-      <p className="text-xs text-[var(--share-muted)]">{sorted.slice(0,3).map(r=>r.name+' '+r.misses+'/'+r.total+' 오답').join(' · ')}</p>
-      {sorted.length>3 && <details><summary className="min-h-11 cursor-pointer content-center text-sm">나머지 {sorted.length-3}개 유형</summary>{comparison(sorted.slice(3))}</details>}
-    </section>
-    <details className="min-w-0 rounded-[16px] bg-[var(--share-box-on-card)] px-4 open:pb-4">
-      <summary className="min-h-12 cursor-pointer content-center text-sm font-extrabold">회차별 정답률 보기</summary>
-      <select aria-label="정답률을 볼 유형" value={selected.name} onChange={e=>{setChoice(e.target.value);setPointIndex(null)}} className="min-h-11 w-full rounded-xl bg-[var(--share-box)] px-3 text-sm font-bold">
-        {series.map(row=><option key={row.name}>{row.name}</option>)}
-      </select>
-      <p className="mt-4 text-xs text-[var(--share-muted)]">{last.title} · {selected.name} 정답률</p>
-      <p className="text-xl font-extrabold">{last.correct}/{last.total} 정답 · {last.rate}%</p>
-      {points.length===1 ? <p className="mt-2 text-sm text-[var(--share-muted)]">이 유형이 다시 출제되면 회차별 변화가 표시돼요.</p> : <>
-        <div className="mt-3" role="img" aria-label={selected.name+' 정답률 '+points.map(p=>p.rate+'%').join(' → ')}>
-          <ChartContainer config={{rate:{label:"정답률",color:T.blue}}} className="h-[164px] w-full aspect-auto">
-            <LineChart accessibilityLayer data={points} onClick={state=>{const i=Number(state.activeTooltipIndex);if(state.activeTooltipIndex!=null && points[i]) setPointIndex(i)}} margin={{left:0,right:10,top:8,bottom:2}}>
-              <CartesianGrid vertical={false} stroke={T.line} strokeDasharray="3 4"/>
-              <XAxis dataKey="index" tickFormatter={v=>v+'차'} tick={{fontSize:10,fill:T.muted}} tickLine={false} axisLine={false}/>
-              <YAxis domain={[0,100]} ticks={[0,50,100]} width={32} tickFormatter={v=>v+'%'} tick={{fontSize:10,fill:T.muted}} tickLine={false} axisLine={false}/>
-              <ChartTooltip content={<ChartTooltipContent hideLabel formatter={(_,__,item)=>{const p=item.payload;return p.title+' · '+p.correct+'/'+p.total+' 정답 ('+p.rate+'%)'}}/>}/>
-              <Line type="linear" dataKey="rate" stroke={T.blue} strokeWidth={2.5} dot={{r:3}} isAnimationActive={false}/>
-            </LineChart>
-          </ChartContainer>
-        </div>
-        <details><summary className="min-h-11 cursor-pointer content-center text-sm">출제 순서와 문항 수 · {points.length}회</summary>
-          <ol>{points.map(p=><li key={p.index} className="flex justify-between gap-2 py-1 text-xs"><span>{p.index}차 · {p.title}</span><span>{p.correct}/{p.total} 정답</span></li>)}</ol>
-        </details>
-      </>}
-    </details>
-    <details className="rounded-[16px] bg-[var(--share-box-on-card)] px-4" onToggle={e=>setDomainsOpen(e.currentTarget.open)}>
-      <summary className="min-h-12 cursor-pointer content-center text-sm font-extrabold">영역별 누적 성적 보기</summary>
-      {domainsOpen && <div className="pb-4">
-        {plotted.length>=3 && <ChartContainer config={{rate:{label:'누적 정답률',color:T.blue}}} className="h-[208px] w-full aspect-auto">
-          <RadarChart data={plotted} outerRadius="66%" accessibilityLayer onClick={s=>{if(typeof s.activeLabel==='string' && plotted.some(d=>d.name===s.activeLabel))setDomain(s.activeLabel)}}>
-            <PolarGrid stroke={T.lineStrong}/>
-            <PolarAngleAxis dataKey="name" tick={{fontSize:11,fill:T.body2,cursor:"pointer"}} onClick={(_,i,e)=>{e.stopPropagation();setDomain(plotted[i].name)}}/>
-            <PolarRadiusAxis domain={[0,100]} tick={false} axisLine={false}/>
-            <ChartTooltip content={<ChartTooltipContent hideLabel formatter={(_,__,item)=>{const d=item.payload;return d.name+' · '+d.correct+'/'+d.total+' 정답 ('+d.rate+'%)'}}/>}/>
-            <Radar dataKey="rate" stroke="var(--color-rate)" fill="var(--color-rate)" fillOpacity={0.15} dot={{r:3}} isAnimationActive={false}/>
-          </RadarChart>
-        </ChartContainer>}
-        <p className="text-xs text-[var(--share-muted)]">{plotted.length>=3?'영역을 누르면 유형별 정답 수를 볼 수 있어요.':'세 영역 이상 출제되면 레이더가 표시돼요.'}</p>
-        <table className="mt-2 w-full text-left text-sm tabular-nums"><thead className="text-xs text-[var(--share-muted)]"><tr><th>영역</th><th className="text-right">정답 / 출제</th><th className="text-right">정답률</th></tr></thead>
-          <tbody>{domains.map(d=><Fragment key={d.name}><tr className="border-t border-[var(--share-line)]">
-            <th scope="row" className="font-medium">{d.total?<button className="min-h-11 text-left text-[var(--share-blue-deep)]" aria-expanded={domain===d.name} onClick={()=>setDomain(domain===d.name?null:d.name)}>{d.name} {domain===d.name?'▴':'▾'}</button>:d.name}</th>
-            <td className="text-right">{d.total ? d.correct+' / '+d.total : '미출제'}</td><td className="text-right">{d.rate===null?'—':d.rate+'%'}</td></tr>
-            {domain===d.name && d.total>0 && <tr><td colSpan={3}><ul aria-label={d.name+' 세부 유형'} className="divide-y divide-[var(--share-line)] rounded-xl bg-[var(--share-box)] px-3">
-              {series.filter(s=>courseDomainForType(s.name)===d.name).map(s=>{
-                const count=s.points.reduce((sum,p)=>sum+(p.available?p.total-p.correct:0),0)
-                const label=<span className="flex justify-between gap-2"><b>{s.name}</b><span>{s.total-s.misses}/{s.total} 정답</span></span>
-                return <li key={s.name}>{count>0 && s.practiceHref ?
-                  <Link prefetch={false} href={s.practiceHref} className="grid min-h-11 gap-1 py-2">{label}<span className="text-xs font-bold text-[var(--share-blue-deep)]">오답 {count}문항 이어 풀기 ›</span></Link>
-                  : <div className="py-2">{label}</div>}</li>
-              })}</ul></td></tr>}
-          </Fragment>)}</tbody>
-        </table>
-      </div>}
-    </details>
+  return <header className="px-1.5 pb-2 pt-3" style={riseStyle()}>
+    <div className="flex items-center justify-between gap-2">
+      <div className="min-w-0">
+        <p className="mb-2 text-xs font-bold text-[var(--share-muted)]">{examCount === 1 ? '첫 모의고사 분석' : `모의고사 ${examCount}회 누적 분석`}</p>
+        <h2 className="break-keep text-[23px] font-extrabold leading-[1.32] tracking-[-0.025em] [overflow-wrap:anywhere]">{title}</h2>
+      </div>
+      <StudyMark/>
+    </div>
+    {early && <div className="mt-4">
+      <div className="flex items-center justify-between text-sm font-semibold">
+        <span>{total}문제 중 {total - missed}문제 정답</span>
+        <b style={{color:T.blueDeep}}>정답률 {Math.round((total-missed)*100/total)}%</b>
+      </div>
+      <div aria-hidden="true" className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--share-box-on-card)]">
+        <div className="h-full rounded-full" style={{background:T.blue,width:(total-missed)*100/total+'%'}}/>
+      </div>
+    </div>}
+    <p className="mt-3 break-keep text-pretty text-[14px] font-medium leading-relaxed text-[var(--share-body2)]">{tip}</p>
+  </header>
+}
+
+function TypeRow({row, detail = false, counts = false}: {row: Series; detail?: boolean; counts?: boolean}) {
+  const note = useContext(CourseNoteContext)
+  const recent = !detail && row.status === 'stable' && row.recentStatus === 'priority'
+  const rate = recent ? Math.round(100 * row.recentCorrect / row.recentTotal) : accuracy(row)
+  const action = row.misses > 0 && (!!note || !!row.practiceHref)
+  const label = row.practiceHref ? '다시 풀기' : '오답 보기'
+  const classes = 'flex min-h-14 w-full items-center gap-2 rounded-xl py-2 text-left'
+  const contents = <>
+    <span className="min-w-0 flex-1">
+      <b className="block break-keep text-[15px] tracking-tight [overflow-wrap:anywhere]">{row.name}</b>
+      {counts && <span className="block text-xs text-[var(--share-muted)]">{row.total}문제 중 {row.misses}문제 오답</span>}
+      {detail && <span className="block text-xs text-[var(--share-muted)]">{ANALYSIS_STATUS_LABELS[row.status]} · {row.total - row.misses}/{row.total}<span className="sr-only min-[380px]:not-sr-only"> 정답</span></span>}
+      {recent && <span className="block text-xs text-[var(--share-muted)]">최근 {ANALYSIS_RECENT_APPEARANCES}회 기준</span>}
+    </span>
+    <b className="shrink-0 text-[15px] tabular-nums" style={{color:row.status !== 'insufficient' && rate < 60 ? T.redDeep : T.ink}}>
+      <span className="sr-only">정답률 </span>{rate}%
+    </b>
+    {action && <span className="ml-1 inline-flex min-w-[72px] shrink-0 items-center justify-end gap-0.5 whitespace-nowrap text-[13px] font-bold text-[var(--share-blue-deep)]">
+      {label}<ChevronRight size={14} aria-hidden="true"/>
+    </span>}
   </>
+  if (action && row.practiceHref) return <Link href={row.practiceHref} prefetch={false} className={`${classes} ${PRESS_ROW}`}>{contents}</Link>
+  if (action && note) return <button type="button" className={`${classes} ${PRESS_ROW}`} onClick={() => note.open(row.id)}>{contents}</button>
+  return <div className={classes}>{contents}</div>
+}
+
+function Strengths({rows}: {rows: Series[]}) {
+  return <div className={`${SURFACE_CLASS} px-5 py-5`} style={riseStyle(2)}>
+    <div className="mb-4 flex items-center gap-2">
+      <CircleCheck size={18} aria-hidden="true" color={T.blueDeep}/>
+      <h3 className="text-[15px] font-extrabold">잘하는 유형</h3>
+      <span className="ml-auto text-xs font-medium text-[var(--share-muted)]">정답률</span>
+    </div>
+    <ul className="flex divide-x divide-[var(--share-line-strong)]">
+      {rows.map(r => <li key={r.id} className="min-w-0 flex-1 px-1 text-center">
+        <b className="block text-[20px] font-bold tabular-nums tracking-tight text-[var(--share-blue-deep)]">{accuracy(r)}%</b>
+        <span className="mt-1 block break-keep text-[13px] font-semibold text-[var(--share-body2)] [overflow-wrap:anywhere]">{r.name}</span>
+      </li>)}
+    </ul>
+  </div>
+}
+
+export function CourseAnalysisCharts({series, examCount, parent}: {series: Series[]; examCount: number; parent: boolean}) {
+  const note = useContext(CourseNoteContext)
+  if (!series.length) return null
+  const sorted = sortByWeakness(series.map(r => ({...r, wrong:r.misses})))
+  const priorities = sorted.filter(needsAnalysisReview)
+  const strengths = sorted.filter(r => r.status === 'stable' && r.recentStatus !== 'priority')
+    .sort((a,b) => a.misses / a.total - b.misses / b.total || b.total - a.total).slice(0,3)
+  const recovered = sorted.find(r => r.recentStatus === 'stable' && r.status !== 'stable')
+  const early = series.every(r => r.status === 'insufficient')
+  const initial = sorted.filter(r => r.status === 'insufficient' && r.misses > 0)
+    .sort((a,b) => b.misses-a.misses || accuracy(a)-accuracy(b))
+  const review = (priorities.length ? priorities : initial).slice(0,3)
+  const total = series.reduce((n,r)=>n+r.total,0)
+  const missed = series.reduce((n,r)=>n+r.misses,0)
+  const correctAreas = early ? courseDomainScores(series).filter(d=>d.total && d.correct===d.total)
+    .sort((a,b)=>b.total-a.total).slice(0,3) : []
+  const perfect = !series.some(r => r.misses > 0)
+  return <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 md:items-start md:gap-5">
+    <div className="grid min-w-0 grid-cols-1 gap-3">
+      <ReportLead parent={parent} focus={early ? review[0] : priorities[0]} examCount={examCount} perfect={perfect} early={early} total={total} missed={missed} recovered={recovered}/>
+      {review.length > 0 && <div className={`${SURFACE_CLASS} px-5 pb-2 pt-5`} style={riseStyle(1)}>
+        <div className="mb-1 flex items-center gap-2 max-[359px]:[&>svg]:hidden">
+          {early ? <BookOpen size={18} color={T.body2} aria-hidden="true"/> : <Target size={18} color={T.redDeep} aria-hidden="true"/>}
+          <h3 className="text-[15px] font-extrabold">{!priorities.length ? '오답이 있는 유형' : '먼저 복습할 유형'}</h3>
+          <span className={`ml-auto text-xs font-medium text-[var(--share-muted)] ${note && !parent ? 'mr-[84px] max-[359px]:mr-[69px]' : ''}`}>정답률</span>
+        </div>
+        <ul className="divide-y divide-[var(--share-line)]">
+          {review.map(r => <li key={r.id}><TypeRow row={r} counts={!priorities.length}/></li>)}
+        </ul>
+      </div>}
+    </div>
+    <div className="grid min-w-0 grid-cols-1 gap-3">
+      {correctAreas.length > 0 && !perfect && <div className={`${SURFACE_CLASS} px-5 py-4`} style={riseStyle(2)}>
+        <h3 className="flex items-center gap-2 text-[15px] font-extrabold"><CircleCheck size={18} color={T.blueDeep} aria-hidden="true"/>모두 맞힌 영역</h3>
+        <ul className="mt-3 grid gap-2">
+          {correctAreas.map(d=><li key={d.categoryId ?? d.name} className="flex items-center justify-between gap-2 text-sm font-semibold">
+            <span className="min-w-0 [overflow-wrap:anywhere]">{d.name}</span>
+            <span className="shrink-0 tabular-nums text-[var(--share-blue-deep)]">{d.total}문제 정답</span>
+          </li>)}
+        </ul>
+      </div>}
+      {strengths.length > 0 && <Strengths rows={strengths}/>}
+      <ReportDetails rows={sorted}/>
+    </div>
+  </div>
+}
+
+type DetailView = 'type' | 'domain'
+
+function ReportDetails({rows}: {rows: Series[]}) {
+  const [open, setOpen] = useState(false)
+  const [view, setView] = useState<DetailView>('type')
+  const [query, setQuery] = useState('')
+  const [status, setStatus] = useState<AnalysisStatus | 'all'>('all')
+  const [domain, setDomain] = useState('')
+  const button = useRef<HTMLButtonElement>(null)
+  const id = useId()
+  useLayoutEffect(() => {
+    const trigger = button.current
+    if (open && trigger && trigger.getBoundingClientRect().top > window.innerHeight * 0.4) {
+      trigger.scrollIntoView?.({block: 'start'})
+    }
+  }, [open])
+  const matches = rows.filter(r => r.name.replace(/\s/g,'').includes(query.replace(/\s/g,'')) && (status === 'all' || status === r.status))
+  return <div className={SURFACE_CLASS} style={riseStyle(3)}>
+    <button ref={button} type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}
+      className={`${PRESS_ROW} flex min-h-14 w-full scroll-mt-3 items-center gap-2.5 rounded-[20px] px-5 text-left text-[15px] font-bold`}>
+      <LayoutGrid size={17} aria-hidden="true" color={T.body2}/>
+      <span className="flex-1">전체 유형과 영역별 정답률</span><Chevron open={open}/>
+    </button>
+    <div id={id} hidden={!open}>
+      {open && <div className="px-5 pb-5">
+        <div className="[&>div]:w-full [&_button]:min-h-11 [&_button]:text-[13px]">
+          <Segmented<DetailView> value={view} onChange={setView} equalWidth
+            options={[{value:'type',label:'유형별'},{value:'domain',label:'영역별'}]}/>
+        </div>
+        {view === 'type' ? <>
+          <div className="my-2 flex min-w-0 items-center gap-1.5">
+            <label className="flex min-w-0 flex-1 items-center gap-1.5 rounded-xl bg-[var(--share-box-on-card)] px-2">
+              <Search size={15} aria-hidden="true" className="shrink-0 text-[var(--share-muted)]"/>
+              <input type="search" aria-label="유형 검색" placeholder="유형 검색" value={query}
+                onChange={event => setQuery(event.target.value)} className="min-h-11 min-w-0 flex-1 bg-transparent text-base"/>
+            </label>
+            <ReportPicker title="유형 상태" className="max-w-[48%]" value={status}
+              onPick={value => setStatus(value as AnalysisStatus | 'all')}
+              options={[{ value: 'all', label: '전체 ' + rows.length }, ...Object.entries(ANALYSIS_STATUS_LABELS).map(([value, label]) => {
+                const count = rows.filter(row => row.status === value).length
+                return { value, label: label + ' ' + count, disabled: !count }
+              })]} />
+          </div>
+          <ul aria-label="유형별 누적 정답률" className="divide-y divide-[var(--share-line)]">
+            {matches.map(row => <li key={row.id}><TypeRow row={row} detail/></li>)}
+          </ul>
+          {!matches.length && <p className="py-4 text-sm">해당하는 유형이 없어요.</p>}
+          <p className="mt-3 text-xs leading-relaxed text-[var(--share-muted)]">
+            {ANALYSIS_MIN_APPEARANCES}회 이상 출제되고 {ANALYSIS_MIN_QUESTIONS}문제 이상 푼 유형에서 정답률 60% 미만은 우선 보완, 60% 이상 80% 미만은 복습 권장, 80% 이상은 안정적으로 표시해요.
+          </p>
+        </> : <ul aria-label="영역별 누적 정답률" className="mt-2 divide-y divide-[var(--share-line)]">
+          {courseDomainScores(rows).filter(d => d.total).sort((a,b) => a.correct/a.total - b.correct/b.total).map(d => {
+            const key = d.categoryId ?? d.name
+            return <li key={key}>
+              <button type="button" aria-expanded={domain === key} onClick={() => setDomain(domain === key ? '' : key)}
+                className={`${PRESS_ROW} flex min-h-14 w-full items-center gap-2 rounded-xl text-left`}>
+                <b className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">{d.name}</b>
+                <span className="text-xs tabular-nums text-[var(--share-muted)]">{d.correct}/{d.total} 정답</span>
+                <b className="min-w-10 text-right text-[15px] tabular-nums">{d.rate}%</b><Chevron open={domain === key}/>
+              </button>
+              {domain === key && <ul aria-label={d.name + ' 세부 유형'} className="mb-2 divide-y divide-[var(--share-line)] rounded-[14px] bg-[var(--share-box-on-card)] px-2">
+                {rows.filter(r => courseDomainKey(r) === key).map(r => <li key={r.id}><TypeRow row={r} detail/></li>)}
+              </ul>}
+            </li>
+          })}
+        </ul>}
+        <p className="mt-2 text-xs text-[var(--share-muted)]">선택 기간의 첫 제출 답안만 반영해요.</p>
+      </div>}
+    </div>
+  </div>
 }

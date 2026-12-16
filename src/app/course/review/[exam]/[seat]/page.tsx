@@ -1,10 +1,12 @@
-import { PackagePractice } from '@/components/course/package-practice'
-import { gradeCourseAttempt } from '@/lib/course-exam'
-import Link from 'next/link'
+import { courseTypeKey } from '@/lib/course-domain-scores'
+import { classifyCourseItems } from '@/lib/course-taxonomy'
+import { loadClassTags } from '@/lib/course-taxonomy-server'
+import { CourseExplanation } from '@/components/course/course-practice'
+import { PackagePractice, packageQuestions } from '@/components/course/package-practice'
+import { gradeCourseAttempt, type CourseItem } from '@/lib/course-exam'
 import { notFound, redirect } from 'next/navigation'
 import { activeClasses, studentAccount } from '@/lib/course-access'
 import { createServiceClient } from '@/lib/supabase/service'
-import { PackageReview } from '@/components/course/package-review'
 import type { PackageQuestion, PackageTokens } from '@/lib/course-package'
 
 export default async function ReviewPage({params,searchParams}:{params:Promise<{exam:string;seat:string}>;searchParams?:Promise<{practice?:string}>}) {
@@ -22,23 +24,24 @@ export default async function ReviewPage({params,searchParams}:{params:Promise<{
   const {data,error} = await db.from('course_exam').select('title,items,package_review,week!inner(class_id)')
     .eq('id',exam).in('week.class_id',classes).maybeSingle()
   if (error) throw error
-  if(error) throw error
   const item: PackageQuestion | undefined = data?.package_review?.items[number-1]
-  const key = data?.items[number-1]
-  const selected = attempt.data.answers[number-1]
-  if (!item || item.seat !== number || !key || key.answer === selected) notFound()
+  if (!data || !item || item.seat !== number || !data.items[number-1] ||
+      data.items[number-1].answer === attempt.data.answers[number-1]) notFound()
+  const week = data.week as unknown as {class_id:string}
+  const tags = week?.class_id ? await loadClassTags(week.class_id) : []
+  const items = classifyCourseItems(data.items as CourseItem[], tags)
+  const misses = gradeCourseAttempt(items,attempt.data.answers).wrong
+  const miss = misses.find(q => q.number === number)
+  if (!miss) notFound()
   const practice = (await searchParams)?.practice
   if (practice === 'all' || practice === 'one' || practice === 'type') {
-    const misses = gradeCourseAttempt(data!.items,attempt.data.answers).wrong
-    return <PackagePractice items={data!.package_review.items} tokens={data!.package_review.tokens} assets={data!.package_review.assets}
-      textStyles={data!.package_review.text_styles} wrong={practice==='all'?misses:misses.filter(q=>practice==='type'?q.type===key.type:q.number===number)} fallback="/course"/>
+    return <PackagePractice items={data.package_review.items} tokens={data.package_review.tokens} assets={data.package_review.assets}
+      textStyles={data.package_review.text_styles} wrong={practice==='all'?misses:misses.filter(q=>practice==='type'?courseTypeKey(q)===courseTypeKey(miss):q.number===number)} fallback="/course"/>
   }
-  return <main className="mx-auto grid max-w-[540px] gap-4 p-4">
-    <Link href="/course" className="text-sm underline">내 수업 홈</Link>
-    <header><h1 className="text-xl font-bold">{data!.title} · {number}번</h1>
-      <p>{key.type} · 내 답 {selected || '미응답'} · 정답 {key.answer} · {key.points}점</p></header>
-    <Link className="inline-flex min-h-11 items-center underline" href={`/course/review/${exam}/${number}?practice=one`}>이 문제 다시 풀기</Link>
-    <PackageReview textStyles={data!.package_review.text_styles} question={item} tokens={data!.package_review.tokens as PackageTokens} assets={data!.package_review.assets}/>
-  </main>
+  const [question] = packageQuestions({
+    items:data.package_review.items, tokens:data.package_review.tokens as PackageTokens, assets:data.package_review.assets,
+    textStyles:data.package_review.text_styles,
+    wrong:[miss],
+  })
+  return <CourseExplanation title={data.title} question={question} points={items[number-1].points}/>
 }
-

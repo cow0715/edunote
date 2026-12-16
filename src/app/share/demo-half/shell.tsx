@@ -40,7 +40,7 @@ export function DemoShell({home,wrong,analysis,score,wrongCount,parent,submitted
     }}>
       <fieldset><legend>종이에 한글 뜻을 쓴 뒤 틀린 번호만 체크하세요. 모두 맞혔다면 바로 저장하세요.</legend>
         {words.map((w,i)=><label key={w.id} className="flex min-h-12 items-center gap-3"><input name="missed" type="checkbox" value={w.id}/>{i+1}번 · {w.word}</label>)}</fieldset>
-      <button className={action}>종이시험 결과 저장</button>
+      <button className={action}>첫 시험 결과 저장</button>
     </form></main>
   if (testing && status === 'retry') return <main className="mx-auto grid min-h-dvh max-w-[430px] content-start gap-5 px-4 py-5">
     <button className={action} onClick={()=>setTesting(false)}>‹ 홈으로</button>
@@ -55,7 +55,7 @@ export function DemoShell({home,wrong,analysis,score,wrongCount,parent,submitted
   return <ShareReport initialTab={initialTab} token="demo-half" data={previewData} historyAllData={previewData} selectedPeriodId={period} onSelectPeriod={setPeriod}
     courseExam={{wrong:wrongCount,weekIds:previewData.weeks.map(w=>w.id)}} courseVocab={{count:entry.mistakes.length,panel:<VocabHistory entries={latest?[entry]:[]} notes/>}}
     coursePanels={{home:<Card title={parent?'이번 주 진행 상황':'이번 주 할 일'} aside={(!parent?'':'남은 할 일 ')+remaining+'개'}><div className="grid gap-3 text-sm">
-      {!parent && status==='paper'?<button className={action} onClick={()=>setTesting(true)}>종이시험 오답 체크 ›</button>:!parent&&status==='retry'?<button className={action} onClick={()=>setTesting(true)}>단어 재시험 · 오답 {pending.length}개 <span>시작 ›</span></button>:<p>단어 재시험 · {status==='passed'?'통과':status==='review'?'조교 확인 중':status==='paper'?'종이시험 오답 체크 전':'재시험 대상'}</p>}
+      {!parent && status==='paper'?<button className={action} onClick={()=>setTesting(true)}>첫 시험 오답 체크 ›</button>:!parent&&status==='retry'?<button className={action} onClick={()=>setTesting(true)}>단어 재시험 · 오답 {pending.length}개 <span>시작 ›</span></button>:<p>단어 재시험 · {status==='passed'?'통과':status==='review'?'조교 확인 중':status==='paper'?'첫 시험 오답 체크 전':'재시험 대상'}</p>}
       {home}</div></Card>, wrongnote:wrong, analysis:analysis||<p className={card}>모의고사 제출 후 유형별 정답과 오답을 확인할 수 있어요.</p>,
       score:<>{score}<VocabHistory entries={latest?[entry]:[]}/></>}}/>
 }

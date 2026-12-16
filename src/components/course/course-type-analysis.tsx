@@ -1,72 +1,136 @@
-import { CourseAnalysisCharts, type TypePoint } from './course-analysis-charts'
+import type { CourseClassification } from '@/lib/course-taxonomy'
+import { courseTypeKey, courseTypeLabel } from '@/lib/course-domain-scores'
+import { CourseAnalysisCharts } from './course-analysis-charts'
+import { CourseNoteList } from './course-wrong-note'
+import { CourseScoreTrend } from './course-score-trend'
+import { analysisStatuses, ANALYSIS_RECENT_APPEARANCES } from '@/lib/share-analysis'
+import { mockRetryProgress, type MockRound } from '@/lib/mock-retries'
 import Link from 'next/link'
 import type { CourseItem, gradeCourseAttempt } from '@/lib/course-exam'
 
-type ExamResult = {exam:{id:string;title:string;package_name?:string|null}; items:CourseItem[]; result:ReturnType<typeof gradeCourseAttempt>}
+type ExamResult = {rounds?:MockRound[]; week?:number; date?:string; exam:{id:string;title:string;package_name?:string|null}; items:CourseItem[]; result:ReturnType<typeof gradeCourseAttempt>}
 type Miss = ExamResult['result']['wrong'][number]
 
-export function WrongItem({exam, question, reviewHref}: {exam:ExamResult['exam'];question:Miss;reviewHref?:string}) {
-  const label = <><b>{question.number}번</b><span className="flex-1">{question.type}</span></>
-  const row = 'flex min-h-11 items-center gap-3 text-sm'
-  return exam.package_name ? <Link className={row} prefetch={false} href={reviewHref ?? `/course/review/${exam.id}/${question.number}`}>
-    {label}<span className="text-xs text-[var(--share-blue)]">해설 ›</span>
-  </Link> : <p className={row}>{label}<span>내 답 {question.selected||'미응답'} · 정답 {question.answer}</span></p>
+// Two different tags may have the same name (e.g. the purpose of a recording or a reading).
+// Show their category only when the short label alone would be ambiguous.
+function labeler(items: CourseClassification[]) {
+  const keys = new Map<string, string>()
+  const duplicates = new Set<string>()
+  for (const item of items) {
+    const name = courseTypeLabel(item)
+    const id = courseTypeKey(item)
+    if (keys.has(name) && keys.get(name) !== id) duplicates.add(name)
+    keys.set(name,id)
+  }
+  return (item: CourseClassification) => {
+    const name = courseTypeLabel(item)
+    return duplicates.has(name) && item.categoryName ? item.categoryName + ' · ' + name : name
+  }
 }
 
-export function CourseWrongExam({exam,result,reviewHref}:Pick<ExamResult,'exam'|'result'>&{reviewHref?:(n:number)=>string}) {
-  const count=result.wrong.length
-  const first=result.wrong[0]
-  return <article className="rounded-[20px] bg-[var(--share-card)] p-4">
-    <h3 className="font-bold">{exam.title}</h3>
-    {first ? <>
-      {exam.package_name && <Link prefetch={false} className="my-2 flex min-h-11 items-center justify-center rounded-xl bg-[var(--share-box-on-card)] text-sm font-bold text-[var(--share-blue-deep)]"
-        href={reviewHref ? reviewHref(first.number)+'&practice=all' : `/course/review/${exam.id}/${first.number}?practice=all`}>오답 {count}문항 다시 풀기</Link>}
-      <details><summary className="min-h-11 cursor-pointer content-center text-sm">문항별 해설 보기 · {count}문항</summary>
-        <ul className="divide-y divide-[var(--share-line)]">{result.wrong.map(q=><li key={q.number}><WrongItem exam={exam} question={q} reviewHref={reviewHref?.(q.number)}/></li>)}</ul>
-      </details>
-    </>:<p className="mt-2 text-sm">모두 맞혔어요.</p>}
-  </article>
+export function WrongItem({exam, question, reviewHref, type = courseTypeLabel(question)}: {
+  exam: ExamResult['exam']; question: Miss; reviewHref?: string; type?: string
+}) {
+  const label = <span className="min-w-0 flex-1 break-keep text-[14px] [overflow-wrap:anywhere]"><b>{question.number}번</b> {type}</span>
+  const href = reviewHref ?? `/course/review/${exam.id}/${question.number}`
+  if (!exam.package_name) return <p className="flex min-h-12 items-center gap-2 text-sm">{label}
+    <span className="shrink-0">내 답 {question.selected || '미응답'} · 정답 {question.answer}</span></p>
+  return <div className="flex min-h-14 items-center gap-1">
+    {label}
+    <Link prefetch={false} scroll={false} aria-label={question.number+'번 '+type+' 다시 풀기'}
+      className="inline-flex min-h-11 shrink-0 items-center rounded-xl px-2 text-[13px] font-bold text-[var(--share-blue-deep)] active:bg-[var(--share-box)]"
+      href={href + (href.includes('?') ? '&' : '?') + 'practice=one'}>다시 풀기</Link>
+    <Link prefetch={false} scroll={false} aria-label={question.number+'번 '+type+' 해설 보기'} href={href}
+      className="inline-flex min-h-11 min-w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--share-box-on-card)] px-2 text-[13px] font-bold text-[var(--share-body2)]">해설</Link>
+  </div>
 }
 
-export function CourseTypeAnalysis({results,practiceHref,typePracticeHref}:{results:ExamResult[];practiceHref?:(examId:string,seat:number)=>string;typePracticeHref?:(type:string)=>string}) {
-  const stats=new Map<string,{items:number;misses:number;exams:number;missedExams:number;points:TypePoint[]}>()
-  for (const {exam,items,result} of results) {
-    const wrong=new Set(result.wrong.map(q=>q.number))
-    const byType=new Map<string,{total:number;misses:number}>()
-    items.forEach((item,i)=>{
-      const count=byType.get(item.type)??{total:0,misses:0}
-      count.total++
-      if(wrong.has(i+1)) count.misses++
-      byType.set(item.type,count)
-    })
-    for (const [type,count] of byType) {
-      const stat=stats.get(type)??{items:0,misses:0,exams:0,missedExams:0,points:[]}
-      stat.items+=count.total
-      stat.misses+=count.misses
-      stat.exams++
-      if(count.misses) stat.missedExams++
-      stat.points.push({title:exam.title,total:count.total,correct:count.total-count.misses,available:!!exam.package_name})
-      stats.set(type,stat)
+export function CourseWrongNote({results, periodId, reviewHref}: {
+  results: Pick<ExamResult, 'exam' | 'result' | 'week' | 'rounds'>[]
+  periodId?: string
+  reviewHref?: (n: number) => string
+}) {
+  // Build the answer/solution rows once, on the server. No answer key is needed by the type filter.
+  const name = labeler(results.flatMap(row => row.result.wrong))
+  return <CourseNoteList periodId={periodId} exams={results.map(({exam, result, week, rounds}) => {
+    const first = result.wrong[0]
+    return {
+      id: exam.id, title: exam.title, week,
+      retry: rounds && !reviewHref ? mockRetryProgress(result.wrong, rounds) : null,
+      practiceHref: exam.package_name && first
+        ? reviewHref ? reviewHref(first.number) + '&practice=all' : `/course/review/${exam.id}/${first.number}?practice=all`
+        : undefined,
+      rows: result.wrong.map(q => ({
+        number: q.number, type: courseTypeKey(q), label: name(q), tagId: q.tagId,
+        item: <WrongItem exam={exam} question={q} type={name(q)} reviewHref={reviewHref?.(q.number)}/>,
+      })),
+    }
+  })}/>
+}
+
+export function groupCourseTypes({items, result}: Pick<ExamResult,'items'|'result'>) {
+  const wrong = new Set(result.wrong.map(q => q.number))
+  const groups = new Map<string, {item: CourseItem; total: number; numbers: number[]}>()
+  const label = labeler(items)
+  items.forEach((item, i) => {
+    const id = courseTypeKey(item)
+    const count = groups.get(id) ?? {item, total: 0, numbers: []}
+    count.total++
+    if (wrong.has(i + 1)) count.numbers.push(i + 1)
+    groups.set(id, count)
+  })
+  return Array.from(groups, ([id, row]) => ({id, ...row, name:label(row.item)}))
+}
+
+// The score tab owns exam navigation and retakes. The report only receives aggregate counts.
+export function CourseExamHistory({results, own}: {results: ExamResult[]; own: boolean}) {
+  const scores = results.map(row => {
+    const {exam, week, date, result, rounds} = row
+    const groups = groupCourseTypes(row).map(({name,numbers}) => ({
+      type:name, numbers, href: own && exam.package_name && numbers.length
+        ? `/course/review/${exam.id}/${numbers[0]}?practice=type` : undefined,
+    })).filter(group => group.numbers.length > 0).sort((a, b) => b.numbers.length - a.numbers.length)
+    const progress = rounds ? mockRetryProgress(result.wrong, rounds) : null
+    const retry = progress && rounds ? {
+      round: progress.remaining.length ? rounds.length + 1 : rounds.length,
+      remaining: progress.remaining,
+      href: own && progress.remaining.length ? '/course/task/omr/' + exam.id : undefined,
+    } : undefined
+    return {id: exam.id, title: exam.title, week, date, score: result.score, total: result.total,
+      review: groups.length ? {groups, retry} : null}
+  })
+  return <CourseScoreTrend newestFirst={scores.reverse()}/>
+}
+
+export function CourseTypeAnalysis({results, typePracticeHref, parent = false}: {
+  parent?: boolean
+  results: ExamResult[]
+  typePracticeHref?: (type: string) => string
+}) {
+  if (!results.length) return null
+  type Point = {correct: number; total: number; available: boolean}
+  const stats = new Map<string, {item:CourseClassification; points:Point[]}>()
+  for (const row of results) {
+    for (const {id, item, total, numbers} of groupCourseTypes(row)) {
+      const stat = stats.get(id) ?? {item, points: [] as Point[]}
+      stat.points.push({total, correct: total - numbers.length, available: !!row.exam.package_name && numbers.length > 0})
+      stats.set(id,stat)
     }
   }
-  const ordered=[...stats].sort(([,a],[,b])=>b.missedExams-a.missedExams || b.misses/b.items-a.misses/a.items || b.misses-a.misses)
-  const latest=results.at(-1)
-  if(!latest) return null
-  const latestTypes=new Set(latest.result.wrong.map(q=>q.type))
-  const pick=ordered.find(([type])=>latestTypes.has(type))
-  const type=pick?.[0]
-  const evidence=pick?.[1]
-  const misses=latest.result.wrong.filter(q=>q.type===type)
-  const href=practiceHref && latest.exam.package_name && misses.length ? practiceHref(latest.exam.id,misses[0].number) : null
-  const ranked=pick?[pick,...ordered.filter(row=>row!==pick)]:ordered
-  return <>
-    <section className="rounded-[16px] bg-[var(--share-box-on-card)] p-4">
-      <p className="text-xs font-semibold text-[var(--share-muted)]">{latest.exam.title} · 최근 시험</p>
-      <h3 className="mt-2 text-xl font-extrabold">{type?type+'부터 복습해 보세요.':'이번 시험은 모두 맞혔어요.'}</h3>
-      {evidence && <><p className="mt-2 text-sm">이번 시험에서 이 유형 {evidence.points.at(-1)?.total}문항 중 {misses.length}문항을 틀렸어요.</p>
-        <p className="mt-1 text-xs text-[var(--share-muted)]">{results.length===1?'첫 시험의 유형별 결과':`출제 ${evidence.exams}회 중 ${evidence.missedExams}회에서 오답 · 총 ${evidence.items}문항 중 ${evidence.misses}문항`}</p></>}
-      {href && <Link prefetch={false} href={href} className="mt-3 flex min-h-11 items-center justify-center rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground">{type} 오답 {misses.length}문항 바로 풀기</Link>}
-    </section>
-    <CourseAnalysisCharts series={ranked.map(([name,s])=>({name,total:s.items,misses:s.misses,points:s.points,practiceHref:typePracticeHref?.(name)}))}/>
-  </>
+  const label = labeler(Array.from(stats.values(), row => row.item))
+  const series = Array.from(stats, ([id, {item,points}]) => {
+    const name = label(item)
+    const total = points.reduce((n, p) => n + p.total, 0)
+    const misses = points.reduce((n, p) => n + p.total - p.correct, 0)
+    const recent = points.slice(-ANALYSIS_RECENT_APPEARANCES)
+    return {
+      id, name, categoryId:item.categoryId, categoryName:item.categoryName, typeCode:item.typeCode,
+      total, misses, ...analysisStatuses(points),
+      recentTotal: recent.reduce((n, p) => n + p.total, 0),
+      recentCorrect: recent.reduce((n, p) => n + p.correct, 0),
+      practiceHref: !parent && points.some(p => p.available) ? typePracticeHref?.(name) : undefined,
+    }
+  })
+  return <CourseAnalysisCharts key={results[0].exam.id + ':' + results.at(-1)!.exam.id}
+    series={series} examCount={results.length} parent={parent}/>
 }

@@ -2,6 +2,7 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { rosterAtDate } from '@/lib/week-roster'
 import { gradeCourseAttempt, type CourseItem } from '@/lib/course-exam'
 import type { QuizRound, SelfMark } from '@/lib/course-vocab-quiz'
+import { mockRetryProgress, type MockRound } from '@/lib/mock-retries'
 import { WeekOverview } from './week-overview'
 import { labels, stage } from './week-vocab-status'
 
@@ -11,7 +12,7 @@ type Props = {
   date: string | null
   exams: { id: string; title: string; items: CourseItem[] }[]
   recipients: { exam_id: string; student_id: string }[]
-  attempts: { exam_id: string; student_id: string; answers: number[] }[]
+  attempts: { exam_id: string; student_id: string; answers: number[]; retry_rounds: MockRound[] }[]
 }
 
 // Render only after the staff/class/week check in CourseManagement.
@@ -33,17 +34,19 @@ export async function WeekStudentTable({classId,weekId,date,exams,recipients,att
   const students = [...names].sort((a,b)=>a[1].localeCompare(b[1],'ko'))
   const status = new Map(attendance.data.map(row=>[row.student_id,row]))
   const assigned = new Set(recipients.map(r=>r.exam_id+'/'+r.student_id))
-  const submissions = new Map(attempts.map(a=>[a.exam_id+'/'+a.student_id,a.answers]))
+  const submissions = new Map(attempts.map(a=>[a.exam_id+'/'+a.student_id,a]))
   const marks = new Map(checks.data.map(row=>[row.test_id+'/'+row.student_id,row]))
   const words = tests.data.filter(t=>t.is_active || checks.data.some(row=>row.test_id===t.id))
   const rows = students.map(([id,name])=>{
     const record=status.get(id)
     const mock=exams.map(exam=>{
       const key=exam.id+'/'+id
-      const answers=submissions.get(key)
+      const attempt=submissions.get(key)
+      const answers=attempt?.answers
       const result=answers && gradeCourseAttempt(exam.items,answers)
       return {title:exam.title,assigned:assigned.has(key)||!!answers,
         score:result ? result.score+' / '+result.total+'점':null,
+        retry:result ? mockRetryProgress(result.wrong,attempt?.retry_rounds) : null,
         answers:exam.items.map((item,index)=>({answer:item.answer,selected:answers?.[index]??0,type:item.type}))}
     })
     const vocab=words.map(test=>{

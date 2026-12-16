@@ -85,17 +85,17 @@ export function WrongNoteTab({
               type="button"
               aria-pressed={active}
               onClick={() => onSubTabChange(id)}
-              className={`${PRESS_STRONG} flex flex-1 items-center justify-center gap-1.5 rounded-[14px] py-2 text-[13px] font-extrabold transition-colors`}
+              className={`${PRESS_STRONG} flex flex-1 items-center justify-center gap-1.5 min-h-11 rounded-[14px] py-2 text-[13px] font-extrabold transition-colors`}
               style={active ? { background: T.selected, color: T.onSelected } : { color: T.body2 }}
             >
               {label}
               <span
                 className="rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums"
                 style={active
-                  ? { background: 'rgba(255,255,255,0.22)', color: T.onSolid }
+                  ? { background: T.blueBg, color: T.blueDeep }
                   : { background: 'var(--share-canvas)', color: T.muted }}
               >
-                {id==='vocab' && courseVocab ? '이력 '+count : count}
+                {count}
               </span>
             </button>
           )
@@ -103,7 +103,9 @@ export function WrongNoteTab({
       </div>
 
       {/* ── 진단평가 오답 ─────────────────────────────────────────── */}
-      {subTab === 'reading' && courseReading?.panel}
+      {courseReading?.panel && <div hidden={subTab !== 'reading'} className={subTab === 'reading' ? 'contents' : 'hidden'}>
+        {courseReading.panel}
+      </div>}
       {subTab === 'reading' && !courseReading && (
         wrongNoteGroups.length === 0 ? (
           <ReadingEmpty scoredWeeks={scoredWeeks} studentAnswers={studentAnswers} />
@@ -170,7 +172,9 @@ export function WrongNoteTab({
       )}
 
       {/* ── 단어 오답 ─────────────────────────────────────────────── */}
-      {subTab === 'vocab' && courseVocab?.panel}
+      {courseVocab?.panel && <div hidden={subTab !== 'vocab'} className={subTab === 'vocab' ? 'contents' : 'hidden'}>
+        {courseVocab.panel}
+      </div>}
       {subTab === 'vocab' && (vocabWrongGroups.length > 0 || !courseVocab?.count) && (
         vocabWrongGroups.length === 0 ? (
           <EmptyNote title="틀린 단어가 없어요" hint="이 기간엔 단어 오답 기록이 없습니다." />

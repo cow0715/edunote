@@ -1,15 +1,37 @@
-import { Card } from './share-components'
+import { CourseRecords } from '@/components/course/course-records'
+import { AttendanceCalendar, Card } from './share-components'
 import type { ShareData } from './share-types'
 
 const status={present:'출석',late:'지각',absent:'결석'}
 export function PortalAttendance({data}:{data:ShareData}){
-  const records=[...data.attendance].sort((a,b)=>b.date.localeCompare(a.date))
-  return <Card title="수업 출결" aside={records.length+'회 기록'}>
-    <div className="mb-3 flex gap-4 text-sm">{(['present','late','absent'] as const).map(key=>
+  return <>
+    {(data.attendance.length > 0 || !data.clinicAttendance?.length) && <AttendanceCard rows={data.attendance}/>}
+    {!!data.clinicAttendance?.length && <AttendanceCard rows={data.clinicAttendance} clinic/>}
+  </>
+}
+
+function AttendanceCard({rows,clinic=false}:{rows:ShareData['attendance'] | ShareData['clinicAttendance'];clinic?:boolean}){
+  const records=[...rows].sort((a,b)=>b.date.localeCompare(a.date))
+  const months = new Map<string,typeof records>()
+  for (const row of records) {
+    const key = row.date.slice(0,7)
+    const rows = months.get(key) ?? []
+    rows.push(row)
+    months.set(key,rows)
+  }
+  const list = (rows: typeof records) => rows.map(r=><div key={r.id} className="flex justify-between border-t border-[var(--share-line)] py-3 text-sm">
+    <span>{r.date}</span><b className={r.status==='absent'?'text-[var(--share-red)]':''}>{status[r.status]}</b>
+  </div>)
+  const monthView = (items: typeof records) => <>
+    <AttendanceCalendar attendance={items} variant={clinic?'clinic':'regular'} externalMonth={months.size>1}/>
+    <div className="mt-3">{list(items)}</div>
+  </>
+  return <Card title={clinic?'클리닉 출결':'수업 출결'} aside={records.length+'회 기록'}>
+    <div className="mb-3 flex gap-4 text-sm">{(['present','late','absent'] as const).filter(key=>!clinic||key!=='late').map(key=>
       <span key={key}>{status[key]} <b>{records.filter(r=>r.status===key).length}</b></span>)}</div>
-    {records.map(r=><div key={r.id} className="flex justify-between border-t border-[var(--share-line)] py-3 text-sm">
-      <span>{r.date}</span><b className={r.status==='absent'?'text-[var(--share-red)]':''}>{status[r.status]}</b>
-    </div>)}
+    {months.size>0 && (months.size < 2 ? monthView(records) : <CourseRecords title={clinic?'클리닉 월별 출결':'월별 출결'} entries={Array.from(months,([month,rows])=>({
+      id:month, label:month.slice(0,4)+'년 '+Number(month.slice(5))+'월 · '+rows.length+'회', content:monthView(rows),
+    }))}/>)}
     {!records.length&&<p className="text-sm text-[var(--share-muted)]">이 기간에 출결 기록이 없어요.</p>}
   </Card>
 }
@@ -24,15 +46,13 @@ export function ParentMetrics({data,rates,onOpen}:{data:ShareData;rates?:{homewo
   const hw=legacy.filter(r=>r.score.homework_done!=null&&r.w.homework_total>0)
   const total=hw.reduce((n,r)=>n+r.w.homework_total,0)
   const completion=rates?.homework??(total?Math.round(hw.reduce((n,r)=>n+(r.score.homework_done??0),0)/total*100):null)
-  const memo=legacy.find(r=>r.score.memo?.trim())
-  return <>
-    <Card title="학습 요약" aside={<button className="font-bold text-[var(--share-blue)]" onClick={onOpen}>출결 보기 ›</button>}>
+  return (
+    <Card title="기간별 학습 현황" aside={<button className="-my-3 -mr-2 min-h-11 px-2 font-bold text-[var(--share-blue)]" onClick={onOpen}>출결 보기 ›</button>}>
       <dl className="grid grid-cols-3 divide-x divide-[var(--share-line)] text-center">
         {[['출석률',attendance.length?Math.round(100*attended/attendance.length):null],['숙제 완료율',completion],['단어 통과율',rates?.vocab]].map(([label,value])=>
-          <div key={label}><dt className="text-xs text-[var(--share-muted)]">{label}</dt><dd className="mt-1 text-[22px] font-extrabold tabular-nums">{value==null?'—':value+'%'}</dd></div>)}
+          <div key={label}><dt className="text-xs text-[var(--share-muted)]">{label}</dt><dd className="mt-1 text-[20px] font-bold tabular-nums">{value==null?'—':value+'%'}</dd></div>)}
       </dl>
-      <p className="mt-3 text-xs text-[var(--share-muted)]">기록된 수업 기준 · 지각 포함 · 미기록은 — 표시</p>
+      <p className="mt-3 text-xs text-[var(--share-muted)]">출석은 지각 포함{rates?.homework != null && ' · 숙제는 모두 마친 주의 비율'}</p>
     </Card>
-    {memo&&<Card title="선생님 코멘트" aside={memo.w.week_number+'주차'}><p className="whitespace-pre-wrap text-sm">{memo.score.memo}</p></Card>}
-  </>
+  )
 }

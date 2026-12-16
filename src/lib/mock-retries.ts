@@ -6,6 +6,14 @@ export function pendingMock(items:CourseItem[],answers:number[],rounds:MockRound
   return rounds.at(-1)?.remaining ?? gradeCourseAttempt(items,answers).wrong.map(q=>q.number)
 }
 
+// Keep the original grade visible while showing only the outstanding work to staff.
+export function mockRetryProgress(wrong: { number: number }[], rounds: MockRound[] = []) {
+  if (!wrong.length) return null
+  const remaining = rounds.at(-1)?.remaining ?? wrong.map(item => item.number)
+  const label = remaining.length ? (rounds.length + 1) + '차 재시험' : rounds.length + '차 통과'
+  return { label, remaining }
+}
+
 export function nextMockRound(items:CourseItem[],answers:number[],rounds:MockRound[],form:FormData):MockRound {
   const numbers=pendingMock(items,answers,rounds)
   if(!numbers.length || form.get('revision')!==String(rounds.length))

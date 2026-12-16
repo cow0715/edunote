@@ -1,3 +1,4 @@
+import { VocabResult } from './vocab-result'
 import { RetryFocus } from './retry-focus'
 import { ReviewWords } from './vocab-history'
 import { WordCards } from './word-cards'
@@ -10,14 +11,21 @@ type Props = {dedicated?:boolean; rounds: QuizRound[]; fields: Record<string,str
 export function StudentVocabQuiz({rounds,fields,submitAction,dedicated=false}:Props) {
   const index = rounds.length - 1
   const round = rounds[index]
-  if (!round) return <ActionForm submitAction={submitAction} fields={{...fields,op:'vocabStart'}} label="종이시험 결과 확인">
-    <p>종이시험에서 체크한 오답만 4지선다로 다시 풉니다.</p>
+  if (!round) return <ActionForm submitAction={submitAction} fields={{...fields,op:'vocabStart'}} label="첫 시험 결과 확인">
+    <p>첫 시험에서 체크한 오답만 4지선다로 다시 풉니다.</p>
   </ActionForm>
   const status = roundStatus(round,index)
-  const title = index === 0 ? (round[0]?.paper?'종이시험':'온라인시험') : '재시험 '+index+'회'
+  const title = index === 0 ? (round[0]?.paper?'첫 시험':'온라인시험') : index+'차 재시험'
   const cards = status==='open' && <WordCards key={index} title={title} fields={{...fields,op:'vocabSubmit'}} submitAction={submitAction}
     words={round.map(item=>({id:item.id,word:item.word,choices:retryChoices(item,rounds[0],index)}))}/>
   if (dedicated && status==='open') return cards
+  if (dedicated && !round[0]?.paper && (status==='retry'||status==='passed')) {
+    const wrong=round.filter(item=>item.verdict==='wrong')
+    const right=round.filter(item=>item.verdict==='correct')
+    return <VocabResult title={title} correct={right.length} total={round.length} passed={status==='passed'} wrong={wrong} right={right}>
+      {status==='retry' && <ActionForm submitAction={submitAction} fields={{...fields,op:'vocabRetry'}} label={'남은 '+wrong.length+'개 다시 풀기'}/>}
+    </VocabResult>
+  }
   if (dedicated && status==='retry') return <ActionForm submitAction={submitAction} fields={{...fields,op:'vocabRetry'}} label={(index+1)+'차 재시험 · 오답 '+round.filter(item=>item.verdict==='wrong').length+'개 다시 풀기'}/>
   if (status === 'retry' || (status === 'open' && index > 0)) {
     const active = status === 'open'

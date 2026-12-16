@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { staffClasses } from '@/lib/course-access'
 import { parseCoursePackage, PACKAGE_BYTE_LIMIT } from '@/lib/course-package'
+import { courseItemTag } from '@/lib/course-exam'
+import { loadClassTags } from '@/lib/course-taxonomy-server'
 import { createServiceClient } from '@/lib/supabase/service'
 
 const reject = (error:string,status:number) => NextResponse.json({error},{status})
@@ -38,8 +40,19 @@ export async function POST(request: Request, {params}: {params:Promise<{classId:
   }
   const review = {items:course.items,tokens:course.tokens,assets,...(course.textStyles && {text_styles:course.textStyles})}
   const digest = createHash('sha256').update(JSON.stringify([course.material,course.keys,review])).digest('hex')
+  // The same source package remains a duplicate after a teacher renames or reassigns tags.
   const key = course.material.name
-  const saved = await db.from('course_exam').insert({week_id:weekId,title:course.material.title,items:course.keys,
+  let tags
+  try {
+    tags = await loadClassTags(classId)
+  } catch {
+    return reject('문제 유형을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',500)
+  }
+  const items = course.keys.map((item,index) => {
+    const tagId = courseItemTag(item, tags, course.keys.length, index)
+    return {...item, ...(tagId && {tagId})}
+  })
+  const saved = await db.from('course_exam').insert({week_id:weekId,title:course.material.title,items,
     package_name:key,package_digest:digest,package_review:review})
   if (saved.error?.code === '23505') {
     const previous = await db.from('course_exam').select('package_digest').eq('week_id',weekId).eq('package_name',key).maybeSingle()
@@ -49,6 +62,7 @@ export async function POST(request: Request, {params}: {params:Promise<{classId:
   if (saved.error) return reject('저장에 실패했습니다. 패키지 마이그레이션 적용 여부를 확인해 주세요.',500)
   revalidatePath('/course/manage')
   revalidatePath('/share/[token]','page')
-  return NextResponse.json({message:course.material.title+' · '+course.keys.length+'문항을 등록했습니다.'}, {status:201})
+  const missing = tags.length ? items.filter(item => !item.tagId).length : 0
+  const hint = missing ? ' 아래에서 '+missing+'문항의 유형을 선택해 주세요.' : ''
+  return NextResponse.json({message:course.material.title+' · '+course.keys.length+'문항을 등록했습니다.'+hint}, {status:201})
 }
-

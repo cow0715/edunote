@@ -4,8 +4,9 @@ import { hashToken } from '@/lib/course-access'
 import type { Metadata,Viewport } from 'next'
 
 export const metadata:Metadata={
+  title:'내 수업 · 에듀노트',
   manifest:'/course/student.webmanifest',
-  appleWebApp:{capable:true,title:'에듀노트',statusBarStyle:'default'},
+  appleWebApp:{capable:true,title:'내 수업',statusBarStyle:'default'},
   icons:{apple:'/course/student-180.png',icon:'/course/student-192.png'},
 }
 export const viewport:Viewport={themeColor:'#1B64DA'}
@@ -69,11 +70,11 @@ export default async function CourseLogin({searchParams}:{searchParams:Promise<{
     if(error)throw error
     if(data?.length&&!needsPhone)redirect('/course/manage?role=assistant')
   }
-  return <main className="mx-auto grid max-w-[430px] gap-4 px-4 py-10"><h1 className="text-2xl font-bold">수능반 로그인</h1>
-    {query.login==='invite'&&<p role="alert">초대 링크가 만료됐거나 명부와 카카오 번호가 일치하지 않아요. 담당 강사에게 확인해 주세요.</p>}
+  return <main className="mx-auto grid max-w-[430px] gap-4 px-4 py-10"><h1 className="text-2xl font-bold">내 수업 로그인</h1>
+    {query.login==='invite'&&<p role="alert">가입 링크가 만료됐거나 등록한 번호와 카카오계정의 번호가 달라요. 담당 선생님께 문의해 주세요.</p>}
     {query.login==='retry'&&<p role="status">카카오 로그인을 완료하지 못했습니다. 다시 시도해 주세요.</p>}
-    {scopeError ? <p role="alert">학원 카카오 앱에서 전화번호 동의를 요청할 수 없습니다. 담당 강사에게 전화번호 동의항목 설정을 요청해 주세요.</p> : account && !needsPhone ? <>
-      <p>담당 강사에게 받은 코드를 입력해 주세요.</p>
+    {scopeError ? <p role="alert">카카오 전화번호 인증을 진행할 수 없습니다. 담당 선생님께 문의해 주세요.</p> : account && !needsPhone ? <>
+      <p>담당 선생님께 받은 코드를 입력해 주세요.</p>
       <ActionForm fields={{op:'claim'}} label="계정 연결"><input name="code" aria-label="일회용 초대코드" placeholder="일회용 초대코드" required /></ActionForm>
       <Link href="/course">내 수업 열기</Link>
       {requirePhone && <form action="/api/auth/course/login">{destination&&<input type="hidden" name="notice" value={destination.value}/>}<button className="min-h-11">학생 전화번호 동의하기</button></form>}

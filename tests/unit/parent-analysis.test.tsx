@@ -17,7 +17,7 @@ describe('학부모 분석 기본 화면', () => {
     fireEvent.click(screen.getByRole('button', { name: '최근 빈칸 추론 오답 1문항 보기' }))
     expect(onTagClick).toHaveBeenCalledWith(summary.types[0].id, '빈칸 추론', 'first')
     expect(screen.queryByText('기록 부족')).toBeNull()
-    expect(screen.queryByRole('heading', { name: '복습할 세부 내용' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: '오답 복습' })).toBeNull()
   })
   it('이전 시험 오답을 최근 시험의 복습 대상으로 표시하지 않는다', () => {
     const weeks = [analysisWeek('first', 1), analysisWeek('last', 2)]
@@ -35,11 +35,12 @@ describe('학부모 분석 기본 화면', () => {
       review_steps: ['관계사 뒤 절에서 주어·목적어가 빠졌는지 확인해요.', '문장 성분을 표시한 뒤 관계사를 다시 골라요.'],
     }
     render(<ParentAnalysis summary={buildShareAnalysis([answer], weeks)} weeks={weeks} answers={[answer]} onTagClick={vi.fn()} onOpenWrongNote={vi.fn()} />)
-    expect(screen.getByRole('heading', { name: '복습할 세부 내용' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '오답 복습' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: '관계대명사와 관계부사 구분' })).toBeTruthy()
     expect(screen.getByText('관계사 뒤 절에서 주어·목적어가 빠졌는지 확인해요.')).toBeTruthy()
     expect(screen.getByText('문장 성분을 표시한 뒤 관계사를 다시 골라요.')).toBeTruthy()
-    expect(screen.getByText('이 내용 관련 1문항 중 1문항에서 오답')).toBeTruthy()
+    expect(screen.getByText('1문항 중 오답 1문항')).toBeTruthy()
+    expect(screen.getByText('시험마다 난도가 달라 점수만으로 실력 변화를 판단하기 어렵습니다.')).toBeTruthy()
     expect(screen.queryByText(/규칙을 모르/)).toBeNull()
   })
 
@@ -52,7 +53,7 @@ describe('학부모 분석 기본 화면', () => {
     }
     const answers = [analysisAnswer('broad', 'first', false), pending, outside]
     render(<ParentAnalysis summary={buildShareAnalysis(answers, weeks)} weeks={weeks} answers={answers} onTagClick={vi.fn()} onOpenWrongNote={vi.fn()} />)
-    expect(screen.queryByRole('heading', { name: '복습할 세부 내용' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: '오답 복습' })).toBeNull()
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('이번에는 빈칸 추론 문제를')
   })
 })

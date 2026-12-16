@@ -13,7 +13,7 @@ vi.mock('@/lib/supabase/service', () => ({
   createServiceClient: () => ({ rpc: mocks.rpc, from: mocks.from }),
 }))
 vi.mock('@/lib/costs/record', () => ({ recordUsage: mocks.recordUsage }))
-import { dispatchCourseRetryNotice, dispatchHomeworkNotice, maintainCourseRetryDelivery, solapiDeliveryStatus } from '@/lib/course-retry-delivery'
+import { dispatchCourseRetryNotice, dispatchHomeworkNotice, maintainCourseRetryDelivery, solapiDeliveryStatus, pendingNoticeLabel, retryDeliveryLabels } from '@/lib/course-retry-delivery'
 
 it('normalizes a consented Korean Kakao mobile number and rejects missing or unusable numbers', () => {
   expect(koreanKakaoMobile('+82 10-1234-5678')).toBe('01012345678')
@@ -36,6 +36,19 @@ describe('course retry Alimtalk', () => {
     mocks.update.mockReturnValue({ match: () => ({ eq: () => ({ error: null }) }) })
   })
   afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
+  it('labels pending notices as held until the release and the corresponding template are ready', () => {
+    vi.stubEnv('SOLAPI_HOMEWORK_TEMPLATE_ID', '')
+    expect(pendingNoticeLabel('homework')).toBe('보류 · 미발송')
+    expect(retryDeliveryLabels.pending).toBe('발송 대기')
+    vi.stubEnv('SOLAPI_HOMEWORK_TEMPLATE_ID', 'test')
+    expect(pendingNoticeLabel('homework')).toBe('발송 대기')
+    vi.stubEnv('COURSE_ALIMTALK_RELEASE', '')
+    expect(retryDeliveryLabels.pending).toBe('보류 · 미발송')
+    expect(pendingNoticeLabel('homework')).toBe('보류 · 미발송')
+    expect(retryDeliveryLabels.delivered).toBe('전달 완료')
+    expect(mocks.fetch).not.toHaveBeenCalled()
+    expect(mocks.rpc).not.toHaveBeenCalled()
+  })
   it('does not claim or send while approval is pending even with credentials',async()=>{
     vi.stubEnv('COURSE_ALIMTALK_RELEASE','')
     await dispatchCourseRetryNotice('test','student')

@@ -26,7 +26,8 @@ function receipt(rounds:QuizRound[],revision:number,message:string) {
   return {message,quiz:{
     revision,status,total:current.length,correct:current.filter(item=>item.verdict==='correct').length,
     completed:status==='passed' && index>0?vocabMistakes([],rounds,[]).filter(item=>item.completed):[],
-    wrong:current.filter(item=>item.verdict==='wrong').map(item=>({word:item.word,answer:item.answer})),
+    wrong:current.filter(item=>item.verdict==='wrong').map(({word,answer,meaning})=>({word,answer,meaning})),
+    right:current.filter(item=>item.verdict==='correct').map(({word,meaning})=>({word,meaning})),
   }}
 }
 

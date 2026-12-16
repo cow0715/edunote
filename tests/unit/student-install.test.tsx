@@ -9,6 +9,7 @@ it('shows on first use only, can be reopened and offers Safari instructions',asy
   vi.spyOn(navigator,'userAgent','get').mockReturnValue('iPhone Safari')
   const view=render(guide)
   await screen.findByText(/웹 앱으로 열기/)
+  expect(screen.getByRole('heading',{name:'홈 화면에 ‘내 수업’ 추가'})).toBeTruthy()
   fireEvent.click(screen.getByText('지금은 웹으로 계속하기'))
   view.unmount()
   vi.useFakeTimers()
@@ -25,8 +26,8 @@ it('offers a clean student URL from KakaoTalk without a personal token',async()=
   const copy=vi.fn().mockResolvedValue(undefined)
   Object.defineProperty(navigator,'clipboard',{value:{writeText:copy},configurable:true})
   render(guide)
-  fireEvent.click(await screen.findByText('학습관 주소 복사'))
-  await screen.findByRole('status')
+  fireEvent.click(await screen.findByText('내 수업 주소 복사'))
+  expect((await screen.findByRole('status')).textContent).toBe('내 수업 주소를 복사했어요.')
   expect(copy).toHaveBeenCalledWith(location.origin+'/course')
 })
 it('only prompts when the user clicks the install button',async()=>{

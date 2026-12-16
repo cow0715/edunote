@@ -156,8 +156,6 @@ export function ReadingReview({ questions, token, onClose, onGoWrongNote, questi
   const question = queue[qi]
   const done = qi >= queue.length
 
-
-
   if (done) {
     const correctCount = results.filter((r) => r.correct).length
     const wrongIds = new Set(results.filter((r) => !r.correct).map((r) => r.id))
@@ -194,6 +192,7 @@ export function ReadingReview({ questions, token, onClose, onGoWrongNote, questi
     )
   }
 
+  const singlePractice = !token && queue.length === 1
   const isCorrect = selected === question.correct
   const progress = ((qi + (revealed ? 1 : 0)) / queue.length) * 100
 
@@ -215,7 +214,7 @@ export function ReadingReview({ questions, token, onClose, onGoWrongNote, questi
       <div className="shrink-0">
         <div className="flex items-center gap-2 px-4 pt-[max(8px,env(safe-area-inset-top))] pb-2">
           <button type="button" onClick={onClose} className={`${PRESS} min-h-11 px-1 text-[13px] font-bold text-[var(--share-body2)]`}>
-            ← 나가기
+            {token ? '← 나가기' : '← 복습 종료'}
           </button>
           {question.typeName && (
             <span className="min-w-0 flex-1 truncate text-center text-[12px] font-bold text-[var(--share-muted2)]">
@@ -237,6 +236,7 @@ export function ReadingReview({ questions, token, onClose, onGoWrongNote, questi
       {/* 지문 + 선지 */}
       <div ref={scrollerRef} aria-label="문제와 해설" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-5 pb-6">
         <div ref={stemRef} tabIndex={-1} className="mb-5 outline-none">
+          {!token && qi === 0 && <p className="mb-3 text-[13px] font-medium text-[var(--share-muted)]">개인 복습이에요. 성적과 재시험 결과에는 반영되지 않아요.</p>}
           <p className="mb-2 text-[13px] font-bold text-[var(--share-blue)]">{question.numberLabel}</p>
           {question.inlineChoices ? <PaperSelection.Provider value={{selected,correct:question.correct,revealed,choose:setSelected}}>{question.paper}</PaperSelection.Provider> : question.paper ?? <FormattedQuestionText text={question.stem}
             className="text-left text-[17px] font-bold leading-[1.6] break-words text-[var(--share-ink)]" />}
@@ -319,7 +319,7 @@ export function ReadingReview({ questions, token, onClose, onGoWrongNote, questi
             role="status"
           >
             <p className="text-[14px] font-extrabold" style={{ color: isCorrect ? T.blue : T.red }}>
-              {isCorrect ? '정답이에요' : `아쉬워요 · 정답은 ${markerOf(question, question.correct - 1)}`}
+              {isCorrect ? '정답이에요' : `오답 · 정답 ${markerOf(question, question.correct - 1)}`}
               {question.answerNote && (
                 <span className="ml-1.5 text-[12px] font-bold text-[var(--share-body2)]">{question.answerNote}</span>
               )}
@@ -342,12 +342,20 @@ export function ReadingReview({ questions, token, onClose, onGoWrongNote, questi
         )}
       </div>
       <div className="shrink-0 border-t border-[var(--share-line)] px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
-        <PillButton
+        {revealed && singlePractice ? <div className="flex gap-2">
+          <PillButton label={questionBackLabel} primary={isCorrect} onClick={onGoWrongNote} />
+          {!isCorrect && <PillButton label="다시 풀기" primary onClick={() => {
+            setQueue([question])
+            setResults([])
+            setSelected(null)
+            setRevealed(false)
+          }}/>}
+        </div> : <PillButton
           primary
           disabled={!revealed && selected === null}
           label={!revealed ? '정답 확인' : qi === queue.length - 1 ? '결과 보기' : '다음 문항'}
           onClick={onPrimary}
-        />
+        />}
       </div>
     </Screen>
   )

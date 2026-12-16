@@ -45,7 +45,7 @@ export function ParentAnalysis({ summary, weeks, answers, onTagClick, onOpenWron
       <p className="mt-3 text-[11px] leading-relaxed" style={{ color: T.muted }}>복습 순서는 문항 수를 고려한 오답 비율을 참고해요. 같은 문제가 여러 유형에 포함될 수 있어요.</p>
     </Card>}
     <details className="px-1.5 text-[12px]" style={{ color: T.muted }}><summary className={`${PRESS} cursor-pointer py-3`}>선택 기간 전체 결과 · 시험 {summary.weekCount}회</summary><p className="py-2 text-[14px] tabular-nums" style={{ color: T.ink }}>{summary.readingCount}문항 중 {correct}문항 정답 · 오답 {summary.wrongCount}문항</p><button type="button" className={`${PRESS} min-h-11 font-semibold`} onClick={onOpenWrongNote}>기간 전체 오답 보기 →</button></details>
-    <p className="px-1.5 text-[11px] leading-relaxed" style={{ color: T.muted }}>결과는 바로 보여드려요. 변화 설명은 기록의 불확실성을 고려하며, 시험 난도 차이나 실력 변화를 확정하지 않아요.</p>
+    <p className="px-1.5 text-[11px] leading-relaxed" style={{ color: T.muted }}>시험마다 난도가 달라 점수만으로 실력 변화를 판단하기 어렵습니다.</p>
   </div>
 }
 

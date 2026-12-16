@@ -36,9 +36,9 @@ export function QuizDemo() {
           e.preventDefault()
           const missed=new Set(new FormData(e.currentTarget).getAll('missed'))
           setRounds([paperResult(words,words.map(w=>({id:w.id,missed:missed.has(w.id)})))])
-        }}><fieldset><legend>종이시험에서 틀린 번호만 체크하세요.</legend>
+        }}><fieldset><legend>첫 시험에서 틀린 번호만 체크하세요.</legend>
           {words.map((w,i)=><label className="flex min-h-11 items-center gap-2" key={w.id}><input name="missed" value={w.id} type="checkbox"/>{i+1}번 · {w.word}</label>)}</fieldset>
-          <button className="min-h-11 font-bold">종이시험 결과 저장</button></form>
+          <button className="min-h-11 font-bold">첫 시험 결과 저장</button></form>
         : <StudentVocabQuiz fields={{}} rounds={rounds} submitAction={submit}/>}
     </section>
     {rounds[0]?.some(w=>w.verdict) && <section className="grid gap-2 rounded-[20px] bg-[var(--share-card)] p-5">

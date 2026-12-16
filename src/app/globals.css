@@ -163,12 +163,55 @@
   80% { transform: translateX(4px); }
 }
 
+/* 수능반은 항목을 바꿔도 실제 점수와 마지막 회차를 즉시 볼 수 있게 한다. */
+@keyframes share-trend-in {
+  from { opacity: .55; }
+  to { opacity: 1; }
+}
+@keyframes share-arrival {
+  0%, 20% { background-color: var(--share-blue-bg); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .share-trend-enter { animation: share-trend-in 160ms ease-out; }
+  .share-point { transition: r 140ms ease-out, fill 140ms ease-out, stroke-width 140ms ease-out; }
+  [data-share-arrival] { animation: share-arrival 680ms ease-out; }
+}
+
 /* 모션 최소화 설정에서는 최종 상태만 그린다 */
 @media (prefers-reduced-motion: reduce) {
   [class*='share-'],
   [style*='share-rise'],
   [style*='share-draw'],
-  [style*='share-area-in'] {
+  [style*='share-area-in'],
+  [style*='share-fade-in'],
+  [style*='share-sheet-up'],
+  [style*='share-pop'],
+  [style*='share-shake'] {
     animation: none !important;
   }
 }
+
+.report-content summary:not(.list-none) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+.report-content summary::-webkit-details-marker { display: none; }
+.report-content summary:not(.list-none)::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: -4px 6px 0 auto;
+  border: solid currentColor;
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(45deg);
+}
+.report-content details[open] > summary:not(.list-none)::after { transform: translateY(4px) rotate(225deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .report-content summary::after { transition: transform 160ms; }
+}
+html:has(.report-content dialog[open]) { overflow: hidden; }

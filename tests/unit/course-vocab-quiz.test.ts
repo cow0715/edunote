@@ -20,6 +20,7 @@ describe('수능반 단어 온라인시험',()=>{
   })
   it('종이시험은 1개만 틀려도 해당 번호만 재시험에 포함한다',()=>{
     const paper=paperResult(words,marks(1))
+    expect(()=>gradeQuizAnswer(paper[0],words,0,new FormData())).toThrow('첫 시험에서 틀린 번호만 선택해 주세요.')
     expect(roundStatus(paper,0)).toBe('retry')
     expect(retryRound(paper,0).map(w=>w.id)).toEqual(['0'])
     expect(roundStatus(paperResult(words,marks(0)),0)).toBe('passed')
