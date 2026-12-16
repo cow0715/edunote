@@ -59,3 +59,29 @@
   .page nav a { flex: 1; }
   .page label span { display: block; margin-top: 4px; }
 }
+
+.notice .consent { margin-top: 22px; min-height: 32px; font-weight: 650; }
+.page .notice button:disabled, .page .pages button:disabled { cursor: not-allowed; }
+.page .notice .consent + .action { margin-top: 14px; }
+.page .policy { margin-top: 28px; border-top: 1px solid var(--line); }
+.page .policy summary { font-size: 15px; color: #405069; }
+.page .policy p { font-size: 14px; padding-bottom: 14px; }
+.policy a { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
+.actions, .pages { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; }
+.actions { margin-bottom: 16px; }
+.actions button, .pages button {
+  display: inline-flex; gap: 7px; align-items: center; justify-content: center; min-height: 48px;
+  font-weight: 650; font-size: 14px; padding: 9px 14px; border-radius: 12px;
+  color: var(--blue); background: #fff; border: 1px solid #cbd4df;
+}
+.actions button.remove { color: #d22030; }
+.pages { margin-top: 20px; justify-content: space-between; font-size: 14px; }
+.pages button:disabled { color: #4e5968; }
+.confirm { background: #f9fafb; border-radius: 14px; padding: 16px; margin-bottom: 18px; }
+.confirm .actions { margin-bottom: 0; }
+.page .confirm p { font-size: 15px; padding-bottom: 14px; }
+@media (max-width: 480px) {
+  .actions button { flex: 1; padding-inline: 6px; }
+  .page .notice p { font-size: 15px; }
+  .page .pages button { padding-inline: 10px; }
+}

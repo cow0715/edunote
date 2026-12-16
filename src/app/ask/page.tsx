@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
+import { connection } from 'next/server'
+import { askPrivacy } from '@/app/api/homepage/privacy'
 import { Questions } from './questions'
 
 export const metadata: Metadata = {
@@ -8,8 +10,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-export default function AskPage() {
+export default async function AskPage() {
+  await connection()
   return <Suspense fallback={<p role="status" className="p-8">질문 게시판을 여는 중입니다.</p>}>
-    <Questions />
+    <Questions privacy={askPrivacy()} />
   </Suspense>
 }

@@ -1,23 +1,43 @@
 import { randomUUID } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import sharp from 'sharp'
-import { canSubmitQuestions, isAskEnabled, isAskRequest, readAskSession } from '../ask-session'
+import { canSubmitQuestions, isAskEnabled, isAskRequest, readAskSession, logoutNonce } from '../ask-session'
 
 function result(data: object, status = 200) {
   return NextResponse.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } })
 }
 const unavailable = () => result({ error: '질문 서비스를 이용할 수 없습니다. 잠시 후 다시 시도해 주세요.' }, 503)
 
+const pageSize = 20
+const position = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2}))\|([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/
+
 export async function GET(req: NextRequest) {
-  if (!isAskEnabled()) return result({ login: false })
+  if (!isAskEnabled()) return result({ login: false, logoutNonce: logoutNonce(req) })
   try {
     const account = await readAskSession(req)
-    if (!account) return result({ login: true })
-    const { data, error } = await account.db.from('homepage_question')
+    const canSubmit = canSubmitQuestions()
+    if (!account) return result({ login: true, canSubmit })
+    const cursors = req.nextUrl.searchParams.getAll('cursor')
+    const query = account.db.from('homepage_question')
       .select('id,category,title,body,created_at,answer,requested_public,published')
-      .eq('owner_key', account.owner).order('created_at', { ascending: false }).limit(100)
-    if (error) return unavailable()
-    return result({ rows: data, nonce: account.nonce, canSubmit: canSubmitQuestions() })
+      .eq('owner_key', account.owner).is('deleted_at', null).gt('expires_at', new Date().toISOString())
+      .order('created_at', { ascending: false }).order('id', { ascending: false })
+    if (cursors.length) {
+      const value = cursors[0]
+      const decoded = cursors.length === 1 && /^[\w-]{1,128}$/.test(value)
+        ? position.exec(Buffer.from(value, 'base64url').toString('utf8')) : null
+      if (!decoded || !Number.isFinite(Date.parse(decoded[1]))) return result({ error: '페이지를 다시 선택해 주세요.' }, 400)
+      // Preserve Postgres microseconds at page boundaries.
+      const [,date,id] = decoded
+      query.or(`created_at.lt.${date},and(created_at.eq.${date},id.lt.${id})`)
+    }
+    const { data, error } = await query.limit(pageSize + 1)
+    if (error || !data) return unavailable()
+    const rows = data.slice(0, pageSize)
+    const last = rows.at(-1)
+    const nextCursor = data.length > pageSize && last
+      ? Buffer.from(last.created_at + '|' + last.id).toString('base64url') : null
+    return result({ rows, nextCursor, nonce: account.nonce, canSubmit })
   } catch {
     return unavailable()
   }
@@ -48,6 +68,7 @@ async function submit(req: NextRequest, account: NonNullable<Awaited<ReturnType<
   const {count,error}=await db.from('homepage_question').select('id',{head:true,count:'exact'}).eq('owner_key',owner).gte('created_at',new Date(Date.now()-3600000).toISOString())
   if(error||count===null)return result({error:'잠시 후 다시 시도해 주세요.'},503)
   if(count>=10)return result({error:'한 시간에 질문 10개까지 등록할 수 있습니다.'},429)
+  if (form.getAll('photo').length > 1) return result({error:'사진은 한 장만 첨부해 주세요.'},400)
   const file=form.get('photo')
   const storage=db.storage.from('homepage-inquiries')
   let photo:string|null=null
@@ -64,13 +85,16 @@ async function submit(req: NextRequest, account: NonNullable<Awaited<ReturnType<
   }
   const consent = form.getAll('public')
   const requested = consent.length === 1 && consent[0] === '1'
-  const saved = await db.from('homepage_question').insert({
-    owner_key: owner, category, title, body, photo, requested_public: requested,
-    ...(requested && { public_consent_at: new Date().toISOString(), public_consent_version: 'ask-v1' }),
+  // Recheck the session under a lock after upload. An ambiguous network error may
+  // mean a committed insert, so only the orphan sweep should remove those objects.
+  const { data: saved, error: saveError } = await db.rpc('homepage_submit_question', {
+    p_token_hash: account.tokenHash, p_owner: owner, p_category: category, p_title: title,
+    p_body: body, p_photo: photo, p_public: requested,
   })
-  if(saved.error){
-    if(photo)await storage.remove([photo])
-    return result({error:'등록하지 못했습니다. 다시 시도해 주세요.'},503)
+  if (saveError || saved === null) return unavailable()
+  if (saved !== true) {
+    if (photo) await storage.remove([photo])
+    return result({error:'로그인이 만료되었습니다.'},401)
   }
   return result({ok:true},201)
 }

@@ -37,3 +37,17 @@ it.each(['/homepage','/api/homepage/logout','/api/homepage/questions/edit','/ask
     expect(res.headers.get('location')).toBe('http://localhost/login')
   }
 )
+
+const path='/api/homepage/questions/fedcba98-1234-4321-aaaa-0123456789ab'
+it.each([
+  [path,'DELETE',true],[path+'/withdraw','POST',true],[path+'/withdraw','GET',false],
+  [path,'POST',false],[path+'/photo','GET',false],['/api/homepage/questions/invalid','DELETE',false],
+  ['/api/homepage/maintenance','GET',false],['/api/homepage/maintenance','POST',false],
+  ['/ask/privacy','GET',true],['/ask/privacy','HEAD',true],['/ask/privacy','POST',false],
+  ['/api/homepage/admin/questions/123','DELETE',false],
+])('restricts session exceptions at %s %s',async(url,method,allowed)=>{
+  getUser.mockClear()
+  const res=await proxy(new NextRequest('http://localhost'+url,{method}))
+  expect(res.headers.get('x-middleware-next')==='1').toBe(allowed)
+  expect(getUser).toHaveBeenCalledTimes(allowed?0:1)
+})

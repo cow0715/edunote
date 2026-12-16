@@ -4,10 +4,12 @@ import { NextResponse, type NextRequest } from 'next/server'
 export async function proxy(request: NextRequest) {
   // These routes verify their own signatures or secrets and must work without a browser session.
   const pathname = request.nextUrl.pathname
+  const question = /^\/api\/homepage\/questions\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(\/withdraw)?$/.exec(pathname)
   // These endpoints validate their own question session, independently of staff auth.
   if (
-    (pathname === '/ask' && ['GET', 'HEAD'].includes(request.method)) ||
+    ((pathname === '/ask' || pathname === '/ask/privacy') && ['GET', 'HEAD'].includes(request.method)) ||
     (pathname === '/api/homepage/questions' && ['GET', 'POST'].includes(request.method)) ||
+    (question && request.method === (question[1] ? 'POST' : 'DELETE')) ||
     (pathname === '/api/homepage/logout' && request.method === 'POST')
   ) return NextResponse.next({request})
   if (pathname === '/teacher' || pathname.startsWith('/teacher/')) {
@@ -15,6 +17,11 @@ export async function proxy(request: NextRequest) {
   }
   // OAuth validates its own login state. Do not refresh a staff session here.
   if (request.method === 'GET' && (pathname === '/api/auth/course/login' || pathname === '/api/auth/course/callback')) {
+    return NextResponse.next({ request })
+  }
+  // Authenticated by Kakao or the scheduler. Never redirect a provider to staff login.
+  if ((pathname === '/api/webhooks/kakao-unlink' && ['GET', 'POST'].includes(request.method)) ||
+      (pathname === '/api/cron/kakao-unlink' && request.method === 'GET')) {
     return NextResponse.next({ request })
   }
   if (pathname === '/api/webhooks/sentry-alert' || pathname === '/api/cron/kakao-alerts') {

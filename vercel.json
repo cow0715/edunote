@@ -5,6 +5,10 @@
   ],
   "crons": [
     {
+      "path": "/api/cron/kakao-unlink",
+      "schedule": "45 18 * * *"
+    },
+    {
       "path": "/api/cron/course-retry-notices",
       "schedule": "15 21 * * *"
     },

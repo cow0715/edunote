@@ -44,7 +44,7 @@ it('does not query course records for a student with no active class', async () 
   expect(access.from).not.toHaveBeenCalled()
 })
 
-it('renders the selected private course answer and same-tab public links without course identifiers', async () => {
+it('keeps private questions and answers above the separate same-tab homepage question history', async () => {
   const rows: Record<string, unknown[]> = {
     class: [{ id: 'course-a', name: '테스트반' }],
     week: [{ id: 'week-a', class_id: 'course-a', week_number: 2, start_date: '2025-01-01' }],
@@ -67,12 +67,12 @@ it('renders the selected private course answer and same-tab public links without
   expect(screen.getByText(/답변 완료/)).toBeTruthy()
   expect(screen.getByText('첫 문장을 확인하세요.')).toBeTruthy()
   expect(screen.queryByText('다른 질문')).toBeNull()
-  const links = [
-    [screen.getByRole('link', { name: /홈페이지에 남긴 질문/ }), '/ask?view=mine'],
-    [screen.getByRole('link', { name: /무료 자료실/ }), 'https://chujihye.pages.dev/#resources'],
-  ] as const
-  for (const [link, href] of links) {
-    expect(link.getAttribute('href')).toBe(href)
-    expect([null, '_self']).toContain(link.getAttribute('target'))
-  }
+  expect(screen.getByText('질문 작성')).toBeTruthy()
+  const link = screen.getByRole('link', { name: '홈페이지 질문 내역' })
+  expect(link.getAttribute('href')).toBe('/ask?view=mine')
+  expect(link.getAttribute('referrerpolicy')).toBe('no-referrer')
+  expect([null, '_self']).toContain(link.getAttribute('target'))
+  expect(screen.getByRole('main').lastElementChild?.contains(link)).toBe(true)
+  expect(screen.getByText(/카카오 계정으로 따로 로그인/)).toBeTruthy()
+  expect(screen.queryByRole('link', { name: '공개 학습 자료' })).toBeNull()
 })

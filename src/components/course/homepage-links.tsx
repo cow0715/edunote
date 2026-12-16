@@ -1,16 +1,20 @@
 import { ArrowUpRight, ChevronRight } from 'lucide-react'
 
-export function HomepageLinks() {
-  return <nav aria-label="추지혜 영어 홈페이지" className="divide-y divide-[var(--share-line)] rounded-[20px] bg-[var(--share-card)] px-4 text-sm">
-    <a className="flex min-h-11 items-center justify-between gap-3 py-3" href="/ask?view=mine">
-      <span className="grid gap-1">
-        <b>홈페이지에 남긴 질문</b>
-        <span className="text-xs text-[var(--share-muted)]">질문할 때 사용한 카카오 계정으로 따로 로그인해요.</span>
-      </span>
-      <ChevronRight aria-hidden className="size-4 shrink-0"/>
+const secondaryLink = 'inline-flex min-h-11 items-center justify-center gap-1 text-[13px] font-semibold text-[var(--share-body2)]'
+
+export function HomepageQuestionsLink() {
+  return <footer className="border-t border-[var(--share-line)] text-center">
+    <a href="/ask?view=mine" className={secondaryLink} aria-describedby="ask-login" rel="noreferrer" referrerPolicy="no-referrer">
+      홈페이지 질문 내역 <ChevronRight aria-hidden size={15}/>
     </a>
-    <a className="flex min-h-11 items-center justify-between gap-3 py-3 font-semibold" href="https://chujihye.pages.dev/#resources" rel="noreferrer">
-      무료 자료실 <ArrowUpRight aria-hidden className="size-4 shrink-0"/>
+    <p id="ask-login" className="text-xs text-[var(--share-muted)]">질문할 때 쓴 카카오 계정으로 따로 로그인해요.</p>
+  </footer>
+}
+
+export function PublicResourcesLink() {
+  return <footer className="mt-3 border-t border-[var(--share-line)] text-center">
+    <a href="https://chujihye.pages.dev/#resources" className={secondaryLink} rel="noreferrer" referrerPolicy="no-referrer">
+      공개 학습 자료 <ArrowUpRight aria-hidden size={15}/>
     </a>
-  </nav>
+  </footer>
 }

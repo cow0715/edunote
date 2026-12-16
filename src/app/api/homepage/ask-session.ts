@@ -1,4 +1,5 @@
 import 'server-only'
+import { askPrivacy } from './privacy'
 import { createHash, randomBytes } from 'node:crypto'
 import { cookies } from 'next/headers'
 import type { NextRequest } from 'next/server'
@@ -10,6 +11,10 @@ const digest = (value: string) => createHash('sha256').update(value).digest('hex
 const validToken = (value?: string): value is string => !!value && /^[A-Za-z0-9_-]{43}$/.test(value)
 
 export function isAskEnabled() {
+  if (process.env.NODE_ENV === 'production') {
+    const {contact, url} = askPrivacy()
+    if (!contact || !url) return false
+  }
   return process.env.HOMEPAGE_ASK_ENABLED === 'true' &&
     !!process.env.COURSE_KAKAO_REST_KEY && !!process.env.COURSE_KAKAO_REDIRECT_URI &&
     !!process.env.NEXT_PUBLIC_SUPABASE_URL && !!process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -17,6 +22,24 @@ export function isAskEnabled() {
 
 export function canSubmitQuestions() {
   return isAskEnabled() && process.env.HOMEPAGE_ASK_SUBMISSIONS_ENABLED === 'true'
+}
+
+// Call only after Share has verified the app and Kakao account from a trusted event.
+// This procedure also runs during a shutdown. It never touches course sessions or records.
+export async function unlinkAskAccount(kakaoId: string) {
+  if (!/^[1-9]\d{0,18}$/.test(kakaoId)) throw new Error('유효한 계정이 필요합니다.')
+  const { error } = await createServiceClient().rpc('homepage_unlink_ask', {
+    p_owner: digest('homepage-question:' + kakaoId),
+  })
+  if (error) throw new Error('질문 계정 연결 해제를 완료하지 못했습니다.')
+}
+
+const writeNonce = (token: string) => digest('homepage-ask-write:' + token)
+
+// A paused board reveals neither identity nor rows. Even an expired cookie can be cleared.
+export function logoutNonce(req: NextRequest) {
+  const token = req.cookies.get(askCookie)?.value
+  return validToken(token) ? writeNonce(token) : undefined
 }
 
 // Only the verified Kakao callback for intent=ask can issue this cookie.
@@ -52,9 +75,9 @@ export async function readAskSession(req: NextRequest) {
   const { data, error } = await db.from('homepage_ask_session')
     .select('owner_key').eq('token_hash', tokenHash).gt('expires_at', new Date().toISOString()).maybeSingle()
   if (error) throw error
-  if (!data) return null
+  if (!data || typeof data.owner_key !== 'string' || !/^[a-f0-9]{64}$/.test(data.owner_key)) return null
   // A stale tab must never submit work under a new cookie. Keep the token and its DB hash server-side.
-  return { db, owner: data.owner_key as string, tokenHash, nonce: digest('homepage-ask-write:' + token) }
+  return { db, owner: data.owner_key, tokenHash, nonce: writeNonce(token) }
 }
 
 export function isAskRequest(req: NextRequest) {
