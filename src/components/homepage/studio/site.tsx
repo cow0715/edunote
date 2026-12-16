@@ -405,6 +405,15 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
         })}</div>}
         {books.filter(book=>!courses.some(c=>matchingBook(c)===book)).map(bookPanel)}
       </div></section>}
+      <section className="wrap syntax-example" id="lesson" aria-labelledby="lesson-title">
+        <div><small>수능 영어 · 학습 예시</small><h2 id="lesson-title">긴 문장에서 주어와 동사 찾기</h2></div>
+        <div>
+          <p lang="en">The <strong>choices</strong> that a reader makes while reading <strong>shape</strong> the meaning of a story.</p>
+          <p>독자가 글을 읽으며 내리는 선택이 이야기의 의미를 결정한다.</p>
+          <p>먼저 ‘누가 무엇을 하는지’ 두 번 나눠 봅시다. 선택을 하는 사람은 독자입니다. 그래서 관계절 안에서는 단수 주어 a reader에 맞춰 makes를 씁니다.</p>
+          <p>그럼 이야기의 의미를 결정하는 건 뭘까요? 독자가 내리는 선택들입니다. 문장의 뼈대는 The choices shape the meaning of a story. 주어가 복수인 choices라서 동사는 shape입니다.</p>
+        </div>
+      </section>
       {!!profiles.length&&<section id="profile" className="unit wrap">
         {profiles[0].image&&picture(profiles[0].image,profiles[0].alt||name(profiles[0]))}
         <div>
@@ -490,6 +499,17 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
       <button onClick={()=>open('이용약관')}>이용약관</button>
       <button className="privacy-link" onClick={()=>open('개인정보 처리방침')}>개인정보 처리방침</button>
       <a className="to-top" href="#home" aria-label="맨 위로" title="맨 위로"><ArrowUp size={21} aria-hidden/></a>
+      <div className="operator" id="business" role="group" aria-label="사업자 정보">
+        <p>추에이펙스는 수능 영어 교육 브랜드 추지혜영어를 운영합니다.</p>
+        <dl>
+          <div><dt>상호명</dt><dd>추에이펙스</dd></div>
+          <div><dt>대표자</dt><dd>추지혜</dd></div>
+          <div><dt>사업자등록번호</dt><dd>749-16-02797</dd></div>
+          <div><dt>브랜드명</dt><dd>추지혜영어</dd></div>
+          <div><dt>카카오톡 채널 검색어</dt><dd>추지혜영어</dd></div>
+        </dl>
+        <a href="#lesson">수능 영어 구문 해설 <ArrowRight size={15} aria-hidden/></a>
+      </div>
       {process.env.NODE_ENV==='development'&&example&&<span><a href="/teacher/manage">관리 화면 <ArrowUpRight size={15} aria-hidden/></a>　사진과 수업 정보, 연락처는 예시입니다.</span>}
     </footer>
     <dialog ref={dialog} aria-label={modal}>
