@@ -1,5 +1,4 @@
 # Release application source; keep local PDFs, credentials and previews private.
-.git/
 node_modules/
 .next/
 build/
