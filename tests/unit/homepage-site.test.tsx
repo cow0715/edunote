@@ -64,3 +64,13 @@ it('searches public answers without authentication and resets the filters', () =
   expect(screen.getByText('교재 질문')).toBeTruthy()
   expect(screen.getByRole('link',{name:'질문하기'}).getAttribute('href')).toBe('/ask?view=write')
 })
+
+it('connects the business identity to a public English lesson without a street address', () => {
+  render(<Site doc={starter()} images={{}} failed={false} />)
+  const info=screen.getByRole('group',{name:'사업자 정보'})
+  expect(info.closest('footer')).toBeTruthy()
+  for(const value of ['추에이펙스','추지혜','749-16-02797','추지혜영어','카카오톡 채널 검색어']) expect(info.textContent).toContain(value)
+  expect(info.textContent).not.toContain('주소')
+  expect(info.querySelector('a')?.getAttribute('href')).toBe('#lesson')
+  expect(document.querySelector('#lesson [lang=en]')?.textContent).toContain('choices')
+})

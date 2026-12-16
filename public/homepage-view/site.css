@@ -396,3 +396,23 @@ body:has(>#homepage-root){margin:0}
   .chu #reviews h3,.chu .headline button span{animation:chu-enter .25s ease-out}
 }
 @keyframes chu-enter{from{opacity:.3;transform:translateX(10px)}to{opacity:1;transform:none}}
+
+.chu .operator{width:100%;grid-column:1/-1;border-top:1px solid var(--line);padding-top:18px;font-size:14px}
+.chu .operator p{margin:0 0 8px;color:var(--ink);font-weight:650}
+.chu .operator dl{display:flex;flex-wrap:wrap;gap:4px 22px;margin:0}
+.chu .operator dl>div{display:flex;gap:8px;align-items:baseline}
+.chu .operator dd{margin:0;color:var(--ink);font-variant-numeric:tabular-nums}
+.chu .operator a{color:var(--blue);gap:4px}
+@media(max-width:795px){
+  .chu .operator{margin-top:12px;padding-top:16px;font-size:13px}
+  .chu .operator dl{display:grid;gap:4px}
+  .chu .operator dt{min-width:7em}
+}
+
+.chu .syntax-example{display:grid;grid-template-columns:32% minmax(0,1fr);gap:6%;padding-block:52px;border-bottom:1px solid var(--line)}
+.chu .syntax-example small{color:var(--blue);font-weight:700}
+.chu .syntax-example h2{font-size:clamp(23px,2.3vw,32px);margin-top:10px}
+.chu .syntax-example p{margin:12px 0 0}
+.chu .syntax-example p[lang=en]{font-size:clamp(21px,2vw,28px);line-height:1.45;letter-spacing:0;margin:0}
+.chu .syntax-example strong{color:var(--blue)}
+@media(max-width:795px){.chu .syntax-example{grid-template-columns:1fr;gap:20px;padding-block:36px}}
