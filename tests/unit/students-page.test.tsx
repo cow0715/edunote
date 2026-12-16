@@ -30,7 +30,7 @@ vi.mock('@/hooks/use-students', () => ({
   useDeleteStudent: () => ({ mutate: vi.fn(), isPending: false }),
   useClassStudents: () => ({ data: [] }),
 }))
-vi.mock('@/hooks/use-classes', () => ({ useClasses: () => ({ data: [{id:'first',name:'첫 반'}] }) }))
+vi.mock('@/hooks/use-classes', () => ({ useClasses: () => ({ data: [{id:'first',name:'첫 반',learning_mode:'csat'},{id:'school',name:'수요일반',learning_mode:'legacy'}] }) }))
 vi.mock('@/components/report-cards/report-card-list-dialog', () => ({ ReportCardListDialog: () => null }))
 afterEach(() => { cleanup(); localStorage.clear(); params.delete('view'); params.delete('classId') })
 it('offers named actions and native sortable buttons with the current direction', () => {
@@ -108,7 +108,7 @@ it('opens the signup preview without issuing links or sending messages',async()=
   fireEvent.change(picker,{target:{value:picker.options[1].value}})
   expect(individual.getByText('보호자 인증하기')).toBeTruthy()
   fireEvent.click(individual.getByRole('checkbox',{name:/어머니/}))
-  expect(individual.getByText('학습관 가입하기')).toBeTruthy()
+  expect(individual.getByText('내 수업 가입하기')).toBeTruthy()
   expect(individual.queryByRole('link')).toBeNull()
   fireEvent.click(individual.getByRole('button',{name:'가입 링크 복사'}))
   expect(individual.queryByText('2건 알림톡 보내기')).toBeNull()
@@ -253,6 +253,8 @@ it('returns to unassigned, clears invite choice and protects an unfinished regis
   fireEvent.click(screen.getByRole('button',{name:'학생 등록'}))
   const panel=within(screen.getByRole('dialog'))
   const group=panel.getByLabelText('수강 반')
+  fireEvent.change(group,{target:{value:'school'}})
+  expect(panel.queryByText('등록 후 카카오 가입 안내 열기')).toBeNull()
   fireEvent.change(group,{target:{value:'first'}})
   expect(panel.getByLabelText('수강 시작일')).toBeTruthy()
   fireEvent.click(panel.getByText('등록 후 카카오 가입 안내 열기'))

@@ -9,7 +9,7 @@ export async function noticeOwner(){
   const teacher=user&&await getTeacherId(supabase,user.id)
   if(!teacher)throw Error('승인된 강사만 사용할 수 있습니다.')
   const db=createServiceClient()
-  const classes=await db.from('class').select('id,name').eq('teacher_id',teacher).is('archived_at',null).order('start_date',{ascending:false})
+  const classes=await db.from('class').select('id,name').eq('learning_mode','csat').eq('teacher_id',teacher).is('archived_at',null).order('start_date',{ascending:false})
   if(classes.error)throw classes.error
   return {db,teacher,classes:classes.data}
 }
@@ -22,7 +22,7 @@ export async function noticeRoster(owner:Awaited<ReturnType<typeof noticeOwner>>
     db.from('student').select('id,name,phone,father_phone,mother_phone').eq('teacher_id',teacher).order('name'),
   ])
   if(roster.error||all.error)throw roster.error||all.error
-  const ids=new Set(all.data.filter(s=>classId==='all'||roster.data.some(r=>r.student_id===s.id&&r.class_id===classId)).map(s=>s.id))
+  const ids=new Set(all.data.filter(s=>roster.data.some(r=>r.student_id===s.id&&(classId==='all'||r.class_id===classId))).map(s=>s.id))
   if(!ids.size)return []
   const studentIds=[...ids]
   async function accounts(batch:string[]){

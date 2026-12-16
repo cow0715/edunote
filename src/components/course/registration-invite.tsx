@@ -73,7 +73,7 @@ export function InviteDrawer({members,classId,assistant=false,invitation,close,f
     <DialogContent className="left-auto right-0 top-0 h-dvh max-w-full translate-x-0 translate-y-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-0 rounded-none border-y-0 border-r-0 p-0 sm:max-w-[480px] [&_[data-slot=dialog-close]]:size-11 [&_[data-slot=dialog-close]]:grid [&_[data-slot=dialog-close]]:place-items-center [&_button]:min-h-11">
       <header className="space-y-1 border-b p-5 pr-16">
         <DialogTitle>{fresh?'학생 등록 완료 · 가입 안내':'카카오 가입 안내'}</DialogTitle>
-        <DialogDescription>{fresh?'지금 닫아도 학생 등록은 유지돼요.':'학생은 학습관에, 보호자는 자녀의 리포트에 연결돼요.'}</DialogDescription>
+        <DialogDescription>{fresh?'지금 닫아도 학생 등록은 유지돼요.':'학생은 ‘내 수업’, 보호자는 ‘학부모 리포트’로 연결돼요.'}</DialogDescription>
       </header>
       <div className="min-w-0 space-y-4 overflow-y-auto overscroll-contain p-5 text-sm">
         {retry?<Button onClick={retry}>연락처 다시 확인</Button>:loading?<p role="status">가입 상태 확인 중…</p>:<>

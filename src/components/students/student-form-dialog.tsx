@@ -63,6 +63,7 @@ export function StudentFormDialog({ actions,removeAction,description,roster=[],o
   const [closing,setClosing]=useState(false)
   const [inviteAfter,setInviteAfter]=useState(false)
   const classId = watch('class_id')
+  const canInvite = classes.some(c=>c.id===classId && c.learning_mode==='csat')
   const hasActiveEnrollment = enrollments.some((e) => !e.left_at)
 
   useEffect(() => {
@@ -114,7 +115,7 @@ export function StudentFormDialog({ actions,removeAction,description,roster=[],o
           class_id: values.class_id || undefined,
           joined_at: values.class_id ? values.joined_at : undefined,
         })
-        if(inviteAfter&&values.class_id&&created?.id)onInvite?.(created.id)
+        if(inviteAfter&&canInvite&&values.class_id&&created?.id)onInvite?.(created.id)
       }catch{
         // Errors are displayed by the mutation. Preserve the draft for a retry.
         return
@@ -366,13 +367,13 @@ export function StudentFormDialog({ actions,removeAction,description,roster=[],o
               <Button variant="outline" className="text-destructive" onClick={onClose}>변경사항 버리기</Button>
             </div>
           </div>:!isEdit?<>
-            {onInvite&&classId&&<label className="mb-2 flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+            {onInvite&&canInvite&&<label className="mb-2 flex min-h-11 cursor-pointer items-center gap-2 text-sm">
               <input type="checkbox" className="size-4 accent-primary" checked={inviteAfter} disabled={isPending} onChange={e=>setInviteAfter(e.target.checked)}/>
               등록 후 카카오 가입 안내 열기
             </label>}
             <div className="flex gap-2">
               <Button variant="secondary" className="flex-1" onClick={close} disabled={isPending}>취소</Button>
-              <Button form={formId} type="submit" className="flex-[2]" disabled={isPending}>{isPending?'등록 중…':inviteAfter&&classId?'등록 후 가입 안내':'학생 등록'}</Button>
+              <Button form={formId} type="submit" className="flex-[2]" disabled={isPending}>{isPending?'등록 중…':inviteAfter&&canInvite?'등록 후 가입 안내':'학생 등록'}</Button>
             </div>
           </>:<>
             {dirty&&<p className="mb-2 text-xs text-muted-foreground">{changedDate?'변경한 입원일은 수강 이력에서 날짜 저장을 눌러 주세요.':'저장 후 가입 안내를 열 수 있어요.'}</p>}

@@ -5,7 +5,7 @@ export type TalkKey=Kind|'guardian'
 type Preset={format:TalkFormat;title:string;body:string;button:string;items?:[string,string][]}
 export const formats:Record<TalkFormat,string>={image:'이미지형',title:'강조표기형',list:'아이템리스트형'}
 export const presets:Record<TalkKey,Preset>={
-  invite:{format:'image',title:'학습관 초대',body:'#{학생명} 학생, 카카오 계정을 연결하면 수업 자료를 보고 시험 결과를 입력할 수 있어요. 초대 링크는 24시간 동안 유효합니다.',button:'학습관 가입하기'},
+  invite:{format:'image',title:'내 수업 초대',body:'#{학생명} 학생, 카카오 계정을 연결하면 수업 자료를 보고 시험 결과를 입력할 수 있어요. 초대 링크는 24시간 동안 유효합니다.',button:'내 수업 가입하기'},
   guardian:{format:'image',title:'보호자 초대',body:'#{학생명} 학생의 보호자님, 카카오 계정을 연결하면 출결과 숙제, 시험 결과를 확인할 수 있어요.',button:'보호자 인증하기'},
   homework:{format:'list',title:'숙제 미완료 안내',body:'#{학생명} 학생의 숙제 체크리스트에 완료하지 않은 항목이 있어요. 아래 기록을 확인해 주세요.',button:'숙제 기록 보기',items:[['수업','#{주차}주차 영어'],['미완료','#{숙제}'],['범위','#{범위}']]},
   check:{format:'title',title:'숙제 재확인',body:'#{학생명} 학생, #{주차}주차 숙제 중 다시 확인할 부분이 있어요. #{숙제} #{범위}의 누락된 부분을 확인해 주세요.',button:'재확인 내용 보기'},

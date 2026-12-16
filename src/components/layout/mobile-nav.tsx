@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   Bell,
+  MessageSquare,
   BookOpen,
   CalendarCheck,
   ClipboardCheck,
@@ -35,6 +36,7 @@ const navSections = [
       { href: '/dashboard', label: '수업 목록', icon: BookOpen },
       { href: '/clinic', label: '클리닉 관리', icon: CalendarCheck },
       { href: '/students', label: '학생 관리', icon: Users },
+      { href: '/messages', label: '메시지', icon: MessageSquare },
       { href: '/notifications', label: '알림 관리', icon: Bell },
       { href: '/analysis', label: '학생 현황', icon: TrendingUp },
       { href: '/mock-exams', label: '모의고사', icon: ClipboardCheck },

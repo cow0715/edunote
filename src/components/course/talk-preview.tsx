@@ -74,11 +74,11 @@ export function TalkExample({id,rule,students=[],banner,preview,values,scope="al
       {!video&&!custom&&parent&&opening&&<div className="mx-auto grid max-w-[370px] gap-2 rounded-xl border p-3 text-sm"><b>실제 리포트 열기</b><select className="h-11 w-full rounded-xl border bg-background px-3 text-sm" aria-label="학부모 리포트 대상" value={child} onChange={e=>setChild(e.target.value)}>
         <option value="">이동할 학생을 선택하세요</option>{students.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
       </select>
-        {child&&<a className="text-primary font-semibold" target="_blank" rel="noreferrer" href={href}>선택한 학생 리포트 열기 ↗</a>}
+        {child&&<a className="text-primary font-semibold" target="_blank" rel="noreferrer" href={href}>학부모 리포트 열기 ↗</a>}
         <button type="button" onClick={()=>{setOpening(false);setChild('')}}>닫기</button>
       </div>}
     {!preview&&!values&&button&&<p className="mx-auto mb-2 max-w-[370px] break-words text-xs text-muted-foreground">
-      {video?'미리보기에서는 등록된 보강 영상을 선택할 수 있어요.':custom?href?'직접 연결 · '+href:'https 주소를 확인하세요.':kind==='invite'?parent?'보호자 인증 후 자녀 리포트가 열려요. 미리보기는 리포트만 열어요.':'가입 링크 발급 없이 계정 연결 화면을 열어요.':
+      {video?'미리보기에서는 등록된 보강 영상을 선택할 수 있어요.':custom?href?'직접 연결 · '+href:'https 주소를 확인하세요.':kind==='invite'?parent?'보호자 인증 후 학부모 리포트가 열려요.':'가입 링크 발급 없이 계정 연결 화면을 열어요.':
         (parent?'보호자 · ':'학생 · ')+screens[kind][parent?2:1]}
     </p>}
   </>
@@ -101,15 +101,15 @@ export function LinkPreview({id,url,students,scope}:{id:Exclude<TalkKey,'invite'
   return <div className="grid gap-2 rounded-xl bg-muted p-3">
     <div className="flex flex-wrap items-center justify-between gap-x-2">
       <span>학생 · {screens[id][1]}</span>
-      <a className={linkStyle} target="_blank" rel="noreferrer" href={noticePath(id)}>학생 화면 열기 ↗</a>
+      <a className={linkStyle} target="_blank" rel="noreferrer" href={noticePath(id)}>내 수업 열기 ↗</a>
     </div>
-    {(id==='mock'||id==='vocab')&&<p className="text-xs text-muted-foreground">미리보기는 로그인한 학생의 최근 시험을 열어요. 시험 기록이 없으면 성적 탭이 열려요.</p>}
+    {(id==='mock'||id==='vocab')&&<p className="text-xs text-muted-foreground">미리보기는 로그인한 학생의 최근 시험을 열어요. 시험 기록이 없으면 ‘시험’ 탭이 열려요.</p>}
     <div className="border-t pt-3">보호자 · {screens[id][2]}</div>
-    <select aria-label="미리 볼 자녀 리포트" className="h-11 w-full min-w-0 rounded-xl border bg-background px-2" value={child} onChange={e=>setChild(e.target.value)}>
+    <select aria-label="미리 볼 학부모 리포트" className="h-11 w-full min-w-0 rounded-xl border bg-background px-2" value={child} onChange={e=>setChild(e.target.value)}>
       <option value="">{students.length?'미리 볼 학생 선택':'등록된 학생 없음'}</option>
       {students.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}
     </select>
-    {child&&<a className={linkStyle} target="_blank" rel="noreferrer" href={reportUrl(child,id)}>보호자 화면 열기 ↗</a>}
+    {child&&<a className={linkStyle} target="_blank" rel="noreferrer" href={reportUrl(child,id)}>학부모 리포트 열기 ↗</a>}
   </div>
 }
 

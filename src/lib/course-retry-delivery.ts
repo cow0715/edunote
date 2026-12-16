@@ -6,7 +6,7 @@ import { recordUsage } from '@/lib/costs/record'
 
 export const retryDeliveryLabels = {
   preview: '미리보기 · 도입 전 기록', no_phone: '미발송 · 전화번호 동의 필요',
-  pending: '발송 대기', sending: '접수 확인 중', accepted: '접수 · 결과 대기',
+  get pending() { return pendingNoticeLabel('vocab') }, sending: '접수 확인 중', accepted: '접수 · 결과 대기',
   delivered: '전달 완료', failed: '발송 실패', unknown: 'SOLAPI 내역 확인 필요',
   skipped: '미발송 · 수신 대상 변경',
 } as const
@@ -18,11 +18,15 @@ export function solapiDeliveryStatus(code?: string) {
 }
 
 // No live course delivery until Kakao review and a separate release.
-function deliveryConfig() {
+function deliveryConfig(kind: 'vocab' | 'homework' = 'vocab') {
   if(process.env.COURSE_ALIMTALK_RELEASE!=='approved') return null
-  const { SOLAPI_API_KEY: key, SOLAPI_API_SECRET: secret, SOLAPI_KAKAO_PF_ID: pfId,
-    SOLAPI_VOCAB_RETRY_TEMPLATE_ID: templateId } = process.env
+  const { SOLAPI_API_KEY: key, SOLAPI_API_SECRET: secret, SOLAPI_KAKAO_PF_ID: pfId } = process.env
+  const templateId = kind === 'vocab' ? process.env.SOLAPI_VOCAB_RETRY_TEMPLATE_ID : process.env.SOLAPI_HOMEWORK_TEMPLATE_ID
   return key && secret && pfId && templateId ? { key, secret, pfId, templateId } : null
+}
+
+export function pendingNoticeLabel(kind: 'vocab' | 'homework') {
+  return deliveryConfig(kind) ? '발송 대기' : '보류 · 미발송'
 }
 
 type NoticeKey = { test_id: string; student_id: string }

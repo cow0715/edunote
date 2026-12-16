@@ -3,7 +3,7 @@ import {listItems} from './talk-presets'
 import { koreanKakaoMobile } from './course-kakao-phone'
 
 export const events={
- invite:['가입 안내','초대 준비','학습관에 가입하고 이번 주 수업과 시험을 확인해 주세요.'],
+ invite:['가입 안내','초대 준비','카카오계정을 연결하고 ‘내 수업’에서 이번 주 시험과 숙제를 확인해 주세요.'],
  homework:['숙제 미완료','조교 입력','미완료 숙제를 확인해 주세요.'],
  check:['숙제 재확인','재확인 기록','숙제 재확인 결과를 확인해 주세요.'],
  again:['숙제 재재확인','재재확인 기록','아직 완료되지 않은 숙제가 있어요.'],
@@ -99,8 +99,8 @@ export function inviteContacts(rows:Member[],audience:'student'|'parent'):Invite
 }
 export type SignupText={student:string;parent:string}
 export const defaultSignup:SignupText={
-  student:'[에듀노트] 학생 학습관 가입 (24시간 이내)',
-  parent:'[에듀노트] 보호자 리포트 인증',
+  student:'[에듀노트] 내 수업 가입 (24시간 이내)',
+  parent:'[에듀노트] 학부모 리포트 인증',
 }
 export function signupMessage(parent:boolean,link:string,sms:SignupText=defaultSignup,name='김민수'){
   const title=sms[parent?'parent':'student'].trim().replaceAll('#{학생명}',()=>name)

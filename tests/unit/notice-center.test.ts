@@ -38,8 +38,8 @@ it('groups multiple classes once per student, excluding other students and inact
 })
 
 it('previews the same invitation message and skips already linked contacts',()=>{
-  expect(signupMessage(false,'LINK')).toContain('학생 학습관 가입 (24시간 이내)\nLINK')
-  expect(signupMessage(true,'LINK')).toContain('보호자 리포트 인증\nLINK')
+  expect(signupMessage(false,'LINK')).toContain('내 수업 가입 (24시간 이내)\nLINK')
+  expect(signupMessage(true,'LINK')).toContain('학부모 리포트 인증\nLINK')
   const guardians=guardianContacts({mother_phone:'01012345678',father_phone:'01011112222'},[{relation:'mother',roster_phone:'01012345678',kakao_phone:null}])
   const student={id:'s',name:'A',status:'미가입',phone:'010',classIds:['one','two'],guardians,parents:[],linked:false,confirmed:false,verified:'',invited:false}
   expect(inviteContacts([student],'parent').map(g=>g.role)).toEqual(['father'])
@@ -51,7 +51,7 @@ it('separates invitation text by audience and validates optional link drafts',()
   const config=defaults()
   config.sms={student:'#{학생명} 학생',parent:'#{학생명} 보호자님'}
   expect(signupMessage(true,'LINK',config.sms,'학생A')).toContain('학생A 보호자님\nLINK')
-  config.rules.mock.buttonLabel='학습관'
+  config.rules.mock.buttonLabel='내 수업'
   expect(validConfig(config)).toBe(false)
   config.rules.mock.buttonUrl='https://example.com'
   expect(validConfig(config)).toBe(true)
