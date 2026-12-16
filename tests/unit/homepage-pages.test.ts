@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { onlyPages } from '../../scripts/ignore-homepage-build.mjs'
 import { beforeAll, expect, it } from 'vitest'
 import { buildTeacherPages } from '../../scripts/build-teacher-pages.mjs'
 
@@ -60,4 +62,22 @@ it('excludes demo posts, management, private boards and their credentials from P
   expect(js).not.toMatch(/2026\.12\.10|schedule\.csv|resource-monday|sample-syntax|\/teacher\/manage|\/api\/share\/|homepage_course_post|sb_secret_|save_homepage/)
   expect(pages._headers).toMatch(/connect-src https:\/\/[a-z]+\.supabase\.co https:\/\/edunote-psi\.vercel\.app\/teacher\/ask-status;/)
   expect(pages._headers).toContain("frame-ancestors 'none'")
+})
+
+it('skips the app build for public presentation changes only', () => {
+  const site = 'src/components/homepage/studio/site.tsx'
+  expect(onlyPages([site, 'public/homepage-view/site.css', 'public/homepage-view/sample-order.html'])).toBe(true)
+  expect(onlyPages(['tests/unit/homepage-pages.test.ts'])).toBe(true)
+  for (const path of [
+    'src/components/homepage/studio/editor.tsx', 'src/components/homepage/studio/model.ts',
+    'src/app/share/page.tsx', 'src/app/course/page.tsx', 'src/proxy.ts',
+    'package-lock.json', 'vercel.json', 'src/app/api/homepage/questions/route.ts',
+  ]) expect(onlyPages([site, path])).toBe(false)
+  expect(onlyPages([])).toBe(false)
+})
+
+it('keeps Git history available for the Vercel build decision', () => {
+  expect(readFileSync('.vercelignore', 'utf8').split(/\r?\n/)).not.toContain('.git/')
+  expect(onlyPages(['.vercelignore'])).toBe(false)
+  expect(onlyPages(['public/homepage-view/collection-small.webp'])).toBe(true)
 })
