@@ -145,10 +145,18 @@ function reviewFiles() {
   return Object.fromEntries(names.map(name => [name, git('cat-file', 'blob', tree + '/' + name)]))
 }
 
+const courseDescription = '전국연합학력평가 고3 출제위원 출신 추지혜의 수능 영어. 마포·목동·성북 수능 정규반, 시즌1 추세전환부터 시즌4 필승지혜까지 1년 커리큘럼.'
+const shareDescription = '마포·목동·성북 고3 수능 영어 정규반 · 연간 커리큘럼과 학원별 시간표'
+
 export function prelaunchFiles(live, review) {
   const files = { ...review }
   for (const name of ['index.html', 'teacher.html']) {
-    files[name] = review[name].toString().replaceAll('https://feedback-2027.chujihye.pages.dev/', site)
+    files[name] = review[name].toString()
+      .replaceAll('https://feedback-2027.chujihye.pages.dev/', site)
+      .replace(/<title>[^<]*<\/title>/, '<title>추지혜 영어 | 출제자의 시선</title>')
+      .replace(/<meta (?:name="description"|property="og:description")[^>]*>/g, '')
+      .replace('</head>', '<meta name="description" content="' + courseDescription + '">' +
+        '<meta property="og:description" content="' + shareDescription + '"></head>')
   }
   if (!files['site.js']?.length || /supabase|sb_secret_|homepage_editor|indexedDB|localhost|\/api\//i.test(files['site.js'].toString())) {
     throw Error('Expected the standalone instructor preview')

@@ -90,11 +90,16 @@ it('limits the draft frame to the dashboard and ships no database key in it', ()
 })
 
 it('keeps the prelaunch site offline and the draft frame independent', () => {
-  const html = '<link href="https://feedback-2027.chujihye.pages.dev/teacher/season/social.png">'
+  const html = '<head><title>시안</title><meta property="og:description" content="검토용 시안">' +
+    '<link href="https://feedback-2027.chujihye.pages.dev/teacher/season/social.png"></head>'
   const review = { 'index.html':html, 'teacher.html':html, 'site.js':'offline', 'site.css':'season', 'robots.txt':'Disallow: /' }
   const files = prelaunchFiles(pages, review)
   expect(files['index.html']).toContain(canonical + 'teacher/season/social.png')
   expect(files['teacher.html']).toBe(files['index.html'])
+  expect(files['index.html']).toContain('<title>추지혜 영어 | 출제자의 시선</title>')
+  expect(files['index.html']).toContain('<meta name="description" content="전국연합학력평가 고3 출제위원 출신 추지혜의 수능 영어.')
+  expect(files['index.html']).toContain('<meta property="og:description" content="마포·목동·성북 고3 수능 영어 정규반 · 연간 커리큘럼과 학원별 시간표">')
+  expect(files['index.html']).not.toContain('시안')
   expect(files['site.css']).toBe('season')
   expect(files['preview.html']).toContain('/preview.css')
   expect(files['preview.css']).toEqual(pages['site.css'])
