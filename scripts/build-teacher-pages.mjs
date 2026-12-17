@@ -1,6 +1,7 @@
+import { execFileSync, spawnSync } from 'node:child_process'
 import { buildSync } from 'esbuild'
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { dirname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const dir = 'tmp/teacher-pages/dist'
@@ -130,18 +131,60 @@ export function buildTeacherPages(key) {
   return files
 }
 
+// Temporary prelaunch release. This is the exact static tree shared with the
+// instructor. Restore the live feed by removing the overlay at the CLI below.
+const reviewCommit = 'd7733d000e32ccf8ec5ab60a11df059e2514be6a'
+function reviewFiles() {
+  const git = (...args) => execFileSync('git', args, { maxBuffer: 8 * 1024 * 1024 })
+  // GitHub Actions checks out only the main commit. Never resolve a moving tag.
+  if (spawnSync('git', ['cat-file', '-e', reviewCommit]).status !== 0) {
+    git('fetch', '--no-tags', '--depth=1', 'https://github.com/cow0715/edunote.git', reviewCommit)
+  }
+  const tree = reviewCommit + ':teacher-feedback'
+  const names = git('ls-tree', '--full-tree', '-r', '--name-only', tree).toString().trim().split('\n')
+  return Object.fromEntries(names.map(name => [name, git('cat-file', 'blob', tree + '/' + name)]))
+}
+
+export function prelaunchFiles(live, review) {
+  const files = { ...review }
+  for (const name of ['index.html', 'teacher.html']) {
+    files[name] = review[name].toString().replaceAll('https://feedback-2027.chujihye.pages.dev/', site)
+  }
+  if (!files['site.js']?.length || /supabase|sb_secret_|homepage_editor|indexedDB|localhost|\/api\//i.test(files['site.js'].toString())) {
+    throw Error('Expected the standalone instructor preview')
+  }
+  // Keep the cross-origin draft renderer separate, including its own CSS.
+  for (const name of ['preview.js', 'site.css', 'sitemap.xml', ...Object.keys(assets)]) {
+    if (!name.startsWith('sample-')) files[name === 'site.css' ? 'preview.css' : name] = live[name]
+  }
+  files['preview.html'] = live['preview.html'].toString().replace('/site.css', '/preview.css')
+  files['_headers'] = live._headers.toString()
+    .replace('Cache-Control: no-cache', 'Cache-Control: no-store\n  X-Robots-Tag: noindex, nofollow, noarchive')
+    .replace('default-src \'self\';', "default-src 'self'; style-src 'self' 'unsafe-inline';")
+    .replace(/connect-src [^;]+;/, "connect-src 'none';")
+    .replace('/sample-*', '/teacher*')
+  return files
+}
+
 // Never deploy extra files left in the output folder by an earlier build.
 function writeTeacherPages(files) {
   mkdirSync(dir, { recursive: true })
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (!entry.isFile() || !Object.hasOwn(files, entry.name)) throw Error('Unexpected Pages output: ' + entry.name)
+  for (const entry of readdirSync(dir, { withFileTypes: true, recursive: true })) {
+    if (entry.isDirectory()) continue
+    const path = relative(dir, resolve(entry.parentPath, entry.name)).split(sep).join('/')
+    if (!entry.isFile() || !Object.hasOwn(files, path)) throw Error('Unexpected Pages output: ' + path)
   }
-  for (const [name, body] of Object.entries(files)) writeFileSync(dir + '/' + name, body)
+  for (const [name, body] of Object.entries(files)) {
+    if (!/^[a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)*$/.test(name) || name.split('/').some(part => part.startsWith('.'))) throw Error('Invalid asset path')
+    mkdirSync(dirname(dir + '/' + name), { recursive: true })
+    writeFileSync(dir + '/' + name, body)
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const check = process.argv[2] === '--check'
-  const files = buildTeacherPages(check ? 'sb_publishable_local_fixture' : process.env.HOMEPAGE_PUBLISHABLE_KEY)
+  const live = buildTeacherPages(check ? 'sb_publishable_local_fixture' : process.env.HOMEPAGE_PUBLISHABLE_KEY)
+  const files = check ? live : prelaunchFiles(live, reviewFiles())
   if (!check) writeTeacherPages(files)
   console.log(check ? 'Pages offline check passed in memory.' : 'Pages build complete.', Object.keys(files).length, 'files')
 }

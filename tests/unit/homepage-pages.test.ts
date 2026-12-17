@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { onlyPages } from '../../scripts/ignore-homepage-build.mjs'
 import { beforeAll, expect, it } from 'vitest'
-import { buildTeacherPages } from '../../scripts/build-teacher-pages.mjs'
+import { buildTeacherPages, prelaunchFiles } from '../../scripts/build-teacher-pages.mjs'
 
 const canonical = 'https://chujihye.pages.dev/'
 const fixture = 'sb_publishable_offline_fixture'
@@ -87,4 +87,19 @@ it('limits the draft frame to the dashboard and ships no database key in it', ()
   expect(pages['preview.js'].toString()).not.toContain(fixture)
   expect(pages._headers).toContain("/preview\n  Content-Security-Policy: frame-ancestors https://edunote-psi.vercel.app; connect-src 'none'")
   expect(pages._headers).toContain("/\n  Content-Security-Policy: frame-ancestors 'none'")
+})
+
+it('keeps the prelaunch site offline and the draft frame independent', () => {
+  const html = '<link href="https://feedback-2027.chujihye.pages.dev/teacher/season/social.png">'
+  const review = { 'index.html':html, 'teacher.html':html, 'site.js':'offline', 'site.css':'season', 'robots.txt':'Disallow: /' }
+  const files = prelaunchFiles(pages, review)
+  expect(files['index.html']).toContain(canonical + 'teacher/season/social.png')
+  expect(files['teacher.html']).toBe(files['index.html'])
+  expect(files['site.css']).toBe('season')
+  expect(files['preview.html']).toContain('/preview.css')
+  expect(files['preview.css']).toEqual(pages['site.css'])
+  expect(files._headers).toContain("connect-src 'none'")
+  expect(files._headers).toContain('X-Robots-Tag: noindex')
+  expect(files._headers).toContain('frame-ancestors https://edunote-psi.vercel.app')
+  expect(() => prelaunchFiles(pages,{...review,'site.js':'supabase'})).toThrow()
 })
