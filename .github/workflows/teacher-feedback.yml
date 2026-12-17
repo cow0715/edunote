@@ -1,0 +1,35 @@
+name: Teacher feedback preview
+on:
+  push:
+    tags: ['teacher-feedback-2027-v1']
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: github.repository == 'cow0715/edunote'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - name: Verify static preview
+        run: |
+          test -s teacher-feedback/index.html
+          test -s teacher-feedback/teacher.html
+          test -s teacher-feedback/site.css
+          test -s teacher-feedback/site.js
+          grep -q 'noindex' teacher-feedback/_headers
+          if grep -Eqi 'supabase|sb_secret_|homepage_editor|indexedDB|localhost|/api/' teacher-feedback/site.js; then exit 1; fi
+          npm install --prefix "$RUNNER_TEMP/pages-cli" --no-audit --no-fund --ignore-scripts wrangler@4.173.1
+      - name: Upload preview branch only
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          "$RUNNER_TEMP/pages-cli/node_modules/.bin/wrangler" pages deploy teacher-feedback --project-name=chujihye --branch=feedback-2027 --commit-hash="$GITHUB_SHA" --commit-message="Instructor preview $GITHUB_SHA"
+
