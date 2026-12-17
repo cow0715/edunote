@@ -66,6 +66,7 @@ const html = `<!doctype html>
 // Only the public homepage is a crawlable page. Hashes are sections of the same document.
 const staticFiles = {
   'index.html': html,
+  'preview.html': '<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>초안 미리보기</title><link rel="stylesheet" href="/site.css"><script defer src="/preview.js"></script><body><div id="homepage-root"></div></body></html>',
   '404.html': `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="robots" content="noindex"><title>페이지를 찾을 수 없습니다 | ${brand}</title><a href="/">강의 안내로 돌아가기</a></html>`,
   'robots.txt': `User-agent: *
 Allow: /
@@ -77,18 +78,27 @@ Sitemap: ${site}sitemap.xml
 </urlset>
 `,
   '_headers': `/*
-  Content-Security-Policy: default-src 'self'; connect-src ${origin} ${askStatusUrl}; img-src 'self' data: blob:; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; object-src 'none'; base-uri 'none'
+  Content-Security-Policy: default-src 'self'; connect-src ${origin} ${askStatusUrl}; img-src 'self' data: blob:; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
   Cache-Control: no-cache
+/
+  Content-Security-Policy: frame-ancestors 'none'
+/index.html
+  Content-Security-Policy: frame-ancestors 'none'
+/sample-*
+  Content-Security-Policy: frame-ancestors 'none'
+/preview
+  Content-Security-Policy: frame-ancestors ${app}; connect-src 'none'
+  X-Robots-Tag: noindex
 `,
 }
 
 /** @returns {Record<string, string | Buffer>} */
 export function buildTeacherPages(key) {
   if (!/^sb_publishable_[a-zA-Z0-9_-]+$/.test(key)) throw Error('Expected a public Supabase key')
-  const result = buildSync({
-    entryPoints: ['src/components/homepage/studio/public.tsx'], bundle: true, minify: true, jsx: 'automatic',
+  const bundle = entry => buildSync({
+    entryPoints: ['src/components/homepage/studio/' + entry + '.tsx'], bundle: true, minify: true, jsx: 'automatic',
     platform: 'browser', target: 'es2022', write: false, metafile: true,
     define: {
       'process.env.NODE_ENV': '"production"',
@@ -97,19 +107,21 @@ export function buildTeacherPages(key) {
       'process.env.HOMEPAGE_PUBLISHABLE_KEY': JSON.stringify(key),
     },
   })
+  const result = bundle('public')
+  const preview = bundle('preview')
   // Detect accidental dependencies on the Next app, demo content and staff-side APIs before publishing.
-  for (const name of Object.keys(result.metafile.inputs)) {
+  for (const name of Object.keys({...result.metafile.inputs, ...preview.metafile.inputs})) {
     if (name.startsWith('src/') && !name.startsWith('src/components/homepage/')) {
       throw Error('Unexpected Pages dependency: ' + name)
     }
   }
   const js = result.outputFiles[0].text
   if (!js.includes(key) || !js.includes(askStatusUrl) ||
-      /save_homepage|sb_secret_|SUPABASE_SERVICE_ROLE_KEY|signInWithPassword|homepage_editor|homepage_ask_session|homepage_course_post|\/teacher\/(?:manage|samples|schedule\.csv)/.test(js)) {
+      /save_homepage|sb_secret_|SUPABASE_SERVICE_ROLE_KEY|signInWithPassword|homepage_editor|homepage_ask_session|homepage_course_post|\/teacher\/(?:manage|samples|schedule\.csv)/.test(js + preview.outputFiles[0].text)) {
     throw Error('Unexpected public bundle. Check the Pages entry point and environment.')
   }
   /** @type {Record<string, string | Buffer>} */
-  const files = { ...staticFiles, 'site.js': js }
+  const files = { ...staticFiles, 'site.js': js, 'preview.js': preview.outputFiles[0].text }
   for (const [name, source] of Object.entries(assets)) {
     const data = readFileSync(source)
     if (!data.length) throw Error('Empty Pages asset: ' + name)

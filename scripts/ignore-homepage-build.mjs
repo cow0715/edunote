@@ -16,6 +16,7 @@ const pagesOnly = new Set([
   'public/homepage-view/PretendardVariable.woff2',
   'public/homepage-view/LICENSE.txt',
   'src/components/homepage/studio/public.tsx',
+  'src/components/homepage/studio/preview.tsx',
   'src/components/homepage/studio/public-refresh.ts',
   'src/components/homepage/studio/site.tsx',
 ])

@@ -54,7 +54,7 @@ it('only lists the canonical homepage for crawlers', () => {
 it('excludes demo posts, management, private boards and their credentials from Pages', () => {
   expect(Object.keys(pages).sort()).toEqual([
     '404.html', 'Pretendard-LICENSE.txt', 'PretendardVariable.woff2', '_headers', 'book.svg',
-    'collection-small.webp', 'collection.webp', 'index.html', 'kakao-consult.png', 'lesson.webp', 'portrait.webp', 'robots.txt', 'sample-blank.html', 'sample-order.html', 'sample-review.csv', 'sample-schedule.csv', 'sample-syntax.html', 'sample-vocab.csv', 'share.png', 'site.css', 'site.js', 'sitemap.xml', 'syntax.webp',
+    'collection-small.webp', 'collection.webp', 'index.html', 'kakao-consult.png', 'lesson.webp', 'portrait.webp', 'preview.html', 'preview.js', 'robots.txt', 'sample-blank.html', 'sample-order.html', 'sample-review.csv', 'sample-schedule.csv', 'sample-syntax.html', 'sample-vocab.csv', 'share.png', 'site.css', 'site.js', 'sitemap.xml', 'syntax.webp',
   ].sort())
   const js = pages['site.js'].toString()
   expect(js).toContain(fixture)
@@ -80,4 +80,11 @@ it('keeps Git history available for the Vercel build decision', () => {
   expect(readFileSync('.vercelignore', 'utf8').split(/\r?\n/)).not.toContain('.git/')
   expect(onlyPages(['.vercelignore'])).toBe(false)
   expect(onlyPages(['public/homepage-view/collection-small.webp'])).toBe(true)
+})
+
+it('limits the draft frame to the dashboard and ships no database key in it', () => {
+  expect(pages['preview.html']).toContain('noindex')
+  expect(pages['preview.js'].toString()).not.toContain(fixture)
+  expect(pages._headers).toContain("/preview\n  Content-Security-Policy: frame-ancestors https://edunote-psi.vercel.app; connect-src 'none'")
+  expect(pages._headers).toContain("/\n  Content-Security-Policy: frame-ancestors 'none'")
 })
