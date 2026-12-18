@@ -4,7 +4,8 @@ import { createServiceClient } from '../supabase/service'
 import { dispatchPdfJob, gcpWorkerConfig } from './gcp'
 import type { PdfImportJob, PdfImportKind } from './types'
 import { bookQualityRetryBlocked } from '../book-pdf/recovery-policy'
-import { isPdfBatchKind, PDF_BATCH_MODE } from './batch-policy'
+import { isPdfBatchKind } from './batch-policy'
+import { newPdfRoute } from './routing'
 import { examImportIssues, examRecoveryBlocked } from './exam-completeness'
 import { bookRecoveryExcluded, bookPilotAwaitingApproval } from '../book-pdf/pilot-review'
 import { canResumeBookFailures } from '../book-pdf/failure-policy'
@@ -31,6 +32,7 @@ export async function registerPdfImport(input: {
   onDispatchFailure?: () => void
 }) {
   gcpWorkerConfig(input.kind) // Fail before reserving work when configuration is missing.
+  const route = newPdfRoute(input.kind)
   const client = createServiceClient()
   const { data: previous } = await client.from('pdf_import_job').select('*')
     .eq('teacher_id', input.teacherId).eq('kind', input.kind).eq('upload_path', input.storagePath).maybeSingle()
@@ -55,7 +57,7 @@ export async function registerPdfImport(input: {
   const { error } = await client.from('pdf_import_job').insert({
     id, teacher_id: input.teacherId, kind: input.kind, target_id: targetId,
     source_path: sourcePath, upload_path: input.storagePath, payload: { ...input.payload,
-      ...(['bank_questions', 'bank_explanation'].includes(input.kind) ? { batchProcessing: PDF_BATCH_MODE } : {}),
+      llmRoute: route,
       explanationSourcePath: explanationPath },
   })
   if (error) {

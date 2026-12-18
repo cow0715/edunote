@@ -19,6 +19,8 @@ import { KNOWN_SOURCE_REVISION } from '@/lib/book-pdf/known-source-policy'
 import { writeBookUnitStage } from '@/lib/book-pdf/unit-progress'
 import { SourceOutputIncompleteError } from '@/lib/book-pdf/source-output-policy'
 import type { LlmDetailedResult } from '@/lib/llm/types'
+import { createLlmExecution } from '@/lib/llm/client'
+import { newPdfRoute } from '@/lib/pdf-import/routing'
 import { BOOK_PDFIUM_SOURCE } from '@/lib/book-pdf/source-mode'
 import { printedChoiceFixture } from '../fixtures/book-printed-choices'
 let fixture = nativeFixture()
@@ -119,7 +121,7 @@ describe('native textbook worker pipeline', () => {
     await expect(withPdfWorkerContext(context, () => processNativeBookUnit(input()))).rejects.toBeInstanceOf(BookBatchPending)
     const result = await withPdfWorkerContext(context, () => processNativeBookUnit(input()))
     expect(result.enrichment?.model).toBe('claude-haiku-5-5')
-    expect(result.verification.models).toEqual(expect.arrayContaining(['claude-sonnet-5-5','claude-haiku-5-5','claude-haiku-5-5-20261007']))
+    expect(result.verification.models).toEqual(expect.arrayContaining([createLlmExecution().taskBindings['book.auditSource'],'claude-haiku-5-5','claude-haiku-5-5-20261007']))
     expect(bookProofMatches({ ...result, manifest: fixture.unit, version: 1, verified_version: 1 })).toBe(true)
     expect(mocks.map).toHaveBeenCalledOnce()
   })
@@ -165,12 +167,22 @@ describe('native textbook worker pipeline', () => {
     expect(mocks.render).toHaveBeenCalledOnce();expect(mocks.audit).toHaveBeenCalledOnce();expect(mocks.enrich).toHaveBeenCalledOnce()
     expect(bookProofMatches({...result,manifest:fixture.unit,version:1,verified_version:1})).toBe(true)
   })
+  it.each(['anthropic', 'openai'] as const)('keys newly verified sources by the pinned %s auditor', async provider => {
+    const saved = new Map<string, unknown>()
+    const route = newPdfRoute('bank_book', provider)
+    const model = route.bindings['book.auditSource']!
+    const key = bookFingerprint({ pipeline: 'native-image-v1', unit: bookSourceFingerprint(fixture.unit), pdfHash, model, render: 'poppler-2000' })
+    await withPdfWorkerContext({ route, signal: new AbortController().signal, concurrency: 1, execute: fn => fn(),
+      read: async () => null, write: async (k, v) => { saved.set(k, v) }, stage: async () => {} },
+    () => processNativeBookUnit(input()))
+    expect(saved.get(key)).toMatchObject({ verification: { status: 'passed', models: [model] } })
+  })
   it('reuses an image-verified layout-v1 source after deployment without remapping or rasterizing', async () => {
     const source = await processNativeBookUnit(input())
     const saved = { extraction: source.extraction, validation: source.validation, verification: source.verification }
     const key = bookFingerprint({ pipeline: 'native-image-v1', layout: 1, unit: bookSourceFingerprint(fixture.unit), pdfHash, model: 'claude-sonnet-5-5', render: 'poppler-2000' })
     vi.clearAllMocks()
-    const result = await withPdfWorkerContext({ signal: new AbortController().signal, concurrency: 1, execute: (fn) => fn(),
+    const result = await withPdfWorkerContext({ route: newPdfRoute('bank_book', 'openai'), signal: new AbortController().signal, concurrency: 1, execute: (fn) => fn(),
       read: async <T,>(k: string) => (k === key ? saved : null) as T | null, write: async () => {}, stage: async () => {} },
     () => processNativeBookUnit(input()))
     expect(bookProofMatches({ ...result, manifest: fixture.unit, version: 1, verified_version: 1 })).toBe(true)

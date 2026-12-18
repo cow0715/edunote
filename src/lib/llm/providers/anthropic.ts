@@ -59,13 +59,12 @@ function providerError(error: unknown): LlmError {
 }
 
 export async function callAnthropic(options: CallLlmOptions, model: LlmModel): Promise<ProviderResult> {
-  if (!isAnthropicConfigured()) throw new LlmError('configuration', 'ANTHROPIC_API_KEY가 설정되지 않았습니다.')
-  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
+  const client = createAnthropicClient()
   const params = buildAnthropicRequest(options, model)
   try {
     // Keep SDK retry defaults and collect the same final message for buffered streaming.
-    const requestOptions = getPdfWorkerContext() || options.task.startsWith('book.')
-      ? { signal: options.signal, timeout: 180_000, maxRetries: options.task.startsWith('book.') ? 0 : 2 }
+    const requestOptions = getPdfWorkerContext() || options.task.startsWith('book.') || options.maxRetries !== undefined
+      ? { signal: options.signal, timeout: 180_000, maxRetries: options.maxRetries ?? (options.task.startsWith('book.') ? 0 : 2) }
       : options.signal ? { signal: options.signal } : undefined
     const res = options.stream
       ? await client.messages.stream(params, requestOptions).finalMessage()
@@ -83,4 +82,9 @@ export async function callAnthropic(options: CallLlmOptions, model: LlmModel): P
       responseModel: res.model ?? null,
     }
   } catch (error) { throw providerError(error) }
+}
+
+export function createAnthropicClient() {
+  if (!isAnthropicConfigured()) throw new LlmError('configuration', 'ANTHROPIC_API_KEY가 설정되지 않았습니다.')
+  return new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
 }

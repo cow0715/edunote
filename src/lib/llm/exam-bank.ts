@@ -8,7 +8,8 @@ import { EXPLANATION_WRITING_RULES } from './material-enrichment-contract'
 import { getPdfWorkerContext } from '../pdf-import/context'
 import { recoverExamEntries } from './exam-bank-recovery'
 import type { ExamImportExclusion, ExamImportIssue } from '../pdf-import/exam-completeness'
-import { needsVisualSource } from '../source-region'
+import { recoverGroupedExamEntries } from './exam-bank-grouped'
+import { needsVisualSource, validSourceRegion } from '../source-region'
 
 export type ExamBankParsedQuestion = {
   question_number: number
@@ -50,10 +51,12 @@ export async function parseExamBankPage(
 /** 독해 영역 번호 (18~45) — 콜당 문항 수는 코어 공통 상수를 따른다 */
 const EXAM_BANK_NUMBER_GROUPS = sliceNumbers(Array.from({ length: 28 }, (_, i) => 18 + i))
 
+type ExamOptions = TaskCallOptions & { grouped?: boolean }
+
 export type ExamBankRangedResult = {
   items: ExamBankParsedQuestion[]
   calls: ExplanationCallStats[]
-  /** 콘텐츠 필터로 결손된 문항 번호 (문항 단위 격리 재시도 후에도 걸린 것만) */
+  /** 복구 후에도 확정할 수 없어 검토할 문항 번호 */
   skippedNumbers: number[]
   issues?: ExamImportIssue[]
   excludedQuestions?: ExamImportExclusion[]
@@ -65,18 +68,18 @@ export function isChartShellQuestion(question: Pick<ExamBankParsedQuestion, 'pas
   return !(question.passage ?? '').trim() && /도표|그래프/.test(question.question_text ?? '')
 }
 
-/** 기출 문제지 파싱: 캐시 예열(출력 0) → 5범위 병렬. 실측(8p 모평): whole 256s → 입력 청킹 133s → 69s */
+/** 신규 기출은 묶음 단위, 기존 Batch 작업은 원래 문항 단위 요청을 유지한다. */
 export async function parseExamBankPageRanged(
   fileData: string,
   mimeType: string,
-  options: TaskCallOptions = {},
+  options: ExamOptions = {},
 ): Promise<ExamBankRangedResult> {
-  // sonnet-5: 4-6 대비 단가 33% 낮고(2/10 vs 3/15) 신세대라 필터 거절이 stop_reason 으로 온다 (2026-08-27 전환)
   const task = 'examBank.parseQuestions' as const
   const execution = options.execution ?? createLlmExecution()
   const files = [{ fileData, mimeType }]
   const batch = !!getPdfWorkerContext()?.batchCall
-  if (batch) return recoverExamEntries<ExamBankParsedQuestion>({ files, task, execution, prompt: EXAM_BANK_PARSE_RULES, maxTokens: 8192,
+  const recover = batch ? recoverExamEntries : recoverGroupedExamEntries
+  if (batch || options.grouped) return recover<ExamBankParsedQuestion>({ files, task, execution, prompt: EXAM_BANK_PARSE_RULES, maxTokens: 8192,
     numbers: EXAM_BANK_NUMBER_GROUPS.flat(), inspect: (item) => {
       const visual = needsVisualSource({ needs_source_image: item.needs_source_image === true,
         question_type: typeof item.question_type === 'string' ? item.question_type : undefined,
@@ -84,6 +87,12 @@ export async function parseExamBankPageRanged(
       if (typeof item.question_text !== 'string' || !item.question_text.trim() || typeof item.passage !== 'string' || (!visual && !item.passage.trim()) ||
         typeof item.question_type !== 'string' || !item.question_type.trim() || !Array.isArray(item.choices) || item.choices.length !== 5 ||
         item.choices.some((choice) => typeof choice !== 'string' || !choice.trim())) return { reason: '지문·발문·문항 유형 또는 선지 5개가 누락됐습니다.' }
+      // Never reorder model output: the printed choice number determines scoring.
+      if (!batch && item.choices.some((choice, i) => /^[①-⑤]/.test(choice.trim()) && choice.trim()[0] !== '①②③④⑤'[i])) {
+        return { reason: '선지의 원문 번호가 중복되었거나 순서가 다릅니다.' }
+      }
+      if (!batch && visual && (!Number.isInteger(item.source_page) || Number(item.source_page) < 1 ||
+        (item.source_bbox != null && !validSourceRegion(item.source_bbox)))) return { reason: '도표·그림의 원본 페이지 또는 영역이 올바르지 않습니다.' }
       return { item: { ...item, question_number: Number(item.question_number), answer: '' } as ExamBankParsedQuestion }
     } })
   const warmStats = await prewarmPdfCache({ files, task, execution, prompt: EXAM_BANK_PARSE_RULES })
@@ -120,27 +129,26 @@ export type ExplanationCallStats = RangedCallStats
 export type ExplanationParseDetail = {
   items: ParsedExplanation[]
   calls: ExplanationCallStats[]
-  /** 콘텐츠 필터로 결손된 문항 번호 (문항 단위 격리 재시도 후에도 걸린 것만) */
+  /** 복구 후에도 확정할 수 없어 검토할 문항 번호 */
   skippedNumbers: number[]
   issues?: ExamImportIssue[]
 }
 
-type ExplanationOptions = TaskCallOptions & { expectedNumbers?: number[] }
+type ExplanationOptions = ExamOptions & { expectedNumbers?: number[] }
 
-/** 캐시 예열(출력 0) → 전 범위 병렬. 필터가 걸린 범위는 문항 단위 격리 재시도 — 진짜 걸린 문항만 결손 */
+/** 해설은 문제지와 같은 복구 정책을 사용하며 저장 대상 번호만 요청한다. */
 async function parseExplanationsRanged(
   base64: string,
   prompt: string,
   label: string,
   options: ExplanationOptions,
 ): Promise<ExplanationParseDetail> {
-  // sonnet-5(parse 역할): 문항당 1콜 전 병렬에서 캐시 읽기·출력 단가가 opus 의 40% — 시험당 ~$2.8→$1.1.
-  // 해설 "작성"도 원문 풀이 기반 확장이라 부담이 작고, 주차 해설 보강과 같은 모델로 품질 기준이 일관된다.
   const task = 'examBank.extractExplanations' as const
   const execution = options.execution ?? createLlmExecution()
   const files = [{ fileData: base64, mimeType: 'application/pdf' }]
   const batch = !!getPdfWorkerContext()?.batchCall
-  if (batch) return recoverExamEntries<ParsedExplanation>({ files, task, execution, prompt, maxTokens: 16000,
+  const recover = batch ? recoverExamEntries : recoverGroupedExamEntries
+  if (batch || options.grouped) return recover<ParsedExplanation>({ files, task, execution, prompt, maxTokens: 16000,
     numbers: options.expectedNumbers ?? EXAM_BANK_NUMBER_GROUPS.flat(), inspect: (item) => {
       if (['intent', 'translation', 'solution', 'vocabulary'].some((field) => typeof item[field] !== 'string') ||
         !(item.solution as string).trim()) return { reason: '해설 필드가 누락됐거나 풀이가 비어 있습니다.' }

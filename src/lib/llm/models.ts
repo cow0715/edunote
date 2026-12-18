@@ -2,6 +2,10 @@ import type { LlmProvider, LlmUsage } from './types'
 
 /** Stable application references; actual provider IDs are maintained only here. */
 export const MODEL_IDS = Object.freeze({
+  luna: 'gpt-6-luna',
+  terra: 'gpt-6.1-terra',
+  sol: 'gpt-6.2-sol',
+  astra: 'gpt-6.3-astra',
   haiku: 'claude-haiku-4-5-20251001',
   haiku55: 'claude-haiku-5-5',
   sonnet: 'claude-sonnet-5',
@@ -35,7 +39,7 @@ export type LlmModel = {
     cacheWrite: number
     checkedAt: string | null
     source: string
-    longContext?: { aboveInputTokens: number; multiplier: number }
+    longContext?: { aboveInputTokens: number; multiplier: number; outputMultiplier?: number }
   } | null
 }
 
@@ -49,6 +53,17 @@ function model(id: string, label: string, temperature: boolean, rates?: { input:
   })
 }
 
+function openai(id: string, label: string, input: number, cacheRead: number): LlmModel {
+  return Object.freeze({
+    id, label, provider: 'openai',
+    capabilities: Object.freeze({ image: true, pdf: true, prefixCache: true, prewarm: true, streaming: true,
+      temperature: false, maxOutputTokens: 128000, contextWindowTokens: 1050000 }),
+    pricing: Object.freeze({ input, output: input * 5, cacheRead, cacheWrite: input * 1.25,
+      longContext: { aboveInputTokens: 272000, multiplier: 2, outputMultiplier: 1.5 },
+      checkedAt: '2026-12-15', source: 'https://developers.openai.com/api/docs/models/' + id }),
+  })
+}
+
 /** Public metadata only: safe for comparison UI imports, with no SDK or keys. */
 const MODEL_CATALOG: readonly LlmModel[] = Object.freeze([
   model(MODEL_IDS.haiku, 'Haiku 4.5', true, { input: 1, output: 5 }),
@@ -59,12 +74,22 @@ const MODEL_CATALOG: readonly LlmModel[] = Object.freeze([
   model(MODEL_IDS.opus55, 'Opus 5.5', false),
   model(MODEL_IDS.sonnet46, 'Sonnet 4.6', true, { input: 3, output: 15 }),
   model(MODEL_IDS.opus46, 'Opus 4.6', true, { input: 5, output: 25 }),
+  openai(MODEL_IDS.luna, 'GPT-6 Luna', 0.10, 0.01),
+  openai(MODEL_IDS.terra, 'GPT-6.1 Terra', 1, 0.05),
+  openai(MODEL_IDS.sol, 'GPT-6.2 Sol', 2, 0.10),
+  openai(MODEL_IDS.astra, 'GPT-6.3 Astra', 8, 0.40),
 ])
 
 export function getModelCatalog(): readonly LlmModel[] { return MODEL_CATALOG }
 export function getModel(modelId: string): LlmModel | undefined { return MODEL_CATALOG.find((entry) => entry.id === modelId) }
 
-/** Anthropic input_tokens excludes cached tokens, so the four buckets are additive. */
+export function bookVerificationModel(reader: string) {
+  return getModel(reader)?.provider === 'openai'
+    ? (reader === MODEL_IDS.astra ? MODEL_IDS.sol : MODEL_IDS.astra)
+    : (reader === MODEL_IDS.opus55 ? MODEL_IDS.sonnet55 : MODEL_IDS.opus55)
+}
+
+/** Provider adapters normalize billed tokens into disjoint buckets. */
 export function estimateLlmCost(modelId: string, usage: LlmUsage): number | null {
   const entry = getModel(modelId)
   if (!entry?.pricing || Object.values(usage).some((tokens) => tokens === null || !Number.isFinite(tokens) || tokens < 0)) return null
@@ -72,5 +97,7 @@ export function estimateLlmCost(modelId: string, usage: LlmUsage): number | null
   if (inputTokens === null || outputTokens === null || cacheReadTokens === null || cacheWriteTokens === null) return null
   const rates = entry.pricing
   const factor = rates.longContext && inputTokens + cacheReadTokens + cacheWriteTokens > rates.longContext.aboveInputTokens ? rates.longContext.multiplier : 1
-  return (inputTokens * rates.input + outputTokens * rates.output + cacheReadTokens * rates.cacheRead + cacheWriteTokens * rates.cacheWrite) / 1_000_000 * factor
+  const outputFactor = factor === 1 ? 1 : rates.longContext?.outputMultiplier ?? factor
+  return ((inputTokens * rates.input + cacheReadTokens * rates.cacheRead + cacheWriteTokens * rates.cacheWrite) * factor
+    + outputTokens * rates.output * outputFactor) / 1_000_000
 }

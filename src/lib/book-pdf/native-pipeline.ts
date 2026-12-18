@@ -1,6 +1,7 @@
 import { isLlmProviderFailure } from '../llm/errors'
 import { bookVisualRegions } from './visual-regions'
 import { MODEL_IDS } from '../llm/models'
+import { createLlmExecution } from '../llm/client'
 import { enrichVerifiedMaterialDetailed } from '../llm/material-enrichment'
 import { getPdfWorkerContext, reportPdfStage } from '../pdf-import/context'
 import { auditAndRepairSource } from './audit-source'
@@ -64,15 +65,23 @@ export async function processNativeBookUnit(input: { unit: BookUnitManifest; pdf
     if (error instanceof PdfBatchStopped || error instanceof BookBatchPending || context?.signal.aborted) throw error
     serviceFailure = isLlmProviderFailure(error) || error instanceof PdfBatchRequestFailed
   }
-  // Historical identities name the Sonnet image auditor, not the mapping or
-  // enrichment model. Keep them stable; proofs record the models actually used.
-  const sourceKey = bookFingerprint({ pipeline: 'native-image-v1', unit: bookSourceFingerprint(unit), pdfHash, model: MODEL_IDS.sonnet55, render: 'poppler-2000' })
-  const layoutKey = bookFingerprint({ pipeline: 'native-image-v1', layout: 1, unit: bookSourceFingerprint(unit), pdfHash, model: MODEL_IDS.sonnet55, render: 'poppler-2000' })
-  const revisedKey = revision ? bookFingerprint({ sourceKey, revision }) : sourceKey
+  // New checkpoints use the configured auditor. A verified source saved by
+  // the original auditor remains usable only after the same PDF/proof checks.
+  const auditModel = createLlmExecution().taskBindings['book.auditSource']
+  const auditKeys = (model: string) => {
+    const identity = { pipeline: 'native-image-v1', unit: sourceHash, pdfHash, model, render: 'poppler-2000' }
+    const sourceKey = bookFingerprint(identity)
+    return { sourceKey, layoutKey: bookFingerprint({ ...identity, layout: 1 }),
+      revisedKey: revision ? bookFingerprint({ sourceKey, revision }) : sourceKey }
+  }
+  const currentKeys = auditKeys(auditModel)
+  const { revisedKey } = currentKeys
+  const keys = auditModel === MODEL_IDS.sonnet55 ? [currentKeys] : [currentKeys, auditKeys(MODEL_IDS.sonnet55)]
   let archived: SourceResult | null = null
   if (policy && !sourceMode) {
-    for (const saved of [await readBookUnitStage<SourceResult>(legacyScope, 'source'), await readBookUnitStage<SourceResult>(legacyScope, 'complete'),
-      await context?.read<SourceResult>(sourceKey), await context?.read<SourceResult>(layoutKey)]) {
+    const archive = [await readBookUnitStage<SourceResult>(legacyScope, 'source'), await readBookUnitStage<SourceResult>(legacyScope, 'complete')]
+    for (const { sourceKey, layoutKey } of keys) archive.push(await context?.read<SourceResult>(sourceKey) ?? null, await context?.read<SourceResult>(layoutKey) ?? null)
+    for (const saved of archive) {
       if (saved?.extraction && saved.verification?.pdf_hash === pdfHash && bookSourceArchiveMatches(saved.verification, saved.extraction, unit)) { archived = saved; break }
     }
   }
@@ -80,7 +89,8 @@ export async function processNativeBookUnit(input: { unit: BookUnitManifest; pdf
   if (source && (!source.extraction || source.verification?.pdf_hash !== pdfHash || !bookSourceProofMatches(source.verification, source.extraction, unit) || source.validation.errors.length)) throw new PdfBatchServiceFailure('원본 검증 완료 기록이 달라 재파싱을 중지했습니다.')
   // Deployments must not invalidate paid, image-verified source material merely
   // because paragraph-layout support was added or removed from the request.
-  for (const key of sourceMode ? [revisedKey] : [revisedKey, sourceKey, layoutKey]) {
+  const sourceKeys = keys.flatMap(k => sourceMode ? [k.revisedKey] : [k.revisedKey, k.sourceKey, k.layoutKey])
+  for (const key of new Set(sourceKeys)) {
     if (source) break
     const saved = await context?.read<SourceResult>(key)
     if (saved?.extraction && saved.verification?.pdf_hash === pdfHash && bookSourceProofMatches(saved.verification, saved.extraction, unit)
@@ -119,7 +129,7 @@ export async function processNativeBookUnit(input: { unit: BookUnitManifest; pdf
   async function parseSource(): Promise<SourceResult> {
     let extraction: BookExtraction | null = null
     const base: BookVerification = { protocol: 2, pipeline: 'native-image-v1', status: 'unresolved', attempts: 0,
-      exhausted: true, recovery_revision: NATIVE_RECOVERY_REVISION, models: [MODEL_IDS.sonnet55], issues: [], source_hash: bookSourceFingerprint(unit), pdf_hash: pdfHash, extraction_hash: null, checks: null }
+      exhausted: true, recovery_revision: NATIVE_RECOVERY_REVISION, models: [auditModel], issues: [], source_hash: bookSourceFingerprint(unit), pdf_hash: pdfHash, extraction_hash: null, checks: null }
     if (policy) base.source_revision = KNOWN_SOURCE_REVISION
     async function unresolved(issues: string[], stage: BookFailureStage = 'mapping') {
       return hold({ extraction, enrichment: null, validation: { errors: issues, warnings: [], english_coverage: 0, translation_coverage: 0 },

@@ -30,6 +30,53 @@ describe('format-specific native textbook adapters',()=>{
     expect(resolved.groups[0].extraction.vocabulary).toBe('word 뜻')
     expect(result.mapping?.groups[0].questions).toHaveLength(1)
   })
+  it('links split metadata to original line spans and preserves inline prose and marks', () => {
+    const { p, unit } = fixture()
+    const label = p.lines[0]
+    label.text = '【수 능 특 강(영독)'
+    p.lines.push({ ...label, id: 80, y: 776, text: '１강 １번】' })
+    const answer = p.lines.find(l => l.text === '[정답]')!
+    answer.text = '［정'
+    p.lines.find(l => l.x > 300 && l.text === '②')!.text = '답：２］'
+    const heading = p.lines.find(l => l.text === '[해석]')!
+    heading.text = '〔해'
+    p.lines.find(l => l.text === '원문 해석')!.text = ' 석〕원문 해석'
+    p.lines.find(l => l.text === '[해설]')!.text = '【풀 이】첫 문장'
+    const original = structuredClone(p)
+    const result = mapBookProfile([p], unit, BOOK_PDFIUM_SOURCE)
+    expect(result.reasons).toEqual([])
+    const resolved = resolveSourceMap([p], result.mapping!)
+    expect(resolved.uncovered).toEqual([])
+    expect(resolved.errors).toEqual([])
+    expect(resolved.groups[0].extraction.translation).toBe('원문 해석')
+    expect(resolved.groups[0].extraction.questions[0]).toMatchObject({ answer: 2, solution: '첫 문장\n원문 풀이' })
+    expect(resolved.groups[0].extraction.passage).toBe('<strong><u>Original</u></strong> sentence.')
+    expect(p).toEqual(original)
+  })
+  it('accounts for an isolated colon and marker without replacing the original answer span', () => {
+    const { p, unit } = fixture()
+    const heading = p.lines.find(l => l.text === '[정답]')!
+    p.lines.push({ ...heading, id: 90, x: 332, text: '：' })
+    const result = mapBookProfile([p], unit)
+    expect(result.reasons).toEqual([])
+    const resolved = resolveSourceMap([p], result.mapping!)
+    expect(resolved.errors).toEqual([])
+    expect(resolved.groups[0].extraction.questions[0].answer).toBe(2)
+  })
+  it('returns ambiguous spans to targeted mapping without guessing a field or a number', () => {
+    const { p, unit } = fixture()
+    const answer = p.lines.find(l => l.x > 300 && l.text === '②')!
+    answer.text = '② ③'
+    expect(mapBookProfile([p], unit).mapping).toBeNull()
+    answer.text = '⑤'
+    expect(mapBookProfile([p], unit).mapping).toBeNull()
+    answer.text = '②'
+    p.lines.find(l => l.text === '[해석]')!.text = '【해석】이전 문장【풀이】설명'
+    expect(mapBookProfile([p], unit).mapping).toBeNull()
+    p.lines[0].text = '【수능특강(영독)'
+    p.lines.push({ ...p.lines[0], id: 80, page: 3, y: 776, text: '1강 1번】' })
+    expect(mapBookProfile([p], unit).mapping).toBeNull()
+  })
   it('does not declare a missing heading or unassigned text to be safely parsed',()=>{
     const {p,unit}=fixture();p.lines=p.lines.filter(l=>l.text!=='[해설]')
     expect(mapBookProfile([p],unit).mapping).toBeNull()

@@ -136,7 +136,7 @@ async function uploadQuestions(request: Request) {
 
   try {
     const [file] = files
-    const result = await parseExamBankPageRanged(file.fileData, file.mimeType)
+    const result = await parseExamBankPageRanged(file.fileData, file.mimeType, { grouped: true })
     const questions = result.items
     // 필터 결손 문항 번호 (문항 단위 격리 재시도 후에도 걸린 것만)
     const skippedQuestions = result.skippedNumbers

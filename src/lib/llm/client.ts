@@ -4,7 +4,8 @@ import { checkpointCall, checkpointKey, getPdfWorkerContext } from '../pdf-impor
 import { isPdfBatchTask, PdfBatchStopped } from '../pdf-import/batch-policy'
 import { LlmError } from './errors'
 import { recordUsage } from '../costs/record'
-import { getModel, getModelCatalog, MODEL_IDS } from './models'
+import { bookVerificationModel, getModel, getModelCatalog, MODEL_IDS } from './models'
+import { callOpenAI, isOpenAIConfigured } from './providers/openai'
 import { callAnthropic, isAnthropicConfigured } from './providers/anthropic'
 import { getDefaultTaskBindings, getTask, getTaskCatalog, isLlmTask, LLM_CONFIG_VERSION, TASK_IDS, type LlmTask } from './tasks'
 import type { CallLlmOptions, FileBlock, ImageMimeType, LlmCallMetadata, LlmCallRecord, LlmDetailedResult, LlmExecution } from './types'
@@ -14,6 +15,7 @@ import type { CallLlmOptions, FileBlock, ImageMimeType, LlmCallMetadata, LlmCall
 if (typeof window !== 'undefined') throw new LlmError('configuration', 'LLM 호출 계층은 서버에서만 사용할 수 있습니다.')
 
 const PROVIDERS = {
+  openai: { isConfigured: isOpenAIConfigured, call: callOpenAI },
   anthropic: { isConfigured: isAnthropicConfigured, call: callAnthropic },
 } as const
 
@@ -24,8 +26,16 @@ export { getModelCatalog, estimateLlmCost } from './models'
 export { LlmError, isContentFilterError } from './errors'
 export { extractJsonArrayCandidate, extractJsonObjectCandidate, parseJsonArrayResponse, parseJsonObjectResponse, isJsonParseError } from './json'
 
+// Historical Anthropic PDF keys include the entire catalog. Vocabulary grading
+// never runs in those jobs, so keep its old metadata in their fingerprints.
+function pdfCompatibleCatalog() {
+  return getTaskCatalog().map(task => task.id === 'vocab.gradeMeaning'
+    ? { ...task, promptVersion: 'vocab-grade-v1' } : task)
+}
+
 export function createLlmExecution(overrides: Partial<Record<LlmTask, string>> = {}): LlmExecution {
-  const taskBindings = getDefaultTaskBindings()
+  const route = getPdfWorkerContext()?.route
+  const taskBindings = { ...getDefaultTaskBindings(route?.provider), ...route?.bindings }
   for (const [task, modelId] of Object.entries(overrides)) {
     if (!isLlmTask(task)) throw new LlmError('configuration', `알 수 없는 LLM 작업: ${task}`)
     if (typeof modelId !== 'string' || !getModel(modelId)) throw new LlmError('configuration', `등록되지 않은 LLM 모델: ${modelId}`)
@@ -34,12 +44,17 @@ export function createLlmExecution(overrides: Partial<Record<LlmTask, string>> =
   for (const task of TASK_IDS) {
     if (!getModel(taskBindings[task])) throw new LlmError('configuration', `등록되지 않은 LLM 모델: ${taskBindings[task]}`)
   }
-  const fingerprint = createHash('sha256').update(JSON.stringify({ taskBindings, tasks: getTaskCatalog(), models: getModelCatalog() })).digest('hex').slice(0, 12)
+  // A worker restart must not be invalidated by an unrelated SMS or OCR model.
+  // Keep the exact v1 configuration for unversioned Anthropic work.
+  const scope = route?.provider === 'openai'
+    ? { version: 'responses-v1', bindings: TASK_IDS.filter(task => route.bindings[task]).map(task => [task, taskBindings[task]]) }
+    : { taskBindings, tasks: route ? pdfCompatibleCatalog() : getTaskCatalog(), models: getModelCatalog().filter(model => model.provider === 'anthropic') }
+  const fingerprint = createHash('sha256').update(JSON.stringify(scope)).digest('hex').slice(0, 12)
   return Object.freeze({ id: randomUUID(), configVersion: `${LLM_CONFIG_VERSION}:${fingerprint}`, taskBindings: Object.freeze(taskBindings), calls: [] })
 }
 
 export function isTaskConfigured(task: LlmTask, execution?: LlmExecution): boolean {
-  const modelId = (execution?.taskBindings ?? getDefaultTaskBindings())[task]
+  const modelId = (execution?.taskBindings ?? createLlmExecution().taskBindings)[task]
   const model = getModel(modelId)
   return model ? PROVIDERS[model.provider].isConfigured() : false
 }
@@ -71,7 +86,7 @@ function validate(options: CallLlmOptions, model: NonNullable<ReturnType<typeof 
 }
 
 async function record(execution: LlmExecution, entry: LlmCallRecord) {
-  if (entry.usage) await recordUsage({ provider: 'claude', feature: entry.task, model: entry.responseModel ?? entry.requestedModel, inputTokens: entry.usage.inputTokens ?? 0, outputTokens: entry.usage.outputTokens ?? 0, cacheReadTokens: entry.usage.cacheReadTokens ?? 0, cacheWriteTokens: entry.usage.cacheWriteTokens ?? 0 })
+  if (entry.usage) await recordUsage({ provider: entry.provider === 'openai' ? 'openai' : 'claude', feature: entry.task, model: entry.provider === 'openai' ? entry.requestedModel : entry.responseModel ?? entry.requestedModel, inputTokens: entry.usage.inputTokens ?? 0, outputTokens: entry.usage.outputTokens ?? 0, cacheReadTokens: entry.usage.cacheReadTokens ?? 0, cacheWriteTokens: entry.usage.cacheWriteTokens ?? 0 })
   execution.calls.push(entry)
   // Only hashes and usage are logged; no student answers, prompts or file contents.
   console.log('[llm]', JSON.stringify(entry))
@@ -83,14 +98,20 @@ function nonBookCheckpointVersion(execution: LlmExecution) {
   // so exam/weekly caches and in-flight retry identities stay byte-for-byte
   // stable. Their own bindings, prompts and other model changes still count.
   const taskBindings = Object.fromEntries(Object.entries(execution.taskBindings).map(([task, model]) => [task, task.startsWith('book.') ? MODEL_IDS.sonnet55 : model]))
-  const tasks = getTaskCatalog().map(task => task.id.startsWith('book.') ? { ...task, model: MODEL_IDS.sonnet55,
+  const tasks = pdfCompatibleCatalog().map(task => task.id.startsWith('book.') ? { ...task, model: MODEL_IDS.sonnet55,
     ...(task.id === 'book.auditSource' ? { promptVersion: 'book-audit-v1' } : {}) } : task)
-  const models = getModelCatalog().filter(model => model.id !== MODEL_IDS.haiku55)
+  const models = getModelCatalog().filter(model => model.provider === 'anthropic' && model.id !== MODEL_IDS.haiku55)
   const fingerprint = createHash('sha256').update(JSON.stringify({ taskBindings, tasks, models })).digest('hex').slice(0, 12)
   return `${LLM_CONFIG_VERSION}:${fingerprint}`
 }
 
 function callCheckpoint(options: CallLlmOptions, execution: LlmExecution) {
+  const selected = getModel(execution.taskBindings[options.task])
+  if (selected?.provider === 'openai') {
+    const { promptVersion, schemaVersion } = getTask(options.task)
+    return { version: 3, ...options, execution: undefined, signal: undefined, batchRetryGroup: undefined,
+      bookOperation: undefined, maxRetries: undefined, configVersion: ['responses-v1', promptVersion, schemaVersion].join(':'), model: selected.id }
+  }
   return { version: 2, ...options, execution: undefined, signal: undefined, batchRetryGroup: undefined, bookOperation: undefined,
     configVersion: options.task.startsWith('book.') ? execution.configVersion : nonBookCheckpointVersion(execution), model: execution.taskBindings[options.task] }
 }
@@ -107,6 +128,14 @@ export async function callLlmTextDetailed(input: CallLlmOptions): Promise<LlmDet
   const options = resume && stage === resume.stage ? { ...input, bookAttempt: resume.id } : input
   if (!context) return callLlmTextUncached(options)
   const execution = options.execution ?? createLlmExecution()
+  if (context.route) {
+    const pinned = context.route.bindings[input.task]
+    const selected = execution.taskBindings[input.task]
+    const verifier = input.task === 'book.verifyLegacy' && pinned && selected === bookVerificationModel(pinned)
+    if (!pinned || (selected !== pinned && !verifier)) {
+      throw new PdfBatchStopped('저장된 PDF 작업과 호출 모델이 일치하지 않습니다.')
+    }
+  }
   const workerOptions = { ...options, execution, signal: options.signal ? AbortSignal.any([options.signal, context.signal]) : context.signal }
   // Execution IDs and AbortSignals are transient. Routing and prompts determine reuse.
   if (options.phase === 'prewarm') {
@@ -151,7 +180,7 @@ async function callLlmTextUncached(options: CallLlmOptions): Promise<LlmDetailed
     requestedModel: model.id, responseModel: null, configVersion: execution.configVersion,
     durationMs: 0, phase: options.phase ?? 'generate',
     promptHash: createHash('sha256').update(typeof options.content === 'string' ? options.content : JSON.stringify(options.content)).digest('hex'),
-    promptVersion: task.promptVersion, schemaVersion: task.schemaVersion, sdkRetryCount: null,
+    promptVersion: task.promptVersion, schemaVersion: task.schemaVersion, sdkRetryCount: options.maxRetries === 0 || (model.provider === 'openai' && !options.maxRetries) ? 0 : null,
   }
   let result: Awaited<ReturnType<typeof callAnthropic>> | undefined
   try {
@@ -171,4 +200,8 @@ async function callLlmTextUncached(options: CallLlmOptions): Promise<LlmDetailed
   }
 }
 
-export async function callLlmText(options: CallLlmOptions): Promise<string> { return (await callLlmTextDetailed(options)).text }
+export async function callLlmText(options: CallLlmOptions): Promise<string> {
+  const result = await callLlmTextDetailed(options)
+  if (result.execution.provider === 'openai' && result.finishReason !== 'complete') throw new LlmError('input_limit', '응답이 완결되지 않았습니다.', result)
+  return result.text
+}

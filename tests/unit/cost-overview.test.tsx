@@ -2,9 +2,33 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { CostOverview } from '@/app/(admin)/settings/costs/cost-overview'
+import { MODEL_IDS } from '@/lib/llm/models'
 import { costReportFixture } from '../fixtures/cost-report'
 afterEach(cleanup)
 describe('service cost workspace', () => {
+  it('shows OpenAI app estimates and their source separately from the Claude report and confirmed totals', () => {
+    const row = { provider: 'openai', feature: 'week.parseAnswers', model: MODEL_IDS.sol, calls: 3, units: 3, input_tokens: 400_000,
+      output_tokens: 300, cache_read_tokens: 100_000, cache_write_tokens: 0, service_tier: 'batch' as const, estimated_usd: 1.2345 }
+    render(<CostOverview usage={[row, { ...row, model: 'unknown', calls: 1, estimated_usd: null }]} snapshots={[
+      { provider: 'claude', metric: 'monthly_cost', currency: 'USD', amount: 7, status: 'ok', updated_at: '2026-12-15T00:00:00Z' },
+    ]} loading={false} tracking failed={false} />)
+    const list = within(screen.getByRole('list', { name: '서비스별 사용량과 비용' }))
+    expect(list.getAllByRole('listitem')).toHaveLength(6)
+    const ai = list.getByRole('button', { name: 'Claude · OpenAI' })
+    expect(within(ai).getByText('US$1.2345')).toBeTruthy()
+    expect(within(ai).getByText(/1회 계산 제외/)).toBeTruthy()
+    const summary = within(screen.getByLabelText('이번 달 비용 요약'))
+    expect(summary.getByText('US$7.00')).toBeTruthy()
+    expect(summary.queryByText('US$1.2345')).toBeNull()
+    fireEvent.click(ai)
+    const detail = within(screen.getByRole('region', { name: 'OpenAI 앱 사용 내역' }))
+    expect(detail.getByText(/크레딧 차감 전/)).toBeTruthy()
+    expect(detail.getByText(/Batch · 3회/)).toBeTruthy()
+    // Unpriced calls still contribute to measured token totals.
+    expect(detail.getByText('800,000')).toBeTruthy()
+    expect(detail.getByRole('link', { name: 'OpenAI 사용량 확인' }).getAttribute('href')).toBe('https://platform.openai.com/usage')
+    expect(within(screen.getByRole('region', { name: 'Claude 상세' })).queryByText('US$1.2345')).toBeNull()
+  })
   it('shows remaining quota on the collapsed Supabase card and separates SOLAPI wallet from spend', () => {
     const sample = { provider: 'supabase', metric: 'db_bytes_production', currency: 'BYTES', amount: 450_000_000, status: 'ok', updated_at: '2026-10-23T12:00:00Z' }
     render(<CostOverview usage={[]} snapshots={[sample,

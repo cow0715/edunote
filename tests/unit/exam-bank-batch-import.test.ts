@@ -3,9 +3,12 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { CallLlmOptions, LlmDetailedResult } from '@/lib/llm/types'
 import type { PdfImportJob } from '@/lib/pdf-import/types'
 import { createCallLimiter, withPdfWorkerContext, type PdfWorkerContext } from '@/lib/pdf-import/context'
+import { newPdfRoute } from '@/lib/pdf-import/routing'
 import { PdfBatchPending } from '@/lib/pdf-import/batch-policy'
 
-const mocks = vi.hoisted(() => ({ stats: vi.fn(), sync: vi.fn(), download: vi.fn(), images: vi.fn() }))
+const mocks = vi.hoisted(() => ({ stats: vi.fn(), sync: vi.fn(), download: vi.fn(), images: vi.fn(), openai: vi.fn() }))
+vi.mock('@/lib/llm/providers/openai', () => ({ callOpenAI: mocks.openai, isOpenAIConfigured: () => true }))
+vi.mock('@/lib/costs/record', () => ({ recordUsage: vi.fn() }))
 vi.mock('@anthropic-ai/sdk', () => ({ default: class { constructor() { throw Error('Unexpected synchronous/paid API call') } } }))
 vi.mock('@/lib/megastudy', () => ({ getMegastudyStats: mocks.stats }))
 vi.mock('@/lib/exam-vocabulary', () => ({ mergeExamVocabularyText: (_a: unknown, text: string) => text, syncExamQuestionVocabulary: mocks.sync }))
@@ -79,7 +82,12 @@ function fixture(month = 11, explanationOnly = false) {
     }
     pending.clear()
   }
-  return { run, pending, deliver, questions, deliveries, writes: () => ({ questionWrites, explanationWrites }) }
+  const runGrouped = () => {
+    const route = newPdfRoute(job.kind, 'openai')
+    const payload = { ...job.payload, llmRoute: route, batchProcessing: undefined }
+    return withPdfWorkerContext({ ...context, route, batchCall: undefined }, () => runPdfImport(db, { ...job, payload }))
+  }
+  return { run, runGrouped, pending, deliver, questions, deliveries, writes: () => ({ questionWrites, explanationWrites }) }
 }
 beforeEach(() => {
   vi.clearAllMocks()
@@ -223,5 +231,45 @@ describe('exam import across durable Batch wakeups, with real parsers and mocked
     expect(f.writes().questionWrites).toBe(0)
     expect(mocks.stats).not.toHaveBeenCalled()
     expect(mocks.download.mock.calls.every(([path]) => path === 'explanation.pdf')).toBe(true)
+  })
+})
+
+describe('grouped exam worker with a regular provider call', () => {
+  it.each([{ numbers: [] }, { numbers: [1,17,46] }])('rejects explanation uploads without a linked reading question ($numbers)', async ({ numbers }) => {
+    const f = fixture(11, true)
+    f.questions.clear()
+    for (const n of numbers) f.questions.set(n, { question_number: n })
+    await expect(f.runGrouped()).rejects.toThrow('해설을 연결할 기존 문항이 없습니다.')
+    expect(mocks.openai).not.toHaveBeenCalled()
+    expect(f.writes()).toEqual({ questionWrites: 0, explanationWrites: 0 })
+  })
+
+  it('reuses saved phases and only solves the questions actually written, preserving incomplete review', async () => {
+    const f = fixture()
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const explained: number[] = []
+    mocks.openai.mockImplementation(async (options: CallLlmOptions) => {
+      const instruction = Array.isArray(options.content) && options.content.at(-1)
+      if (!instruction || instruction.type !== 'text') throw Error('Missing final scope')
+      const numbers = instruction.text.match(/출력하세요: ([\d, ]+)번/)![1].split(', ').map(Number)
+      const questions = options.task === 'examBank.parseQuestions'
+      if (!questions) explained.push(...numbers)
+      const items = questions
+        ? numbers.filter((n) => n !== 33).map((question_number) => ({
+          question_number, passage: 'Shared passage', question_type: 'purpose', question_text: '발문', choices: ['①','②','③','④','⑤'],
+        }))
+        : numbers.map((question_number) => ({ question_number, translation: '해석', solution: '풀이', intent: '의도', vocabulary: '' }))
+      return { text: JSON.stringify(items), finishReason: 'complete', stopReason: 'stop', responseModel: null,
+        usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 } }
+    })
+    try {
+      const result = await f.runGrouped()
+      expect(result).toMatchObject({ question_count: 27, skipped_pages: [33], exam_incomplete: true, explanation_result: { updated: 27 } })
+      expect(explained).toHaveLength(27)
+      expect(explained).not.toContain(33)
+      expect(await f.runGrouped()).toEqual(result)
+      expect(f.writes()).toEqual({ questionWrites: 1, explanationWrites: 27 })
+      expect(mocks.openai).toHaveBeenCalledTimes(6 + 2 + 8)
+    } finally { log.mockRestore() }
   })
 })

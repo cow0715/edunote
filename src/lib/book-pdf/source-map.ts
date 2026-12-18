@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { BookExtraction } from './types'
+import { BOOK_ANSWER_SYMBOLS, bookAnswerValue, bookFieldText } from './source-format'
 
 /** Native text, not model-written text. Offsets use JavaScript UTF-16 indices. */
 export type SourceLine = {
@@ -104,9 +105,9 @@ export function resolveSourceMap(pages: SourcePage[], input: SourceMap) {
       const choices = q.choices?.map((r, k) => read(r, `${key}:choice${k}`)) ?? ['①', '②', '③', '④', '⑤']
       const normalizedMarkers = passage.replace(/[❶❷❸❹❺]/g, (c) => '①②③④⑤'['❶❷❸❹❺'.indexOf(c)])
       if (!q.choices && !'①②③④⑤'.split('').every((c) => normalizedMarkers.includes(c))) errors.push(`${key}:inline_choices_missing_from_passage`)
-      const answerText = read(q.answer, `${key}:answer`, true, true), answers = [...answerText.matchAll(/[①②③④⑤1-5]/g)]
+      const answerText = read(q.answer, `${key}:answer`, true, true), answers = [...answerText.matchAll(BOOK_ANSWER_SYMBOLS)]
       if (answers.length !== 1) errors.push(`${key}:ambiguous_printed_answer`)
-      const answer = answers.length === 1 ? ('①②③④⑤'.includes(answers[0][0]) ? '①②③④⑤'.indexOf(answers[0][0]) + 1 : Number(answers[0][0])) : 0
+      const answer = answers.length === 1 ? bookAnswerValue(answers[0][0]) : 0
       if (!stem || choices.some((c) => !c)) errors.push(`${key}:missing_stem_or_choice`)
       const intent = read(q.intent, `${prefix}:q${n}:intent`), solution = read(q.solution, `${key}:solution`)
       return { key: q.id, question_type: q.type, stem, choices, answer, intent, solution, label }
@@ -120,7 +121,7 @@ export function resolveSourceMap(pages: SourcePage[], input: SourceMap) {
     // Label-only omissions must not hide a source sentence.
     // A missing closing bracket can be a PDF decoding defect. Only an exact
     // known heading is allowed; any trailing source content still blocks it.
-    if (ignored.reason === 'field_label' && !/^\s*(?:\[\s*(?:정답|해석|해설|풀이|어휘|소재|Answer|Translation|Explanation|Vocabulary)\s*\]?\s*)+$/.test(text)) errors.push(`ignored${i}:not_a_field_label`)
+    if (ignored.reason === 'field_label' && !/^\s*(?:\[\s*(?:정답|해석|해설|풀이|어휘|소재|Answer|Translation|Explanation|Vocabulary)\s*\]?\s*)+$/.test(bookFieldText(text))) errors.push(`ignored${i}:not_a_field_label`)
     if (ignored.reason === 'vocabulary_bullet' && !/^[\so□▪▫◦○●\uF06F]+$/.test(text)) errors.push(`ignored${i}:not_a_list_bullet`)
     if (ignored.reason === 'page_furniture' && ignored.refs.some((r) => {
       const l = byId.get(r.s)?.line, p = pages.find((p) => p.page === l?.page)

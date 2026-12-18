@@ -1,6 +1,6 @@
 import { applyBookChoiceRepair, type BookChoiceRepair } from './printed-choice-source'
 import { bookPrintedChoiceIssue } from './profile-layout'
-import { bookUnitProfile, mapBookProfile } from './profiles'
+import { bookUnitProfile, mapBookProfile, metadataPrefix } from './profiles'
 import { findBookSourceLabels } from './source-label'
 import type { SourceLine, SourceMap, SourcePage } from './source-map'
 import { BOOK_PDFIUM_SOURCE } from './source-mode'
@@ -42,9 +42,13 @@ export function checkBookPrintedChoices(pages: SourcePage[], unit: BookUnitManif
     }
   }
   const blocks: SourceLine[][] = [[]]
-  for (const line of left) {
-    if (findBookSourceLabels(line.text).length) blocks.push([])
-    else blocks.at(-1)!.push(line)
+  for (let i = 0; i < left.length; i++) {
+    const prefix = metadataPrefix(left, i)
+    if (prefix && !prefix.tail.trim() && findBookSourceLabels(prefix.tag.raw).length) {
+      blocks.push([])
+      i = prefix.last
+    } else if (findBookSourceLabels(left[i].text).length) blocks.push([])
+    else blocks.at(-1)!.push(left[i])
   }
   const candidates = blocks.map(block => block.filter(isMarker))
     .filter(markers => new Set(markers.map(ordinal)).size < markers.length)

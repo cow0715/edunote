@@ -8,12 +8,14 @@ import type { RangedFile, RangedCallStats } from './ranged'
 type EntryResult<T> = { item?: T; issue?: ExamImportIssue; exclusion?: ExamImportExclusion; calls: RangedCallStats[] }
 type Inspection<T> = { item: T } | { exclusion: string } | { reason: string }
 
-/** Only used by exam-bank Batch jobs. Other parsers keep their existing behavior. */
-export async function recoverExamEntries<T>(options: {
+export type ExamRecoveryOptions<T> = {
   files: RangedFile[]; task: 'examBank.parseQuestions' | 'examBank.extractExplanations'
   prompt: string; maxTokens: number; numbers: number[]; execution?: LlmExecution
   inspect: (item: Record<string, unknown>) => Inspection<T>
-}) {
+}
+
+/** Legacy in-flight Batch jobs must keep their original request identities. */
+export async function recoverExamEntries<T>(options: ExamRecoveryOptions<T>) {
   const execution = options.execution ?? createLlmExecution()
   const stage = options.task === 'examBank.parseQuestions' ? 'questions' : 'explanations'
   const files = options.files.map((file) => buildFileBlock(file.fileData, file.mimeType))

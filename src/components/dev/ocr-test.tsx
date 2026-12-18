@@ -15,8 +15,11 @@ import { runWithLoading } from '@/lib/async-ui'
 // ── 테스트 목록 ─────────────────────────────────────────────────────────
 const TEST_OPTIONS = [
   { id: 'clova',                  label: 'CLOVA General',              desc: '현재 사용 중' },
+  { id: 'vision',                 label: '기본 이미지 판독',          desc: '현재 설정된 답안 판독 모델' },
+  { id: 'vision-enhanced',        label: '기본 이미지 판독 +힌트',    desc: '손글씨 프롬프트 강화' },
+  { id: 'clova-vision',           label: 'CLOVA + 기본 모델 검증',    desc: '추출한 글자와 이미지를 함께 확인' },
   { id: 'claude-haiku',           label: 'Claude Haiku Vision',        desc: '빠름 · 저렴' },
-  { id: 'claude-sonnet',          label: 'Claude Sonnet Vision',       desc: '현재 fallback' },
+  { id: 'claude-sonnet',          label: 'Claude Sonnet Vision',       desc: '비교용 모델' },
   { id: 'claude-sonnet-enhanced', label: 'Claude Sonnet Vision +힌트', desc: '손글씨 프롬프트 강화' },
   { id: 'clova-claude',           label: 'CLOVA + Claude 검증',        desc: 'CLOVA 텍스트 + 이미지 같이 전달' },
   { id: 'google',                 label: 'Google Cloud Vision',        desc: '손글씨 특화' },
@@ -47,7 +50,7 @@ function majority(values: (string | null)[]): string | null {
 
 export default function OcrTest() {
   const [selectedTests, setSelectedTests] = useState<Set<TestId>>(
-    new Set(['clova', 'claude-sonnet', 'clova-claude', 'google'])
+    new Set(['clova', 'vision', 'clova-vision', 'google'])
   )
   const [imagePreview, setImagePreview] = useState<string | null>(null)
   const [fileData, setFileData] = useState<string | null>(null)

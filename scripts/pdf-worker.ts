@@ -1,3 +1,4 @@
+import { readPdfRoute } from '../src/lib/pdf-import/routing'
 import { randomUUID } from 'node:crypto'
 import { createServiceClient } from '../src/lib/supabase/service'
 import { createCallLimiter, getPdfWorkerContext, withPdfWorkerContext, type PdfWorkerContext } from '../src/lib/pdf-import/context'
@@ -15,7 +16,7 @@ import type { PdfWorkerFailureStage } from '../src/lib/operational-alerts'
 
 export async function main() {
   if (process.argv.includes('--help')) {
-    console.log('PDF worker: PDF_IMPORT_JOB_ID=<uuid> npm run worker\nRequired: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY.\nOptional: PDF_WORKER_CONCURRENCY (1-32, default 8). A worker handles one job and exits.')
+    console.log('PDF worker: PDF_IMPORT_JOB_ID=<uuid> npm run worker\nRequired: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, OPENAI_API_KEY or ANTHROPIC_API_KEY for the recorded route.\nOptional: PDF_WORKER_CONCURRENCY (1-32, default 8). A worker handles one job and exits.')
     return
   }
   const id = process.env.PDF_IMPORT_JOB_ID
@@ -121,14 +122,18 @@ export async function main() {
     console.log(`[pdf-worker] batch-waiting ${id}`)
   }
   try {
-    if (!process.env.ANTHROPIC_API_KEY) throw new PdfBatchStopped('ANTHROPIC_API_KEY가 필요합니다.')
+    const route = readPdfRoute(job)
+    context.route = route
+    const key = route.provider === 'openai' ? 'OPENAI_API_KEY' : 'ANTHROPIC_API_KEY'
+    if (!process.env[key]?.trim()) throw new PdfBatchStopped(key + '가 필요합니다.')
     if (job.kind === 'bank_book' && !isPdfBatchJob(job)) {
       throw new PdfBatchStopped('교재는 비용 보호가 적용된 Batch 모드에서만 새 요청을 보낼 수 있습니다.')
     }
     if (isPdfBatchJob(job)) {
       failureStage = 'batch-processing'
-      const { PdfBatchTransport, anthropicPdfBatchProvider } = await import('../src/lib/pdf-import/batch-transport')
-      batch = new PdfBatchTransport(client, { ...job, lease_token: token }, context, anthropicPdfBatchProvider(controller.signal))
+      const { PdfBatchTransport, createPdfBatchProvider } = await import('../src/lib/pdf-import/batch-transport')
+      const provider = createPdfBatchProvider(route.provider, controller.signal)
+      batch = new PdfBatchTransport(client, { ...job, lease_token: token }, context, provider)
       if (await batch.poll()) { await suspend(); return }
       context.batchCall = batch.call
       if (job.kind === 'bank_book') context.rememberBookCall = batch.rememberBookCall

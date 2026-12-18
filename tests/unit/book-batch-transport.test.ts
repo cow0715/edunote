@@ -45,6 +45,61 @@ function success(stop = 'end_turn'): MessageBatchIndividualResponse {
 const responseStream = (responses: MessageBatchIndividualResponse[]) => (async function* () { for (const r of responses) yield r })()
 
 describe('durable textbook Batch API transport', () => {
+  it('submits only single-model OpenAI files, reserves actual wire ceilings and replays by key', async () => {
+    const f = fixture()
+    const savedIds = new Map<string, string[]>()
+    const provider: BookBatchProvider = {
+      name: 'openai',
+      countTokens: async () => 1000,
+      create: vi.fn(async (requests: Parameters<BookBatchProvider['create']>[0]) => {
+        const id = 'batch_' + savedIds.size
+        savedIds.set(id, requests.map(r => r.custom_id))
+        return { id }
+      }),
+      retrieve: async () => ({ processing_status: 'ended' }),
+      results: async id => (async function* () {
+        for (const custom_id of [...savedIds.get(id)!].reverse()) {
+          yield { custom_id, result: { type: 'normalized' as const, value: {
+            text: custom_id, responseModel: id === 'batch_0' ? 'gpt-6-luna' : 'gpt-6.2-sol',
+            finishReason: 'complete' as const, stopReason: 'end_turn', usage: { inputTokens: 45, outputTokens: 50, cacheReadTokens: 0, cacheWriteTokens: 0 },
+          } } }
+        }
+      })(),
+    }
+    const broker = () => new BookBatchTransport(f.db as unknown as SupabaseClient, f.job, f.context, provider)
+    const execution = createLlmExecution({ 'book.mapSource': 'gpt-6-luna', 'book.auditSource': 'gpt-6.2-sol' })
+    const requests: CallLlmOptions[] = [
+      { ...f.options, execution }, { ...f.options, execution, content: 'other' },
+      { ...f.options, execution, task: 'book.auditSource', reasoning: { type: 'between_tools', effort: 'high' } },
+    ]
+    const ids = ['a', 'b', 'c'].map(x => x.repeat(64))
+    const first = broker()
+    await first.poll()
+    for (const [i, opt] of requests.entries()) await expect(first.call(opt, ids[i])).rejects.toBeInstanceOf(BookBatchPending)
+    await first.submit()
+    expect([...savedIds.values()]).toEqual([[ids[0], ids[1]], [ids[2]]])
+    const estimates = f.db.rpc.mock.calls.filter(([name]) => name === 'book_pdf_cost_reserve').flatMap(([, args]) => args.p_estimates)
+    expect(estimates.map(e => e.maxOutputTokens)).toEqual([12000, 12000, 20192])
+    for (let i = 0; i < 2; i++) {
+      const replay = broker()
+      expect(await replay.poll()).toBe(false)
+      for (const [j, opt] of requests.entries()) await expect(replay.call(opt, ids[j])).resolves.toMatchObject({ text: ids[j], execution: { provider: 'openai', callKey: ids[j] } })
+    }
+    expect(provider.create).toHaveBeenCalledTimes(2)
+    expect(f.db.rpc.mock.calls.filter(([name]) => name === 'pdf_batch_record_usage')).toHaveLength(2)
+  })
+  it('can stop new textbook charges while allowing previously accepted work to be polled', async () => {
+    const f = fixture(), first = f.broker()
+    await first.poll()
+    await expect(first.call(f.options, key)).rejects.toBeInstanceOf(BookBatchPending)
+    vi.stubEnv('BOOK_PDF_BATCH_ENABLED', 'false')
+    try {
+      await expect(first.submit()).rejects.toBeInstanceOf(BookBatchStopped)
+      expect(f.provider.create).not.toHaveBeenCalled()
+      expect(f.provider.countTokens).not.toHaveBeenCalled()
+      expect(await first.poll()).toBe(false)
+    } finally { vi.unstubAllEnvs() }
+  })
   it.each(['expired', 'overloaded_error', 'timeout_error'])('holds textbook %s after one submission across repeated restarts', async type => {
     const f = fixture(), first = f.broker()
     await first.poll(); await expect(first.call(f.options, key)).rejects.toBeInstanceOf(BookBatchPending); await first.submit()
@@ -300,6 +355,16 @@ describe('durable textbook Batch API transport', () => {
     expect((await resumed.call(f.options, key)).stopReason).toBe('max_tokens')
     expect((await f.broker().call(f.options, key)).stopReason).toBe('max_tokens')
     expect(f.provider.create).toHaveBeenCalledTimes(1)
+  })
+  it('does not retrieve an unknown model through the legacy provider', async () => {
+    const f = fixture(), first = f.broker()
+    await first.poll()
+    await expect(first.call(f.options, key)).rejects.toBeInstanceOf(BookBatchPending)
+    await first.submit()
+    Object.assign(f.rows[0].requests[0], { model: 'unregistered' })
+    await expect(f.broker().poll()).rejects.toBeInstanceOf(BookBatchStopped)
+    expect(f.provider.retrieve).not.toHaveBeenCalled()
+    expect(f.rows[0].state).toBe('submitted')
   })
   it('rejects mismatched or duplicate result IDs before marking a batch complete', async () => {
     const f = fixture(), first = f.broker()

@@ -1,5 +1,7 @@
 import { getAuth, getTeacherAccess, err, ok } from '@/lib/api'
 import { buildFileBlock, callLlmText, createLlmExecution, parseJsonArrayResponse } from '@/lib/llm/client'
+import { MODEL_IDS } from '@/lib/llm/models'
+import { configuredProvider } from '@/lib/llm/tasks'
 import type { ContentBlock } from '@/lib/llm/types'
 import { buildVocabOcrClovaPrompt, VOCAB_OCR_VISION_PROMPT } from '@/lib/prompts'
 
@@ -107,7 +109,7 @@ async function callGoogle(fileData: string): Promise<{ text: string; ms: number 
   return { text, ms: Date.now() - start }
 }
 
-// ── Claude 파싱/OCR ───────────────────────────────────────────────────────
+// ── 모델별 파싱/OCR ───────────────────────────────────────────────────────
 async function callTestOcr(
   prompt: string,
   model: string,
@@ -147,40 +149,35 @@ export async function POST(request: Request) {
 
   const results: Record<string, OcrTestResult> = {}
 
+  const textReader = configuredProvider() === 'openai' ? MODEL_IDS.luna : MODEL_IDS.haiku
+  const visionReader = createLlmExecution().taskBindings['vocab.answerOcr']
   const runners = tests.map(async (test) => {
     try {
       switch (test) {
 
         case 'clova': {
           const { text, ms: cMs } = await callClova(fileData, mimeType)
-          const { items, ms: pMs } = await callTestOcr(buildVocabOcrClovaPrompt(text), 'claude-haiku-4-5-20251001')
+          const { items, ms: pMs } = await callTestOcr(buildVocabOcrClovaPrompt(text), textReader)
           results.clova = { items, rawText: text, ms: cMs + pMs }
           break
         }
 
-        case 'claude-haiku': {
-          if (!fileContent) { results['claude-haiku'] = { ms: 0, error: '이미지만 지원' }; break }
-          const { items, ms } = await callTestOcr(VOCAB_OCR_VISION_PROMPT, 'claude-haiku-4-5-20251001', fileContent)
-          results['claude-haiku'] = { items, ms }
-          break
-        }
-
-        case 'claude-sonnet': {
-          if (!fileContent) { results['claude-sonnet'] = { ms: 0, error: '이미지만 지원' }; break }
-          const { items, ms } = await callTestOcr(VOCAB_OCR_VISION_PROMPT, 'claude-sonnet-4-6', fileContent)
-          results['claude-sonnet'] = { items, ms }
-          break
-        }
-
+        case 'vision':
+        case 'vision-enhanced':
+        case 'claude-haiku':
+        case 'claude-sonnet':
         case 'claude-sonnet-enhanced': {
-          if (!fileContent) { results['claude-sonnet-enhanced'] = { ms: 0, error: '이미지만 지원' }; break }
-          const { items, ms } = await callTestOcr(ENHANCED_VISION_PROMPT, 'claude-sonnet-4-6', fileContent)
-          results['claude-sonnet-enhanced'] = { items, ms }
+          if (!fileContent) { results[test] = { ms: 0, error: '이미지만 지원' }; break }
+          const model = test === 'claude-haiku' ? MODEL_IDS.haiku : test.startsWith('claude-') ? MODEL_IDS.sonnet46 : visionReader
+          const prompt = test.endsWith('-enhanced') ? ENHANCED_VISION_PROMPT : VOCAB_OCR_VISION_PROMPT
+          const { items, ms } = await callTestOcr(prompt, model, fileContent)
+          results[test] = { items, ms }
           break
         }
 
+        case 'clova-vision':
         case 'clova-claude': {
-          if (!fileContent) { results['clova-claude'] = { ms: 0, error: '이미지만 지원' }; break }
+          if (!fileContent) { results[test] = { ms: 0, error: '이미지만 지원' }; break }
           const { text, ms: cMs } = await callClova(fileData, mimeType)
           const hybridPrompt = `CLOVA OCR이 단어 시험지를 읽은 결과입니다. 이미지를 함께 보고 오인식을 수정하세요.
 
@@ -195,14 +192,14 @@ ${text}
 
 JSON 배열만 출력:
 [{"number":1,"english_word":"necessary","student_answer":"필수적인"}]`
-          const { items, ms: pMs } = await callTestOcr(hybridPrompt, 'claude-sonnet-4-6', fileContent)
-          results['clova-claude'] = { items, rawText: text, ms: cMs + pMs }
+          const { items, ms: pMs } = await callTestOcr(hybridPrompt, test === 'clova-claude' ? MODEL_IDS.sonnet46 : visionReader, fileContent)
+          results[test] = { items, rawText: text, ms: cMs + pMs }
           break
         }
 
         case 'google': {
           const { text, ms: gMs } = await callGoogle(fileData)
-          const { items, ms: pMs } = await callTestOcr(buildVocabOcrClovaPrompt(text), 'claude-haiku-4-5-20251001')
+          const { items, ms: pMs } = await callTestOcr(buildVocabOcrClovaPrompt(text), textReader)
           results.google = { items, rawText: text, ms: gMs + pMs }
           break
         }

@@ -17,6 +17,8 @@ export default defineConfig({
     // 설정된 작업 경로를 검사할 때 쓰는 더미 키. LLM 응답은 테스트별로 모의 처리한다.
     // JSON 처리/설정 모듈의 import에는 API 키가 필요하지 않다.
     env: {
+      EDUNOTE_LLM_PROVIDER: 'anthropic',
+      OPENAI_API_KEY: 'test-dummy-key',
       ANTHROPIC_API_KEY: 'test-dummy-key',
     },
   },

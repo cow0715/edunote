@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { estimateLlmCost, getModel } from '../llm/models'
 import { claudeTokenCost } from '../costs/estimate'
 import { PdfBatchStopped } from './batch-policy'
 
@@ -22,7 +23,9 @@ export class PdfCostStopped extends PdfBatchStopped {
 export function batchCostReservation(model: string, inputTokens: number, maxOutputTokens: number) {
   if (!Number.isSafeInteger(inputTokens) || inputTokens < 0 || !Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1) throw new PdfBatchStopped('토큰 계산 결과가 없어 배치를 접수하지 않습니다.')
   const inputLimit = Math.ceil(inputTokens * 1.1) + 256
-  const usd = claudeTokenCost(model, { input: inputLimit, output: maxOutputTokens, read: 0, write: 0 }, { tier: 'batch' })
+  const openai = getModel(model)?.provider === 'openai'
+  const standard = openai ? estimateLlmCost(model, { inputTokens: inputLimit, outputTokens: maxOutputTokens, cacheReadTokens: 0, cacheWriteTokens: 0 }) : null
+  const usd = openai ? (standard === null ? null : standard / 2) : claudeTokenCost(model, { input: inputLimit, output: maxOutputTokens, read: 0, write: 0 }, { tier: 'batch' })
   if (usd === null) throw new PdfBatchStopped('검증된 Batch 단가가 없는 모델이므로 접수를 중지했습니다.')
   return { inputLimit, maxOutputTokens, reservedUsd: Math.ceil(usd * 1e6) / 1e6 }
 }

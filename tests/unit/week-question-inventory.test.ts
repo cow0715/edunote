@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildWeekQuestionTargets, findWeekQuestionHeadings, weekTargetIssues } from '@/lib/week-question-inventory'
+import { buildNativeWeekInventory, buildWeekQuestionTargets, findWeekQuestionHeadings, findWrittenAnswerSlots, weekTargetIssues } from '@/lib/week-question-inventory'
 
 const inventory = () => ({
   counts: { general: 7, written: 3 },
@@ -29,6 +29,36 @@ describe('week question inventory', () => {
     expect(() => buildWeekQuestionTargets(inventory(), '[3~4]')).toThrow('공통 지문 그룹 불일치')
   })
 
+  it('accepts common marker variants while preserving the original numbering, count, group and slots', () => {
+    const lines = [
+      '선택형： １문항 ／ 서·논술형： １문항', '【1번， 서·논술형 １번】 다음 글을 읽고 답하시오.',
+      '【선택형 １번】 다음 글의 요지를 고르시오.', '① 다음은 보기입니다.', '【서·논술형 １번】 다음 조건에 맞게 쓰시오.',
+      '（１） 첫째 답안', '（２） 둘째 답안',
+    ]
+    const text = lines.join('\n')
+    const headings = findWeekQuestionHeadings(lines)
+    expect(headings).toEqual(['general:1', 'written:1'])
+    expect(findWrittenAnswerSlots(lines).get('written:1')).toEqual(['a', 'b'])
+    const parsed = buildNativeWeekInventory(text, headings, lines)
+    expect(parsed?.counts).toEqual({ general: 1, written: 1 })
+    expect(buildWeekQuestionTargets(parsed, text, headings).map(t => t.passage_group)).toEqual(['general:1', 'general:1'])
+  })
+  it('does not promote answer markers, standalone counts or shared-passage headers to questions', () => {
+    expect(findWeekQuestionHeadings([
+      '서술형 3 문항', '선택형 5개', '① 옳은 것은?', '（１） 첫째 답안', '[1~3] 다음 글을 읽으시오.',
+      '1번. 다음 문장', '주관식 2번 윗글을 읽으시오.', '단답형 3. 다음 단어',
+    ])).toEqual(['general:1', 'written:2', 'written:3'])
+  })
+
+  it('preserves inline answer boxes despite two agreeing reads that miss a sibling', () => {
+    const lines = ['객관식 0 + 서술형 1', '서술형 1 조건에 맞게 쓰시오. (1) ______ (2) ______']
+    const headings = findWeekQuestionHeadings(lines)
+    const missing = { counts: { general: 0, written: 1 },
+      questions: [{ section: 'written', number: 1, display_order: 1, sub_labels: ['a'], passage_group: null }] }
+    const first = buildWeekQuestionTargets(missing)
+    expect(findWrittenAnswerSlots(lines).get('written:1')).toEqual(['a', 'b'])
+    expect(() => buildWeekQuestionTargets(missing, lines.join('\n'), headings, true, [], { first, lines })).toThrow('소문항 목록 불일치')
+  })
   it('uses only same-line question headings and accepts printed numbers without a period', () => {
     const headings = findWeekQuestionHeadings([
       '단어 · 객관식 7 + 서답형 3', '이름', '학번', '6 다음 글을 읽으시오.',

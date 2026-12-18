@@ -10,6 +10,14 @@ describe('native profile mapping with compatibility-first reuse',()=>{
     const f=sourceAuditFixture(),result=await mapBookSource({pages:f.pages,pdf:'original',profileMapping:f.mapping})
     expect(result.resolved.errors).toEqual([]);expect(result.mapping).toEqual(f.mapping);expect(m.call).not.toHaveBeenCalled()
   })
+  it('uses the existing single mapping request for an uncertain layout with intact evidence', async () => {
+    const f = sourceAuditFixture()
+    m.call.mockResolvedValueOnce({ text: JSON.stringify(f.mapping), stopReason: 'end_turn', usage: {} })
+    const result = await mapBookSource({ pages: f.pages, pdf: 'original', profileMapping: null })
+    expect(result.resolved.errors).toEqual([])
+    expect(m.call).toHaveBeenCalledOnce()
+    expect(m.call.mock.calls[0][0]).toMatchObject({ task: 'book.mapSource', bookOperation: { kind: 'mapping' } })
+  })
   it('prefers an already-paid exact response to a fresh code candidate',async()=>{
     const f=sourceAuditFixture(),old=structuredClone(f.mapping)
     old.issues=['stored annotation']

@@ -1,10 +1,9 @@
-import Anthropic from '@anthropic-ai/sdk'
-import type { BatchCreateParams, MessageBatch, MessageBatchIndividualResponse } from '@anthropic-ai/sdk/resources/messages/batches'
+import { batchRejectionStatus, normalizeBatchResult, pdfBatchAdapter, type BatchRequest, type PdfBatchProvider } from './batch-provider'
+export { createPdfBatchProvider, createAnthropicPdfBatchProvider, type PdfBatchProvider } from './batch-provider'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createHash } from 'node:crypto'
 import { getModel } from '../llm/models'
 import { getTask } from '../llm/tasks'
-import { buildAnthropicRequest } from '../llm/providers/anthropic'
 import type { CallLlmOptions, LlmDetailedResult } from '../llm/types'
 import type { PdfWorkerContext } from './context'
 import { getPdfWorkerContext } from './context'
@@ -25,25 +24,7 @@ import { PDF_BATCH_MAX_BYTES, PDF_BATCH_REQUEST_ATTEMPTS, PdfBatchServiceFailure
 type RequestMeta = { key: string; semanticKey?: string; retryGroup?: string; unitKey?: string; maxOutputTokens?: number; task: CallLlmOptions['task']; model: string; configVersion: string; promptHash: string; promptVersion: string; schemaVersion: string }
 type BatchRow = { id: string; provider_id: string | null; state: 'submitting' | 'submitted' | 'ended' | 'rejected'; requests: RequestMeta[]; created_at: string; outcomes?: Record<string, string> }
 type Delivery = { result: LlmDetailedResult } | { error: string; attempts?: number }
-type Pending = { meta: RequestMeta; request: BatchCreateParams.Request; bytes: number }
-export type PdfBatchProvider = {
-  countTokens?: (request: BatchCreateParams.Request) => Promise<number>
-  create: (requests: BatchCreateParams.Request[]) => Promise<MessageBatch>
-  retrieve: (id: string) => Promise<MessageBatch>
-  results: (id: string) => Promise<AsyncIterable<MessageBatchIndividualResponse>>
-}
-
-export function anthropicPdfBatchProvider(signal: AbortSignal): PdfBatchProvider {
-  const sdk = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
-  return {
-    countTokens: async ({ params }) => (await sdk.messages.countTokens({ model: params.model, messages: params.messages,
-      ...(params.system ? { system: params.system } : {}), ...(params.tools ? { tools: params.tools } : {}) }, { signal, maxRetries: 1, timeout: 30_000 })).input_tokens,
-    // Batch creation has no documented idempotency key. Never let the SDK replay an uncertain POST.
-    create: (requests) => sdk.messages.batches.create({ requests }, { signal, maxRetries: 0, timeout: 60_000 }),
-    retrieve: (id) => sdk.messages.batches.retrieve(id, { signal, maxRetries: 2, timeout: 30_000 }),
-    results: (id) => sdk.messages.batches.results(id, { signal, maxRetries: 2, timeout: 60_000 }),
-  }
-}
+type Pending = { meta: RequestMeta; request: BatchRequest; bytes: number }
 
 /** Replays the existing domain pipeline from immutable checkpoints. Missing
  * responses are collected, not synchronously generated. Inputs stay in memory;
@@ -83,6 +64,9 @@ export class PdfBatchTransport {
       if (row.state === 'submitting') throw new PdfBatchServiceFailure('배치 접수 여부를 확정하지 못했습니다. 중복 과금을 막기 위해 자동 재접수를 중단했습니다. 배치 기록 확인이 필요합니다.')
       if (row.state === 'ended' || row.state === 'rejected') { await this.recordBatchUsage(row); continue }
       if (row.state !== 'submitted' || !row.provider_id) continue
+      if (row.requests.some(item => getModel(item.model)?.provider !== (this.provider.name ?? 'anthropic'))) {
+        throw new PdfBatchServiceFailure('저장된 배치 공급자가 다릅니다. 기존 작업 설정을 확인해주세요.')
+      }
       const batch = await this.provider.retrieve(row.provider_id)
       if (batch.processing_status !== 'ended') {
         if (Date.now() - Date.parse(row.created_at) > 26 * 3600_000) throw new PdfBatchServiceFailure('배치가 26시간 이상 완료되지 않았습니다. 기존 배치 확인이 필요합니다.')
@@ -93,17 +77,13 @@ export class PdfBatchTransport {
         const meta = byKey.get(response.custom_id)
         if (!meta || seen.has(response.custom_id)) throw new PdfBatchServiceFailure('배치 결과의 요청 식별자가 중복되거나 일치하지 않습니다.')
         seen.add(response.custom_id)
-        const result = response.result
-        if (result.type === 'succeeded') {
-          const message = result.message
+        const result = normalizeBatchResult(response.result)
+        if (result.value) {
+          const normalized = result.value
           const value: LlmDetailedResult = {
-            text: message.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n'),
-            usage: { inputTokens: message.usage.input_tokens, outputTokens: message.usage.output_tokens,
-              cacheReadTokens: message.usage.cache_read_input_tokens ?? 0, cacheWriteTokens: message.usage.cache_creation_input_tokens ?? 0 },
-            stopReason: message.stop_reason,
-            finishReason: message.stop_reason === 'end_turn' || message.stop_reason === 'stop_sequence' ? 'complete'
-              : message.stop_reason === 'max_tokens' ? 'length' : message.stop_reason === 'refusal' ? 'refusal' : 'other',
-            execution: { executionId: row.id, task: meta.task, provider: 'anthropic', requestedModel: meta.model, responseModel: message.model,
+            ...normalized,
+            execution: { executionId: row.id, task: meta.task, provider: this.provider.name ?? 'anthropic', requestedModel: meta.model,
+              responseModel: normalized.responseModel,
               configVersion: meta.configVersion, durationMs: 0, phase: 'generate', promptHash: meta.promptHash,
               promptVersion: meta.promptVersion, schemaVersion: meta.schemaVersion, sdkRetryCount: 0,
               transport: 'batch', batchId: row.provider_id, callKey: meta.key },
@@ -117,7 +97,7 @@ export class PdfBatchTransport {
           }
           outcomes[meta.key] = 'succeeded'
         } else {
-          const type = result.type === 'errored' ? result.error.error.type : result.type
+          const type = result.reason
           outcomes[meta.key] = type
           if (this.job.kind === 'bank_book' || !retryableBatchResult(type) || this.attempts(meta.key, meta.retryGroup) >= PDF_BATCH_REQUEST_ATTEMPTS) {
             await this.context.write(`batch-result:${meta.key}`, { error: `배치 ${getTask(meta.task).label} 요청 실패 (${type}, 접수 ${this.attempts(meta.key, meta.retryGroup)}회). 자동 재요청을 중단했습니다.`, attempts: this.attempts(meta.key, meta.retryGroup) } satisfies Delivery)
@@ -194,8 +174,11 @@ export class PdfBatchTransport {
     if (!this.pending.has(key)) {
       const model = getModel(options.execution.taskBindings[options.task])
       if (!model) throw new PdfBatchServiceFailure('PDF 배치 모델 설정이 올바르지 않습니다.')
-      const params = buildAnthropicRequest(options, model), task = getTask(options.task)
-      const request = { custom_id: key, params }, bytes = Buffer.byteLength(JSON.stringify(request))
+      if (model.provider !== (this.provider.name ?? 'anthropic')) throw new PdfBatchServiceFailure('저장된 작업과 배치 공급자가 일치하지 않습니다.')
+      const task = getTask(options.task)
+      const request = pdfBatchAdapter(model.provider).build(key, options, model)
+      const maxOutputTokens = 'body' in request ? request.body.max_output_tokens! : request.params.max_tokens
+      const bytes = Buffer.byteLength(JSON.stringify(request))
       if (bytes + 32 > PDF_BATCH_MAX_BYTES) throw new PdfBatchStopped('지문 묶음 하나의 배치 요청이 32MiB를 초과합니다. 원문을 임의로 잘라 처리하지 않습니다.')
       // Bound retained base64/JSON across all units, in addition to the two-unit
       // parsing/rasterization limit. Uncollected units replay on the next wake.
@@ -203,7 +186,7 @@ export class PdfBatchTransport {
       const unitKey = getPdfWorkerContext()?.unitKey ?? this.context.unitKey
       if (this.job.kind === 'bank_book' && !/^unit-[0-9]+$/.test(unitKey ?? '')) throw new PdfBatchServiceFailure('교재 비용을 연결할 지문 식별자가 없어 접수를 중지했습니다.')
       if (this.job.kind === 'bank_book' && this.pending.size >= (this.job.payload?.bookProfile === BOOK_PROFILE_VERSION ? 4 : BOOK_BATCH_WINDOW)) throw new PdfBatchPending()
-      this.pending.set(key, { request, bytes, meta: { key, ...(this.job.kind === 'bank_book' ? { unitKey, semanticKey: semanticKey!, maxOutputTokens: options.maxTokens } : {}), ...(options.batchRetryGroup ? { retryGroup: options.batchRetryGroup } : {}), task: options.task, model: model.id, configVersion: options.execution.configVersion,
+      this.pending.set(key, { request, bytes, meta: { key, ...(this.job.kind === 'bank_book' ? { unitKey, semanticKey: semanticKey!, maxOutputTokens } : {}), ...(options.batchRetryGroup ? { retryGroup: options.batchRetryGroup } : {}), task: options.task, model: model.id, configVersion: options.execution.configVersion,
         promptHash: createHash('sha256').update(typeof options.content === 'string' ? options.content : JSON.stringify(options.content)).digest('hex'),
         promptVersion: task.promptVersion, schemaVersion: task.schemaVersion } })
       this.pendingBytes += bytes + 1
@@ -215,9 +198,16 @@ export class PdfBatchTransport {
     // Also fence submit itself: requests might have been collected before an
     // operator enabled the guard. Cache-only recovery never posts to the provider.
     if (this.context.cacheOnly) throw new PdfBatchStopped('추가 비용 방지 모드에서는 배치 접수를 허용하지 않습니다.')
+    if (this.job.kind === 'bank_book' && process.env.BOOK_PDF_BATCH_ENABLED === 'false') {
+      throw new PdfBatchStopped('교재의 신규 유료 접수가 중지되어 있습니다. 기존 결과는 보존됩니다.')
+    }
     const chunks: Pending[][] = []; let chunk: Pending[] = [], bytes = 32
-    for (const request of this.pending.values()) {
-      if (chunk.length && bytes + request.bytes + 1 > PDF_BATCH_MAX_BYTES) { chunks.push(chunk); chunk = []; bytes = 32 }
+    const pending = [...this.pending.values()]
+    // Keep independent tasks using the same model in one JSONL file.
+    const { singleModel } = pdfBatchAdapter(this.provider.name ?? 'anthropic')
+    if (singleModel) pending.sort((a, b) => a.meta.model.localeCompare(b.meta.model))
+    for (const request of pending) {
+      if (chunk.length && (bytes + request.bytes + 1 > PDF_BATCH_MAX_BYTES || (singleModel && chunk[0].meta.model !== request.meta.model))) { chunks.push(chunk); chunk = []; bytes = 32 }
       chunk.push(request); bytes += request.bytes + 1
     }
     if (chunk.length) chunks.push(chunk)
@@ -243,7 +233,7 @@ export class PdfBatchTransport {
             try { count = await this.provider.countTokens(entry.request) } catch { throw new PdfBatchServiceFailure('입력 토큰 계산 실패로 접수를 중지했습니다. 생성 요청은 보내지 않았습니다.') }
             await this.context.write(countKey, count)
           }
-          const reservation = batchCostReservation(entry.meta.model, count, entry.request.params.max_tokens)
+          const reservation = batchCostReservation(entry.meta.model, count, entry.meta.maxOutputTokens!)
           estimates.push({ key: entry.meta.key, unitKey: entry.meta.unitKey!, inputLimit: reservation.inputLimit, maxOutputTokens: reservation.maxOutputTokens })
         }
       }
@@ -268,13 +258,14 @@ export class PdfBatchTransport {
           throw new PdfBatchServiceFailure('파일 예산 예약에 실패해 생성 요청을 보내지 않았습니다.')
         }
       }
-      let batch: MessageBatch
+      let batch: { id: string }
       try { batch = await this.provider.create(entries.map((r) => r.request)) }
       catch (error) {
-        if (error instanceof Anthropic.APIError && error.status && error.status >= 400 && error.status < 500 && error.status !== 408) {
-          await this.update(row, 'rejected', null, Object.fromEntries(entries.map((r) => [r.meta.key, `http_${error.status}`])))
+        const status = batchRejectionStatus(error)
+        if (status) {
+          await this.update(row, 'rejected', null, Object.fromEntries(entries.map((r) => [r.meta.key, `http_${status}`])))
           await this.recordBatchUsage(row)
-          if (this.job.kind === 'bank_book' || error.status !== 429) for (const entry of entries) await this.context.write(`batch-result:${entry.meta.key}`, { error: `배치 접수가 거절됐습니다 (HTTP ${error.status}). 설정·요청 확인이 필요합니다.`, attempts: this.attempts(entry.meta.key, entry.meta.retryGroup) } satisfies Delivery)
+          if (this.job.kind === 'bank_book' || status !== 429) for (const entry of entries) await this.context.write(`batch-result:${entry.meta.key}`, { error: `배치 접수가 거절됐습니다 (HTTP ${status}). 설정·요청 확인이 필요합니다.`, attempts: this.attempts(entry.meta.key, entry.meta.retryGroup) } satisfies Delivery)
           continue
         }
         throw new PdfBatchServiceFailure('배치 접수 응답을 확인하지 못했습니다. 중복 과금을 막기 위해 자동 재접수를 중단했습니다. 배치 기록 확인이 필요합니다.')

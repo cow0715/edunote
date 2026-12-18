@@ -263,7 +263,7 @@ describe('results, errors and telemetry', () => {
     const log = vi.mocked(console.log).mock.calls[0][1] as string
     expect(log).not.toContain('student private answer')
     expect(JSON.parse(log).promptHash).toMatch(/^[a-f0-9]{64}$/)
-    expect(JSON.parse(log)).toMatchObject({ promptVersion: 'vocab-grade-v1', schemaVersion: 'vocab-grade-v1' })
+    expect(JSON.parse(log)).toMatchObject({ promptVersion: 'vocab-grade-v2', schemaVersion: 'vocab-grade-v1' })
   })
 
   it('throws refusal for existing isolation paths and retains billed usage and actual model', async () => {

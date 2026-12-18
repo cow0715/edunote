@@ -1,3 +1,4 @@
+import { newPdfRoute } from '@/lib/pdf-import/routing'
 import { PdfBatchServiceFailure, PdfNeedsReview } from '@/lib/pdf-import/batch-policy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PdfImportJob } from '@/lib/pdf-import/types'
@@ -12,7 +13,7 @@ const sentry = vi.hoisted(() => ({ init: vi.fn(), captureMessage: vi.fn(), flush
 vi.mock('@sentry/node', () => sentry)
 vi.mock('@/lib/pdf-import/batch-transport', () => ({
   PdfBatchTransport: class { poll = batchMock.poll; submit = batchMock.submit; call = batchMock.call },
-  anthropicPdfBatchProvider: vi.fn(),
+  createPdfBatchProvider: vi.fn(),
 }))
 vi.mock('@/lib/pdf-import/batch-wake', () => ({ schedulePdfBatchWake: batchMock.wake }))
 vi.mock('@/lib/supabase/service', () => ({ createServiceClient: () => ({
@@ -44,6 +45,21 @@ beforeEach(() => {
 })
 afterEach(() => { vi.unstubAllEnvs() })
 describe('single-job worker execution', () => {
+  it('runs a new OpenAI exam with its pinned route without Anthropic credentials or a Batch wake', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', '')
+    vi.stubEnv('OPENAI_API_KEY', 'unit-test')
+    const llmRoute = newPdfRoute('bank_questions', 'openai')
+    mocks.rpc.mockImplementation(async name => ({ data: name === 'pdf_import_claim' ? [{ ...job, payload: { llmRoute } }] : true, error: null }))
+    mocks.run.mockImplementationOnce(async () => {
+      expect(getPdfWorkerContext()?.route).toEqual(llmRoute)
+      expect(getPdfWorkerContext()?.batchCall).toBeUndefined()
+      return { ok: true }
+    })
+    await main()
+    expect(mocks.run).toHaveBeenCalledOnce()
+    expect(batchMock.wake).not.toHaveBeenCalled()
+    expect(batchMock.poll).not.toHaveBeenCalled()
+  })
   it('reports only a saved terminal failure, and attributes combined work to the explanation phase', async () => {
     vi.stubEnv('PDF_WORKER_ALERT_ENV', 'production')
     vi.stubEnv('CLOUD_RUN_JOB', 'edunote-bank-pdf')

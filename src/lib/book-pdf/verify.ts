@@ -1,4 +1,4 @@
-import { MODEL_IDS } from '../llm/models'
+import { bookVerificationModel } from '../llm/models'
 import { ZodError } from 'zod'
 import { buildFileBlock, callLlmTextDetailed, createLlmExecution, isContentFilterError, isJsonParseError, parseJsonObjectResponse } from '../llm/client'
 import { reportPdfStage } from '../pdf-import/context'
@@ -53,6 +53,8 @@ async function extract(file: string, prompt: string, request: unknown, model: st
  * blind pass must confirm it. Malformed/refused output is retried within this unit. */
 export async function verifyAndRepairBookUnit(input: { unit: BookUnitManifest; pdfHash: string; chapterFile: string; chapterPages: number[]; contextFile: string; contextPages: number[]; previous?: BookExtraction | null }) {
   const { unit } = input
+  const reader = createLlmExecution().taskBindings['book.verifyLegacy']
+  const verifier = bookVerificationModel(reader)
   let candidate = input.previous ? normalizeBookExtraction(unit, input.previous) : null
   let candidateModel: string | null = null
   let issues: string[] = []
@@ -61,15 +63,15 @@ export async function verifyAndRepairBookUnit(input: { unit: BookUnitManifest; p
   let attempts = 0
   if (!candidate) {
     try {
-      candidate = normalizeBookExtraction(unit, bookExtractionSchema.parse(await extract(input.chapterFile, BOOK_EXTRACTION_PROMPT, bookTarget(unit, input.chapterPages), MODEL_IDS.sonnet55)))
-      candidateModel = MODEL_IDS.sonnet55
-      models.add(MODEL_IDS.sonnet55)
+      candidate = normalizeBookExtraction(unit, bookExtractionSchema.parse(await extract(input.chapterFile, BOOK_EXTRACTION_PROMPT, bookTarget(unit, input.chapterPages), reader)))
+      candidateModel = reader
+      models.add(reader)
     } catch (error) { if (!outputError(error)) throw error; issues = ['1차 응답 형식·출력·추출 거절 오류'] }
   }
   for (let round = 1; round <= 3; round++) {
     attempts = round
     await reportPdfStage(`${unit.questions[0].chapter}강 자동 대조·복구 ${round}/3`)
-    const model = candidateModel === MODEL_IDS.opus55 ? MODEL_IDS.sonnet55 : MODEL_IDS.opus55
+    const model = candidateModel === verifier ? reader : verifier
     try {
       // No candidate, expected answer, or previous discrepancy is shown here.
       const independent = bookBlindCheckSchema.parse(await extract(input.contextFile, BLIND_PROMPT,
@@ -92,10 +94,10 @@ export async function verifyAndRepairBookUnit(input: { unit: BookUnitManifest; p
       if (!differences.length && !left.errors.length) continue // Uncertain visual/boundary check: re-read source independently.
       const repaired = await extract(input.contextFile, `${BOOK_EXTRACTION_PROMPT}\n자동 복구 단계입니다. 제공된 불일치 위치를 원본에서 찾아 수정하세요. 이미 일치하는 항목은 보존하고 수정 후 전체 추출 JSON을 반환하세요. 두 후보의 다수결이나 추측으로 선택하지 마세요.`,
         { ...bookTarget(unit, input.contextPages), repair_round: round, issues, candidate, independent: independent.extraction,
-          native_source: { left: unit.left_text, right: unit.right_text } }, MODEL_IDS.opus55)
+          native_source: { left: unit.left_text, right: unit.right_text } }, verifier)
       candidate = normalizeBookExtraction(unit, bookExtractionSchema.parse(repaired))
-      candidateModel = MODEL_IDS.opus55
-      models.add(MODEL_IDS.opus55)
+      candidateModel = verifier
+      models.add(verifier)
     } catch (error) {
       if (!outputError(error)) throw error
       issues = ['독립 추출 또는 자동 복구 응답이 잘렸거나 형식 오류·추출 거절이 발생했습니다.']

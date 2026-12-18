@@ -5,7 +5,7 @@ import type { BookDraftUnit } from '@/lib/book-pdf/types'
 import { document, draft, extraction, manifest, pdfBytes, verification } from '../fixtures/book-pdf'
 import { nativeFixture } from '../fixtures/book-native'
 import { bookFingerprint, bookSourceFingerprint } from '@/lib/book-pdf/proof'
-import { NATIVE_RECOVERY_REVISION } from '@/lib/book-pdf/recovery-policy'
+import { BOOK_INVENTORY_REVISION, NATIVE_RECOVERY_REVISION } from '@/lib/book-pdf/recovery-policy'
 import { BookBatchPending } from '@/lib/book-pdf/batch-policy'
 import { getPdfWorkerContext, withPdfWorkerContext } from '@/lib/pdf-import/context'
 import { BOOK_FAILURE_POLICY } from '@/lib/book-pdf/failure-policy'
@@ -247,6 +247,38 @@ describe('automatic textbook worker', () => {
     mocks.verify.mockResolvedValue({ extraction, validation: draft().validation, verification: { ...verification(), status: 'unresolved', attempts: 3, issues: ['不一致'] } })
     expect(await importBookPdf(database().client, job, pdfBytes)).toMatchObject({ auto_published: false, unresolved_units: ['unit-1'] })
     expect(mocks.publish).not.toHaveBeenCalled()
+  })
+  it('refreshes a failed inventory without modifying the old checkpoint or repeating a failed scan', async () => {
+    const db = database('review')
+    const errors = ['1쪽: 지원하지 않거나 읽지 못한 교재 문항 표기가 있습니다.']
+    db.doc.manifest = { ...manifest, errors }
+    const oldKey = bookFingerprint({ inventory: 2, profile: 'jugis-two-column-v1', pdfHash: db.doc.source_sha256 })
+    const saved = new Map<string, unknown>([[oldKey, structuredClone(db.doc.manifest)]])
+    const run = () => withPdfWorkerContext({ signal: new AbortController().signal, concurrency: 1, execute: fn => fn(),
+      read: async <T,>(key: string) => (saved.get(key) ?? null) as T | null,
+      write: async (key, value) => { saved.set(key, value) }, stage: async () => {} },
+    () => importBookPdf(db.client, { ...job, payload: { bookProfile: 'jugis-two-column-v1' } }, pdfBytes))
+    mocks.inventory.mockReturnValue({ ...manifest, errors })
+    expect(await run()).toMatchObject({ inventory_revision: BOOK_INVENTORY_REVISION, inventory_errors: errors })
+    expect(saved.size).toBe(2)
+    expect(saved.get(oldKey)).toEqual({ ...manifest, errors })
+    expect(await run()).toMatchObject({ inventory_revision: BOOK_INVENTORY_REVISION, inventory_errors: errors })
+    expect(mocks.read).toHaveBeenCalledOnce()
+    expect(mocks.verify).not.toHaveBeenCalled()
+    expect(mocks.prepare).not.toHaveBeenCalled()
+    expect(mocks.publish).not.toHaveBeenCalled()
+  })
+  it('rechecks an old single-volume heading before the normal verification step only with no staged units', async () => {
+    const errors = ['1쪽: 지원하지 않거나 읽지 못한 교재 문항 표기가 있습니다.']
+    const staged = database('review', true)
+    staged.doc.manifest = { ...manifest, errors }
+    expect(await importBookPdf(staged.client, job, pdfBytes)).toMatchObject({ verification_unresolved: true })
+    expect(mocks.read).not.toHaveBeenCalled()
+    const empty = database('review')
+    empty.doc.manifest = { ...manifest, errors }
+    expect(await importBookPdf(empty.client, job, pdfBytes)).toMatchObject({ auto_published: true })
+    expect(mocks.read).toHaveBeenCalledOnce()
+    expect(mocks.verify).toHaveBeenCalledOnce()
   })
   it('does not make paid calls for unsupported source boundaries', async () => {
     mocks.inventory.mockReturnValue({ ...manifest, errors: ['경계 불명'] })

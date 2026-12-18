@@ -41,10 +41,10 @@
 | Supabase 접속 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 개발 프로젝트의 로그인과 웹 연결 |
 | 서버 저장 | `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, `DATABASE_CA_CERT` | 서버 전용 작업과 트랜잭션 저장. `DATABASE_URL`은 `edunote_app` 전용 역할의 transaction pooler 연결이며 포트는 `6543`입니다. 필요한 경우 TLS CA 인증서를 설정합니다. |
 | 링크·환경 | `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_DB_ENV` | 공유 링크의 기준 주소와 개발 화면의 DB 환경 표시 |
-| AI·OCR | `ANTHROPIC_API_KEY`, `CLOVA_OCR_API_URL`, `CLOVA_OCR_SECRET` | PDF 추출·채점과 답안 이미지 인식을 사용할 때 설정 |
+| AI·OCR | `EDUNOTE_LLM_PROVIDER`, `OPENAI_API_KEY` 또는 `ANTHROPIC_API_KEY`, `CLOVA_OCR_API_URL`, `CLOVA_OCR_SECRET` | PDF 추출·채점과 답안 이미지 인식을 사용할 때 설정 |
 | 문자 | `SOLAPI_API_KEY`, `SOLAPI_API_SECRET`, `SOLAPI_SENDER` | 문자 발송을 사용할 때 설정 |
 
-로컬 `.env.local`은 개발 DB에 연결하고 운영 DB는 별도 Supabase 프로젝트와 Vercel 환경변수로 관리합니다. 워커의 환경변수는 Cloud Run에 별도로 설정하며, 필요한 항목은 [환경변수 예시](.env.example)와 [PDF 워커 운영 가이드](docs/GCP_PDF_WORKER_SETUP.md)를 참고합니다. [트랜잭션 연결 설정](src/lib/db/pool-config.ts)
+로컬 `.env.local`은 개발 DB에 연결하고 운영 DB는 별도 Supabase 프로젝트와 Vercel 환경변수로 관리합니다. LLM 전환은 [신규 작업 설정과 DB 적용 순서](docs/LLM_PDF_ROUTING.md)를 따릅니다. 워커의 환경변수는 Cloud Run에 별도로 설정하며, 필요한 항목은 [환경변수 예시](.env.example)와 [PDF 워커 운영 가이드](docs/GCP_PDF_WORKER_SETUP.md)를 참고합니다. [트랜잭션 연결 설정](src/lib/db/pool-config.ts)
 
 ## 검증
 
@@ -67,7 +67,7 @@
 
 ## 기술 구성과 저장소 구조
 
-Next.js App Router·React·TypeScript로 웹과 API를 구성하고, Supabase의 PostgreSQL·Auth·Storage를 사용합니다. PDF·이미지 처리에는 unpdf, pdf-lib, sharp, PDFium 등을 사용합니다. Anthropic Claude와 Naver CLOVA OCR은 파싱·채점에, Solapi는 메시지 발송에 사용합니다.
+Next.js App Router·React·TypeScript로 웹과 API를 구성하고, Supabase의 PostgreSQL·Auth·Storage를 사용합니다. PDF·이미지 처리에는 unpdf, pdf-lib, sharp, PDFium 등을 사용합니다. [OpenAI 또는 Anthropic](docs/LLM_PDF_ROUTING.md)과 Naver CLOVA OCR은 파싱·채점에, Solapi는 메시지 발송에 사용합니다.
 
 | 경로 | 역할 |
 | --- | --- |

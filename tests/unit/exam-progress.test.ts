@@ -11,6 +11,8 @@ describe('exam progress after a later failure', () => {
     ])
     const context = { batchCall: vi.fn(), read: async <T>(key: string) => (values.get(key) ?? null) as T | null } as unknown as PdfWorkerContext
     const result = await savedExamProgress(context, { id: 'job', target_id: 'exam', kind } as PdfImportJob)
+    const grouped = { ...context, batchCall: undefined, route: { grouped: true, bindings: {}, provider: 'openai' as const } }
+    expect(await savedExamProgress(grouped, { id: 'job', target_id: 'exam', kind } as PdfImportJob)).toEqual(result)
     expect(JSON.stringify(result)).not.toContain('private candidates')
     expect(result).toMatchObject(kind === 'bank_questions' ? { issues: [{ question_number: 22 }], explanation_result: { issues: [{ question_number: 31 }] } } : { issues: [{ question_number: 31 }] })
   })

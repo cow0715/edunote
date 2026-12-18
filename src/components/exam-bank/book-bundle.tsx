@@ -11,7 +11,7 @@ import { bookReconciledRegistration } from '@/lib/book-pdf/pilot-review'
 import type { ImportJob } from '@/components/pdf-import/use-jobs'
 import { ProcessingCard, ProcessingDetails } from '@/components/pdf-import/processing-card'
 type Row = { file: File; pages: number; selection: BookSelection }
-type BundleFile = { document_id: string; title: string; phase: string; reason: string | null; job_id: string | null; status: string; error: string | null; spent_usd: number; reserved_usd: number; unit_count?: number; question_count?: number; done_units?: number }
+type BundleFile = { document_id: string; title: string; phase: string; reason: string | null; job_id: string | null; status: string; error: string | null; spent_usd: number; reserved_usd: number; limit_usd?: number; unit_count?: number; question_count?: number; done_units?: number }
 export type BookBundle = { id: string; state: string; limit_usd: number; stop_reason?: string | null; files: BundleFile[] }
 const DRAFT = 'edunote-book-bundle-pending'
 export function useBookBundles() {
@@ -86,7 +86,7 @@ export function BookBundleUpload({ onBack, onAccepted }: { onBack: () => void; o
       <label className="space-y-1 text-sm"><span>교재</span><select className="h-11 w-full rounded-lg border bg-background px-3" value={row.selection.bookCode} onChange={e => { const code = e.target.value as BookCode; requestKey.current = null; setRows(old => old.map((r,i) => i!==index?r:{...r,selection:{...r.selection,bookCode:code,volume:validBookVolume(code,r.selection.volume)?r.selection.volume:'full'}})) }}><option value="">교재 선택</option>{BOOK_CATALOG.filter(b => b.code!=='suteuk_english').map(b => <option key={b.code} value={b.code}>{b.label}</option>)}</select></label>
       <label className="space-y-1 text-sm"><span>분권</span><select className="h-11 w-full rounded-lg border bg-background px-3" value={row.selection.volume} onChange={e => { requestKey.current = null; setRows(old => old.map((r,i) => i!==index?r:{...r,selection:{...r.selection,volume:e.target.value as BookVolume}})) }}>{bookVolumes(row.selection.bookCode).map(v => <option key={v} value={v}>{VOLUME_LABELS[v]}</option>)}</select></label>
     </div></fieldset>)}
-    <p className="text-xs leading-relaxed text-muted-foreground">파일당 최대 $5 · 묶음 최대 ${rows.length*5 || 20}. 기존 사용액·접수 예약액을 포함합니다. 전체 구조 검사 후 파일별 최대 $0.50의 대표 구간을 검증하고, 통과한 파일만 확대합니다.</p>
+    <p className="text-xs leading-relaxed text-muted-foreground">묶음 최대 ${rows.length*5 || 20} (파일 수 × $5). 새 파일은 기존 사용액과 예약액을 포함한 총한도를 함께 씁니다. 파일별 최대 $0.50로 대표 구간을 검증하고 승인 후 전체를 처리합니다.</p>
     {(error || issue) && <p role="alert" className="text-sm text-destructive">{error || issue}</p>}{message && <p role="status" className="text-sm">{message}</p>}
     <div className="flex flex-wrap gap-2"><Button variant="action" className="min-h-11" disabled={busy || checking || !rows.length || !!issue || !!message || year<1900 || year>2200} onClick={() => void upload()}>{busy?'묶음 접수 중…':'교재 묶음 등록 시작'}</Button><Button variant="ghost" className="min-h-11" disabled={busy} onClick={() => void upload(true)}>이전 접수 이어 확인</Button></div>
   </section>
@@ -116,7 +116,7 @@ export function BookBundleHistory({ bundles, jobs = [], onOpenBook }: { bundles:
     <div className="border-t px-4"><ProcessingDetails label="묶음 처리 기록 및 비용">
       {bundle.files.some(f=>f.unit_count) && <p>검증 완료 {bundle.files.reduce((n,f)=>n+(f.done_units??0),0)}/{bundle.files.reduce((n,f)=>n+(f.unit_count??0),0)}지문</p>}
       <p>사용 ${bundle.files.reduce((n,f)=>n+Number(f.spent_usd),0).toFixed(2)} · 예약 ${bundle.files.reduce((n,f)=>n+Number(f.reserved_usd),0).toFixed(2)} / 상한 ${Number(bundle.limit_usd).toFixed(2)}</p>
-      <ul className="mt-2 space-y-1">{bundle.files.map(file => <li key={file.document_id}>{file.title} · 사용 ${Number(file.spent_usd).toFixed(2)} · 예약 ${Number(file.reserved_usd).toFixed(2)} / $5</li>)}</ul>
+      <ul className="mt-2 space-y-1">{bundle.files.map(file => <li key={file.document_id}>{file.title} · 사용 ${Number(file.spent_usd).toFixed(2)} · 예약 ${Number(file.reserved_usd).toFixed(2)}{file.limit_usd != null && (bundle.files.length > 1 && file.limit_usd === bundle.limit_usd ? ' · 묶음 한도 공유' : ' / 상한 $' + Number(file.limit_usd).toFixed(2))}</li>)}</ul>
     </ProcessingDetails></div>
   </section>)}</div>
 }

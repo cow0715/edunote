@@ -6,7 +6,7 @@ import { mergeExamVocabularyText, syncExamQuestionVocabulary } from '../exam-voc
 import { enrichExamQuestionVocabulary } from '../vocab-enrichment'
 import { fetchTeacherTagContext } from '../week-reading-import'
 import { createWeekAnswerDraft, currentAnswerKeys, type ReviewFile } from '../week-answer-review-server'
-import { checkpointBatchPhase, checkpointCall, reportPdfStage } from './context'
+import { getPdfWorkerContext, checkpointBatchPhase, checkpointCall, reportPdfStage } from './context'
 
 import type { PdfImportJob } from './types'
 import { examImportIssues } from './exam-completeness'
@@ -49,7 +49,7 @@ export async function runPdfImport(client: SupabaseClient, job: PdfImportJob, on
 
 async function importBankQuestions(client: SupabaseClient, job: PdfImportJob, fileData: string, mimeType: string) {
   await reportPdfStage('문항을 추출하는 중', 'question-parse')
-  const parsed = await parseExamBankPageRanged(fileData, mimeType)
+  const parsed = await parseExamBankPageRanged(fileData, mimeType, getPdfWorkerContext()?.route?.grouped ? { grouped: true } : {})
   if (!parsed.items.length && !parsed.issues?.length && !parsed.excludedQuestions?.length) throw new Error('문항을 추출할 수 없습니다. PDF를 확인해주세요.')
   await reportPdfStage('문제은행에 저장하는 중', 'question-write')
   const p = job.payload
@@ -99,9 +99,10 @@ async function saveBankExplanation(client: SupabaseClient, job: PdfImportJob, bu
     .select('id,question_number,question_type,passage,explanation_vocabulary').eq('exam_bank_id', job.target_id)
   if (questionError) throw new Error(questionError.message)
   const byNumber = new Map((questions ?? []).map((q) => [q.question_number, q]))
-  if (!byNumber.size && job.kind === 'bank_explanation') throw new Error('해설을 연결할 기존 문항이 없습니다. 문제지를 먼저 등록해주세요.')
+  const expectedNumbers = [...byNumber.keys()].filter((n) => Number.isInteger(n) && n >= 18 && n <= 45).sort((a, b) => a - b)
+  if (!expectedNumbers.length && job.kind === 'bank_explanation') throw new Error('해설을 연결할 기존 문항이 없습니다. 문제지를 먼저 등록해주세요.')
   await reportPdfStage('해설과 어휘를 추출하는 중', 'explanation-parse')
-  const options = { expectedNumbers: [...byNumber.keys()].filter((n) => n >= 18 && n <= 45).sort((a, b) => a - b) }
+  const options = { ...(getPdfWorkerContext()?.route?.grouped ? { grouped: true } : {}), expectedNumbers }
   const parsed = hakpyung ? await parsePdfExplanationsHakpyungRanged(buffer, options) : await parsePdfExplanationsWithClaudeRanged(buffer, options)
   if (!parsed.items.length && !parsed.issues) throw new Error('해설을 추출할 수 없습니다.')
   await reportPdfStage('해설과 어휘를 저장하는 중', 'explanation-write')

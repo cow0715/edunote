@@ -1,3 +1,4 @@
+import type { LlmProvider } from './types'
 import { MODEL_IDS } from './models'
 
 /** Change an individual task's model here; business prompts and limits stay at their call sites. */
@@ -6,7 +7,7 @@ const TASK_DEFINITIONS = {
   'book.auditSource': { label: '교재 이미지 검증과 복구', model: MODEL_IDS.sonnet55, promptVersion: 'book-audit-v2', schemaVersion: 'book-audit-v1' },
   'book.enrichMaterial': { label: '검증된 교재 풀이와 어휘 보완', model: MODEL_IDS.haiku55, promptVersion: 'book-enrich-v1', schemaVersion: 'book-enrich-v1' },
   'book.verifyLegacy': { label: '기존 교재 검증 호환', model: MODEL_IDS.sonnet55, promptVersion: 'book-legacy-v1', schemaVersion: 'book-legacy-v1' },
-  'vocab.gradeMeaning': { label: '단어 뜻 채점', model: MODEL_IDS.haiku, promptVersion: 'vocab-grade-v1', schemaVersion: 'vocab-grade-v1' },
+  'vocab.gradeMeaning': { label: '단어 뜻 채점', model: MODEL_IDS.haiku, promptVersion: 'vocab-grade-v2', schemaVersion: 'vocab-grade-v1' },
   'week.gradeSubjective': { label: '서술형 채점', model: MODEL_IDS.sonnet, promptVersion: 'subjective-grade-v1', schemaVersion: 'subjective-grade-v1' },
   'vocab.answerOcr': { label: '단어 답안 판독', model: MODEL_IDS.sonnet, promptVersion: 'vocab-ocr-v1', schemaVersion: 'vocab-ocr-v1' },
   'vocab.sheetName': { label: '단어 시험지 이름 판독', model: MODEL_IDS.haiku, promptVersion: 'vocab-name-v1', schemaVersion: 'vocab-name-v1' },
@@ -32,6 +33,27 @@ export function getTask(task: LlmTask) { return TASK_DEFINITIONS[task] }
 export function getTaskCatalog() {
   return TASK_IDS.map((id) => Object.freeze({ id, ...TASK_DEFINITIONS[id] }))
 }
-export function getDefaultTaskBindings(): Record<LlmTask, string> {
+// A complete task map makes adding an unbound task a type error. Never select
+// a provider by guessing from the keys present in a deployment.
+const OPENAI_MODELS = {
+  'book.mapSource': MODEL_IDS.luna, 'book.auditSource': MODEL_IDS.sol,
+  'book.enrichMaterial': MODEL_IDS.luna, 'book.verifyLegacy': MODEL_IDS.sol,
+  'vocab.gradeMeaning': MODEL_IDS.sol, 'week.gradeSubjective': MODEL_IDS.sol,
+  'vocab.answerOcr': MODEL_IDS.sol, 'vocab.sheetName': MODEL_IDS.sol,
+  'vocab.parsePdf': MODEL_IDS.sol, 'vocab.generateExamples': MODEL_IDS.luna,
+  'vocab.hint': MODEL_IDS.luna, 'vocab.enrich': MODEL_IDS.luna,
+  'week.parseAnswers': MODEL_IDS.sol, 'examBank.parseQuestions': MODEL_IDS.sol,
+  'examBank.extractExplanations': MODEL_IDS.sol, 'mockExam.parseMetadata': MODEL_IDS.sol,
+  'mockExam.answerOcr': MODEL_IDS.sol, 'sms.write': MODEL_IDS.luna,
+  'textCompare.analyze': MODEL_IDS.sol, 'pdf.extractText': MODEL_IDS.sol,
+} satisfies Record<LlmTask, string>
+
+export function configuredProvider(): LlmProvider {
+  const provider = process.env.EDUNOTE_LLM_PROVIDER ?? 'anthropic'
+  if (provider === 'anthropic' || provider === 'openai') return provider
+  throw new Error('EDUNOTE_LLM_PROVIDER 설정을 확인해주세요.')
+}
+export function getDefaultTaskBindings(provider = configuredProvider()): Record<LlmTask, string> {
+  if (provider === 'openai') return { ...OPENAI_MODELS }
   return Object.fromEntries(TASK_IDS.map((task) => [task, TASK_DEFINITIONS[task].model])) as Record<LlmTask, string>
 }

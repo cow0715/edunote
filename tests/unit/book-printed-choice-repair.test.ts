@@ -40,6 +40,16 @@ describe('textbook duplicate printed numbers', () => {
     expect(checkBookPrintedChoices(pages, unit).status).toBe('hold')
   })
 
+  it('does not count choices from separate split source labels as duplicates', () => {
+    const { pages, unit } = printedChoiceFixture()
+    unit.questions.push({ ...unit.questions[0], key: 'reading:chapter:1:2', number: 2 })
+    const p = pages[0]
+    const texts = [1, 2].flatMap(n => ['【수능특강(영독)', '1강 ' + n + '번】', ...'①②③④⑤'])
+    p.lines = texts.map((text, i) => ({ ...p.lines[0], id: i + 1, x: 48, y: 770 - 15 * i, text }))
+    expect(checkBookPrintedChoices(pages, unit)).toEqual({ status: 'none' })
+    p.lines.at(-1)!.text = '④'
+    expect(checkBookPrintedChoices(pages, unit).status).toBe('hold')
+  })
   it('holds even a duplicate that would require more than one number change', () => {
     const { pages, unit } = printedChoiceFixture()
     pages[0].lines.find(l => l.x < 300 && l.text === '④')!.text = '③'

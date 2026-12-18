@@ -76,13 +76,21 @@ async function uploadExplanation(
   // 두 형식 모두 vision 출력 범위 분할(예열 + 범위 병렬)로 통일 — 추출과 AI 보완을 한 콜에:
   // 해석·출제의도는 원문 그대로 추출(창작 금지), 풀이·어휘는 원문 기반 작성 (학평은 원문에 없어 신규 작성).
   // 콘텐츠 필터에 걸린 범위는 문항 단위로 격리 재시도돼 진짜 걸린 문항만 결손된다 (skipped_questions).
+  const { data: questionRows, error: questionsError } = await supabase
+    .from('exam_bank_question')
+    .select('id, question_number, question_type, passage, explanation_vocabulary')
+    .eq('exam_bank_id', id)
+  if (questionsError) { reportOperationalFailure('bank-explanation-upload', 'questions-lookup'); return err('기존 문항을 확인할 수 없습니다.', 500) }
+  const questionMap = new Map((questionRows ?? []).map((q) => [q.question_number, q]))
+  const expectedNumbers = [...questionMap.keys()].filter(n => n >= 18 && n <= 45).sort((a,b) => a - b)
+  if (!expectedNumbers.length) return err('해설을 연결할 기존 문항이 없습니다.', 422)
   let explanations
   const execution = createLlmExecution()
   let skippedQuestions: number[] = []
   try {
     const parsed = hakpyung
-      ? await parsePdfExplanationsHakpyungRanged(buffer, { execution })
-      : await parsePdfExplanationsWithClaudeRanged(buffer, { execution })
+      ? await parsePdfExplanationsHakpyungRanged(buffer, { execution, grouped: true, expectedNumbers })
+      : await parsePdfExplanationsWithClaudeRanged(buffer, { execution, grouped: true, expectedNumbers })
     explanations = parsed.items
     skippedQuestions = parsed.skippedNumbers
   } catch (e) {
@@ -95,12 +103,6 @@ async function uploadExplanation(
     return err('해설을 추출할 수 없습니다. PDF를 확인해주세요.', 422)
   }
 
-  const { data: questionRows, error: questionsError } = await supabase
-    .from('exam_bank_question')
-    .select('id, question_number, question_type, passage, explanation_vocabulary')
-    .eq('exam_bank_id', id)
-  if (questionsError) reportOperationalFailure('bank-explanation-upload', 'questions-lookup')
-  const questionMap = new Map((questionRows ?? []).map((q) => [q.question_number, q]))
 
   // 문항번호 매칭하여 UPDATE (빈 값은 skip하여 기존 데이터 보존)
   let updated = 0

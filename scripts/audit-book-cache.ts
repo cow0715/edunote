@@ -17,6 +17,8 @@ let networkAttempts = 0
 globalThis.fetch = async () => { networkAttempts++; throw Error('OFFLINE_NETWORK_BLOCKED') }
 process.env.COST_TRACKING_ENABLED = 'false'
 delete process.env.ANTHROPIC_API_KEY
+delete process.env.OPENAI_API_KEY
+process.env.EDUNOTE_LLM_PROVIDER = 'anthropic' // This offline audit targets October 29 checkpoints.
 type Snapshot = { call_key: string; value: unknown }
 type Batch = { id: string; job_id: string; provider_id: string; requests: { key: string; task: string; model: string; configVersion: string; promptHash: string; promptVersion: string; schemaVersion: string }[] }
 class MissingDelivery extends PdfBatchStopped {

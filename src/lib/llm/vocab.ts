@@ -5,7 +5,7 @@ import { recordUsage } from '../costs/record'
 import {
   buildVocabOcrClovaPrompt, buildVocabOcrVisionPrompt,
   buildVocabGradingPrompt, VOCAB_PDF_PROMPT,
-  VocabOcrExampleItem, VocabOcrExpectedItem,
+  VocabOcrExampleItem, VocabOcrExpectedItem, VOCAB_GRADING_RULES,
 } from '../prompts'
 import { reconstructClovaLayout, ClovaField } from '../clova-layout'
 import { gradeBlankAnswer, gradeChoiceAnswer } from '../vocab-blank-grading'
@@ -147,20 +147,39 @@ export async function gradeVocabPhoto(
   }))
   const tGrade = Date.now()
   const meaningResults = meaningItems.length > 0 ? await gradeVocabItems(meaningItems, customRules, { execution }) : []
-  console.log(`[gradeVocabPhoto] 채점 완료: LLM ${meaningItems.length}개 + 코드 ${codeGradedItems.length}개 (${Date.now() - tGrade}ms) · 총 ${Date.now() - t0}ms`)
+  console.log(`[gradeVocabPhoto] 채점 완료: 뜻 ${meaningItems.length}개 + 예문 ${codeGradedItems.length}개 (${Date.now() - tGrade}ms) · 총 ${Date.now() - t0}ms`)
   return [...meaningResults, ...codeResults].sort((a, b) => a.number - b.number)
 }
 
 export type VocabItem = { number: number; english_word: string; student_answer: string | null; correct_answer?: string | null }
 
-/**
- * 단어 뜻 채점은 light(Haiku) 를 쓴다 (2026-08-18 전환).
- * 42개 경계 사례(다의어·유사어·품사·오타·-ing/-ed) 3회 비교: Sonnet 40/42 · Haiku 39/42, 시간 11.3s → 4.9s.
- * 유일한 차이는 오타 관용(가셜→가설)이 Haiku 가 약간 박한 것. 채점이 짜다는 불만이 생기면
- * vocab.gradeMeaning 작업의 모델 설정만 바꾼다.
- */
+// Only accept the complete Korean answer. Synonyms, OCR corrections and
+// multiple meanings still require the original grading rules.
+function matchesMeaning(item: VocabItem) {
+  const answer = item.student_answer?.trim()
+  return !!answer && /[가-힣]/.test(answer) && !!item.english_word?.trim()
+    && answer !== item.english_word.trim() && answer === item.correct_answer?.trim()
+}
+
 export async function gradeVocabItems(items: VocabItem[], customRules?: string, options: string | TaskCallOptions = {}): Promise<VocabGradingResult[]> {
-  return (await gradeVocabItemsDetailed(items, customRules, options)).results
+  const useDefault = customRules == null || customRules === VOCAB_GRADING_RULES
+  if (!useDefault || !items.some(matchesMeaning)) {
+    return (await gradeVocabItemsDetailed(items, customRules, options)).results
+  }
+
+  // Retakes can reuse number 0. Assign unique request numbers only within
+  // this call and restore the original order even if the model reorders rows.
+  const pending = items.flatMap((item, index) => matchesMeaning(item) ? [] : [{ ...item, number: index + 1 }])
+  const results = pending.length ? (await gradeVocabItemsDetailed(pending, customRules, options)).results : []
+  const grades = new Map(results.map(row => [row.number, row.is_correct]))
+  if (results.length !== pending.length || grades.size !== pending.length) {
+    throw new Error('단어 채점 결과가 누락되었거나 중복되었습니다.')
+  }
+  return items.map((item, index) => {
+    const is_correct = matchesMeaning(item) ? true : grades.get(index + 1)
+    if (typeof is_correct !== 'boolean') throw new Error('단어 채점 결과가 요청 문항과 일치하지 않습니다.')
+    return { number: item.number, english_word: item.english_word, student_answer: item.student_answer?.trim() ?? null, is_correct }
+  })
 }
 
 /** 비교 도구도 운영과 같은 프롬프트·출력 한도·후처리를 실행한다. */

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { PdfNeedsReview } from '@/lib/pdf-import/batch-policy'
 import type { ParsedAnswer } from '@/lib/llm/week'
 
 const mocks = vi.hoisted(() => ({ call: vi.fn(), extractText: vi.fn(), getDocumentProxy: vi.fn() }))
@@ -96,6 +97,54 @@ describe('week inventory extraction through document normalization (mocked LLM)'
         }),
       }) })
     }
+    const positionedInventory = ['객관식 1 + 서답형 1', '1. 다음 글을 읽으시오.', '[서답형 1] 조건에 맞게 쓰시오.', '(1) 첫째', '(2) 둘째']
+    function conflict(first: unknown, second: unknown) {
+      mocks.call.mockImplementation(async ({ content }) => {
+        const instruction = content.at(-1).text
+        if (instruction.startsWith('문항 목록 조사:')) return respond(first)
+        if (instruction.startsWith('[원본 문항 재판독]')) return respond(second)
+        return respond(instruction.includes('question_number=2') ? [answer(2, 'a'), answer(2, 'b')] : [answer(1, null)])
+      })
+    }
+    it('resolves a spurious flattened reference only with two reads, printed counts and complete positioned parents', async () => {
+      positioned([...positionedInventory, '예시 문구 서답형 9번은 안내용입니다.'])
+      conflict(inventory, { ...inventory, certain: true })
+      const result = await parseAnswerSheetDocument([
+        { ...pdf[0], role: 'questions' }, { ...files[0], role: 'answers' },
+      ])
+      expect(result.answers.map(a => [a.question_number, a.sub_label])).toEqual([[1, null], [2, 'a'], [2, 'b']])
+      expect(mocks.call).toHaveBeenCalledTimes(4)
+      const reread = mocks.call.mock.calls[1][0].content
+      expect(reread.slice(0, -1)).toEqual([expect.objectContaining({ type: 'pdf', data: pdf[0].fileData })])
+      expect(reread.at(-1).text).toContain('[원본 문항 재판독]')
+      expect(reread.at(-1).text).not.toContain('예시 문구')
+      expect(mocks.call.mock.calls[2][0].content.at(-2).text).toContain('원문 텍스트 시작')
+    })
+    it('recovers a missing written parent on a single independent re-read when the original supports it', async () => {
+      positioned(positionedInventory.slice(1))
+      conflict({ counts: { general: 1, written: 0 }, questions: inventory.questions.slice(0, 1) },
+        { ...inventory, certain: true })
+      const result = await parseAnswerSheetDocument(pdf)
+      expect(result.answers.map(a => a.source_section)).toEqual(['general', 'written', 'written'])
+      expect(mocks.call).toHaveBeenCalledTimes(4)
+    })
+    it.each([
+      ['uncertain', [...positionedInventory, '참고 서답형 9번'], { ...inventory, certain: false }],
+      ['omitted evidence', [...positionedInventory, '참고 서답형 9번'], inventory],
+      ['missing parent', [...positionedInventory, '2. 다음 문제를 풀어라.'], { ...inventory, certain: true }],
+      ['wrong cover count', ['객관식 2 + 서답형 1', ...positionedInventory.slice(1)], { ...inventory, certain: true }],
+      ['no independent cover', [...positionedInventory.slice(1), '참고 서답형 9번'], { ...inventory, certain: true }],
+      ['missing leaf', [...positionedInventory.slice(1), '(3) 셋째'], { ...inventory, certain: true }],
+      ['group', ['[1, 서답형 1]', ...positionedInventory.slice(1)], {
+        ...inventory, certain: true, questions: inventory.questions.map(q => ({ ...q, passage_group: null })),
+      }],
+    ] as const)('holds %s after the second read without extracting or scheduling an extra attempt', async (reason, rows, second) => {
+      positioned([...rows])
+      conflict(reason === 'group' ? second : inventory, second)
+      await expect(parseAnswerSheetDocument(pdf)).rejects.toBeInstanceOf(PdfNeedsReview)
+      expect(mocks.call).toHaveBeenCalledTimes(2)
+    })
+
     function reversedNative() {
       positioned(['객관식 3 + 서답형 0', '2. 다음 문제', '3. 다음 문제', '1. 다음 문제'])
     }
@@ -187,6 +236,17 @@ describe('week inventory extraction through document normalization (mocked LLM)'
       return respond((instruction.includes('question_number=2') ? [answer(2, 'a'), answer(2, 'b')] : [answer(1, null)]).map(a => ({ ...a, shared_passage: null })))
     })
     await expect(parseAnswerSheetDocument(files)).rejects.toThrow('공통 지문 누락')
+  })
+  it('does not charge a content retry for a failed shared-passage request', async () => {
+    const failed = new Error('network failure')
+    mocks.call.mockImplementation(async ({ content }) => {
+      const instruction = content.at(-1).text
+      if (instruction.startsWith('문항 목록 조사:')) return respond(inventory)
+      if (instruction.startsWith('[공통 지문 확인]')) throw failed
+      return respond((instruction.includes('question_number=2') ? [answer(2, 'a'), answer(2, 'b')] : [answer(1, null)]).map(a => ({ ...a, shared_passage: null })))
+    })
+    await expect(parseAnswerSheetDocument(files)).rejects.toBe(failed)
+    expect(mocks.call).toHaveBeenCalledTimes(4)
   })
   it('shares a single verified extraction across parents and siblings without losing any leaf', async () => {
     setup(() => [answer(2, 'a'), answer(2, 'b')].map(a => ({ ...a, shared_passage: null })))

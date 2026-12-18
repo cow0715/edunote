@@ -59,6 +59,26 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs())
 
 describe('vocabulary grading task routing', () => {
+  const exact = { number: 0, english_word: 'evaluate', student_answer: ' 평가하다 ', correct_answer: '평가하다' }
+  it('skips the provider for complete matches only and respects custom rules', async () => {
+    expect(await gradeVocabItems([exact])).toEqual([{ number: 0, english_word: 'evaluate', student_answer: '평가하다', is_correct: true }])
+    expect(mocks.detailed).not.toHaveBeenCalled()
+    await gradeVocabItems([exact], 'custom')
+    expect(mocks.detailed).toHaveBeenCalledOnce()
+  })
+
+  it('merges reordered results without treating noun forms, blanks or copied English as exact', async () => {
+    const items = [exact, { ...exact, student_answer: '평가' }, { ...exact, student_answer: null, correct_answer: null },
+      { ...exact, student_answer: 'evaluate', correct_answer: 'evaluate' }, { ...exact, student_answer: '판단하다' }]
+    mocks.detailed.mockResolvedValue(response(JSON.stringify([5, 4, 3, 2].map(number => ({ number, is_correct: number === 5 })))))
+    const results = await gradeVocabItems(items)
+    expect(results.map(x => x.is_correct)).toEqual([true, false, false, false, true])
+    expect(results.map(x => x.number)).toEqual([0, 0, 0, 0, 0])
+    expect(mocks.detailed.mock.calls[0][0].content).toBe(buildVocabGradingPrompt(items.slice(1).map((x, i) => ({ ...x, number: i + 2 }))))
+    mocks.detailed.mockResolvedValue(response('[]'))
+    await expect(gradeVocabItems(items)).rejects.toThrow('누락')
+  })
+
   it('runs the production prompt and budget while preserving duplicate retake numbers and metrics', async () => {
     const items = [
       { number: 0, english_word: 'run', student_answer: ' 운영하다 ', correct_answer: '달리다' },
@@ -208,4 +228,9 @@ describe('optional vocabulary enrichment', () => {
     expect(second).toMatchObject({ task: 'vocab.enrich', maxTokens: 12000 })
     expect(normalized[40]).toEqual((await normalizeVocabEntries([entries[40]]))[0])
   })
+})
+
+it('keeps valid words distinct from OCR errors without changing custom grading rules', () => {
+  expect(buildVocabGradingPrompt([])).toContain('다른 뜻의 실제 단어')
+  expect(buildVocabGradingPrompt([], 'custom')).not.toContain('다른 뜻의 실제 단어')
 })

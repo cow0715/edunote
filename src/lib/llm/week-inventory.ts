@@ -4,7 +4,7 @@ import { buildFileBlock, callLlmTextDetailed, createLlmExecution, type TaskCallO
 import type { RangedCallStats, RangedFile } from './ranged'
 import type { ParsedAnswer } from './week'
 import { readWeekQuestionPage } from '../week-question-layout'
-import { buildNativeWeekInventory, buildWeekQuestionTargets, findWeekQuestionHeadings, findWrittenAnswerSlots, inventoryLabel, weekTargetIssues, type WeekQuestionTarget } from '../week-question-inventory'
+import { buildNativeWeekInventory, buildWeekQuestionTargets, checkPositionedWeekSlots, findWeekQuestionHeadings, findWrittenAnswerSlots, inventoryLabel, weekTargetIssues, type WeekQuestionTarget } from '../week-question-inventory'
 import { sanitizeWeekExtraction } from '../week-extraction-shape'
 import { getPdfWorkerContext } from '../pdf-import/context'
 import { z } from 'zod'
@@ -61,8 +61,8 @@ export async function readWeekPdfEvidence(files: RangedFile[]) {
 }
 
 const inventoryInstruction = `문항 목록 조사: 첨부 자료의 모든 페이지를 마지막 페이지까지 확인하세요.
-객관식/일반 문항과 별도 번호를 쓰는 서답형/서술형 문항을 구분합니다. 서답형 1은 일반 1과 별개입니다.
-section은 별도 번호의 서답형/서술형이면 written, 나머지는 general입니다. 문제의 답안 형식이 아니라 인쇄된 구역으로 판단하세요.
+객관식·선택형 등 일반 문항과 별도 번호를 쓰는 서답형·서술형 등 쓰기 구역을 구분합니다. 서답형 1은 일반 1과 별개입니다.
+section은 별도 번호 구역(예: 주관식, 단답형, 서·논술형)이면 written, 나머지는 general입니다. 용어·번호 장식·양식이 달라도 답안 형식이 아니라 인쇄된 번호 체계로 판단하세요.
 시험지와 해설지의 같은 문항 및 공통 지문 제목의 참조는 한 번만 셉니다. 서답형 1이 객관식 사이에 끼어 있어도 포함하세요.
 각 부모 문항마다 number는 인쇄된 번호, sub_labels는 독립 채점 답안의 전체 목록입니다.
 display_order는 시험지부의 실제 발문 배치 순서(1부터 연속)입니다. 객관식 번호로 정렬하지 마세요.
@@ -99,27 +99,58 @@ export async function parseWeekInventory(files: RangedFile[], prompt: string, op
     return response
   }
   function completedText(response: Awaited<ReturnType<typeof request>>) {
-    if (response.stopReason !== 'end_turn') throw new Error('문항 응답이 끝까지 완료되지 않았습니다.')
+    if (response.finishReason ? response.finishReason !== 'complete' : response.stopReason !== 'end_turn') {
+      throw new Error('문항 응답이 끝까지 완료되지 않았습니다.')
+    }
     return response.text
   }
   const evidence = native.questionText
-  const codeInventory = native.completeText && !native.ambiguousLayout
-    ? buildNativeWeekInventory(evidence, native.headings, native.lines) : null
-  const targets = codeInventory ? buildWeekQuestionTargets(codeInventory, evidence, native.headings, false) : []
-  let discoveryError = ''
-  for (let attempt = 0; !targets.length && attempt < 2; attempt++) {
-    const instruction = inventoryInstruction + (discoveryError ? `\n이전 조사 오류: ${discoveryError}. 전체 목록을 다시 조사하세요.` : '')
-    const response = await request(instruction, attempt ? 16384 : 8192)
+  const originals = files.filter(f => f.role !== 'answers').map(f => buildFileBlock(f.fileData, f.mimeType))
+  const reliableLayout = native.completeText && !native.ambiguousLayout
+  const codeInventory = reliableLayout ? buildNativeWeekInventory(evidence, native.headings, native.lines) : null
+  let targets: WeekQuestionTarget[] = []
+  let usedNative = false
+  if (codeInventory) {
     try {
-      targets.push(...buildWeekQuestionTargets(
-        parseJsonObjectResponse(completedText(response), 'week-inventory'), evidence, native.headings, true, [],
-      ))
+      targets = buildWeekQuestionTargets(codeInventory, evidence, native.headings, false)
+      usedNative = true
+    } catch {
+      // A cover can match every positioned parent while a flattened text
+      // reference still contradicts it. Use the same bounded discovery below.
+    }
+  }
+  let discoveryError = ''
+  let first: WeekQuestionTarget[] | undefined
+  let visuallyConfirmed = false
+  for (let attempt = 0; !targets.length && attempt < 2; attempt++) {
+    // A different source and instruction give this repair its own checkpoint.
+    // Do not show a disputed transcript or the previous answer to the reader.
+    const reread = !!first && originals.length > 0
+    const instruction = reread ? `[원본 문항 재판독] 문제지 원본의 인쇄된 발문과 답란을 보고 독립적으로 전체 목록을 작성하세요.
+${inventoryInstruction}
+머리말·안내·보기·해설의 참조와 실제 발문을 구분하세요. 발문, 문항 수, 순서, 답란을 모두 확인했다면 JSON 최상위에 "certain":true를 추가하세요. 하나라도 불확실하면 {"certain":false}만 반환하세요.`
+      : inventoryInstruction + (discoveryError ? `\n이전 조사 오류: ${discoveryError}. 전체 목록을 다시 조사하세요.` : '')
+    const response = await request(instruction, attempt ? 16384 : 8192, reread ? originals : prefix)
+    try {
+      const input = parseJsonObjectResponse(completedText(response), 'week-inventory')
+      if (reread && !z.object({ certain: z.literal(true) }).safeParse(input).success) {
+        throw new PdfNeedsReview('원본 재판독으로 문항 목록을 확정하지 못했습니다.')
+      }
+      // Invalid JSON or an internally inconsistent inventory gets a normal
+      // retry. Only an internally valid result can be corroborating evidence.
+      const candidate = buildWeekQuestionTargets(input)
+      const confirmation = first && reread && reliableLayout ? { first, lines: native.lines } : undefined
+      first ??= candidate
+      const checked = buildWeekQuestionTargets(input, evidence, native.headings, true, [], confirmation)
+      if (reliableLayout) checkPositionedWeekSlots(checked, native.slots)
+      targets = checked
+      visuallyConfirmed = reread
     } catch (error) {
       getPdfWorkerContext()?.signal.throwIfAborted()
       discoveryError = error instanceof Error ? error.message : '문항 목록 오류'
     }
   }
-  if (!targets.length) throw new Error(`문항 목록 검증 실패: ${discoveryError}`)
+  if (!targets.length) throw new PdfNeedsReview(`문항 목록 검증 실패: ${discoveryError}`)
   // Coverage is already validated. Adjudicate only reading order, independently of discovery.
   const targetByKey = new Map(targets.map(t => [`${t.section}:${t.number}`, t]))
   const previousBySection = new Map<string, WeekQuestionTarget>()
@@ -139,15 +170,16 @@ export async function parseWeekInventory(files: RangedFile[], prompt: string, op
     previousBySection.set(current.section, current)
     previous = current
   }
-  if (conflictPages.size) {
+  if (conflictPages.size && !visuallyConfirmed) {
     const instruction = `[원본 순서 재판독] ${[...conflictPages].join(', ')}의 인쇄 배치를 특히 확인하세요.
 문제지 전체에서 실제 발문을 읽는 순서대로 general:번호 또는 written:번호를 한 번씩 기록하세요.
 해설지·정답표·공통 지문 표제에 반복된 번호는 제외하세요. 번호순 정렬을 하지 마세요.
 원본으로 확정 가능하면 {"certain":true,"order":[...]}를, 불확실하면 {"certain":false,"order":[]}를 반환하세요.`
-    const originals = files.filter(f => f.role !== 'answers').map(f => buildFileBlock(f.fileData, f.mimeType))
     const response = await request(instruction, 8192, originals)
-    const result = z.object({ certain: z.boolean(), order: z.array(z.string()) }).safeParse(
-      parseJsonObjectResponse(completedText(response), 'week-visual-order'))
+    let input: unknown
+    try { input = parseJsonObjectResponse(completedText(response), 'week-visual-order') }
+    catch { getPdfWorkerContext()?.signal.throwIfAborted() }
+    const result = z.object({ certain: z.boolean(), order: z.array(z.string()) }).safeParse(input)
     if (result.success && !result.data.certain) throw new PdfNeedsReview('원본 재판독으로 순서를 확정하지 못했습니다. 문제지 확인이 필요합니다.')
     if (!result.success || result.data.order.length !== targets.length ||
       new Set(result.data.order).size !== targets.length || result.data.order.some(key => !targetByKey.has(key))) {
@@ -160,7 +192,7 @@ export async function parseWeekInventory(files: RangedFile[], prompt: string, op
   for (const t of targets) if (t.passage_group && groupCounts.get(t.passage_group) === 1) t.passage_group = null
 
   const parts = await Promise.all(targets.map(async (target) => {
-    const expectedLabels = codeInventory ? native.slots.get(`${target.section}:${target.number}`) : target.sub_labels
+    const expectedLabels = usedNative ? native.slots.get(`${target.section}:${target.number}`) : target.sub_labels
     let issues: string[] = []
     for (let attempt = 0; attempt < 2; attempt++) {
       const instruction = `[문항 식별 범위] 원본의 ${inventoryLabel(target)} 문항만 추출하세요.
@@ -205,7 +237,7 @@ ${issues.length ? `이전 응답 검증 실패: ${issues.join(', ')}. 문항 전
         issues = [`${inventoryLabel(target)}: ${error instanceof Error ? error.message : '파싱 실패'}`]
       }
     }
-    throw new Error(`문항 누락 검증 실패: ${issues.join(', ')}. 기존 문항은 변경하지 않았습니다.`)
+    throw new PdfNeedsReview(`문항 누락 검증 실패: ${issues.join(', ')}. 기존 문항은 변경하지 않았습니다.`)
   }))
   const items = parts.flat()
   // One canonical common source per group; keep individual passage/question fields intact.
@@ -219,13 +251,14 @@ ${issues.length ? `이전 응답 검증 실패: ${issues.join(', ')}. 문항 전
     if ((groupCounts.get(group) ?? 0) < 2 || passages.has(group)) continue
     const members = targets.filter(t => t.passage_group === group).map(inventoryLabel).join(', ')
     for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await request(
+          `[공통 지문 확인] ${members}가 공유하는 원문 지문을 한 번만 추출하세요. 발문·보기·선지·해설은 제외하세요. JSON 객체만 출력: {"shared_passage":"원문 지문 전체"}`, attempt ? 16384 : 8192)
       try {
-        const value = parseJsonObjectResponse<{ shared_passage?: string }>(completedText(await request(
-          `[공통 지문 확인] ${members}가 공유하는 원문 지문을 한 번만 추출하세요. 발문·보기·선지·해설은 제외하세요. JSON 객체만 출력: {"shared_passage":"원문 지문 전체"}`, attempt ? 16384 : 8192)), 'week-shared-passage')
+        const value = parseJsonObjectResponse<{ shared_passage?: string }>(completedText(response), 'week-shared-passage')
         if (typeof value.shared_passage === 'string' && value.shared_passage.trim()) { passages.set(group, value.shared_passage.trim()); break }
       } catch { getPdfWorkerContext()?.signal.throwIfAborted() }
     }
-    if (!passages.has(group)) throw new Error(`공통 지문 누락: ${members}. 검토 초안을 확정할 수 없습니다.`)
+    if (!passages.has(group)) throw new PdfNeedsReview(`공통 지문 누락: ${members}. 검토 초안을 확정할 수 없습니다.`)
   }
   for (const item of items) {
     if (item.passage_group) item.shared_passage = passages.get(item.passage_group) ?? null

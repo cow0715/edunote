@@ -7,6 +7,7 @@ import type { PdfWorkerFailureStage } from '../operational-alerts'
 export type PdfWorkerContext = {
   /** Recovery may consume stored responses but must never create paid work. */
   cacheOnly?: boolean
+  route?: import('./routing').PdfRoute
   unitKey?: string
   /** Owner-authorized, failed-stage-only attempt; never inferred from a restart. */
   bookResume?: { id: string; stage: import('../book-pdf/failure-policy').BookFailureStage }
@@ -70,7 +71,7 @@ export function checkpointKey(input: unknown) { return createHash('sha256').upda
  * slot around it: concurrency=1 would otherwise deadlock on the inner call. */
 export async function checkpointBatchPhase<T>(input: unknown, work: () => Promise<T>): Promise<T> {
   const context = storage.getStore()
-  if (!context?.batchCall) return work()
+  if (!context?.batchCall && !context?.route?.grouped) return work()
   context.signal.throwIfAborted()
   const key = checkpointKey(input), saved = await context.read<T>(key)
   context.signal.throwIfAborted()

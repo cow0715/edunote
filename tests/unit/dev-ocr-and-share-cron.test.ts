@@ -54,6 +54,19 @@ describe('developer OCR access', () => {
     expect((await runOcrTest(request())).status).toBe(403)
   })
 
+  it('uses the configured reader for standard and enhanced OCR, preserving explicit comparisons', async () => {
+    vi.stubEnv('EDUNOTE_LLM_PROVIDER', 'openai')
+    mocks.getAccess.mockResolvedValue({ approval_status: 'approved', is_admin: true })
+    mocks.llm.mockResolvedValue('[]')
+    const response = await runOcrTest(new Request('http://local/api/dev/ocr-test', {
+      method: 'POST',
+      body: JSON.stringify({ fileData: 'aW1hZ2U=', mimeType: 'image/png', tests: ['vision', 'vision-enhanced', 'claude-haiku'] }),
+    }))
+    expect(response.status).toBe(200)
+    expect(mocks.llm.mock.calls.map(([call]) => call.execution.taskBindings['vocab.answerOcr']))
+      .toEqual(['gpt-6.2-sol', 'gpt-6.2-sol', 'claude-haiku-4-5-20251001'])
+  })
+
   it('allows an approved administrator to run an OCR comparison', async () => {
     mocks.getAccess.mockResolvedValue({ approval_status: 'approved', is_admin: true })
     mocks.llm.mockResolvedValue('[]')

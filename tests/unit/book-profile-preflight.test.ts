@@ -13,6 +13,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import * as knownSource from '@/lib/book-pdf/known-source-policy'
 import { bookSourceFingerprint } from '@/lib/book-pdf/proof'
 import { BOOK_PDFIUM_SOURCE } from '@/lib/book-pdf/source-mode'
+import { newPdfRoute } from '@/lib/pdf-import/routing'
+import { BOOK_PROFILE_VERSION } from '@/lib/book-pdf/profiles'
 beforeEach(()=>{vi.clearAllMocks();m.slice.mockResolvedValue('JVBERi0=');m.read.mockResolvedValue(nativeFixture().pages);m.map.mockReturnValue({mapping:nativeFixture().mapping,reasons:[]})})
 function fixture(){
  const unit=nativeFixture().unit
@@ -53,6 +55,61 @@ describe('free whole-file preflight and pinned source snapshots',()=>{
  it('holds an unknown layout rather than switching a whole file to paid mapping',async()=>{
    const f=fixture();m.map.mockReturnValue({mapping:null,reasons:['unknown boundary']})
    await expect(withPdfWorkerContext(f.context,()=>prepareBookProfiles(new Uint8Array(),f.manifest,'a'.repeat(64)))).rejects.toThrow('범용 AI 전체 전환 없이')
+ })
+ it.each(['anthropic', 'openai'] as const)('uses a bounded diverse pilot for a new %s bundle with many uncertain layouts', async provider => {
+   const f = fixture(), units = f.manifest.units
+   units.forEach((u, i) => { u.questions[0].key = 'reading:chapter:1:' + (i + 1); u.questions[0].number = i + 1 })
+   const job = { kind: 'bank_book' as const, payload: { llmRoute: newPdfRoute('bank_book', provider), bookProfile: BOOK_PROFILE_VERSION,
+     bundleId: '11111111-1111-4111-8111-111111111111' } }
+   m.map.mockImplementation((_, u) => [3, 4, 7, 8].includes(u.order)
+     ? { mapping: null, reasons: [u.order === 7 ? 'missing_heading' : 'unknown_stem'] }
+     : { mapping: nativeFixture().mapping, reasons: [] })
+   const run = () => withPdfWorkerContext(f.context, () => prepareBookProfiles(new Uint8Array(), f.manifest, 'a'.repeat(64), undefined, job))
+   const { plan } = await run()
+   expect(plan?.mapping_review).toBe(true)
+   expect(plan?.pilot_keys).toHaveLength(6)
+   expect(plan?.pilot_keys.slice(0, 2)).toEqual(['unit-3', 'unit-7'])
+   expect((await run()).plan).toEqual(plan)
+   expect(m.map).toHaveBeenCalledTimes(10)
+   f.manifest.units[0].questions[0].printed_answer = null
+   await expect(run()).rejects.toThrow('정답 목록')
+ })
+ it('never turns an unfamiliar short book into a full-file pilot and rejects an unpinned job', async () => {
+   const f = fixture()
+   f.manifest.units = f.manifest.units.slice(0, 4)
+   f.manifest.question_count = 4
+   f.manifest.units.forEach((u, i) => { u.questions[0].key += ':' + i; u.questions[0].number = i + 1 })
+   m.map.mockReturnValue({ mapping: null, reasons: ['unclear headings'] })
+   const job = { kind: 'bank_book' as const, payload: { bookProfile: BOOK_PROFILE_VERSION, bundleId: '11111111-1111-4111-8111-111111111111' } }
+   const run = (payload: Record<string, unknown>) => withPdfWorkerContext(f.context, () =>
+     prepareBookProfiles(new Uint8Array(), f.manifest, 'a'.repeat(64), undefined, { ...job, payload }))
+   await expect(run(job.payload)).rejects.toThrow('범용 AI 전체 전환 없이')
+   await expect(run({ ...job.payload, llmRoute: {} })).rejects.toThrow('모델 설정')
+   const { plan } = await run({ ...job.payload, llmRoute: newPdfRoute('bank_book', 'openai') })
+   expect(plan?.pilot_keys).toHaveLength(3)
+   expect(plan?.ambiguous_units).toHaveLength(4)
+ })
+ it('requires an exact representative set and current approval for bulk processing of uncertain layouts', async () => {
+   const plan = { mapping_review: true, pilot_keys: ['unit-3', 'unit-7'] }
+   const rpc = vi.fn()
+   const db = { rpc } as unknown as SupabaseClient
+   const job = { id: 'job', lease_token: 'token', target_id: 'document', teacher_id: 'teacher' } as Parameters<typeof saveBookProfilePlan>[1]
+   const run = () => saveBookProfilePlan(db, job, plan)
+   rpc.mockResolvedValueOnce({ data: { phase: 'pilot', pilot_keys: ['unit-1'] } })
+   await expect(run()).rejects.toThrow('대표 구간 범위')
+   rpc.mockResolvedValueOnce({ data: { phase: 'pilot', pilot_keys: plan.pilot_keys } })
+   expect((await run()).phase).toBe('pilot')
+   rpc.mockResolvedValueOnce({ data: { phase: 'pilot_review' } })
+   await expect(run()).rejects.toThrow('대표 구간 확인 대기')
+   const bulk = { data: { phase: 'bulk', pilot_keys: plan.pilot_keys } }
+   const approved = { phase: 'bulk', approved: true, review: { snapshot: 'checked' }, snapshot_current: 'checked' }
+   for (const info of [null, { ...approved, approved: false }, { ...approved, snapshot_current: 'changed' }]) {
+     rpc.mockResolvedValueOnce(bulk).mockResolvedValueOnce({ data: info })
+     await expect(run()).rejects.toThrow('승인 기록')
+   }
+   rpc.mockResolvedValueOnce(bulk).mockResolvedValueOnce({ data: approved })
+   expect((await run()).phase).toBe('bulk')
+   expect(rpc).toHaveBeenLastCalledWith('book_pdf_pilot_review_info', { p_doc: 'document', p_teacher: 'teacher' })
  })
  it('feeds PDFium pages into the same profile mapper and keeps PDF.js checkpoints separate', async () => {
    const f = fixture()

@@ -21,7 +21,13 @@ describe('cost accounting', () => {
     expect(result.map(r => r.total)).toEqual([1000, 10])
   })
   it('rejects invalid months, negative amounts and unsupported providers', () => {
-    for (const patch of [{ month: '2026-13' }, { amount: -1 }, { amount: Infinity }, { provider: 'openai' }]) expect(entrySchema.safeParse({ ...entry({}), ...patch }).success).toBe(false)
+    for (const patch of [{ month: '2026-13' }, { amount: -1 }, { amount: Infinity }, { provider: 'not-supported' }]) expect(entrySchema.safeParse({ ...entry({}), ...patch }).success).toBe(false)
+  })
+  it('keeps manual OpenAI amounts separate from Claude and does not double-count a credit top-up', () => {
+    const openai = entry({ provider: 'openai', amount: 10 })
+    expect(entrySchema.safeParse(openai).success).toBe(true)
+    const result = summarize([entry({ amount: 1 }), openai, { ...openai, kind: 'actual', amount: 4 }, { ...openai, kind: 'topup', amount: 20 }])
+    expect(result[1]).toMatchObject({ actual: 4, estimate: 1, total: 5, topup: 20 })
   })
   it('uses Korean calendar boundaries including leap years and new year', () => {
     expect(koreanMonth(new Date('2026-09-30T15:00:00Z'))).toBe('2026-10')

@@ -348,28 +348,33 @@ function cleanOmrStudentName(value: unknown) {
   return cleaned
 }
 
-function normalizeOmrPageResult(value: Partial<ExamOmrPageResult>, questions: ExamOcrQuestion[], pageNumber: number): ExamOmrPageResult {
-  const allowed = new Set(questions.map((question) => question.question_number))
-  const answers = Array.isArray(value.answers)
-    ? value.answers
-        .map((answer) => ({
-          question_number: Number(answer?.question_number),
-          student_answer: answer?.student_answer == null ? null : Number(answer.student_answer),
-        }))
-        .filter((answer) => allowed.has(answer.question_number))
-        .map((answer) => ({
-          question_number: answer.question_number,
-          student_answer: answer.student_answer && answer.student_answer >= 1 && answer.student_answer <= 5
-            ? answer.student_answer
-            : null,
-        }))
-    : []
+function omrInteger(value: unknown) {
+  if (typeof value === 'number' && Number.isInteger(value)) return value
+  if (typeof value === 'string' && /^\d+$/.test(value.trim())) return Number(value)
+  return null
+}
 
-  const byQuestion = new Map(answers.map((answer) => [answer.question_number, answer]))
-  const normalizedAnswers = questions.map((question) => byQuestion.get(question.question_number) ?? {
-    question_number: question.question_number,
-    student_answer: null,
+export function normalizeOmrPageResult(value: Partial<ExamOmrPageResult>, questions: ExamOcrQuestion[], pageNumber: number): ExamOmrPageResult {
+  const allowed = new Set(questions.map(q => q.question_number))
+  const byQuestion = new Map<number, number | null>()
+  const warnings = Array.isArray(value.warnings) ? value.warnings.map(String).filter(Boolean) : []
+  const review = new Set<number>()
+  for (const answer of Array.isArray(value.answers) ? value.answers : []) {
+    const number = omrInteger(answer?.question_number)
+    if (number === null || !allowed.has(number)) continue
+    const choice = omrInteger(answer.student_answer)
+    if (byQuestion.has(number) || (answer.student_answer != null && (choice === null || choice < 1 || choice > 5))) {
+      review.add(number)
+      byQuestion.set(number, null)
+    } else {
+      byQuestion.set(number, choice)
+    }
+  }
+  const normalizedAnswers = questions.map(({ question_number }) => {
+    if (!byQuestion.has(question_number)) review.add(question_number)
+    return { question_number, student_answer: byQuestion.get(question_number) ?? null }
   })
+  if (review.size) warnings.push(`OMR 응답 누락·중복 또는 잘못된 선택지로 검토가 필요한 문항: ${[...review].join(', ')}`)
   const confidence = Number(value.confidence)
 
   return {
@@ -377,7 +382,7 @@ function normalizeOmrPageResult(value: Partial<ExamOmrPageResult>, questions: Ex
     student_name: cleanOmrStudentName(value.student_name),
     answers: normalizedAnswers,
     confidence: Number.isFinite(confidence) ? Math.max(0, Math.min(1, confidence)) : 0,
-    warnings: Array.isArray(value.warnings) ? value.warnings.map(String).filter(Boolean) : [],
+    warnings,
   }
 }
 

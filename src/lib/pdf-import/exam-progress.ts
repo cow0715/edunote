@@ -3,7 +3,7 @@ import type { PdfImportJob } from './types'
 
 /** Preserve already known omissions if a later stage (for example vocabulary) fails. */
 export async function savedExamProgress(context: PdfWorkerContext, job: PdfImportJob): Promise<Record<string, unknown> | null> {
-  if (!context.batchCall || !['bank_questions', 'bank_explanation'].includes(job.kind)) return null
+  if ((!context.batchCall && !context.route?.grouped) || !['bank_questions', 'bank_explanation'].includes(job.kind)) return null
   const [questions, explanations] = await Promise.all([
     job.kind === 'bank_questions' ? context.read<Record<string, unknown>>(checkpointKey({ phase: 'bank-questions-saved-v1', job: job.id })) : null,
     context.read<Record<string, unknown>>(checkpointKey({ phase: 'bank-explanations-saved-v1', job: job.id })),

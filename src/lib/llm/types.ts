@@ -1,6 +1,6 @@
 import type { LlmTask } from './tasks'
 
-export type LlmProvider = 'anthropic'
+export type LlmProvider = 'anthropic' | 'openai'
 export type ImageMimeType = 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp'
 export type FileBlock =
   | { type: 'image'; data: string; mimeType: ImageMimeType }
@@ -60,6 +60,7 @@ export type CallLlmOptions = TaskCallOptions & {
   /** Opt-in Sonnet 5.5 source-audit control. Omitted for all other tasks. */
   reasoning?: { type: 'between_tools'; effort: 'high' }
   stream?: boolean
+  maxRetries?: number
   /** Zero-based content-block index ending the reusable prefix. */
   cacheBoundary?: number
   phase?: 'generate' | 'prewarm'

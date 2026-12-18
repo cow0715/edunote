@@ -1,8 +1,7 @@
 import type { BookManifest, BookPage, BookQuestionRef, BookUnitManifest } from './types'
-import { bookQuestionPageStart, bookSharedRange, findBookSourceLabels } from './source-label'
+import { bookQuestionPageStart, bookSharedRange, bookSourceLabelStarts, findBookSourceLabels } from './source-label'
+import { bookMetadataTags, printedBookAnswer } from './source-format'
 import { BOOK_METADATA_REVISION, printedBookYears } from './academic-year'
-
-const CIRCLED = '①②③④⑤'
 
 /** Restrict each question's field checks to its own native source block. */
 export function nativeBookQuestionText(unit: BookUnitManifest, key: string) {
@@ -31,8 +30,7 @@ export function inventoryBook(pages: BookPage[], filename: string): BookManifest
     if (group) { starts.add(page.page); activeGroup = group }
     // Right-side repeated source labels belong to the answer column, not new questions.
     const matches = findBookSourceLabels(page.left)
-    const printedLabels = [...page.left.matchAll(/\[\s*(?:수능특강|수능완성)[^\]\n]*(?:강|회)[^\]\n]*\]/g)]
-    if (printedLabels.length !== matches.length) errors.push(`${page.page}쪽: 지원하지 않거나 읽지 못한 교재 문항 표기가 있습니다.`)
+    if (bookSourceLabelStarts(page.left) !== matches.length) errors.push(`${page.page}쪽: 지원하지 않거나 읽지 못한 교재 문항 표기가 있습니다.`)
     for (const m of matches) {
       anchors.push({ ...m.ref, label_page: page.page, printed_answer: null })
     }
@@ -51,14 +49,29 @@ export function inventoryBook(pages: BookPage[], filename: string): BookManifest
     const selected = pages.filter((p) => p.page >= start && p.page <= end)
     const questions = anchors.filter((a) => a.label_page >= start && a.label_page <= end)
     const right = selected.map((p) => p.right).join('\n')
-    const answers = [...right.matchAll(/\[\s*정답\s*\]\s*([①②③④⑤1-5])/g)].map((m) => CIRCLED.includes(m[1]) ? CIRCLED.indexOf(m[1]) + 1 : Number(m[1]))
+    const fields = bookMetadataTags(right).filter(tag => tag.field)
+    const labels = fields.filter(tag => tag.field === 'answer')
+    const answers = labels.map(tag => printedBookAnswer(tag, right.slice(tag.end)))
+    const markedAnswers = [...right.matchAll(/[\[［【〔]\s*정\s*답/gu)]
+    if (markedAnswers.length !== labels.length || answers.some(n => n === null)) errors.push(`${start}~${end}쪽: 정답 표기에서 하나의 번호를 확인하지 못했습니다.`)
+    // Where the answer column explicitly repeats a source identity, it must
+    // agree with the corresponding question, not just with the item count.
+    const repeated = findBookSourceLabels(right)
+    for (const [n, tag] of labels.entries()) {
+      const named = repeated.filter(m => m.index >= (labels[n - 1]?.end ?? 0) && m.end <= tag.index)
+      if (named.length && (named.length !== 1 || named[0].ref.key !== questions[n]?.key)) {
+        errors.push(`${start}~${end}쪽: 정답의 출처와 문항 번호가 일치하지 않습니다.`)
+      }
+    }
     if (!questions.length || answers.length !== questions.length) errors.push(`${start}~${end}쪽: 문항 표기 ${questions.length}개와 원문 정답 ${answers.length}개가 일치하지 않습니다.`)
     const shared = bookSharedRange(selected.map((p) => p.left).join('\n'))
     if (shared && (questions.length !== shared.end - shared.start + 1 || questions.some((q, n) => q.number !== shared.start + n))) errors.push(`${start}~${end}쪽: 공유 지문의 ${shared.start}~${shared.end}번 문항 표기가 빠졌거나 순서가 다릅니다.`)
     if (new Set(questions.map((q) => `${q.source_kind ?? 'english'}:${q.chapter}:${q.section}`)).size !== 1) errors.push(`${start}~${end}쪽: 강·회차 경계를 확정하지 못했습니다.`)
     if (selected.length > 12) errors.push(`${start}~${end}쪽: 지문 묶음이 너무 큽니다. 페이지 경계 확인이 필요합니다.`)
     questions.forEach((q, n) => { q.printed_answer = answers[n] ?? null })
-    const translation = right.match(/\[\s*해석\s*\]([\s\S]*?)(?=\[\s*(?:해설|풀이|어휘)\s*\]|$)/)?.[1]?.trim() ?? ''
+    const translationTag = fields.find(tag => tag.field === 'translation')
+    const next = translationTag && fields.find(tag => tag.index >= translationTag.end && (tag.field === 'solution' || tag.field === 'vocabulary'))
+    const translation = translationTag ? right.slice(translationTag.end, next?.index).trim() : ''
     return { key: `unit-${i + 1}`, order: i + 1, pages: selected.map((p) => p.page), questions,
       left_text: selected.map((p) => p.left).join('\n'), right_text: right, translation,
       ...(selected.some((p) => p.underlines?.length) ? { underlines: selected.flatMap((p) => p.underlines ?? []) } : {}),

@@ -39,16 +39,25 @@ describe('PDF job reservation', () => {
     expect(mocks.copy).toHaveBeenCalledTimes(2)
     expect(mocks.copy.mock.calls[0][2]).toEqual({ destinationBucket: 'pdf-import-sources' })
     expect(mocks.insert.mock.calls[0][0].payload.explanationSourcePath).toContain('-explanation.pdf')
-    expect(mocks.insert.mock.calls[0][0].payload.batchProcessing).toBe('batch-v1')
+    const payload = mocks.insert.mock.calls[0][0].payload
+    expect(payload).not.toHaveProperty('batchProcessing')
+    expect(payload.llmRoute).toMatchObject({ grouped: true, provider: expect.stringMatching(/^(anthropic|openai)$/) })
+    expect(Object.keys(payload.llmRoute.bindings).sort()).toEqual(['examBank.extractExplanations', 'examBank.parseQuestions', 'vocab.enrich'])
     expect(mocks.remove).toHaveBeenCalledWith(['owner/file.pdf', 'owner/exp.pdf'])
     expect(mocks.dispatch).toHaveBeenCalledWith(result.job_id, 'bank_questions')
   })
-  it('opts an explanation-only upload into Batch and keeps weekly registrations unchanged', async () => {
+  it('groups explanation-only uploads and preserves the separate weekly parsing plan', async () => {
     await registerPdfImport({ ...input, kind: 'bank_explanation', targetId: 'exam' })
-    expect(mocks.insert.mock.calls[0][0].payload.batchProcessing).toBe('batch-v1')
+    const payload = mocks.insert.mock.calls[0][0].payload
+    expect(payload).not.toHaveProperty('batchProcessing')
+    expect(payload.llmRoute.grouped).toBe(true)
+    expect(Object.keys(payload.llmRoute.bindings).sort()).toEqual(['examBank.extractExplanations', 'vocab.enrich'])
     mocks.insert.mockClear()
     await registerPdfImport({ ...input, kind: 'week_answers', targetId: 'week', storagePath: 'week-import/week/file.pdf' })
     expect(mocks.insert.mock.calls[0][0].payload).not.toHaveProperty('batchProcessing')
+    expect(mocks.insert.mock.calls[0][0].payload.llmRoute).toMatchObject({
+      grouped: false, bindings: { 'week.parseAnswers': expect.any(String) },
+    })
   })
   it('returns the same job for a repeated upload without duplicating calls or deleting sources', async () => {
     mocks.previous = { id: 'saved', target_id: 'target', status: 'running' }

@@ -1,4 +1,6 @@
 import { bookExtractionSchema, type BookExtraction, type BookUnderline, type BookUnitManifest, type BookValidation } from './types'
+import { bookFieldText } from './source-format'
+import { findBookSourceLabels } from './source-label'
 import { nativeBookQuestionText } from './inventory'
 import { bookVocabularyText, normalizeBookStem, normalizeBookText } from './text'
 
@@ -33,7 +35,7 @@ function missingEmphasis(fields: string[], hints: BookUnderline[], expression: R
 }
 function rightBody(text: string) {
   // A standalone number immediately before the next answer is a question label.
-  return text.replace(/\n[ \t]*\d{1,3}\.?[ \t]*(?=\n[ \t]*\[\s*정답\s*\])/g, '')
+  return bookFieldText(text).replace(/\n[ \t]*\d{1,3}\.?[ \t]*(?=\n[ \t]*\[\s*정답\s*\])/g, '')
 }
 function rightSections(text: string, labels: string[]) {
   return [...rightBody(text).matchAll(/\[\s*(정답|소재|해석|해설|풀이|어휘)\s*\]([\s\S]*?)(?=\[\s*(?:정답|소재|해석|해설|풀이|어휘)\s*\]|$)/g)]
@@ -45,7 +47,7 @@ function rightSections(text: string, labels: string[]) {
 function printedSolution(block: string) {
   const labelled = rightSections(block, ['해설', '풀이'])
   if (labelled) return labelled
-  return block.replace(/^\s*[①②③④⑤1-5]\s*/, '').split(/\[\s*(?:소재|해석|어휘|정답)\s*\]/)[0].trim()
+  return block.replace(/^\s*[:：]?\s*[①②③④⑤❶❷❸❹❺1-5１-５](?:번)?\s*/, '').split(/\[\s*(?:소재|해석|어휘|정답)\s*\]/)[0].trim()
 }
 
 export function validateBookUnit(unit: BookUnitManifest, input: unknown, strict = false): BookValidation {
@@ -88,7 +90,10 @@ export function validateBookUnit(unit: BookUnitManifest, input: unknown, strict 
   }
   if (!unit.visual_required && !value.passage.trim()) errors.push('지문이 없습니다.')
   if (!unit.translation.trim()) warnings.push('원문 해석 구역을 자동 식별하지 못했습니다. 원본에서 확인해주세요.')
-  const source = unit.left_text.replace(/\[\s*(?:수능특강|수능완성)[^\]]*\]/g, '')
+  let source = unit.left_text
+  for (const label of findBookSourceLabels(unit.left_text).reverse()) {
+    source = source.slice(0, label.index) + source.slice(label.end)
+  }
   const output = [value.passage, ...value.questions.flatMap((q) => [q.stem, ...q.choices])].join('\n')
   const ec = recall(english(source), english(output))
   const tc = textCoverage(unit.translation, value.translation)

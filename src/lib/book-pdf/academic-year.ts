@@ -1,4 +1,6 @@
 import type { BookPage } from './types'
+import { bookSourceLabelStarts } from './source-label'
+import { bookMetadataTags } from './source-format'
 
 /** Changes metadata detection only; paid extraction/repair budgets stay unchanged. */
 export const BOOK_METADATA_REVISION = 2
@@ -27,7 +29,8 @@ export function printedBookYears(pages: BookPage[]) {
     }
     // A cover may place its title/year in the middle of the page. Never treat
     // the first question/answer page as a cover just because it is page one.
-    if (page.page === 1 && !/\[\s*(?:수능특강|수능완성|정답|해석|해설)/.test(`${page.left}\n${page.right}`)) {
+    if (page.page === 1 && !bookSourceLabelStarts(page.left) && !bookSourceLabelStarts(page.right)
+      && !bookMetadataTags(page.left).some(t => t.field) && !bookMetadataTags(page.right).some(t => t.field)) {
       for (const line of page.full.split('\n')) {
         const year = metadataLineYear(line)
         if (year !== null) years.add(year)

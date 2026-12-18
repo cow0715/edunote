@@ -1,3 +1,4 @@
+import { estimateLlmCost, getModel } from '../llm/models'
 import type { UsageGroup } from './model'
 
 export const PRICING_CHECKED_AT = '2026-11-01'
@@ -39,6 +40,23 @@ export type UsageEstimate = { row: UsageGroup; amount: number | null; currency: 
 
 /** Missing/unknown buckets are excluded, never silently priced as zero. No FX conversion. */
 export function estimateUsageRow(row: UsageGroup): UsageEstimate | null {
+  if (row.provider === 'openai') {
+    // SQL computes the tier per request, including the Batch discount. Never
+    // select a long-context rate from an aggregate or discount a sum twice.
+    if (row.estimated_usd !== undefined) {
+      const amount = Number.isFinite(row.estimated_usd) && row.estimated_usd !== null && row.estimated_usd >= 0 ? row.estimated_usd : null
+      return { row, amount, currency: 'USD', reason: amount === null ? 'OpenAI 요청별 비용 기록 확인 필요' : null }
+    }
+    const tier = row.service_tier ?? 'standard'
+    const cost = row.calls === 1 && getModel(row.model)?.provider === 'openai' && (tier === 'standard' || tier === 'batch')
+      ? estimateLlmCost(row.model, {
+          inputTokens: row.input_tokens, outputTokens: row.output_tokens,
+          cacheReadTokens: row.cache_read_tokens, cacheWriteTokens: row.cache_write_tokens,
+        })
+      : null
+    const amount = cost === null ? null : cost * (tier === 'batch' ? 0.5 : 1)
+    return { row, amount, currency: 'USD', reason: amount === null ? 'OpenAI 요청별 단가·토큰 기록 확인 필요' : null }
+  }
   if (row.provider === 'claude') {
     if (row.model.replace(/-\d{8}$/, '') === 'claude-haiku-5-5' && row.estimated_usd !== undefined) {
       const amount = typeof row.estimated_usd === 'number' && Number.isFinite(row.estimated_usd) && row.estimated_usd >= 0 ? row.estimated_usd : null
@@ -63,13 +81,13 @@ export function estimateUsageRow(row: UsageGroup): UsageEstimate | null {
   return null
 }
 
-export function estimateUsage(rows: UsageGroup[], provider: 'claude' | 'naver') {
+export function estimateUsage(rows: UsageGroup[], provider: 'claude' | 'openai' | 'naver') {
   const items = rows.filter(row => row.provider === provider).map(estimateUsageRow).filter((item): item is UsageEstimate => item !== null)
   const priced = items.filter(item => item.amount !== null)
   return {
     items,
     amount: priced.length ? priced.reduce((sum, item) => sum + item.amount!, 0) : null,
-    currency: provider === 'claude' ? 'USD' as const : 'KRW' as const,
+    currency: provider === 'naver' ? 'KRW' as const : 'USD' as const,
     excludedCalls: items.filter(item => item.amount === null).reduce((sum, item) => sum + (Number.isFinite(item.row.calls) ? item.row.calls : 0), 0),
     calls: items.reduce((sum, item) => sum + (Number.isFinite(item.row.calls) ? item.row.calls : 0), 0),
     units: items.reduce((sum, item) => sum + (Number.isFinite(item.row.units) ? item.row.units : 0), 0),

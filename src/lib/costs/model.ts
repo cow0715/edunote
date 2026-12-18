@@ -1,12 +1,13 @@
 import { z } from 'zod'
 
-export const providers = ['vercel', 'supabase', 'naver', 'claude', 'solapi', 'gcp', 'other'] as const
+export const providers = ['vercel', 'supabase', 'naver', 'claude', 'openai', 'solapi', 'gcp', 'other'] as const
 export const environments = ['production', 'development', 'test'] as const
 export const services = [
   { id: 'vercel', name: 'Vercel', role: '웹·API 배포', url: 'https://vercel.com/dashboard' },
   { id: 'supabase', name: 'Supabase', role: 'DB·Storage·인증', url: 'https://supabase.com/dashboard' },
   { id: 'naver', name: '네이버 CLOVA', role: '사진 OCR', url: 'https://console.ncloud.com/' },
   { id: 'claude', name: 'Claude', role: '파싱·채점·어휘 처리', url: 'https://platform.claude.com/usage' },
+  { id: 'openai', name: 'OpenAI', role: '파싱·채점·어휘 처리', url: 'https://platform.openai.com/usage' },
   { id: 'solapi', name: 'SOLAPI', role: '문자 발송', url: 'https://console.solapi.com/' },
   { id: 'gcp', name: 'GCP', role: '워커·빌드·이미지·로그 보관', url: 'https://console.cloud.google.com/billing' },
   { id: 'other', name: '기타', role: '도메인·기타 구독', url: '' },

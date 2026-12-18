@@ -1,9 +1,29 @@
 import { describe, expect, it } from 'vitest'
 import { claudeTokenCost, estimateUsage, estimateUsageRow, estimateMoney } from '@/lib/costs/estimate'
+import { MODEL_IDS } from '@/lib/llm/models'
 import type { UsageGroup } from '@/lib/costs/model'
 
 const usage = (changes: Partial<UsageGroup> = {}): UsageGroup => ({ provider: 'claude', feature: 'week.parseAnswers', model: 'claude-sonnet-5', calls: 1, units: 1, input_tokens: 1_000_000, output_tokens: 1_000_000, cache_read_tokens: 1_000_000, cache_write_tokens: 1_000_000, ...changes })
 describe('recorded usage cost estimates', () => {
+  it('prices individual OpenAI prompts at the correct tier, including cached input and Batch', () => {
+    const row = usage({ provider: 'openai', model: MODEL_IDS.sol, input_tokens: 271_000, cache_read_tokens: 1_000, output_tokens: 1000, cache_write_tokens: 0 })
+    expect(estimateUsageRow(row)?.amount).toBeCloseTo(0.5521, 7)
+    expect(estimateUsageRow({ ...row, input_tokens: 271_001 })?.amount).toBeCloseTo(1.099204, 7)
+    expect(estimateUsageRow({ ...row, service_tier: 'batch', input_tokens: 271_001 })?.amount).toBeCloseTo(0.549602, 7)
+    expect(estimateUsageRow({ ...row, model: MODEL_IDS.haiku })?.amount).toBeNull()
+    expect(estimateUsageRow({ ...row, model: 'unregistered' })?.amount).toBeNull()
+    expect(estimateUsageRow({ ...row, input_tokens: -1 })?.amount).toBeNull()
+  })
+
+  it('prefers per-request OpenAI sums, excludes unavailable amounts and leaves Claude totals alone', () => {
+    const grouped = usage({ provider: 'openai', model: MODEL_IDS.sol, service_tier: 'batch', calls: 5 })
+    expect(estimateUsageRow(grouped)?.amount).toBeNull()
+    for (const amount of [null, NaN, -0.01]) expect(estimateUsageRow({ ...grouped, estimated_usd: amount })?.amount).toBeNull()
+    const rows = [usage(), grouped, { ...grouped, estimated_usd: 0.45 }, { ...grouped, estimated_usd: 0 }]
+    expect(estimateUsage(rows, 'openai')).toMatchObject({ amount: 0.45, currency: 'USD', calls: 15, excludedCalls: 5 })
+    expect(estimateUsage(rows, 'claude').amount).toBeCloseTo(14.7)
+  })
+
   it('prices Haiku per-request tiers and prefers exact event sums over aggregate prompt lengths', () => {
     expect(claudeTokenCost('claude-haiku-5-5', { input: 100_000, output: 1000, read: 0, write: 0 }, { tier: 'batch' })).toBeCloseTo(0.00525)
     expect(claudeTokenCost('claude-haiku-5-5-20261007', { input: 100_001, output: 1000, read: 0, write: 0 }, { tier: 'batch' })).toBeCloseTo(0.02625025)
