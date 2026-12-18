@@ -133,7 +133,7 @@ export function buildTeacherPages(key) {
 
 // Temporary prelaunch release. This is the exact static tree shared with the
 // instructor. Restore the live feed by removing the overlay at the CLI below.
-const reviewCommit = '3f27e464e820761d2bcc15ef6f2daa176e697c9d'
+const reviewCommit = '046374e19ef7cabf2377f17c4d2b60ac98dd6fe1'
 function reviewFiles() {
   const git = (...args) => execFileSync('git', args, { maxBuffer: 8 * 1024 * 1024 })
   // GitHub Actions checks out only the main commit. Never resolve a moving tag.
