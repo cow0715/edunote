@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { buildSync } from 'esbuild'
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { dirname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -230,6 +231,65 @@ export function prelaunchFiles(live, review, { studentUrl = '' } = {}) {
   return files
 }
 
+const launchPages = {
+  '/': ['추지혜 영어 | 출제자의 시선', '마포·목동·성북 고3 수능 영어 정규반. 시즌1 추세전환 개강일과 주간 시간표, 학원별 수강 문의.'],
+  '/greeting': ['인사말 | 추지혜 영어', '수능 영어를 가르치는 추지혜 선생님의 인사말과 약력.'],
+  '/method': ['출제자의 시선 | 추지혜 영어', '글쓴이와 출제자의 의도를 읽는 수능 영어 독해법과 예시 문항.'],
+  '/curriculum': ['1년 커리큘럼 | 추지혜 영어', '추세전환·기출지혜·추격삼점·필승지혜로 이어지는 고3 수능 영어 연간 커리큘럼.'],
+  '/books': ['교재 | 추지혜 영어', '시즌별 본교재와 해설서, 하프·풀 모의고사, 어휘·문장 교재와 낭중지추 과제.'],
+  '/learning-care': ['주간 루틴·관리 프로그램 | 추지혜 영어', '수능 영어 주간 학습 루틴, 오답노트와 개인별 피드백 리포트.'],
+  '/reviews': ['수강후기 | 추지혜 영어', '추지혜 수능 영어 수강생이 전하는 수업 후기.'],
+  '/consult': ['수강 문의 | 추지혜 영어', '미래탐구 마포·목동과 학림학원 성북 주소 및 수강 등록 연락처.'],
+}
+
+export function launchFiles(live, review, options) {
+  const files = prelaunchFiles(live, review, options)
+  const source = 'src/components/homepage/revision/'
+  const bundle = (entry, config) => buildSync({
+    entryPoints: [source + entry + '.tsx'], bundle: true, minify: true,
+    jsx: 'automatic', write: false, ...config,
+  }).outputFiles[0].text
+  const server = { exports: {} }
+  const serverSource = bundle('server', { platform: 'node', format: 'cjs', packages: 'external', minify: false })
+  new Function('require', 'module', 'exports', serverSource)(createRequire(import.meta.url), server, server.exports)
+  const { renderSeason } = server.exports
+  files['site.js'] = bundle('browser', { platform: 'browser', target: 'es2022' })
+  files['site.css'] = [
+    readFileSync('node_modules/tailwindcss/preflight.css', 'utf8').replace(/var\(--spacing[^)]*\)/g, '0'),
+    ...['season.css', 'revision-editorial.css'].map(name => readFileSync(source + name, 'utf8')),
+  ].join('\n')
+  const webAssets = 'public/homepage-view/revision'
+  for (const name of readdirSync(webAssets)) {
+    if (!/^[a-zA-Z0-9_.-]+[.](jpg|png|ttf)$/.test(name) && name !== 'OFL.txt') throw Error('Unexpected homepage image or font: ' + name)
+    files['revision/' + name] = readFileSync(webAssets + '/' + name)
+  }
+  const shell = files['index.html'].toString()
+    .replace(/<link rel="preload" as="image"[^>]*>/g, '')
+  const page = (path, name, copy, indexable) => {
+    const canonical = new URL(path, site).href
+    return shell
+      .replace(/<meta name="robots"[^>]*>/, indexable ? '' : '<meta name="robots" content="noindex">')
+      .replace(/<title>[^<]*<\/title>/, '<title>' + name + '</title>')
+      .replace(/<meta name="description"[^>]*>/, '<meta name="description" content="' + copy + '">')
+      .replace(/<meta property="og:title"[^>]*>/, '<meta property="og:title" content="' + name + '">')
+      .replace('</head>', '<link rel="canonical" href="' + canonical + '"><meta property="og:url" content="' + canonical + '"></head>')
+      .replace('<div id="root"></div>', '<div id="root">' + renderSeason(path) + '</div>')
+  }
+  for (const [path, [name, copy]] of Object.entries(launchPages)) {
+    files[path === '/' ? 'index.html' : path.slice(1) + '.html'] = page(path, name, copy, true)
+  }
+  files['teacher.html'] = page('/teacher', '수강생 전용 | 추지혜 영어', launchPages['/'][1], false)
+  files['robots.txt'] = live['robots.txt']
+  files['sitemap.xml'] = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    Object.keys(launchPages).map(path => '  <url><loc>' + new URL(path, site).href + '</loc></url>').join('\n') +
+    '\n</urlset>\n'
+  files['_headers'] = files['_headers'].toString().replace('  X-Robots-Tag: noindex, nofollow, noarchive\n', '')
+    + '/privacy\n  X-Robots-Tag: noindex\n/teacher*\n  X-Robots-Tag: noindex\n'
+  files['404.html'] = live['404.html']
+  return files
+}
+
 // Never deploy extra files left in the output folder by an earlier build.
 function writeTeacherPages(files) {
   mkdirSync(dir, { recursive: true })
@@ -248,7 +308,7 @@ function writeTeacherPages(files) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const check = process.argv[2] === '--check'
   const live = buildTeacherPages(check ? 'sb_publishable_local_fixture' : process.env.HOMEPAGE_PUBLISHABLE_KEY)
-  const files = check ? live : prelaunchFiles(live, reviewFiles(), { studentUrl: process.env.HOMEPAGE_STUDENT_URL })
+  const files = check ? live : launchFiles(live, reviewFiles(), { studentUrl: process.env.HOMEPAGE_STUDENT_URL })
   if (!check) writeTeacherPages(files)
   console.log(check ? 'Pages offline check passed in memory.' : 'Pages build complete.', Object.keys(files).length, 'files')
 }

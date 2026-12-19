@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/homepage-pages.yml'
       - 'scripts/build-teacher-pages.mjs'
+      - 'src/components/homepage/revision/**'
+      - 'public/homepage-view/revision/**'
       - 'public/teacher/book.svg'
       - 'public/teacher/share.png'
       - 'tests/unit/homepage-pages.test.ts'

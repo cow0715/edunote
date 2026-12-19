@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { onlyPages } from '../../scripts/ignore-homepage-build.mjs'
 import { beforeAll, expect, it } from 'vitest'
-import { buildTeacherPages, prelaunchFiles } from '../../scripts/build-teacher-pages.mjs'
+import { buildTeacherPages, launchFiles, prelaunchFiles } from '../../scripts/build-teacher-pages.mjs'
 
 const canonical = 'https://chujihye.pages.dev/'
 const fixture = 'sb_publishable_offline_fixture'
@@ -107,4 +107,26 @@ it('keeps the prelaunch site offline and the draft frame independent', () => {
   expect(files._headers).toContain('X-Robots-Tag: noindex')
   expect(files._headers).toContain('frame-ancestors https://edunote-psi.vercel.app')
   expect(() => prelaunchFiles(pages,{...review,'site.js':'supabase'})).toThrow()
+})
+
+it('publishes searchable standalone enrollment pages and leaves drafts out of search', () => {
+  const html = '<html lang="ko"><head><title>시안</title><meta name="robots" content="noindex"></head>' +
+    '<body><div id="root"></div></body></html>'
+  const files = launchFiles(pages, { 'index.html':html, 'teacher.html':html, 'site.js':'offline' })
+  expect(files['index.html']).toContain('<h1><span>수능 영어</span><em>출제자의 시선</em></h1>')
+  const scheduleHtml = files['index.html'].toString().replaceAll('<!-- -->', '')
+  expect(scheduleHtml).toContain('12월 26일 개강')
+  expect(scheduleHtml).toContain('1월 1일 개강')
+  expect(files['index.html']).not.toMatch(/개강일은 예시|지문에서 x|noindex/)
+  expect(files['books.html']).toContain('book_s4_practice.png')
+  expect(files['greeting.html']).toContain('평가문제집 집필 등')
+  expect(files['method.html']).toContain('지문에서 x')
+  expect(files['privacy.html']).toContain('검토용 초안')
+  expect(files['teacher.html']).toContain('noindex')
+  expect(files['robots.txt']).not.toContain('Disallow: /')
+  expect(files['_headers'].toString().split('\n/')[0]).not.toContain('X-Robots-Tag')
+  expect(files['_headers']).toContain('/privacy\n  X-Robots-Tag: noindex')
+  expect(files['sitemap.xml']).toContain(canonical + 'books</loc>')
+  expect(files['sitemap.xml']).not.toMatch(/privacy|preview|teacher/)
+  expect(onlyPages(['src/components/homepage/revision/season.tsx', 'public/homepage-view/revision/book_eye.png'])).toBe(true)
 })

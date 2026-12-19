@@ -1,0 +1,154 @@
+@font-face {
+  font-family: "GreetingHandwriting";
+  src: url("/revision/NanumPenScript-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+
+.revision-greeting,
+.revision-books {
+  overflow-wrap: anywhere;
+}
+
+.revision-editorial-wrap {
+  width: min(88%, 1120px);
+  margin-inline: auto;
+}
+
+.revision-editorial-wrap .revision-editorial-title {
+  font-size: clamp(32px, 4vw, 56px);
+  line-height: 1.2;
+  margin: 0 0 clamp(28px, 4vw, 54px);
+}
+
+.revision-greeting-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 35%) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(28px, 7vw, 92px);
+}
+
+.revision-greeting-portrait {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+.revision-greeting-body {
+  max-width: 30em;
+  font-family: "GreetingHandwriting", JHE, sans-serif;
+  font-size: 20px;
+  line-height: 1.8;
+  letter-spacing: normal;
+}
+
+.revision-greeting-body p {
+  margin: 0 0 1.55em;
+  line-height: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+.revision-greeting-body h2 {
+  margin: 0 0 .5em;
+  font-family: inherit;
+  font-size: 1.12em;
+  line-height: 1.55;
+  letter-spacing: normal;
+}
+
+.revision-greeting-body p:last-child {
+  margin-bottom: 0;
+}
+
+.revision-greeting-profile {
+  margin-top: 44px;
+}
+
+.revision-greeting-profile h2,
+.revision-book-group h2 {
+  font-size: clamp(24px, 3vw, 34px);
+  margin: 0 0 16px;
+}
+
+.revision-greeting-profile ul {
+  margin-block: 0;
+  padding-inline-start: 1.25em;
+  list-style: disc;
+}
+
+.revision-greeting-profile li + li {
+  margin-top: 6px;
+}
+
+.revision-book-group + .revision-book-group {
+  margin-top: clamp(43px, 7vw, 88px);
+}
+
+.revision-books-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: clamp(14px, 3vw, 32px);
+  row-gap: clamp(28px, 5vw, 48px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.revision-book-covers {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  aspect-ratio: 3 / 4;
+  background: color-mix(in srgb, var(--line, #dfd5c9) 45%, transparent);
+  margin-bottom: 14px;
+  padding: clamp(8px, 1.5vw, 16px);
+  box-sizing: border-box;
+  border-radius: 4px;
+}
+
+.revision-book-covers[data-paired="true"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.revision-book-covers img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.revision-book small {
+  margin: 0 0 3px;
+  font-size: 12px;
+  letter-spacing: .05em;
+}
+
+.revision-book h3 {
+  margin: 0;
+  font-size: clamp(17px, 2vw, 22px);
+}
+
+.revision-book p {
+  margin: 5px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+@media (max-width: 700px) {
+  .revision-greeting-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .revision-greeting-portrait {
+    width: min(100%, 285px);
+  }
+
+  .revision-books-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
