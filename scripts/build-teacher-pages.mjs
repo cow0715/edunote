@@ -258,6 +258,12 @@ export function launchFiles(live, review, options) {
     readFileSync('node_modules/tailwindcss/preflight.css', 'utf8').replace(/var\(--spacing[^)]*\)/g, '0'),
     ...['season.css', 'revision-editorial.css'].map(name => readFileSync(source + name, 'utf8')),
   ].join('\n')
+  // The licensed original can be supplied at build time without redistributing it in Git.
+  if (options?.greetingFontPath) {
+    const fontName = 'KyoboHandwriting2020pdy.ttf'
+    files['revision/' + fontName] = readFileSync(options.greetingFontPath)
+    files['site.css'] = files['site.css'].replace('NanumPenScript-Regular.ttf', fontName)
+  }
   const webAssets = 'public/homepage-view/revision'
   for (const name of readdirSync(webAssets)) {
     if (!/^[a-zA-Z0-9_.-]+[.](jpg|png|ttf)$/.test(name) && name !== 'OFL.txt') throw Error('Unexpected homepage image or font: ' + name)
@@ -308,7 +314,10 @@ function writeTeacherPages(files) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const check = process.argv[2] === '--check'
   const live = buildTeacherPages(check ? 'sb_publishable_local_fixture' : process.env.HOMEPAGE_PUBLISHABLE_KEY)
-  const files = check ? live : launchFiles(live, reviewFiles(), { studentUrl: process.env.HOMEPAGE_STUDENT_URL })
+  const files = check ? live : launchFiles(live, reviewFiles(), {
+    studentUrl: process.env.HOMEPAGE_STUDENT_URL,
+    greetingFontPath: process.env.HOMEPAGE_GREETING_FONT_PATH,
+  })
   if (!check) writeTeacherPages(files)
   console.log(check ? 'Pages offline check passed in memory.' : 'Pages build complete.', Object.keys(files).length, 'files')
 }
