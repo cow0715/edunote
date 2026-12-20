@@ -34,7 +34,7 @@
 .jhe section{padding:90px 0;scroll-margin-top:74px}
 .jhe small{display:block;color:var(--rust);font-weight:750;font-size:15px}
 .jhe h2,.jhe h3,.jhe h4{font-weight:780;line-height:1.3;letter-spacing:-.052em}
-.jhe h2{font-size:clamp(32px,3.6vw,48px);margin:7px 0 38px}
+.jhe :is(h2,h1.section-heading){font-size:clamp(32px,3.6vw,48px);margin:7px 0 38px}
 .jhe h3{font-size:26px}
 .jhe h4{font-size:21px;margin:16px 0 6px}
 .jhe .lead{margin:-26px 0 35px;font-size:19px}
@@ -63,7 +63,7 @@
 .jhe .covers p span{display:block;text-wrap:balance}
 .jhe .extra{line-height:1.65;display:grid;gap:14px}
 .jhe .extra b{display:inline-block;min-width:15em}
-.jhe #teacher ol li,.jhe .steps .correct p{white-space:pre-line}
+.jhe .weekly-routine ol li,.jhe .steps .correct p{white-space:pre-line}
 .jhe .translation{display:inline-block;font-size:14px;color:#745039}
 .jhe footer p span{display:inline-block}
 .jhe .split{grid-template-columns:1fr 1fr;gap:7%;align-items:center}
@@ -106,7 +106,7 @@
 .jhe .sub{position:static;border:none;padding:0 14px;width:auto;font-weight:500}.jhe nav button{width:100%;justify-content:space-between}
 .jhe .headline h1{font-size:5.9vw}.jhe .headline p{font-size:14px}
 .jhe .split{grid-template-columns:100%;gap:30px}.jhe .covers{grid-template-columns:1fr 1fr;gap:22px 16px}.jhe .covers p{font-size:14px}
-.jhe section{padding:44px 0;scroll-margin-top:62px}.jhe h2{margin-bottom:29px}.jhe h3{font-size:22px}.jhe h4{font-size:18px}
+.jhe section{padding:44px 0;scroll-margin-top:62px}.jhe :is(h2,h1.section-heading){margin-bottom:29px}.jhe h3{font-size:22px}.jhe h4{font-size:18px}
 .jhe .gridweek{display:flex;flex-direction:column}.jhe .gridweek>strong,.jhe .gridweek>b,.jhe .notice .wrap>span{display:none}
 .jhe .area{grid-template-columns:19% 44% 37%;align-items:center;gap:0;padding:13px 0;font-size:14px}.jhe .area strong{font-size:16px}
 .jhe .area strong .academy{display:block;font-size:12px;font-weight:500;line-height:1.4}
@@ -178,8 +178,8 @@
 .jhe #plan summary strong{font-size:15px;color:#694733}
 .jhe .exam b{display:block;color:var(--ink);margin-bottom:3px}
 .jhe .exam{padding:16px 0;font-size:15px;line-height:1.7;background:transparent;color:#63432e;text-wrap:balance}
-.jhe #teacher ol li{padding:15px 0 15px 78px;position:relative;min-height:72px}
-.jhe #teacher ol small{position:absolute;left:0;top:18px;font-size:13px}
+.jhe .weekly-routine ol li{padding:15px 0 15px 78px;position:relative;min-height:72px}
+.jhe .weekly-routine ol small{position:absolute;left:0;top:18px;font-size:13px}
 .jhe #teacher .finish{font-size:17px}
 .jhe .feature{gap:14px;font-size:15px;padding:16px 0}
 .jhe .apps{margin:auto;max-width:450px;font-size:14px}
@@ -325,4 +325,17 @@
   .jhe nav.expanded>a,.jhe nav.expanded .mobileContact{display:flex;align-items:center;min-height:50px;border-bottom:1px solid var(--line)}
   .jhe header .contact{display:none}
   .jhe .hamb{margin-left:auto}
+}
+
+.jhe .steps .correct{margin-inline:0}
+.jhe .weekly-routine li{min-width:0}
+.jhe .grades a{min-width:44px;text-align:center}
+.jhe .hamb{min-width:44px;min-height:44px;padding:0;place-items:center}
+.jhe .hamb:not([hidden]) svg{margin:auto}
+.jhe .boardStatus{margin-block:12px}
+@media(max-width:620px){
+  .jhe .weekly-routine ol{display:grid;grid-template-columns:1fr;gap:0}
+  .jhe .weekly-routine ol li{padding:14px 0 14px 70px;border-bottom:1px solid var(--line)}
+  .jhe .weekly-routine ol small{position:absolute;left:0;top:15px}
+  .jhe .grades{gap:4px;flex-wrap:wrap}
 }

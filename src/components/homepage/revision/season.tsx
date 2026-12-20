@@ -2,7 +2,7 @@
 import { seasonDocument, seasonFeed } from './season-feed'
 import { GreetingPage, BooksPage } from './revision-editorial'
 import { openingTimes, regions, routes, weekdays as days } from './routes'
-import { SeasonBoard, boardKind, studentLinks } from './season-board'
+import { SeasonBoard, boardKind, studentLinks, type WebsiteBoard } from './season-board'
 import { useEffect, useRef, useState, type TouchEvent } from 'react'
 import { ArrowUp, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Menu, Phone, X } from 'lucide-react'
 import { program, seasons } from './season-content.json'
@@ -23,10 +23,11 @@ function Photo({name,alt=''}:{name:string;alt?:string}) {
   return <img src={name.startsWith('data:image/')?name:path(name)} alt={alt} fetchPriority={name==='profile'?'high':undefined} srcSet={name==='profile'?path('profile-small')+' 480w, '+path('profile')+' 1033w':undefined} sizes={name==='profile'?'(max-width: 620px) 68vw, 42vw':undefined} loading={name==='profile'||name.startsWith('cover-')?'eager':'lazy'} />
 }
 function call(number:string) {return <a href={'tel:'+number.replaceAll('-','')}>{number}</a>}
-function Heading({label,title}:{label:string;title:string}) {
-  return <><small>{label}</small><h2>{title}</h2></>
+function Heading({label,title,primary=false}:{label:string;title:string;primary?:boolean}) {
+  const Title=primary?"h1":"h2"
+  return <><small>{label}</small><Title className="section-heading">{title}</Title></>
 }
-export function SeasonSite({pathname, search = ''}: {pathname: string; search?: string}) {
+export function SeasonSite({pathname, search = '', boardData}: {pathname: string; search?: string; boardData?: WebsiteBoard}) {
   const params = new URLSearchParams(search)
   const board = pathname === '/teacher' ? boardKind(params.get('board')) : null
   const home = pathname === '/' || pathname === '/teacher'
@@ -47,6 +48,8 @@ export function SeasonSite({pathname, search = ''}: {pathname: string; search?: 
   }
   const [menu,setMenu] = useState(-1)
   const [mobile,setMobile] = useState(false)
+  const menuButton=useRef<HTMLButtonElement>(null)
+  const selectedMenuButton=useRef<HTMLButtonElement>(null)
   const [review,setReview] = useState(0)
   const active=review%Math.max(1,reviews.length)
   const story=reviews[active]
@@ -67,28 +70,32 @@ export function SeasonSite({pathname, search = ''}: {pathname: string; search?: 
     })
     return ()=>{cancelled=true}
   },[requestedScreen,screen])
-  function close(){setMenu(-1);setMobile(false)}
+  function close(restoreFocus=false){
+    if(restoreFocus) (mobile?menuButton.current:selectedMenuButton.current)?.focus()
+    setMenu(-1)
+    setMobile(false)
+  }
   function slider(index:number,change:(n:number)=>void,label:string,count=4){
     return <div className="turn"><button aria-label={'이전 '+label} onClick={()=>change((index+count-1)%count)}><ChevronLeft/></button>
       <span>{String(index+1).padStart(2,'0')}　/　{String(count).padStart(2,'0')}</span><button aria-label={'다음 '+label} onClick={()=>change((index+1)%count)}><ChevronRight/></button></div>
   }
-  return <div className="jhe" id="top" onKeyDown={e=>{if(e.key==='Escape')close()}}>
+  return <div className="jhe" id="top" onKeyDown={e=>{if(e.key==='Escape'&&(mobile||menu>=0))close(true)}}>
     <header><div className="wrap">
-      <a className="logo" href="/" onClick={close}>추지혜 영어<i>.</i></a>
+      <a className="logo" href="/" onClick={()=>close()}>추지혜 영어<i>.</i></a>
       <nav className={mobile?'expanded':''} aria-label="주 메뉴">
         <a href="/greeting" aria-current={pathname==='/greeting'?'page':undefined}>인사말</a>
         <a href="/method" aria-current={pathname==='/method'?'page':undefined}>출제자의 시선</a>
         {groups.map(({label,links},i)=><div key={label}>
-          <button aria-expanded={i===menu} onClick={()=>setMenu(menu===i?-1:i)}>{label}<ChevronDown size={15}/></button>
+          <button aria-expanded={i===menu} onClick={e=>{selectedMenuButton.current=e.currentTarget;setMenu(menu===i?-1:i)}}>{label}<ChevronDown size={15}/></button>
           <div className="sub" hidden={menu!==i}>{links.map(([label,href])=><a key={label} href={href} aria-current={pathname===href?'page':undefined}>{label}</a>)}</div>
         </div>)}
         <a className="mobileContact" href="/consult">수강 문의</a>
       </nav>
       <a className="contact" href="/consult">수강 문의 <ArrowUpRight size={17}/></a>
-      <button className="hamb" aria-expanded={mobile} aria-label={mobile?'메뉴 닫기':'메뉴 열기'} onClick={()=>{setMobile(!mobile);setMenu(-1)}}>{mobile?<X/>:<Menu/>}</button>
+      <button ref={menuButton} className="hamb" aria-expanded={mobile} aria-label={mobile?'메뉴 닫기':'메뉴 열기'} onClick={()=>{setMobile(!mobile);setMenu(-1)}}>{mobile?<X/>:<Menu/>}</button>
     </div></header>
-    {(menu>=0||mobile)&&<button className="shade" aria-label="메뉴 닫기" onClick={close}/>}
-    {board?<SeasonBoard kind={board} params={params} notices={notices} answers={[]} images={{}}/>:<main>
+    {(menu>=0||mobile)&&<button className="shade" aria-label="메뉴 닫기" onClick={()=>close()}/>}
+    {board?<SeasonBoard kind={board} params={params} notices={notices} data={boardData}/>:<main>
     {home&&<><div className="hero wrap">
       <div className="headline"><p>{banner?.text}</p>
         <h1><span>수능 영어</span><em>출제자의 시선</em></h1>
@@ -113,7 +120,7 @@ export function SeasonSite({pathname, search = ''}: {pathname: string; search?: 
         {places.map(([,name,tel],i)=><div key={name}><b>{i===0?'등록 문의':''}</b>{name} {call(tel)}</div>)}</div>
     </section></>}
     {pathname===routes.curriculum&&<div className="tint"><section className="wrap" id="plan">
-      <Heading label="2027 수능 영어" title="1년 커리큘럼"/>
+      <Heading label="2027 수능 영어" title="1년 커리큘럼" primary/>
       {seasons.map(([name,date,theme,goal,...points],i)=><div key={name}>
         <details open={i===0}><summary><small>SEASON 0{i+1}</small><h3>{name.split(' · ')[1]}</h3><span>{date}</span><strong>{theme}</strong><ChevronDown/></summary>
           <div className="syllabus"><b>{goal}</b><ul>{points.map(p=><li key={p}>{p}</li>)}<li>{name.split(' · ')[1]} 모의고사 · {i===3?'종합편 · 개별 피드백 리포트':i===0?'독해편·구문편':'대의편·논리편'}</li></ul></div>
@@ -123,7 +130,7 @@ export function SeasonSite({pathname, search = ''}: {pathname: string; search?: 
     {pathname===routes.greeting&&<GreetingPage/>}
     {pathname===routes.books&&<BooksPage/>}
     {pathname===routes.method&&<div className="dark"><section id="method" className="wrap">
-      <div className="methodIntro"><Heading label="추지혜 영어의 독해법" title="출제자의 시선 = 본질 × 실전"/>
+      <div className="methodIntro"><Heading label="추지혜 영어의 독해법" title="출제자의 시선 = 본질 × 실전" primary/>
       <h4>본질</h4><p>글쓴이가 왜 이 문장을 썼는지 읽는 것. 수능 지문 하나에는 주제가 하나입니다. 소재와 글쓴이의 생각을 한 문장 f(x)로 잡고, 나머지 문장은 그것을 이해시키거나 강조하는 역할로 읽습니다.</p>
       <h4>실전</h4><p>출제자가 왜 이 문항을 냈는지 읽는 것. 유형마다 출제자가 묻는 지점이 있고, 선지는 그 지점에서 결정됩니다.</p>
       <h4>감이 아니라 근거</h4><p>정답도 오답도 본문의 문장으로 설명합니다. 맞힌 문제도 근거를 말할 수 있어야 끝난 문제입니다.</p></div>
@@ -162,7 +169,7 @@ export function SeasonSite({pathname, search = ''}: {pathname: string; search?: 
       </div>
     </section></div>}
     {pathname===routes.care&&<div className="tint"><section id="care" className="wrap">
-      <div className="weekly-routine"><Heading label="수업에서 복습까지" title="주간 루틴"/>
+      <div className="weekly-routine"><Heading label="수업에서 복습까지" title="주간 루틴" primary/>
       <ol>{[['수업','단어 암기 테스트 · 미니 독해 테스트 · 수업'],['복습','「출제자의 시선」 해설서 복습\n「출제자의 문장」 구문 학습'],['과제','「낭중지추」 주간 과제\n「출제자의 어휘」 단어장'],['정답 제출','온라인 오답노트 · 유형 분석 · 단어장'],['피드백','약점 유형 확인 · 클리닉 · 1:1 상담']].map(([title,desc],i)=><li key={title}><small>{['DAY 1','DAY 2','DAY 3–7','과제 후','다음 수업'][i]}</small><h4>{title}</h4>{desc}</li>)}</ol></div>
       <Heading label="개인별 약점 분석, 함께 뛰는 페이스메이커" title="관리 프로그램"/>
       <div className="split"><div><div className="apps" ref={gallery} {...swipe(requestedScreen,screens.length,showScreen)}>
@@ -181,7 +188,7 @@ export function SeasonSite({pathname, search = ''}: {pathname: string; search?: 
         ].map(([when,what,how])=><tr key={when}><th scope="row">{when}</th><td>{what}</td><td>{how}</td></tr>)}
       </tbody></table>
     </section></div>}
-    {pathname===routes.reviews&&story&&<section className="wrap" id="reviews"><Heading label="수강후기" title="수강생이 전하는 이야기"/>
+    {pathname===routes.reviews&&story&&<section className="wrap" id="reviews"><Heading label="수강후기" title="수강생이 전하는 이야기" primary/>
       <ul className="highlights" aria-label="수강후기 요약">
         {[['불안정한 2등급','안정적인 1등급'],['출제자의 관점','순서·삽입 확실한 풀이법'],['감으로 풀기','근거 찾기에 큰 도움']].map(([from,to])=>
           <li key={from}><span>{from}</span><b>→</b><strong>{to}</strong></li>)}
@@ -190,7 +197,7 @@ export function SeasonSite({pathname, search = ''}: {pathname: string; search?: 
         <b>{story.fields?.author}</b></article>
       {reviews.length>1&&slider(active,setReview,'후기',reviews.length)}
     </section>}
-    {(home||pathname===routes.consult)&&<section id="contact" className="wrap"><Heading label="마포 · 목동 · 성북" title="수업 및 등록 문의"/>
+    {(home||pathname===routes.consult)&&<section id="contact" className="wrap"><Heading label="마포 · 목동 · 성북" title="수업 및 등록 문의" primary={!home}/>
       <h3><Phone size={23}/> 추지혜 영어　{call('010-2524-6501')}</h3>
       {places.map(([,name,tel,address])=><div className="place" key={name}><b>{name}</b><span>{address}</span>{call(tel)}</div>)}
     </section>}

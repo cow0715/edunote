@@ -253,7 +253,14 @@ export function launchFiles(live, review, options) {
   const serverSource = bundle('server', { platform: 'node', format: 'cjs', packages: 'external', minify: false })
   new Function('require', 'module', 'exports', serverSource)(createRequire(import.meta.url), server, server.exports)
   const { renderSeason } = server.exports
-  files['site.js'] = bundle('browser', { platform: 'browser', target: 'es2022' })
+  files['site.js'] = bundle('browser', {
+    platform: 'browser', target: 'es2022',
+    define: {
+      'process.env.HOMEPAGE_ASK_STATUS_URL': JSON.stringify(askStatusUrl),
+      'process.env.HOMEPAGE_REST_URL': JSON.stringify(origin + '/rest/v1'),
+      'process.env.HOMEPAGE_PUBLISHABLE_KEY': JSON.stringify(options?.publicKey ?? 'sb_publishable_local_fixture'),
+    },
+  })
   files['site.css'] = [
     readFileSync('node_modules/tailwindcss/preflight.css', 'utf8').replace(/var\(--spacing[^)]*\)/g, '0'),
     ...['season.css', 'revision-editorial.css'].map(name => readFileSync(source + name, 'utf8')),
@@ -293,7 +300,7 @@ export function launchFiles(live, review, options) {
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
     Object.keys(launchPages).map(path => '  <url><loc>' + new URL(path, site).href + '</loc></url>').join('\n') +
     '\n</urlset>\n'
-  files['_headers'] = files['_headers'].toString().replace('  X-Robots-Tag: noindex, nofollow, noarchive\n', '')
+  files['_headers'] = files['_headers'].toString().replace("connect-src 'none';", 'connect-src ' + origin + ' ' + askStatusUrl + ';').replace('  X-Robots-Tag: noindex, nofollow, noarchive\n', '')
     + '/privacy\n  X-Robots-Tag: noindex\n/teacher*\n  X-Robots-Tag: noindex\n'
   files['404.html'] = live['404.html']
   return files
@@ -318,6 +325,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const check = process.argv[2] === '--check'
   const live = buildTeacherPages(check ? 'sb_publishable_local_fixture' : process.env.HOMEPAGE_PUBLISHABLE_KEY)
   const files = check ? live : launchFiles(live, reviewFiles(), {
+    publicKey: process.env.HOMEPAGE_PUBLISHABLE_KEY,
     studentUrl: process.env.HOMEPAGE_STUDENT_URL,
     greetingFontPath: process.env.HOMEPAGE_GREETING_FONT_PATH,
   })
