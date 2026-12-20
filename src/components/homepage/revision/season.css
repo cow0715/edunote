@@ -346,3 +346,8 @@
   .jhe .weekly-routine ol small{position:absolute;left:0;top:15px}
   .jhe .grades{gap:4px;flex-wrap:wrap}
 }
+
+@media (max-height:760px){
+  .teacher-site .jhe>.seasonBoard:has(.boardList):not(:has(.boardList>a:nth-child(2))){padding-bottom:12px}
+  .teacher-site .jhe:has(.boardList):not(:has(.boardList>a:nth-child(2)))>footer{padding-block:20px calc(20px + env(safe-area-inset-bottom))}
+}
