@@ -4,7 +4,11 @@ import { NextResponse, type NextRequest } from 'next/server'
 export async function proxy(request: NextRequest) {
   // These routes verify their own signatures or secrets and must work without a browser session.
   const pathname = request.nextUrl.pathname
-  if (pathname === '/ask' || pathname === '/api/homepage/questions') return new NextResponse(null, {status:404})
+  // The website question endpoints authenticate their own separate session.
+  if ((['/ask', '/ask/write', '/ask/mine', '/ask/privacy', '/api/auth/ask/login', '/api/auth/ask/callback'].includes(pathname) && ['GET','HEAD'].includes(request.method)) ||
+      pathname === '/api/homepage/questions' ||
+      /^\/api\/homepage\/questions\/[0-9a-f-]{36}(?:\/withdraw)?$/i.test(pathname) ||
+      pathname === '/api/homepage/logout') return NextResponse.next({request})
   if (['/homepage-view/site.css', '/homepage-view/PretendardVariable.woff2', '/teacher/ask-status'].includes(pathname) &&
       ['GET','HEAD'].includes(request.method)) return NextResponse.next({ request })
   if (pathname === '/api/webhooks/sentry-alert' || pathname === '/api/cron/kakao-alerts') {
