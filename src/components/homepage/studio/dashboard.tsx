@@ -102,7 +102,7 @@ export function Dashboard({ doc, pending, go, edit, add, classes }: CollectionPr
   const schools = visible.filter(b => category(b) === 'academy')
   const resources = rows.filter(b => category(b) === 'resource')
   const stats = [
-    { name: '미답변 질문 (예시)', value: pending ?? '—', to: 'questions', filter: 'pending' },
+    { name: '미답변 질문', value: pending ?? '—', to: 'questions', filter: 'pending' },
     { name: '승인 대기 후기', value: unapproved.length, to: 'review', filter: 'pending' },
     { name: '출강 학원', value: schools.length, to: 'academy', filter: 'visible' },
     { name: '자료실', value: resources.length, to: 'resource', filter: 'all' },
