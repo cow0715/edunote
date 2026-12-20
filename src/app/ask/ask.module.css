@@ -135,12 +135,17 @@
 
 .topBar { border-bottom: 1px solid var(--line); }
 .topBar .wrap { padding-bottom: 0; }
-.page .topBar header { border-bottom: 0; }
+.page .topBar header { border-bottom: 0; padding: 7px 0; }
+.page .topBar header a { font-size: 20px; font-weight: 850; letter-spacing: -.055em; }
+.dot { color: var(--accent); }
+.page .titleBand::after {
+  content: ""; width: 24px; height: 2px; background: #9fc1f0; margin-top: 16px;
+}
 .page .titleBand {
-  display: grid; place-items: center; min-height: 220px;
+  display: grid; place-items: center; align-content: center; min-height: 200px;
   padding: 20px; margin: 0 0 18px; background: #0f1a2b; color: #fff;
-  font-size: 40px; font-weight: 760; text-align: center; letter-spacing: -.03em;
+  font-size: 36px; line-height: 1.2; font-weight: 760; text-align: center; letter-spacing: -.03em;
 }
 @media (max-width: 870px) {
-  .page .titleBand { min-height: 160px; font-size: 28px; }
+  .page .titleBand { min-height: 150px; font-size: 28px; }
 }
