@@ -62,7 +62,7 @@ export function SeasonBoard({kind,params,notices,data}:{
     <a className="return" href={id?back:'/'}><ArrowLeft size={18}/>{id?titles[kind]:'홈'}</a>
     {id?<article>
       {selected?<>
-        <small>{selected.category}　{selected.date}</small><h1>{selected.title}</h1>
+        <small>{selected.category}　{selected.date}</small><h1 tabIndex={-1}>{selected.title}</h1>
         <p>{selected.body}</p>
         {/* eslint-disable-next-line @next/next/no-img-element -- Pages serves the authorized attachment as a local blob. */}
         {data?.image&&<img src={data.image} alt={selected.title}/>}
@@ -73,10 +73,10 @@ export function SeasonBoard({kind,params,notices,data}:{
           catch{setDownloadState('error')}
         }}><Download size={18}/>{downloadState==='loading'?'다운로드 중…':'다운로드'}</button>}
         {downloadState==='error'&&<p role="alert">파일을 열지 못했습니다.</p>}
-      </>:<h1>{!data?"불러오는 중…":"글을 찾을 수 없습니다."}</h1>}
+      </>:<h1 tabIndex={-1}>{!data?"불러오는 중…":"글을 찾을 수 없습니다."}</h1>}
       <div className="boardActions"><a href={back}>목록</a>{id==='season-open'&&<a href="/#schedule">시간표 보기 <ArrowRight size={17}/></a>}</div>
     </article>:<>
-      <div className="boardTitle"><h1>{titles[kind]}</h1>
+      <div className="boardTitle"><h1 tabIndex={-1}>{titles[kind]}</h1>
         {questions&&data?.askStatus==='ready'&&<><a href={data.askOrigin+'/ask/write'}><PenLine size={16}/>질문하기</a><a href={data.askOrigin+'/ask/mine'}>내 질문</a></>}
       </div>
       {resources&&posts.some(p=>p.fields?.grade)&&<nav aria-label="학년" className="grades">
@@ -90,7 +90,7 @@ export function SeasonBoard({kind,params,notices,data}:{
         <input type="hidden" name="board" value={kind}/>
         {resources&&grade&&<input type="hidden" name="grade" value={grade}/>}
         {category&&<input type="hidden" name="category" value={category}/>}
-        <input type="search" name="q" aria-label={questions?'질문 검색':resources?'자료 검색':'공지 검색'} placeholder={questions?'질문 검색':resources?'자료 검색':'공지 검색'} defaultValue={query}/>
+        <input key={query} type="search" name="q" aria-label={questions?'질문 검색':resources?'자료 검색':'공지 검색'} placeholder={questions?'질문 검색':resources?'자료 검색':'공지 검색'} defaultValue={query}/>
         <button aria-label="검색"><Search size={20}/></button>
       </form>
       <div className="boardList">

@@ -321,7 +321,7 @@
 @media(max-width:930px){.jhe .hero .portrait{height:92%}}
 @media(max-width:620px){.jhe .hero .portrait{height:auto;width:min(62%,220px);aspect-ratio:1066/1600}}
 .jhe nav .sub[hidden],.jhe nav .mobileContact{display:none}
-.jhe nav a[aria-current="page"]{color:var(--rust)}
+.jhe nav :is(a[aria-current="page"],button[data-current]){color:var(--rust)}
 .jhe .weekly-routine{margin:0 0 30px}
 @media(max-width:760px){
   .jhe .hamb{display:block}

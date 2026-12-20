@@ -39,20 +39,20 @@ export async function loadWebsiteBoard(kind:BoardKind):Promise<WebsiteBoard> {
   try {
     const [row]=await read<{body:Document}[]>('/homepage_document?kind=eq.public&limit=1&select=body')
     if(row?.body)data.items=publicItems(toPublic(hydrate(row.body))).filter(item=>item.section===(kind==='resources'?'resource':'notice'))
-    const id=new URLSearchParams(location.search).get('id')
-    const key=data.items.find(item=>item.id===id)?.image
-    if(key&&isFile(key)){
-      const response=await fetch(new URL('/storage/v1/object/authenticated/'+imageBucket+'/'+key,endpoint),options)
-      if(response.ok){
-        const blob=await response.blob()
-        if(blob.type==='image/webp')data.image=URL.createObjectURL(blob)
-      }
-    }else if(key&&isAsset(key)){
-      const [item]=await read<{data:string}[]>('/homepage_media?id=eq.'+key+'&select=data')
-      if(item?.data.startsWith('data:image/webp;base64,'))data.image=item.data
-    }
   }catch{
     data.error=true
   }
   return data
+}
+
+export async function loadBoardImage(key?: string) {
+  if (key && isFile(key)) {
+    const response = await fetch(new URL('/storage/v1/object/authenticated/' + imageBucket + '/' + key, endpoint), options)
+    if (!response.ok) return
+    const blob = await response.blob()
+    if (blob.type === 'image/webp') return URL.createObjectURL(blob)
+  } else if (key && isAsset(key)) {
+    const [item] = await read<{data:string}[]>('/homepage_media?id=eq.' + key + '&select=data')
+    if (item?.data.startsWith('data:image/webp;base64,')) return item.data
+  }
 }

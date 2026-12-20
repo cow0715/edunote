@@ -30,6 +30,7 @@ function Heading({label,title,primary=false}:{label:string;title:string;primary?
 export function SeasonSite({pathname, search = '', boardData, boardShell = false}: {pathname: string; search?: string; boardData?: WebsiteBoard; boardShell?: boolean}) {
   const params = new URLSearchParams(search)
   const board = pathname === '/teacher' ? boardKind(params.get('board')) : null
+  const currentMenu = board ? '/teacher?board=' + board : pathname
   const home = pathname === '/' || pathname === '/teacher'
   const {notices,reviews,banner}=seasonFeed(seasonDocument)
   const latest=notices[0]
@@ -86,8 +87,8 @@ export function SeasonSite({pathname, search = '', boardData, boardShell = false
         <a href="/greeting" aria-current={pathname==='/greeting'?'page':undefined}>인사말</a>
         <a href="/method" aria-current={pathname==='/method'?'page':undefined}>출제자의 시선</a>
         {groups.map(({label,links},i)=><div key={label}>
-          <button aria-expanded={i===menu} onClick={e=>{selectedMenuButton.current=e.currentTarget;setMenu(menu===i?-1:i)}}>{label}<ChevronDown size={15}/></button>
-          <div className="sub" hidden={menu!==i}>{links.map(([label,href])=><a key={label} href={href} aria-current={pathname===href?'page':undefined}>{label}</a>)}</div>
+          <button data-current={links.some(([,href])=>href===currentMenu)||undefined} aria-expanded={i===menu} onClick={e=>{selectedMenuButton.current=e.currentTarget;setMenu(menu===i?-1:i)}}>{label}<ChevronDown size={15}/></button>
+          <div className="sub" hidden={menu!==i}>{links.map(([label,href])=><a key={label} href={href} aria-current={currentMenu===href?'page':undefined}>{label}</a>)}</div>
         </div>)}
         <a className="mobileContact" href="/consult">수강 문의</a>
       </nav>

@@ -267,9 +267,12 @@ export function launchFiles(live, review, options) {
   ].join('\n')
   // The licensed original can be supplied at build time without redistributing it in Git.
   if (options?.greetingFontPath) {
-    const fontName = 'KyoboHandwriting2020pdy.ttf'
+    const fontName = 'KyoboHandwriting2020pdy.woff2'
     files['revision/' + fontName] = readFileSync(options.greetingFontPath)
-    files['site.css'] = files['site.css'].replace('NanumPenScript-Regular.ttf', fontName)
+    files['site.css'] = files['site.css'].replace(
+      'NanumPenScript-Regular.ttf") format("truetype")',
+      fontName + '") format("woff2")',
+    )
   }
   const webAssets = 'public/homepage-view/revision'
   for (const name of readdirSync(webAssets)) {
@@ -281,6 +284,9 @@ export function launchFiles(live, review, options) {
     .replace(/<link rel="preload" as="image"[^>]*>/g, '')
   const page = (path, name, copy, indexable) => {
     const canonical = new URL(path, site).href
+    const preload = path === '/greeting' && options?.greetingFontPath
+      ? '<link rel="preload" href="/revision/KyoboHandwriting2020pdy.woff2" as="font" type="font/woff2" crossorigin>'
+      : ''
     const verification = path === '/'
       ? '<meta name="google-site-verification" content="QdVdd8tOC1Rm7BXTdJzxN9WW4wsCx_KiM1sQ4YIiLY4">'
       : ''
@@ -289,7 +295,7 @@ export function launchFiles(live, review, options) {
       .replace(/<title>[^<]*<\/title>/, '<title>' + name + '</title>')
       .replace(/<meta name="description"[^>]*>/, '<meta name="description" content="' + copy + '">')
       .replace(/<meta property="og:title"[^>]*>/, '<meta property="og:title" content="' + name + '">')
-      .replace('</head>', '<link rel="canonical" href="' + canonical + '"><meta property="og:url" content="' + canonical + '">' + verification + '</head>')
+      .replace('</head>', '<link rel="canonical" href="' + canonical + '"><meta property="og:url" content="' + canonical + '">' + verification + preload + '</head>')
       .replace('<div id="root"></div>', '<div id="root">' + renderSeason(path) + '</div>')
   }
   for (const [path, [name, copy]] of Object.entries(launchPages)) {
