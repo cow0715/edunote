@@ -16,6 +16,10 @@
     {
       "path": "/api/cron/kakao-alerts",
       "schedule": "0 20 * * *"
+    },
+    {
+      "path": "/api/cron/homepage-question-purge",
+      "schedule": "0 18 * * *"
     }
   ]
 }

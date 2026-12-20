@@ -11,7 +11,8 @@ export async function proxy(request: NextRequest) {
       pathname === '/api/homepage/logout') return NextResponse.next({request})
   if (['/homepage-view/site.css', '/homepage-view/PretendardVariable.woff2', '/teacher/ask-status'].includes(pathname) &&
       ['GET','HEAD'].includes(request.method)) return NextResponse.next({ request })
-  if (pathname === '/api/webhooks/sentry-alert' || pathname === '/api/cron/kakao-alerts') {
+  if (pathname === '/api/webhooks/sentry-alert' || pathname === '/api/cron/kakao-alerts' ||
+      (pathname === '/api/cron/homepage-question-purge' && request.method === 'GET')) {
     return NextResponse.next({ request })
   }
   // This POST route verifies getUser itself and refreshes cookies in its Route
