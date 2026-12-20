@@ -273,12 +273,15 @@ export function launchFiles(live, review, options) {
     .replace(/<link rel="preload" as="image"[^>]*>/g, '')
   const page = (path, name, copy, indexable) => {
     const canonical = new URL(path, site).href
+    const verification = path === '/'
+      ? '<meta name="google-site-verification" content="QdVdd8tOC1Rm7BXTdJzxN9WW4wsCx_KiM1sQ4YIiLY4">'
+      : ''
     return shell
       .replace(/<meta name="robots"[^>]*>/, indexable ? '' : '<meta name="robots" content="noindex">')
       .replace(/<title>[^<]*<\/title>/, '<title>' + name + '</title>')
       .replace(/<meta name="description"[^>]*>/, '<meta name="description" content="' + copy + '">')
       .replace(/<meta property="og:title"[^>]*>/, '<meta property="og:title" content="' + name + '">')
-      .replace('</head>', '<link rel="canonical" href="' + canonical + '"><meta property="og:url" content="' + canonical + '"></head>')
+      .replace('</head>', '<link rel="canonical" href="' + canonical + '"><meta property="og:url" content="' + canonical + '">' + verification + '</head>')
       .replace('<div id="root"></div>', '<div id="root">' + renderSeason(path) + '</div>')
   }
   for (const [path, [name, copy]] of Object.entries(launchPages)) {
