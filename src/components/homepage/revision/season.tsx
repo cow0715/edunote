@@ -27,7 +27,7 @@ function Heading({label,title,primary=false}:{label:string;title:string;primary?
   const Title=primary?"h1":"h2"
   return <><small>{label}</small><Title className="section-heading">{title}</Title></>
 }
-export function SeasonSite({pathname, search = '', boardData}: {pathname: string; search?: string; boardData?: WebsiteBoard}) {
+export function SeasonSite({pathname, search = '', boardData, boardShell = false}: {pathname: string; search?: string; boardData?: WebsiteBoard; boardShell?: boolean}) {
   const params = new URLSearchParams(search)
   const board = pathname === '/teacher' ? boardKind(params.get('board')) : null
   const home = pathname === '/' || pathname === '/teacher'
@@ -95,7 +95,7 @@ export function SeasonSite({pathname, search = '', boardData}: {pathname: string
       <button ref={menuButton} className="hamb" aria-expanded={mobile} aria-label={mobile?'메뉴 닫기':'메뉴 열기'} onClick={()=>{setMobile(!mobile);setMenu(-1)}}>{mobile?<X/>:<Menu/>}</button>
     </div></header>
     {(menu>=0||mobile)&&<button className="shade" aria-label="메뉴 닫기" onClick={()=>close()}/>}
-    {board?<SeasonBoard kind={board} params={params} notices={notices} data={boardData}/>:<main>
+    {boardShell?<main className="seasonBoard wrap" aria-busy="true"/>:board?<SeasonBoard kind={board} params={params} notices={notices} data={boardData}/>:<main>
     {home&&<><div className="hero wrap">
       <div className="headline"><p>{banner?.text}</p>
         <h1><span>수능 영어</span><em>출제자의 시선</em></h1>

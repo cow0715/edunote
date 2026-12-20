@@ -12,7 +12,7 @@ const legacy = path === '/' || path === '/teacher' ? legacySections[hash] : unde
 const root = document.getElementById('root')!
 if (legacy && !search) {
   window.location.replace(legacy)
-} else if (search && path === '/teacher') {
+} else if (path === '/teacher') {
   const app=createRoot(root)
   const kind=boardKind(new URLSearchParams(search).get('board'))
   app.render(<SeasonSite pathname={path} search={search}/>)
@@ -21,15 +21,14 @@ if (legacy && !search) {
     let image:string|undefined
     const refresh=()=>{
       const current=++request
-      if(image?.startsWith("blob:"))URL.revokeObjectURL(image)
-      image=undefined
-      app.render(<SeasonSite pathname={path} search={search}/>)
       void loadWebsiteBoard(kind).then(boardData=>{
         if(current!==request){
           if(boardData.image?.startsWith("blob:"))URL.revokeObjectURL(boardData.image)
           return
         }
+        const previous=image
         image=boardData.image
+        if(previous && previous!==image && previous.startsWith('blob:'))URL.revokeObjectURL(previous)
         app.render(<SeasonSite pathname={path} search={search} boardData={boardData}/>)
       })
     }

@@ -129,6 +129,8 @@ it('publishes searchable standalone enrollment pages and leaves drafts out of se
   expect(files['method.html']).toContain('지문에서 x')
   expect(files['privacy.html']).toContain('검토용 초안')
   expect(files['teacher.html']).toContain('noindex')
+  expect(files['teacher.html']).toContain('aria-busy="true"')
+  expect(files['teacher.html']).not.toContain('hero wrap')
   expect(files['robots.txt']).not.toContain('Disallow: /')
   expect(files['_headers'].toString().split('\n/')[0]).not.toContain('X-Robots-Tag')
   expect(files['_headers']).toContain('/privacy\n  X-Robots-Tag: noindex')
