@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ArrowLeft, ArrowRight, Download, LockKeyhole, PenLine, Search } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronRight, Download, LockKeyhole, PenLine, Search } from 'lucide-react'
 import type { Item } from '@/components/homepage/studio/catalog'
 import { boards, routes, type BoardKind } from './routes'
 import type { Answer, AskStatus } from '@/components/homepage/studio/site'
@@ -64,7 +64,7 @@ export function SeasonBoard({kind,params,notices,data}:{
   return <main className="boardPage">
     <div className="pageBand"><h1 tabIndex={-1}>{boards[kind].title}</h1></div>
     <div className="seasonBoard wrap">
-    {(id || (kind!=='notices' && kind!=='resources'))&&<a className="return" href={id?back:'/'}><ArrowLeft size={18}/>{id?boards[kind].title:'홈'}</a>}
+    {(id || kind==='replay')&&<a className="return" href={id?back:'/'}><ArrowLeft size={18}/>{id?boards[kind].title:'홈'}</a>}
     {id?<article>
       {selected?<>
         <small>{selected.category}　{selected.date}</small><h2 tabIndex={-1}>{selected.title}</h2>
@@ -85,21 +85,22 @@ export function SeasonBoard({kind,params,notices,data}:{
       </>:<h2 tabIndex={-1}>{!data?"불러오는 중…":"글을 찾을 수 없습니다."}</h2>}
       <div className="boardActions"><a href={back}>목록</a>{id==='season-open'&&<a href={routes.academies+"#schedule"}>시간표 보기 <ArrowRight size={17}/></a>}</div>
     </article>:<>
-      <div className="boardTitle">
-        {questions&&data?.askStatus==='ready'&&<><a href={data.askOrigin+'/ask/write'}><PenLine size={16}/>질문하기</a><a href={data.askOrigin+'/ask/mine'}>내 질문</a></>}
-      </div>
-      {questions&&data?.askStatus!=='ready'&&<p className="boardStatus">{data?'온라인 질문 접수 준비 중':'불러오는 중…'}</p>}
       {kind!=='replay'&&<div className="filters">{['',...categories].map(t=><a key={t} aria-current={category===t?'page':undefined} href={href({category:t})}>{t||'전체'}</a>)}</div>}
       <form action={boards[kind].path} method="get" role="search">
         {category&&<input type="hidden" name="category" value={category}/>}
         <input key={query} type="search" name="q" aria-label={questions?'질문 검색':resources?'자료 검색':kind==='replay'?'복습 영상 검색':'공지 검색'} placeholder={questions?'질문 검색':resources?'자료 검색':kind==='replay'?'복습 영상 검색':'공지 검색'} defaultValue={query}/>
         <button aria-label="검색"><Search size={20}/></button>
       </form>
+      {questions&&<div className="boardTitle">
+        {data?.askStatus==='ready'?<>
+          <a href={data.askOrigin+'/ask/mine'}>내 질문<ChevronRight size={16} aria-hidden/></a>
+          <a className="askWrite" href={data.askOrigin+'/ask/write'}><PenLine size={16} aria-hidden/>질문하기</a>
+        </>:<p role="status">{data?'온라인 질문 접수 준비 중':'불러오는 중…'}</p>}
+      </div>}
       <div className="boardList">
         {visible.map(r=><a key={r.id} href={href({id:r.id})}><div className="boardRow">{r.category&&<small>{r.category}</small>}{r.id.startsWith('locked-')&&<LockKeyhole className="rowLock" size={16} aria-label="잠금"/>}<strong>{r.title}</strong><ArrowRight className="rowArrow" size={18}/></div>{r.date&&<time>{r.date}</time>}</a>)}
         {!visible.length&&<p role="status">{!data?'불러오는 중…':data.error?'게시글을 불러오지 못했습니다. 새로고침해 주세요.':query||category?'검색 결과가 없습니다.':resources?'공개된 자료가 없습니다.':'등록된 글이 없습니다.'}</p>}
       </div>
-      {questions&&<a className="return" href="/consult">수강 문의 <ArrowRight size={17}/></a>}
     </>}
   </div></main>
 }

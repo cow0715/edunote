@@ -225,7 +225,7 @@
 .jhe .boardTitle,.jhe .boardActions,.jhe .grades,.jhe .filters,.jhe .seasonBoard form{display:flex;align-items:center}
 .jhe .boardTitle,.jhe .boardActions{justify-content:space-between}
 .jhe .boardActions{margin-top:30px;padding-top:16px;border-top:1px solid var(--line)}
-.jhe .boardActions button,.jhe .boardTitle a{background:var(--ink);color:white;padding:0 16px;border-radius:24px}
+.jhe .boardActions button,.jhe .boardTitle .askWrite{background:var(--ink);color:white;padding:0 16px;border-radius:24px}
 .jhe .boardActions button:disabled{opacity:.65;cursor:default}
 .jhe .grades{border-bottom:1px solid var(--line);gap:20px;margin:4px 0 20px}
 .jhe .grades a{padding:12px 4px;border-bottom:2px solid transparent}
@@ -252,7 +252,6 @@
 .jhe .count{font-size:14px;text-align:right;margin-bottom:20px}
 @media(max-width:620px){
 .jhe .seasonBoard{padding-top:4px}
-.jhe .boardTitle{margin-bottom:6px}
 .jhe .seasonBoard h1{font-size:29px}
 .jhe .filters{gap:2px}
 .jhe .filters :is(a,button){padding:10px 8px}
@@ -410,8 +409,10 @@
 .jhe .reviewGrid article p{font-size:16px;line-height:1.8;margin:0 0 20px}
 .jhe .reviewGrid article b{text-align:right;margin-top:auto;color:var(--accent);font-size:14px}
 .jhe .boardPage .seasonBoard{margin:0 auto;padding-bottom:32px}
-.jhe .boardTitle{justify-content:flex-start;gap:8px;flex-wrap:wrap}
-.jhe .boardTitle:empty{display:none}
+.jhe .boardTitle{min-height:44px;margin-top:16px;gap:12px;flex-wrap:wrap}
+.jhe .boardTitle a:first-child{gap:3px}
+.jhe .boardTitle a:first-child:hover{color:var(--accent)}
+.jhe .boardTitle+.boardList{margin-top:12px}
 .jhe .boardList>a{display:block}
 .jhe .boardRow{display:flex;align-items:center;gap:8px;min-width:0}
 .jhe .boardRow .rowLock{order:0;min-width:16px;color:var(--muted)}
