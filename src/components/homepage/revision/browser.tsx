@@ -1,7 +1,7 @@
 import { flushSync } from 'react-dom'
 import { createRoot, hydrateRoot } from 'react-dom/client'
-import { legacySections } from './routes'
-import { boardKind, type BoardKind, type WebsiteBoard } from './season-board'
+import { boards, boardKind, legacySections, type BoardKind } from './routes'
+import type { WebsiteBoard } from './season-board'
 import { loadBoardImage, loadWebsiteBoard } from './live-board'
 import { onSiteReturn } from '../studio/public-refresh'
 import { SeasonSite } from './season'
@@ -14,6 +14,7 @@ const root = document.getElementById('root')!
 type BoardHistory = { y?: number; link?: string; fromList?: string }
 
 function startBoard(kind: BoardKind) {
+  const boardPath = boards[kind].path
   const app = createRoot(root)
   let params = new URLSearchParams(location.search)
   let board: WebsiteBoard | undefined
@@ -75,10 +76,10 @@ function startBoard(kind: BoardKind) {
     if (restore) {
       window.scrollTo({ top: state.y ?? 0, behavior: 'instant' })
       if (state.link) focus('.boardList a[href=' + CSS.escape(state.link) + ']')
-      else focus('.seasonBoard h1')
+      else focus(id ? '.seasonBoard article h2' : '.pageBand h1')
     } else if (previousId !== id) {
       window.scrollTo({ top: 0, behavior: 'instant' })
-      focus('.seasonBoard h1')
+      focus(id ? '.seasonBoard article h2' : '.pageBand h1')
     }
   }
 
@@ -103,7 +104,7 @@ function startBoard(kind: BoardKind) {
     const anchor = event.target.closest<HTMLAnchorElement>('.seasonBoard a')
     if (!anchor || anchor.target || anchor.hasAttribute('download')) return
     const url = new URL(anchor.href)
-    if (url.origin !== location.origin || url.pathname !== '/teacher' || url.searchParams.get('board') !== kind) return
+    if (url.origin !== location.origin || url.pathname !== boardPath) return
     event.preventDefault()
     navigate(url, anchor.closest('.boardList') ? anchor.getAttribute('href') ?? undefined : undefined)
   })
@@ -111,7 +112,7 @@ function startBoard(kind: BoardKind) {
     if (!(event.target instanceof HTMLFormElement) || !event.target.matches('.seasonBoard form[role=search]')) return
     event.preventDefault()
     const form = new FormData(event.target)
-    const url = new URL('/teacher', location.origin)
+    const url = new URL(boardPath, location.origin)
     for (const [name, value] of form) if (typeof value === 'string' && value.trim()) url.searchParams.set(name, value)
     navigate(url)
   })
@@ -125,8 +126,16 @@ if (legacy && !search) {
   window.location.replace(legacy)
 } else if (path === '/teacher') {
   const kind = boardKind(new URLSearchParams(search).get('board'))
-  if (kind) startBoard(kind)
-  else createRoot(root).render(<SeasonSite pathname={path}/>)
+  if (kind) {
+    const url = new URL(boards[kind].path, location.origin)
+    const params = new URLSearchParams(search)
+    params.delete('board')
+    params.delete('grade')
+    url.search = params.toString()
+    window.location.replace(url)
+  } else window.location.replace('/')
 } else {
-  hydrateRoot(root, <SeasonSite pathname={path}/>)
+  const kind = boardKind(path)
+  if (kind) startBoard(kind)
+  else hydrateRoot(root, <SeasonSite pathname={path}/>)
 }

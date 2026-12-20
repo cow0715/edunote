@@ -175,7 +175,7 @@ export function studentDestination(value) {
 
 const privacyCss = `
 @font-face{font-family:JHE;src:url(/homepage-view/PretendardVariable.woff2);font-display:swap}
-body.policy{margin:0;background:#fff9f1;color:#361f13;font:16px/1.75 JHE,system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+body.policy{margin:0;background:#fff;color:#16212e;font:16px/1.75 JHE,system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
 .policy main{width:min(704px,calc(100% - 36px));margin:auto;padding:28px 0 56px}
 .policy h1{font-size:clamp(30px,6vw,48px);line-height:1.2;margin:24px 0 16px;letter-spacing:-.04em}
 .policy h2{font-size:21px;line-height:1.4;margin:0 0 10px}
@@ -185,7 +185,7 @@ body.policy{margin:0;background:#fff9f1;color:#361f13;font:16px/1.75 JHE,system-
 .policy .draft ul{margin:6px 0 0;padding-inline-start:20px}
 .policy .draft{padding:14px 16px;border-left:3px solid #b7470a;background:#f8ebdc;margin-bottom:28px}
 .policy a,.policy-links a{color:inherit;text-underline-offset:4px}
-.policy-links{font:14px/1.5 JHE,system-ui,sans-serif;background:#361f13;color:#fff9f1;padding:6px max(5%,calc((100% - 1120px)/2)) 22px;display:flex;flex-wrap:wrap;gap:8px 24px}
+.policy-links{font:14px/1.5 JHE,system-ui,sans-serif;background:#0f1a2b;color:#fff;padding:6px max(5%,calc((100% - 1120px)/2)) 22px;display:flex;flex-wrap:wrap;gap:8px 24px}
 .policy-links a{display:inline-flex;align-items:center;min-height:44px}
 `
 
@@ -233,12 +233,13 @@ export function prelaunchFiles(live, review, { studentUrl = '' } = {}) {
 
 const launchPages = {
   '/': ['추지혜 영어 | 출제자의 시선', '마포·목동·성북 고3 수능 영어 정규반. 시즌1 추세전환 개강일과 주간 시간표, 학원별 수강 문의.'],
-  '/greeting': ['인사말 | 추지혜 영어', '수능 영어를 가르치는 추지혜 선생님의 인사말과 약력.'],
-  '/method': ['출제자의 시선 | 추지혜 영어', '글쓴이와 출제자의 의도를 읽는 수능 영어 독해법과 예시 문항.'],
-  '/curriculum': ['1년 커리큘럼 | 추지혜 영어', '추세전환·기출지혜·추격삼점·필승지혜로 이어지는 고3 수능 영어 연간 커리큘럼.'],
-  '/books': ['교재 | 추지혜 영어', '시즌별 본교재와 해설서, 하프·풀 모의고사, 어휘·문장 교재와 낭중지추 과제.'],
-  '/learning-care': ['주간 루틴·관리 프로그램 | 추지혜 영어', '수능 영어 주간 학습 루틴, 오답노트와 개인별 피드백 리포트.'],
-  '/reviews': ['수강후기 | 추지혜 영어', '추지혜 수능 영어 수강생이 전하는 수업 후기.'],
+  '/greeting': ['인사말 · 약력 | 추지혜 영어', '수능 영어를 가르치는 추지혜 선생님의 인사말과 약력.'],
+  '/method': ['f(x) 독해 | 추지혜 영어', '글쓴이와 출제자의 의도를 읽는 수능 영어 독해법과 예시 문항.'],
+  '/curriculum': ['커리큘럼 | 추지혜 영어', '추세전환·기출지혜·추격삼점·필승지혜로 이어지는 고3 수능 영어 연간 커리큘럼.'],
+  '/books': ['콘텐츠 | 추지혜 영어', '시즌별 본교재와 해설서, 하프·풀 모의고사, 어휘·문장 교재와 낭중지추 과제.'],
+  '/learning-care': ['학습 관리 | 추지혜 영어', '수능 영어 주간 학습 루틴, 오답노트와 단어장.'],
+  '/reviews': ['수강 후기 | 추지혜 영어', '추지혜 수능 영어 수강생이 전하는 수업 후기.'],
+  '/academies': ['출강 학원 | 추지혜 영어', '마포·목동·성북 고3 수능 정규반의 주간 시간표와 개강일.'],
   '/consult': ['수강 문의 | 추지혜 영어', '미래탐구 마포·목동과 학림학원 성북 주소 및 수강 등록 연락처.'],
 }
 
@@ -300,6 +301,9 @@ export function launchFiles(live, review, options) {
   }
   for (const [path, [name, copy]] of Object.entries(launchPages)) {
     files[path === '/' ? 'index.html' : path.slice(1) + '.html'] = page(path, name, copy, true)
+  }
+  for (const [slug, label] of [['notices','공지사항'],['replay','복습 영상'],['resources','자료실'],['qna','Q&A']]) {
+    files[slug+'.html'] = page('/'+slug, label+' | 추지혜 영어', launchPages['/'][1], false)
   }
   files['teacher.html'] = page('/teacher', '수강생 전용 | 추지혜 영어', launchPages['/'][1], false)
   files['robots.txt'] = live['robots.txt']

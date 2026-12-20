@@ -152,3 +152,26 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.jhe .revision-greeting-layout{grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:clamp(24px,5vw,72px)}
+.jhe .greetingPhoto{position:sticky;top:102px}
+.jhe .revision-greeting-portrait{width:100%;border-radius:20px}
+.jhe .revision-greeting-body{max-width:560px;line-height:1.9}
+.jhe .revision-greeting-body h3{font-family:inherit;font-size:1.12em;line-height:1.55;letter-spacing:normal;margin-bottom:.5em}
+.jhe .greetingSignature{text-align:right}
+.jhe .keepTogether{white-space:nowrap}
+.jhe .revision-greeting-profile{margin-top:96px}
+.jhe .revision-greeting-profile ul{padding:0;list-style:none;line-height:1.8;border-top:1px solid var(--line)}
+.jhe .revision-greeting-profile li{margin:0;padding:12px 0;border-bottom:1px solid var(--line)}
+.jhe .revision-book-covers{background:var(--surface);padding-block:24px}
+.jhe .revision-book-group+.revision-book-group{margin-top:120px}
+@media(min-width:701px){.jhe .supplementaryBooks>li:nth-child(4){grid-column:1}}
+@media(max-width:700px){
+  .jhe .revision-greeting-layout{grid-template-columns:1fr;gap:24px}
+  .jhe .greetingPhoto{position:static}
+  .jhe .revision-greeting-portrait{border-radius:16px}
+  .jhe .revision-greeting-body{font-size:19px}
+  .jhe .revision-greeting-profile{margin-top:56px;font-size:15px}
+  .jhe .revision-book-group+.revision-book-group{margin-top:72px}
+  .jhe .revision-book small{font-size:13px}
+}

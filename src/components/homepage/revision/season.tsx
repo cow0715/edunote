@@ -1,16 +1,21 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- Cloudflare Pages serves these standalone routes. */
 import { seasonDocument, seasonFeed } from './season-feed'
 import { GreetingPage, BooksPage } from './revision-editorial'
-import { openingTimes, regions, routes, weekdays as days } from './routes'
-import { SeasonBoard, boardKind, studentLinks, type WebsiteBoard } from './season-board'
+import { boardEntries, boardKind, boards, openingTimes, regions, routes, weekdays as days } from './routes'
+import { SeasonBoard, type WebsiteBoard } from './season-board'
 import { useEffect, useRef, useState, type TouchEvent } from 'react'
 import { ArrowUp, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Menu, Phone, X } from 'lucide-react'
 import { program, seasons } from './season-content.json'
 
 const groups = [
-  { label: '수업안내', links: [['1년 커리큘럼', '/curriculum'], ['교재', '/books'], ['주간 루틴·관리 프로그램', '/learning-care'], ['수강후기', '/reviews']] },
-  { label: '수강생 전용', links: ['공지사항','자료실','질문과 답변'].map((label, index) => [label, studentLinks[index]]) },
+  { label: '출제자의 시선', links: [['f(x) 독해',routes.method],['커리큘럼',routes.curriculum],['콘텐츠',routes.books],['학습 관리',routes.care]] },
+  { label: '수업 안내', links: [['수강 문의',routes.consult],['출강 학원',routes.academies],['수강 후기',routes.reviews]] },
+  { label: '수강생 전용', links: boardEntries.map(([,board])=>[board.title,board.path]) },
 ]
+const pageTitles: Record<string,string> = {
+  [routes.greeting]:'인사말 · 약력',[routes.method]:'f(x) 독해',[routes.curriculum]:'커리큘럼',
+  [routes.books]:'콘텐츠',[routes.care]:'학습 관리',[routes.consult]:'수강 문의',[routes.academies]:'출강 학원',[routes.reviews]:'수강 후기',
+}
 const places = [
   [regions[0],'미래탐구 마포','02-3273-1144','서울 마포구 백범로 123(염리동) 5층'],
   [regions[1],'미래탐구 목동','02-2061-8500','서울 양천구 신목로2길 68, 2층(오목빌딩)'],
@@ -29,9 +34,9 @@ function Heading({label,title,primary=false}:{label:string;title:string;primary?
 }
 export function SeasonSite({pathname, search = '', boardData, boardShell = false}: {pathname: string; search?: string; boardData?: WebsiteBoard; boardShell?: boolean}) {
   const params = new URLSearchParams(search)
-  const board = pathname === '/teacher' ? boardKind(params.get('board')) : null
-  const currentMenu = board ? '/teacher?board=' + board : pathname
-  const home = pathname === '/' || pathname === '/teacher'
+  const board = boardKind(pathname)
+  const currentMenu = pathname
+  const home = pathname === '/'
   const {notices,reviews,banner}=seasonFeed(seasonDocument)
   const latest=notices[0]
   const touch=useRef<[number,number]|null>(null)
@@ -50,10 +55,8 @@ export function SeasonSite({pathname, search = '', boardData, boardShell = false
   const [menu,setMenu] = useState(-1)
   const [mobile,setMobile] = useState(false)
   const menuButton=useRef<HTMLButtonElement>(null)
-  const selectedMenuButton=useRef<HTMLButtonElement>(null)
-  const [review,setReview] = useState(0)
-  const active=review%Math.max(1,reviews.length)
-  const story=reviews[active]
+  const selectedMenuButton=useRef<HTMLElement>(null)
+  const [reviewLimit,setReviewLimit] = useState(8)
   const [screen,setScreen] = useState(0)
   const gallery=useRef<HTMLDivElement>(null)
   const [requestedScreen,showScreen]=useState(0)
@@ -84,57 +87,58 @@ export function SeasonSite({pathname, search = '', boardData, boardShell = false
     <header><div className="wrap">
       <a className="logo" href="/" onClick={()=>close()}>추지혜 영어<i>.</i></a>
       <nav className={mobile?'expanded':''} aria-label="주 메뉴">
-        <a href="/greeting" aria-current={pathname==='/greeting'?'page':undefined}>인사말</a>
-        <a href="/method" aria-current={pathname==='/method'?'page':undefined}>출제자의 시선</a>
-        {groups.map(({label,links},i)=><div key={label}>
-          <button data-current={links.some(([,href])=>href===currentMenu)||undefined} aria-expanded={i===menu} onClick={e=>{selectedMenuButton.current=e.currentTarget;setMenu(menu===i?-1:i)}}>{label}<ChevronDown size={15}/></button>
-          <div className="sub" hidden={menu!==i}>{links.map(([label,href])=><a key={label} href={href} aria-current={currentMenu===href?'page':undefined}>{label}</a>)}</div>
+        <a href="/greeting" aria-current={pathname==='/greeting'?'page':undefined}>인사말 · 약력</a>
+        {groups.map(({label,links},i)=><div className="navGroup" key={label} data-open={menu===i} onMouseLeave={()=>{if(!mobile)setMenu(-1)}}>
+          <a className="desktopGroup" href={links[0][1]} aria-expanded={menu===i} onFocus={e=>{selectedMenuButton.current=e.currentTarget;setMenu(i)}} onMouseEnter={()=>setMenu(i)}>{label}<ChevronDown size={15}/></a>
+          <button className="mobileGroup" aria-expanded={i===menu} onClick={e=>{selectedMenuButton.current=e.currentTarget;setMenu(menu===i?-1:i)}}>{label}<ChevronDown size={15}/></button>
+          <div className="sub" hidden={menu!==i}>{links.map(([name,href])=><a key={name} href={href} aria-current={currentMenu===href?'page':undefined}>{name}</a>)}</div>
         </div>)}
         <a className="mobileContact" href="/consult">수강 문의</a>
       </nav>
       <a className="contact" href="/consult">수강 문의 <ArrowUpRight size={17}/></a>
       <button ref={menuButton} className="hamb" aria-expanded={mobile} aria-label={mobile?'메뉴 닫기':'메뉴 열기'} onClick={()=>{setMobile(!mobile);setMenu(-1)}}>{mobile?<X/>:<Menu/>}</button>
     </div></header>
-    {(menu>=0||mobile)&&<button className="shade" aria-label="메뉴 닫기" onClick={()=>close()}/>}
-    {boardShell?<main className="seasonBoard wrap" aria-busy="true"/>:board?<SeasonBoard kind={board} params={params} notices={notices} data={boardData}/>:<main>
+    {mobile&&<button className="shade" aria-label="메뉴 닫기" onClick={()=>close()}/>}
+    {boardShell?<main className="boardPage" aria-busy="true">{board&&<div className="pageBand"><h1>{boards[board].title}</h1></div>}</main>:board?<SeasonBoard kind={board} params={params} notices={notices} data={boardData}/>:<main>
+    {pageTitles[pathname]&&<div className="pageBand"><h1>{pageTitles[pathname]}</h1></div>}
     {home&&<><div className="hero wrap">
       <div className="headline"><p>{banner?.text}</p>
         <h1><span>수능 영어</span><em>출제자의 시선</em></h1>
-        <a href="/greeting">인사말 <ArrowUpRight size={18}/></a></div>
+        <a href="/greeting">인사말 · 약력 <ArrowUpRight size={18}/></a></div>
       <div className="portrait">
         {/* eslint-disable-next-line @next/next/no-img-element -- Pages uses a supplied web-sized portrait. */}
         <img src="/revision/hero_photo_web.jpg" width={1067} height={1600} alt="흰 수트를 입은 추지혜 선생님" fetchPriority="high"/>
       </div>
     </div>
-    {latest&&<a className="notice" href={studentLinks[0]+'&id='+encodeURIComponent(latest.id)}><span className="wrap"><b>{latest.fields?.category||'공지'}</b><strong>{latest.title}</strong><span>{latest.id==='season-open'?'개강 12/26 · 12/27 · 12/29 · 1/1':latest.fields?.date}</span><ArrowUpRight/></span></a>}
-    <section id="schedule" className="wrap">
+    {latest&&<a className="notice" href={boards.notices.path+'?id='+encodeURIComponent(latest.id)}><span className="wrap"><b>{latest.fields?.category||'공지'}</b><strong>{latest.title}</strong><span>{latest.id==='season-open'?'개강 12/26 · 12/27 · 12/29 · 1/1':latest.fields?.date}</span><ArrowUpRight/></span></a>}
+    </>}
+    {pathname===routes.academies&&<section id="schedule" className="wrap">
       <Heading label="고3 수능 정규반" title="시간표"/>
-      <p className="lead">시즌1 추세전환　·　주 1회 3시간 30분</p>
-      <div className="summary">{places.map(([area,name],i)=><p key={name}><b>{area} · {name}</b>{openingTimes.filter(([loc])=>loc===i).map(([,day,time])=>days[day]+' '+time).join(' / ')}</p>)}</div>
+      <p className="lead">시즌1 추세전환</p>
+      <div className="summary">{places.map(([,name],i)=><p key={name}><b>{name}</b>{openingTimes.filter(([loc])=>loc===i).map(([,day,time])=>days[day]+' '+time).join(' / ')}</p>)}</div>
       <div className="gridweek">
         {Array.from(days).map((d,i)=><strong key={i} className={openingTimes.some(s=>s[1]===i)?'on':''}>{d}</strong>)}
         <b>오후</b><b>저녁</b>
         {openingTimes.map(([place,day,time,date])=><div key={place+time+day} className={'area a'+place} style={{gridColumn:day+1,gridRow:time.startsWith('14')?2:3}}>
-          <strong>{places[place][0]}<span className="academy">{places[place][1]}</span></strong><span>{days[day]} {time}</span><span>{date} 개강</span></div>)}
+          <strong>{places[place][1]}</strong><span>{days[day]} {time}</span><span>{date} 개강</span></div>)}
       </div>
-      <div className="phones"><div><b>수업 문의</b>추지혜 영어 {call('010-2524-6501')}</div>
-        {places.map(([,name,tel],i)=><div key={name}><b>{i===0?'등록 문의':''}</b>{name} {call(tel)}</div>)}</div>
-    </section></>}
+      <section className="academyContacts"><h2>수업 · 등록 문의</h2><div className="phones"><div>추지혜 영어 {call('010-2524-6501')}</div>
+        <ul>{[places[1],places[0],places[2]].map(([,name,tel])=><li key={name}>{name} {call(tel)}</li>)}</ul></div></section>
+    </section>}
     {pathname===routes.curriculum&&<div className="tint"><section className="wrap" id="plan">
-      <Heading label="2027 수능 영어" title="1년 커리큘럼" primary/>
+      <small>2027 수능 영어</small>
       {seasons.map(([name,date,theme,goal,...points],i)=><div key={name}>
-        <details open={i===0}><summary><small>SEASON 0{i+1}</small><h3>{name.split(' · ')[1]}</h3><span>{date}</span><strong>{theme}</strong><ChevronDown/></summary>
+        <details name="curriculum-season"><summary><small>SEASON 0{i+1}</small><h3>{name.split(' · ')[1]}</h3><span>{date}</span><strong>{theme}</strong><ChevronDown/></summary>
           <div className="syllabus"><b>{goal}</b><ul>{points.map(p=><li key={p}>{p}</li>)}<li>{name.split(' · ')[1]} 모의고사 · {i===3?'종합편 · 개별 피드백 리포트':i===0?'독해편·구문편':'대의편·논리편'}</li></ul></div>
         </details>{i<2&&<p className="exam"><b>{i?'7월 기말고사':'4월 중간고사'} 대비</b>연계 교재 내신 대비 · 지문 분석 및 변형 문항 · 자체 제작 모의고사 제공</p>}
       </div>)}
     </section></div>}
     {pathname===routes.greeting&&<GreetingPage/>}
     {pathname===routes.books&&<BooksPage/>}
-    {pathname===routes.method&&<div className="dark"><section id="method" className="wrap">
-      <div className="methodIntro"><Heading label="추지혜 영어의 독해법" title="출제자의 시선 = 본질 × 실전" primary/>
-      <h4>본질</h4><p>글쓴이가 왜 이 문장을 썼는지 읽는 것. 수능 지문 하나에는 주제가 하나입니다. 소재와 글쓴이의 생각을 한 문장 f(x)로 잡고, 나머지 문장은 그것을 이해시키거나 강조하는 역할로 읽습니다.</p>
-      <h4>실전</h4><p>출제자가 왜 이 문항을 냈는지 읽는 것. 유형마다 출제자가 묻는 지점이 있고, 선지는 그 지점에서 결정됩니다.</p>
-      <h4>감이 아니라 근거</h4><p>정답도 오답도 본문의 문장으로 설명합니다. 맞힌 문제도 근거를 말할 수 있어야 끝난 문제입니다.</p></div>
+    {pathname===routes.method&&<div className="methodPage"><section id="method" className="wrap">
+      <div className="methodIntro"><Heading label="f(x) 독해" title="출제자의 시선 = 본질 × 실전"/>
+      <h4>본질</h4><p>수능 지문 하나에는 하나의 주제가 있습니다.<br/>저자의 의도를 f(x) 한 문장으로 잡고 세 가지 물음에 답하며 읽어갑니다.</p>
+      <h4>실전</h4><p>문제가 아니었던 지문을 문제로 만들어 낸 출제자의 의도를 읽습니다.<br/>유형별 출제 의도와 선지 판단 기준을 바탕으로 시간 내에 풀어냅니다.</p></div>
       <div className="reading">
         <h3><span>예시 문항</span> 2026 6월 평가원 24번 제목 <span>일관된 독해 도구와 선지 판단</span></h3>
         <div className="steps">
@@ -170,16 +174,16 @@ export function SeasonSite({pathname, search = '', boardData, boardShell = false
       </div>
     </section></div>}
     {pathname===routes.care&&<div className="tint"><section id="care" className="wrap">
-      <div className="weekly-routine"><Heading label="수업에서 복습까지" title="주간 루틴" primary/>
-      <ol>{[['수업','단어 암기 테스트 · 미니 독해 테스트 · 수업'],['복습','「출제자의 시선」 해설서 복습\n「출제자의 문장」 구문 학습'],['과제','「낭중지추」 주간 과제\n「출제자의 어휘」 단어장'],['정답 제출','온라인 오답노트 · 유형 분석 · 단어장'],['피드백','약점 유형 확인 · 클리닉 · 1:1 상담']].map(([title,desc],i)=><li key={title}><small>{['DAY 1','DAY 2','DAY 3–7','과제 후','다음 수업'][i]}</small><h4>{title}</h4>{desc}</li>)}</ol></div>
       <Heading label="개인별 약점 분석, 함께 뛰는 페이스메이커" title="관리 프로그램"/>
       <div className="split"><div><div className="apps" ref={gallery} {...swipe(requestedScreen,screens.length,showScreen)}>
         {screens.map(([name,label],i)=><figure key={name} data-position={(i-screen+screens.length)%screens.length}>
           <Photo name={name} alt={label}/><figcaption>{label}</figcaption>
         </figure>)}
       </div>{slider(screen,showScreen,'화면',screens.length)}</div>
-      <div>{program.map(([name,desc],i)=><div className="feature" key={name}><small>0{i+1}</small><div><h4>{name}</h4>{desc}</div></div>)}
-      <div className="reports"><Photo name="feedback-report-1"/><Photo name="feedback-report-2"/><b>개인별 피드백 리포트</b></div></div></div>
+      <div>{program.slice(0,3).map(([name,desc],i)=><div className="feature" key={name}><small>0{i+1}</small><div><h4>{name}</h4>{desc}</div></div>)}
+      </div></div>
+      <div className="weekly-routine"><h3>주간 루틴</h3>
+      <ol>{[['수업','단어 암기 테스트 · 미니 독해 테스트 · 수업'],['복습','「출제자의 시선」 해설서 복습\n「출제자의 문장」 구문 학습'],['과제','「낭중지추」 주간 과제\n「출제자의 어휘」 단어장'],['정답 제출','온라인 오답노트 · 유형 분석 · 단어장'],['피드백','약점 유형 확인 · 클리닉 · 1:1 상담']].map(([title,desc],i)=><li key={title}><small>{['DAY 1','DAY 2','DAY 3–7','과제 후','다음 수업'][i]}</small><h4>{title}</h4>{desc}</li>)}</ol></div>
       <table><caption>학생·학부모 소통</caption><tbody>
         {[
           ['상시','카카오톡','영어 학습 질문'],
@@ -189,18 +193,17 @@ export function SeasonSite({pathname, search = '', boardData, boardShell = false
         ].map(([when,what,how])=><tr key={when}><th scope="row">{when}</th><td>{what}</td><td>{how}</td></tr>)}
       </tbody></table>
     </section></div>}
-    {pathname===routes.reviews&&story&&<section className="wrap" id="reviews"><Heading label="수강후기" title="수강생이 전하는 이야기" primary/>
-      <ul className="highlights" aria-label="수강후기 요약">
+    {pathname===routes.reviews&&<section className="wrap" id="reviews"><small>수강 후기 요약</small>
+      <ul className="highlights" aria-label="수강 후기 요약">
         {[['불안정한 2등급','안정적인 1등급'],['출제자의 관점','순서·삽입 확실한 풀이법'],['감으로 풀기','근거 찾기에 큰 도움']].map(([from,to])=>
           <li key={from}><span>{from}</span><b>→</b><strong>{to}</strong></li>)}
       </ul>
-      <article aria-live="polite" {...swipe(active,reviews.length,setReview)}><h3>{story.title}</h3><p>{story.text}</p>
-        <b>{story.fields?.author}</b></article>
-      {reviews.length>1&&slider(active,setReview,'후기',reviews.length)}
+      <div className="reviewGrid">{reviews.slice(0,reviewLimit).map(story=><article key={story.id}><h2>{story.title}</h2><p>{story.text}</p><b>{story.fields?.author}</b></article>)}</div>
+      {reviewLimit<reviews.length&&<button className="contact" onClick={()=>setReviewLimit(reviewLimit+8)}>더 보기</button>}
     </section>}
-    {(home||pathname===routes.consult)&&<section id="contact" className="wrap"><Heading label="마포 · 목동 · 성북" title="수업 및 등록 문의" primary={!home}/>
-      <h3><Phone size={23}/> 추지혜 영어　{call('010-2524-6501')}</h3>
-      {places.map(([,name,tel,address])=><div className="place" key={name}><b>{name}</b><span>{address}</span>{call(tel)}</div>)}
+    {pathname===routes.consult&&<section id="contact" className="wrap"><small>마포 · 목동 · 성북</small>
+      <h2><Phone size={23}/> 추지혜 영어 <a href="tel:01025246501" aria-label="추지혜 영어 010-2524-6501 전화 걸기"><span>010-2524-6501</span><span className="callMobile">전화 걸기</span></a></h2>
+      {places.map(([,name,tel,address])=><div className="place" key={name}><b>{name}</b><span>{address}</span><a href={'tel:'+tel.replaceAll('-','')} aria-label={name+' '+tel+' 전화 걸기'}><span>{tel}</span><span className="callMobile">전화 걸기</span></a></div>)}
     </section>}
     </main>}
     <footer><div className="wrap"><a href="#top" aria-label="맨 위로"><ArrowUp/></a><strong>추지혜 영어</strong><a className="footCall" href="/consult">수강 문의 <ArrowUpRight size={16}/></a><p>상호명 추에이펙스　대표자 추지혜<br/><span>사업자등록번호 749-16-02797</span>　<span>브랜드명 추지혜영어</span></p></div></footer>
