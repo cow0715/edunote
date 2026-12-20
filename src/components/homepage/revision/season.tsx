@@ -120,7 +120,7 @@ export function SeasonSite({pathname, search = '', boardData, boardShell = false
         {Array.from(days).map((d,i)=><strong key={i} className={openingTimes.some(s=>s[1]===i)?'on':''}>{d}</strong>)}
         <b>오후</b><b>저녁</b>
         {openingTimes.map(([place,day,time,date])=><div key={place+time+day} className={'area a'+place} style={{gridColumn:day+1,gridRow:time.startsWith('14')?2:3}}>
-          <strong>{places[place][1]}</strong><span>{days[day]} {time}</span><span>{date} 개강</span></div>)}
+          <strong>{places[place][1]}</strong><span>{days[day]} {time}</span><span className="openingDate">{date} 개강</span></div>)}
       </div>
       <section className="academyContacts"><h2>수업 · 등록 문의</h2><div className="phones"><div>추지혜 영어 {call('010-2524-6501')}</div>
         <ul>{[places[1],places[0],places[2]].map(([,name,tel])=><li key={name}>{name} {call(tel)}</li>)}</ul></div></section>

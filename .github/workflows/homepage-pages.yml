@@ -56,6 +56,7 @@ jobs:
       - name: Build and check the public site
         env:
           HOMEPAGE_PUBLISHABLE_KEY: ${{ vars.HOMEPAGE_PUBLISHABLE_KEY }}
+          HOMEPAGE_STUDENT_URL: ${{ vars.HOMEPAGE_STUDENT_URL }}
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install vitest run tests/unit/homepage-pages.test.ts tests/unit/homepage-pages-runtime.test.ts tests/unit/homepage-editor.test.ts tests/unit/homepage-format.test.ts tests/unit/homepage-catalog.test.ts

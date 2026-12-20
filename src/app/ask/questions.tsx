@@ -10,7 +10,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import s from './ask.module.css'
 
 const api = '/api/homepage/questions'
-const board = process.env.NODE_ENV === 'development' ? '/teacher#questions' : 'https://chujihye.pages.dev/teacher?board=questions'
+const board = process.env.NODE_ENV === 'development' ? '/teacher#questions' : 'https://chujihye.pages.dev/qna'
 const contact = process.env.NODE_ENV === 'development' ? '/teacher#contact' : 'https://chujihye.pages.dev/#contact'
 type Privacy = { contact: string; url: string }
 type Question = {
@@ -304,7 +304,7 @@ export function Questions({ privacy = { contact: '', url: '' }, initialView, can
   }
 
   return <main className={s.page}>
-    <div className={s.wrap}>
+    <div className={s.topBar}><div className={s.wrap}>
       <header>
         <a href={board}><ArrowLeft size={18} />추지혜 영어</a>
         {nonce && !checking && !failed && <button type="button" disabled={busy} aria-label="질문 게시판 로그아웃"
@@ -312,9 +312,11 @@ export function Questions({ privacy = { contact: '', url: '' }, initialView, can
           <LogOut size={20} aria-hidden="true" />
         </button>}
       </header>
-      <h1 ref={title}>질문과 답변</h1>
+    </div></div>
+    <h1 ref={title} className={s.titleBand}>Q&A</h1>
+    <div className={s.wrap}>
       <nav aria-label="내 질문 메뉴">
-        <Link href="/ask?view=mine" aria-current={!write ? 'page' : undefined} onClick={() => setMessage('')}>내 질문</Link>
+        <Link href={mine} aria-current={!write ? 'page' : undefined} onClick={() => setMessage('')}>내 질문</Link>
         <Link href={compose} aria-current={write ? 'page' : undefined} onClick={() => setMessage('')}>질문하기</Link>
       </nav>
       {message && <p role="status" className={s.status}>{message}</p>}

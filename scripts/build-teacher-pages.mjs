@@ -260,6 +260,7 @@ export function launchFiles(live, review, options) {
       'process.env.HOMEPAGE_ASK_STATUS_URL': JSON.stringify(askStatusUrl),
       'process.env.HOMEPAGE_REST_URL': JSON.stringify(origin + '/rest/v1'),
       'process.env.HOMEPAGE_PUBLISHABLE_KEY': JSON.stringify(options?.publicKey ?? 'sb_publishable_local_fixture'),
+      'process.env.HOMEPAGE_STUDENT_URL': JSON.stringify(studentDestination(options?.studentUrl)),
     },
   })
   files['site.css'] = [

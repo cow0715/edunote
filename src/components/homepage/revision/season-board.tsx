@@ -57,6 +57,7 @@ export function SeasonBoard({kind,params,notices,data}:{
     id:'locked-'+index,title,category,body:'수강생 로그인 후 열람할 수 있습니다',date:'',answer:'',file:'',filename:'',
   })))
   const selected=rows.find(r=>r.id===id)
+  const studentUrl=process.env.HOMEPAGE_STUDENT_URL
   const visible=rows.filter(r=>(!category||category===r.category)&&
     [r.title,r.body,r.answer].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
   const back=href({})
@@ -68,6 +69,10 @@ export function SeasonBoard({kind,params,notices,data}:{
       {selected?<>
         <small>{selected.category}　{selected.date}</small><h2 tabIndex={-1}>{selected.title}</h2>
         <p>{selected.body}</p>
+        {selected.id.startsWith('locked-')&&<div className="studentAccess">
+          {studentUrl?<a className="return" href={studentUrl}>내 수업 로그인 <ArrowRight size={17}/></a>
+            : <><p>내 수업은 오픈 준비 중입니다.</p><a className="return" href={routes.consult}>수강 문의 <ArrowRight size={17}/></a></>}
+        </div>}
         {/* eslint-disable-next-line @next/next/no-img-element -- Pages serves the authorized attachment as a local blob. */}
         {data?.image&&<img src={data.image} alt={selected.title}/>}
         {selected.answer&&<><h3>답변</h3><p>{selected.answer}</p></>}
