@@ -279,15 +279,20 @@ export function launchFiles(live, review, options) {
   }
   const webAssets = 'public/homepage-view/revision'
   for (const name of readdirSync(webAssets)) {
+    if (['favicon.svg','favicon-16.png','favicon-32.png','apple-touch-icon-180.png','icon-512.png'].includes(name)) {
+      files[name] = readFileSync(webAssets + '/' + name)
+      continue
+    }
     if (!/^[a-zA-Z0-9_.-]+[.](jpg|png|ttf)$/.test(name) && name !== 'OFL.txt') throw Error('Unexpected homepage image or font: ' + name)
     files['revision/' + name] = readFileSync(webAssets + '/' + name)
   }
+  files['homepage-view/PretendardVariable.woff2'] = live['PretendardVariable.woff2']
   const shell = files['index.html'].toString()
     .replace('<body>', '<body class="teacher-site">')
     .replace(/<link rel="preload" as="image"[^>]*>/g, '')
   const page = (path, name, copy, indexable) => {
     const canonical = new URL(path, site).href
-    const preload = path === '/greeting' && options?.greetingFontPath
+    const preload = options?.greetingFontPath
       ? '<link rel="preload" href="/revision/KyoboHandwriting2020pdy.woff2" as="font" type="font/woff2" crossorigin>'
       : ''
     const verification = path === '/'
@@ -316,6 +321,21 @@ export function launchFiles(live, review, options) {
   files['_headers'] = files['_headers'].toString().replace("connect-src 'none';", 'connect-src ' + origin + ' ' + askStatusUrl + ';').replace('  X-Robots-Tag: noindex, nofollow, noarchive\n', '')
     + '/privacy\n  X-Robots-Tag: noindex\n/teacher*\n  X-Robots-Tag: noindex\n'
   files['404.html'] = live['404.html']
+  const brandHead = `
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32">
+<link rel="icon" href="/favicon-16.png" sizes="16x16">
+<link rel="apple-touch-icon" href="/apple-touch-icon-180.png">
+<meta name="theme-color" content="#0F1A2B">
+<link rel="preload" href="/homepage-view/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>`
+  for (const file of Object.keys(files).filter(name => name.endsWith('.html'))) {
+    files[file] = files[file].toString()
+      .replace(/<link rel="icon"[^>]*>|<meta name="theme-color"[^>]*>/g, '')
+      .replace('</head>', brandHead + '</head>')
+  }
+  files['_headers'] = files['_headers'].replace('  Cache-Control: no-store\n', '')
+  files['_headers'] += '/homepage-view/Pretendard-*.woff2\n  Cache-Control: public, max-age=31536000, immutable\n/revision/KyoboHandwriting2020pdy.woff2\n  Cache-Control: public, max-age=31536000, immutable\n'
+  delete files['teacher/season/icon.png']
   return files
 }
 

@@ -16,10 +16,11 @@ export function GreetingPage() {
   return <section className="revision-greeting wrap">
     <div className="revision-greeting-layout">
       <div className="greetingPhoto">
-        <h2>인사말</h2>
         <img className="revision-greeting-portrait" src={assets+'greeting_photo_full_web.jpg'} width={840} height={1600} alt="추지혜 선생님" decoding="async"/>
       </div>
-      <div className="revision-greeting-body">
+      <div>
+        <h2>인사말</h2>
+        <div className="revision-greeting-body">
         <p>안녕하세요.<br/>출제자의 시선으로 수능 영어를 가르치는 <span className="keepTogether">추지혜입니다.</span></p>
         <p>임용시험 합격 후 고등학교에서<br/>10년 넘게 학생들을 지도했습니다.</p>
         <p>학교 내신 시험 출제<br/>전국 연합 학력평가 출제위원<br/>한국교육과정평가원 채점위원으로 활동하고<br/>각종 고등 영어 문제집을 집필, 검토하였습니다.</p>
@@ -32,10 +33,11 @@ export function GreetingPage() {
         <p>학생들의 모든 TEST를 누적 분석한<br/>개인별 성적 프로그램을 바탕으로 개인별 맞춤형 관리를 진행합니다.</p>
         <p>&apos;2027년 11월 18일&apos;이라는 결승점까지<br/>자신감있게 달릴 수 있도록,<br/>목표하는 기록을 반드시 가질 수 있도록<br/>확신의 페이스 메이커가 되어드리겠습니다.</p>
         <p className="greetingSignature">추지혜 드림</p>
-      </div>
-    </div>
-    <div className="revision-greeting-layout revision-greeting-profile">
+        </div>
+        <div className="revision-greeting-profile">
       <h2>약력</h2><ul>{profile.map(item=><li key={item}>{item}</li>)}</ul>
+        </div>
+      </div>
     </div>
   </section>
 }
@@ -66,7 +68,7 @@ function Textbook({ season, title, description, covers }: {
   covers: string[]
 }) {
   return (
-    <li className="revision-book">
+    <li className="revision-book" data-season={season?.slice(-1)}>
       <div className="revision-book-covers" data-paired={covers.length === 2}>
         {covers.map((image, index) => (
           <img

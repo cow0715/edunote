@@ -2,7 +2,7 @@
   font-family: "GreetingHandwriting";
   src: url("/revision/NanumPenScript-Regular.ttf") format("truetype");
   font-weight: 400;
-  font-display: swap;
+  font-display: optional;
 }
 
 .revision-greeting,
@@ -174,4 +174,103 @@
   .jhe .revision-greeting-profile{margin-top:56px;font-size:15px}
   .jhe .revision-book-group+.revision-book-group{margin-top:72px}
   .jhe .revision-book small{font-size:13px}
+}
+
+/* Season palette and progress */
+.jhe {
+  --season-1:#f17820;
+  --season-2:#2f6f69;
+  --season-3:#2b3f6e;
+  --season-4:#1f2a3a;
+}
+.jhe [data-season="1"] { --season:var(--season-1) }
+.jhe [data-season="2"] { --season:var(--season-2) }
+.jhe [data-season="3"] { --season:var(--season-3) }
+.jhe [data-season="4"] { --season:var(--season-4) }
+.jhe .notice strong[data-season]::before {
+  content:""; display:inline-block; width:7px; height:7px;
+  border-radius:50%; background:var(--season); margin:0 8px 2px 0;
+}
+.jhe #plan [data-season]:nth-of-type(n) details { border-left-color:var(--season) }
+.jhe #plan summary small, .jhe .revision-book[data-season] small { color:var(--season) }
+.jhe #plan .seasonProgress {
+  display:grid; position:relative; grid-template-columns:repeat(4,1fr);
+  gap:0; padding:0; margin:32px 0; height:48px;
+}
+.jhe .seasonProgress::before {
+  content:""; position:absolute; inset:6px 12.5% auto; height:1px; background:var(--line);
+}
+.jhe #plan .seasonProgress li {
+  position:relative; text-align:center; padding:0; margin:0; border:0; font-size:14px;
+}
+.jhe #plan .seasonProgress li::before {
+  content:""; display:block; position:static; width:13px; height:13px;
+  border:2px solid var(--season); margin:0 auto 8px; border-radius:50%; background:white;
+}
+.jhe #plan .seasonProgress [aria-current]::before { background:var(--season) }
+
+/* Page titles and signature */
+.jhe .pageBand h1::after {
+  content:""; display:block; width:24px; height:2px; background:#9fc1f0; margin:16px auto 0;
+}
+.jhe .heroSignature { font:18px/1.4 GreetingHandwriting,JHE,sans-serif; color:#5f6b7a; margin-top:14px }
+.jhe .revision-greeting h2 { margin:0 0 24px; font:700 28px/1.3 JHE,sans-serif }
+.jhe .revision-greeting-profile { display:block }
+.jhe .greetingPhoto { align-self:start }
+@media(min-width:901px) {
+  .jhe .revision-greeting-portrait { max-height:calc(100vh - 126px); object-fit:cover; object-position:top }
+}
+
+/* Weekly routine and school contacts */
+.jhe #care .split { align-items:center }
+.jhe #care .apps img { height:360px; object-fit:contain }
+.jhe #care .weekly-routine, .jhe #schedule .academyContacts {
+  background:var(--surface); box-shadow:0 0 0 100vmax var(--surface);
+  clip-path:inset(0 -100vmax); padding-block:48px; border:0;
+}
+.jhe #schedule .academyContacts { margin-top:56px }
+.jhe :is(.phones,.gridweek,.summary,.seasonProgress,summary span) { font-variant-numeric:tabular-nums }
+.jhe .academyContacts .phones a { color:var(--accent); text-decoration:none }
+.jhe .feature small,.jhe .weekly-routine ol li:nth-child(-n+3) small {
+  color:rgb(30 76 139 / 40%); font-size:28px; line-height:1.2; font-weight:300; letter-spacing:0;
+}
+.jhe #plan summary small { font-size:28px; font-weight:300; letter-spacing:0 }
+.jhe .highlights li span { white-space:nowrap }
+.jhe .highlights li span b { display:inline; color:var(--accent); font-size:inherit; margin-left:6px }
+.jhe .highlights li strong { font-size:22px; line-height:1.4 }
+.jhe .revision-book-covers img { width:auto; max-width:100%; height:100%; filter:drop-shadow(0 12px 12px rgba(22,33,46,.14)) }
+.jhe .revision-book-covers img[src*="mock_full"] { border:1px solid #e5e7eb }
+@media(hover:hover) and (prefers-reduced-motion:no-preference) {
+  .jhe :is(.revision-book,.reviewGrid article,.gridweek .area,.revision-book-covers img) {
+    transition:transform .2s,box-shadow .2s;
+  }
+  .jhe :is(.revision-book,.reviewGrid article,.gridweek .area):hover {
+    transform:translateY(-2px); box-shadow:0 8px 24px rgba(22,33,46,.08);
+  }
+  .jhe .revision-book:hover img { transform:translateY(-4px) }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .jhe details[open] .syllabus { animation:showSyllabus .25s ease }
+  @keyframes showSyllabus { from { opacity:0; transform:translateY(-4px) } }
+}
+@media(max-width:1050px) {
+  .jhe #plan summary small { font-size:18px }
+}
+@media(max-width:900px) {
+  .jhe #contact h2>svg { display:none }
+  .jhe #contact :is(h2,.place b) { font-size:16px; font-weight:700 }
+  .jhe #contact .place>span { font-size:14px; color:var(--muted) }
+  .jhe #contact a[href^="tel:"] {
+    display:flex; width:100%; height:48px; justify-content:center; gap:8px; border:0;
+    background:#e6eef8; color:var(--accent); font:600 18px JHE,sans-serif; font-variant-numeric:tabular-nums;
+  }
+  .jhe #contact a[href^="tel:"] span { font-size:18px; font-weight:600; color:inherit }
+  .jhe #contact a .callMobile { display:block }
+  .jhe #plan summary small { grid-column:1/-1; font-size:24px }
+  .jhe #plan summary h3 { grid-column:1/3; grid-row:2 }
+  .jhe #plan summary span { grid-row:2 }
+  .jhe #plan summary strong { grid-row:3 }
+  .jhe #plan summary svg { grid-row:2 }
+  .jhe .highlights li { display:flex; text-align:left }
+  .jhe .heroSignature { margin-top:8px }
 }

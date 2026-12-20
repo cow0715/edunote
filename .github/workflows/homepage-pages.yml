@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/homepage-pages.yml'
       - 'scripts/build-teacher-pages.mjs'
+      - 'scripts/subset-teacher-font.py'
       - 'src/components/homepage/revision/**'
       - 'public/homepage-view/revision/**'
       - 'public/teacher/book.svg'
@@ -71,6 +72,7 @@ jobs:
           "$RUNNER_TEMP/homepage-font-tools/bin/python" -m pip install 'fonttools[woff]==4.55.3'
           "$RUNNER_TEMP/homepage-font-tools/bin/python" -m fontTools.ttLib.woff2 compress "$source_font" -o "$HOMEPAGE_GREETING_FONT_PATH"
           node scripts/build-teacher-pages.mjs
+          "$RUNNER_TEMP/homepage-font-tools/bin/python" scripts/subset-teacher-font.py
           cmp "$HOMEPAGE_GREETING_FONT_PATH" tmp/teacher-pages/dist/revision/KyoboHandwriting2020pdy.woff2
           test -s tmp/teacher-pages/dist/index.html
           test -s tmp/teacher-pages/dist/site.css

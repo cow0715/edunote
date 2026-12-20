@@ -64,7 +64,7 @@ export function SeasonBoard({kind,params,notices,data}:{
   return <main className="boardPage">
     <div className="pageBand"><h1 tabIndex={-1}>{boards[kind].title}</h1></div>
     <div className="seasonBoard wrap">
-    <a className="return" href={id?back:'/'}><ArrowLeft size={18}/>{id?boards[kind].title:'홈'}</a>
+    {(id || (kind!=='notices' && kind!=='resources'))&&<a className="return" href={id?back:'/'}><ArrowLeft size={18}/>{id?boards[kind].title:'홈'}</a>}
     {id?<article>
       {selected?<>
         <small>{selected.category}　{selected.date}</small><h2 tabIndex={-1}>{selected.title}</h2>

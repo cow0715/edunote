@@ -104,17 +104,17 @@ export function SeasonSite({pathname, search = '', boardData, boardShell = false
     {home&&<><div className="hero wrap">
       <div className="headline"><p>{banner?.text}</p>
         <h1><span>수능 영어</span><em>출제자의 시선</em></h1>
-        <a href="/greeting">인사말 · 약력 <ArrowUpRight size={18}/></a></div>
+        <a href="/greeting">인사말 · 약력 <ArrowUpRight size={18}/></a>
+        <div className="heroSignature">출제자의 시선, 추지혜</div></div>
       <div className="portrait">
         {/* eslint-disable-next-line @next/next/no-img-element -- Pages uses a supplied web-sized portrait. */}
         <img src="/revision/hero_photo_web.jpg" width={1067} height={1600} alt="흰 수트를 입은 추지혜 선생님" fetchPriority="high"/>
       </div>
     </div>
-    {latest&&<a className="notice" href={boards.notices.path+'?id='+encodeURIComponent(latest.id)}><span className="wrap"><b>{latest.fields?.category||'공지'}</b><strong>{latest.title}</strong><span>{latest.id==='season-open'?'개강 12/26 · 12/27 · 12/29 · 1/1':latest.fields?.date}</span><ArrowUpRight/></span></a>}
+    {latest&&<a className="notice" href={boards.notices.path+'?id='+encodeURIComponent(latest.id)}><span className="wrap"><b>{latest.fields?.category||'공지'}</b><strong data-season={latest.id==='season-open'?1:undefined}>{latest.title}</strong><span>{latest.id==='season-open'?'개강 12/26 · 12/27 · 12/29 · 1/1':latest.fields?.date}</span><ArrowUpRight/></span></a>}
     </>}
     {pathname===routes.academies&&<section id="schedule" className="wrap">
       <Heading label="고3 수능 정규반" title="시간표"/>
-      <p className="lead">시즌1 추세전환</p>
       <div className="summary">{places.map(([,name],i)=><p key={name}><b>{name}</b>{openingTimes.filter(([loc])=>loc===i).map(([,day,time])=>days[day]+' '+time).join(' / ')}</p>)}</div>
       <div className="gridweek">
         {Array.from(days).map((d,i)=><strong key={i} className={openingTimes.some(s=>s[1]===i)?'on':''}>{d}</strong>)}
@@ -127,7 +127,11 @@ export function SeasonSite({pathname, search = '', boardData, boardShell = false
     </section>}
     {pathname===routes.curriculum&&<div className="tint"><section className="wrap" id="plan">
       <small>2027 수능 영어</small>
-      {seasons.map(([name,date,theme,goal,...points],i)=><div key={name}>
+      <ol className="seasonProgress" aria-label="연간 커리큘럼">
+        {['1~2월','3~5월','6~8월','9~10월'].map((period,i)=>
+          <li key={period} data-season={i+1} aria-current={i===0?'step':undefined}>{period}</li>)}
+      </ol>
+      {seasons.map(([name,date,theme,goal,...points],i)=><div key={name} data-season={i+1}>
         <details name="curriculum-season"><summary><small>SEASON 0{i+1}</small><h3>{name.split(' · ')[1]}</h3><span>{date}</span><strong>{theme}</strong><ChevronDown/></summary>
           <div className="syllabus"><b>{goal}</b><ul>{points.map(p=><li key={p}>{p}</li>)}<li>{name.split(' · ')[1]} 모의고사 · {i===3?'종합편 · 개별 피드백 리포트':i===0?'독해편·구문편':'대의편·논리편'}</li></ul></div>
         </details>{i<2&&<p className="exam"><b>{i?'7월 기말고사':'4월 중간고사'} 대비</b>연계 교재 내신 대비 · 지문 분석 및 변형 문항 · 자체 제작 모의고사 제공</p>}
@@ -173,7 +177,7 @@ export function SeasonSite({pathname, search = '', boardData, boardShell = false
         </div>
       </div>
     </section></div>}
-    {pathname===routes.care&&<div className="tint"><section id="care" className="wrap">
+    {pathname===routes.care&&<div><section id="care" className="wrap">
       <Heading label="개인별 약점 분석, 함께 뛰는 페이스메이커" title="관리 프로그램"/>
       <div className="split"><div><div className="apps" ref={gallery} {...swipe(requestedScreen,screens.length,showScreen)}>
         {screens.map(([name,label],i)=><figure key={name} data-position={(i-screen+screens.length)%screens.length}>
@@ -196,14 +200,14 @@ export function SeasonSite({pathname, search = '', boardData, boardShell = false
     {pathname===routes.reviews&&<section className="wrap" id="reviews"><small>수강 후기 요약</small>
       <ul className="highlights" aria-label="수강 후기 요약">
         {[['불안정한 2등급','안정적인 1등급'],['출제자의 관점','순서·삽입 확실한 풀이법'],['감으로 풀기','근거 찾기에 큰 도움']].map(([from,to])=>
-          <li key={from}><span>{from}</span><b>→</b><strong>{to}</strong></li>)}
+          <li key={from}><span>{from} <b>→</b></span><strong>{to}</strong></li>)}
       </ul>
       <div className="reviewGrid">{reviews.slice(0,reviewLimit).map(story=><article key={story.id}><h2>{story.title}</h2><p>{story.text}</p><b>{story.fields?.author}</b></article>)}</div>
       {reviewLimit<reviews.length&&<button className="contact" onClick={()=>setReviewLimit(reviewLimit+8)}>더 보기</button>}
     </section>}
     {pathname===routes.consult&&<section id="contact" className="wrap"><small>마포 · 목동 · 성북</small>
-      <h2><Phone size={23}/> 추지혜 영어 <a href="tel:01025246501" aria-label="추지혜 영어 010-2524-6501 전화 걸기"><span>010-2524-6501</span><span className="callMobile">전화 걸기</span></a></h2>
-      {places.map(([,name,tel,address])=><div className="place" key={name}><b>{name}</b><span>{address}</span><a href={'tel:'+tel.replaceAll('-','')} aria-label={name+' '+tel+' 전화 걸기'}><span>{tel}</span><span className="callMobile">전화 걸기</span></a></div>)}
+      <h2><Phone size={23}/> 추지혜 영어 <a href="tel:01025246501" aria-label="추지혜 영어 010-2524-6501 전화 걸기"><span>010-2524-6501</span><Phone className="callMobile" size={18} aria-hidden="true"/></a></h2>
+      {places.map(([,name,tel,address])=><div className="place" key={name}><b>{name}</b><span>{address}</span><a href={'tel:'+tel.replaceAll('-','')} aria-label={name+' '+tel+' 전화 걸기'}><span>{tel}</span><Phone className="callMobile" size={18} aria-hidden="true"/></a></div>)}
     </section>}
     </main>}
     <footer><div className="wrap"><a href="#top" aria-label="맨 위로"><ArrowUp/></a><strong>추지혜 영어</strong><a className="footCall" href="/consult">수강 문의 <ArrowUpRight size={16}/></a><p>상호명 추에이펙스　대표자 추지혜<br/><span>사업자등록번호 749-16-02797</span>　<span>브랜드명 추지혜영어</span></p></div></footer>

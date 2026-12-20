@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 const pagesOnly = new Set([
   '.github/workflows/homepage-pages.yml',
   'scripts/build-teacher-pages.mjs',
+  'scripts/subset-teacher-font.py',
   'scripts/ignore-homepage-build.mjs',
   'tests/unit/homepage-pages.test.ts',
   'tests/unit/homepage-pages-runtime.test.ts',

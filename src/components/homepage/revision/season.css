@@ -1,4 +1,4 @@
-@font-face{font-family:JHE;src:url(/homepage-view/PretendardVariable.woff2) format('woff2');font-display:swap}
+@font-face{font-family:JHE;src:url(/homepage-view/PretendardVariable.woff2) format('woff2');font-weight:100 900;font-display:swap}
 .jhe{--ink:#16212e;--paper:#fff;--accent:#1e4c8b;--line:#d9dfe7;--rust:var(--accent);--muted:#5f6b7a;--surface:#f3f4f6;--tint:#e6eef8;--night:#0f1a2b;background:var(--paper);color:var(--ink);font:16px/1.65 JHE,sans-serif;letter-spacing:-.025em;word-break:keep-all}
 .teacher-site{margin:0;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;background:#0f1a2b}
 .teacher-site #root,.teacher-site .jhe{display:flex;flex:1 0 auto;flex-direction:column;min-width:0}
@@ -362,8 +362,8 @@
 .jhe .sub{top:100%;left:0;z-index:2;background:white;min-width:180px;margin:0}
 .jhe .sub a{display:flex;align-items:center;min-height:44px;padding:6px 0}
 .jhe :is(.notice,footer,.pageBand){background:var(--night);color:#fff}
-.jhe .pageBand{min-height:220px;display:grid;place-items:center;text-align:center;padding:20px;overflow-wrap:anywhere}
-.jhe .pageBand h1{font-size:40px;line-height:1.2;margin:0;color:#fff;font-weight:760;letter-spacing:-.03em}
+.jhe .pageBand{min-height:200px;display:grid;place-items:center;text-align:center;padding:20px;overflow-wrap:anywhere}
+.jhe .pageBand h1{font-size:36px;line-height:1.2;margin:0;color:#fff;font-weight:760;letter-spacing:-.03em}
 .jhe section{padding:60px 0}
 .jhe .wrap>small,.jhe .methodIntro>small{font-size:13px}
 .jhe .wrap h2,.jhe .revision-book-group h2{font-size:28px;font-weight:700;margin:0 0 20px}
@@ -371,7 +371,7 @@
 .jhe .hero .portrait{position:absolute;right:0;bottom:0;width:min(42%,420px);height:90%;max-width:none;aspect-ratio:auto;outline:none;background:#b9bcc3;border-radius:28px 28px 0 0;overflow:hidden}
 .jhe .hero .portrait img{width:100%;height:auto;object-fit:contain;object-position:top;inset:0}
 .jhe .headline h1{display:grid;gap:10px;margin:18px 0 28px}
-.jhe .headline h1 span{font-size:40px;font-weight:500;letter-spacing:.08em;margin:0}
+.jhe .headline h1 span{font-size:36px;font-weight:600;letter-spacing:.04em;color:#16212e;margin:0}
 .jhe .headline h1 em{font-size:clamp(48px,6.1vw,76px);font-weight:800;letter-spacing:-.015em;line-height:1.08}
 .jhe .headline p{justify-content:flex-start}
 .jhe .headline p:before{display:block}
@@ -428,11 +428,11 @@
   .jhe header nav.expanded{background:#fff;min-height:calc(100dvh - 62px);max-height:calc(100dvh - 62px);padding:14px 20px calc(20px + env(safe-area-inset-bottom))}
   .jhe header nav.expanded .sub{min-width:0;padding-left:16px}
   .jhe header nav.expanded .mobileContact{justify-content:center;color:white;background:var(--ink);border:0;border-radius:24px;margin-top:24px;width:100%}
-  .jhe .pageBand{min-height:160px}
+  .jhe .pageBand{min-height:150px}
   .jhe .pageBand h1{font-size:28px}
   .jhe .hero.wrap{display:flex;flex-direction:column;align-items:stretch;height:auto;gap:26px;padding-top:32px}
   .jhe .hero .portrait{position:relative;right:auto;width:100%;height:55svh;max-width:none;outline:none;border-radius:24px 24px 0 0}
-  .jhe .headline h1 span{font-size:26px}
+  .jhe .headline h1 span{font-size:24px}
   .jhe .headline h1 em{font-size:clamp(35px,11.8vw,46px)}
   .jhe .methodIntro{margin-bottom:56px}
   .jhe .weekly-routine{margin:36px 0}
@@ -444,7 +444,7 @@
   .jhe #contact :is(h2,.place){display:flex;flex-direction:column;align-items:flex-start;gap:7px}
   .jhe #contact a[href^="tel:"]{border:1px solid var(--ink);border-radius:24px;padding:0 16px}
   .jhe #contact a .callMobile{display:inline}
-  .jhe #contact a span:first-child{display:none}
+  .jhe #contact a .callMobile{order:-1}
   .jhe .highlights,.jhe .reviewGrid{grid-template-columns:1fr}
   .jhe .highlights li{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;padding:20px}
   .jhe .highlights strong{grid-column:1/-1}
