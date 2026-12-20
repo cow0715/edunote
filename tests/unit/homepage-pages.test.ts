@@ -133,7 +133,10 @@ it('publishes searchable standalone enrollment pages and leaves drafts out of se
   expect(files['greeting.html']).toContain('2027년 11월 18일')
   expect(files['greeting.html']).toContain('평가문제집 집필\u00a0등')
   expect(files['method.html']).toContain('지문에서 x')
-  expect(files['privacy.html']).toContain('검토용 초안')
+  expect(files['privacy.html']).not.toContain('검토용 초안')
+  for (const term of ['최종 수강 종료 후 최대 30일', '발송 후 최대 90일', '추지혜 대표가 매일', '직접 운영하는 개인정보처리자', '사진만 삭제', '솔라피 주식회사', 'CLOVA OCR', 'Claude API', '싱가포르', '국외 이전']) {
+    expect(files['privacy.html']).toContain(term)
+  }
   expect(files['teacher.html']).toContain('noindex')
   expect(files['teacher.html']).toContain('<body class="teacher-site">')
   expect(files['teacher.html']).toContain('aria-busy="true"')
