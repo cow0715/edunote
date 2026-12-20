@@ -277,6 +277,7 @@ export function launchFiles(live, review, options) {
     files['revision/' + name] = readFileSync(webAssets + '/' + name)
   }
   const shell = files['index.html'].toString()
+    .replace('<body>', '<body class="teacher-site">')
     .replace(/<link rel="preload" as="image"[^>]*>/g, '')
   const page = (path, name, copy, indexable) => {
     const canonical = new URL(path, site).href

@@ -1,5 +1,9 @@
 @font-face{font-family:JHE;src:url(/homepage-view/PretendardVariable.woff2) format('woff2');font-display:swap}
 .jhe{--ink:#361f13;--paper:#fff9f1;--accent:#f17820;--line:#dfd5c9;--rust:#b7470a;background:var(--paper);color:var(--ink);font:16px/1.65 JHE,sans-serif;letter-spacing:-.025em;word-break:keep-all}
+.teacher-site{margin:0;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;background:#361f13}
+.teacher-site #root,.teacher-site .jhe{display:flex;flex:1 0 auto;flex-direction:column;min-width:0}
+.teacher-site .jhe>main{flex:1 0 auto;min-width:0}
+.teacher-site .jhe>.seasonBoard{margin-block:0}
 .jhe :is(button,a,summary){cursor:pointer;color:inherit;text-decoration:none;transition:color .18s}
 .jhe :is(a,button):hover{color:var(--rust)}
 .jhe .wrap{width:min(1120px,88%);margin:auto}
@@ -214,7 +218,7 @@
 .jhe .area span:last-child{font-size:clamp(13px,3.8vw,15px);color:#54483e}
 }
 
-.jhe .seasonBoard{min-height:80dvh;max-width:790px;padding:16px 0 80px}
+.jhe .seasonBoard{max-width:790px;padding:16px 0 clamp(24px,5vw,64px)}
 .jhe .seasonBoard h1{font-size:clamp(30px,4vw,43px);margin:8px 0 14px;line-height:1.3;letter-spacing:-.05em;overflow-wrap:anywhere;white-space:normal}
 .jhe .seasonBoard p{color:#6a564a;font-size:15px;line-height:1.75}
 .jhe .seasonBoard .return,.jhe .boardTitle a,.jhe .boardActions a,.jhe .boardActions button{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:15px;font-weight:650}
@@ -235,8 +239,11 @@
 .jhe .seasonBoard form button{height:44px;width:44px;display:grid;place-items:center}
 .jhe .boardList{margin:22px 0 12px;border-top:1px solid var(--line)}
 .jhe .boardList a{display:grid;grid-template-columns:1fr 24px;border-bottom:1px solid var(--line);padding:21px 0;gap:6px 12px;overflow-wrap:anywhere}
+.jhe .boardList strong,.jhe .boardList small{min-width:0;overflow-wrap:anywhere}
 .jhe .boardList svg{grid-row:1/3;grid-column:2;align-self:center}
-.jhe .boardList p,.jhe .gate{text-align:center;padding:56px 0}
+.jhe .boardList p{text-align:center;padding:clamp(20px,4vh,36px) 0}
+.jhe .seasonBoard:has(.boardList>p){padding-bottom:24px}
+.jhe .gate{text-align:center;padding:56px 0}
 .jhe .gate>*{display:block;margin:8px auto}
 .jhe .seasonBoard article{padding-top:32px}
 .jhe .seasonBoard article p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:17px}
