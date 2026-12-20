@@ -9,7 +9,7 @@ const profile = [
   '前 공립 고등학교 정교사',
   '前 전국연합학력평가 고3 출제위원 및 검토위원',
   '前 한국교육과정평가원 서·논술형 채점위원',
-  '2022 개정 영어 1·2 교과서 해설서·평가문제집 집필 등',
+  '2022 개정 영어 1·2 교과서 해설서·평가문제집 집필\u00a0등',
 ]
 
 export function GreetingPage() {
@@ -30,7 +30,7 @@ export function GreetingPage() {
             <div className="revision-greeting-body">
               <p>
                 안녕하세요.<br />
-                출제자의 시선으로 수능 영어를 가르치는 추지혜입니다.
+                출제자의 시선으로 수능 영어를 {'가르치는\u00a0추지혜입니다.'}
               </p>
               <p>
                 임용시험 합격 후<br />
