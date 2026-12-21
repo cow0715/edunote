@@ -28,6 +28,10 @@ export { extractJsonArrayCandidate, extractJsonObjectCandidate, parseJsonArrayRe
 
 // Historical Anthropic PDF keys include the entire catalog. Vocabulary grading
 // never runs in those jobs, so keep its old metadata in their fingerprints.
+function isConceptTask(task: string) {
+  return task === 'week.conceptCandidate' || task === 'week.conceptVerify'
+}
+
 function pdfCompatibleCatalog() {
   return getTaskCatalog().map(task => task.id === 'vocab.gradeMeaning'
     ? { ...task, promptVersion: 'vocab-grade-v1' } : task)
@@ -46,8 +50,7 @@ export function createLlmExecution(overrides: Partial<Record<LlmTask, string>> =
   }
   // A worker restart must not be invalidated by an unrelated SMS or OCR model.
   // Keep the exact v1 configuration for unversioned Anthropic work.
-  const legacyTasks = (route ? pdfCompatibleCatalog() : getTaskCatalog()).filter(task =>
-    task.id !== 'week.conceptCandidate' && task.id !== 'week.conceptVerify')
+  const legacyTasks = (route ? pdfCompatibleCatalog() : getTaskCatalog()).filter(task => !isConceptTask(task.id))
   const legacyBindings = Object.fromEntries(legacyTasks.map(task => [task.id, taskBindings[task.id]]))
   const scope = route?.provider === 'openai'
     ? { version: 'responses-v1', bindings: TASK_IDS.filter(task => route.bindings[task]).map(task => [task, taskBindings[task]]) }
@@ -100,8 +103,8 @@ function nonBookCheckpointVersion(execution: LlmExecution) {
   // ones. Project only this textbook migration back to that immutable catalog
   // so exam/weekly caches and in-flight retry identities stay byte-for-byte
   // stable. Their own bindings, prompts and other model changes still count.
-  const taskBindings = Object.fromEntries(Object.entries(execution.taskBindings).map(([task, model]) => [task, task.startsWith('book.') ? MODEL_IDS.sonnet55 : model]))
-  const tasks = pdfCompatibleCatalog().map(task => task.id.startsWith('book.') ? { ...task, model: MODEL_IDS.sonnet55,
+  const taskBindings = Object.fromEntries(Object.entries(execution.taskBindings).filter(([task]) => !isConceptTask(task)).map(([task, model]) => [task, task.startsWith('book.') ? MODEL_IDS.sonnet55 : model]))
+  const tasks = pdfCompatibleCatalog().filter(task => !isConceptTask(task.id)).map(task => task.id.startsWith('book.') ? { ...task, model: MODEL_IDS.sonnet55,
     ...(task.id === 'book.auditSource' ? { promptVersion: 'book-audit-v1' } : {}) } : task)
   const models = getModelCatalog().filter(model => model.provider === 'anthropic' && model.id !== MODEL_IDS.haiku55)
   const fingerprint = createHash('sha256').update(JSON.stringify({ taskBindings, tasks, models })).digest('hex').slice(0, 12)
@@ -116,7 +119,7 @@ function callCheckpoint(options: CallLlmOptions, execution: LlmExecution) {
       bookOperation: undefined, maxRetries: undefined, configVersion: ['responses-v1', promptVersion, schemaVersion].join(':'), model: selected.id }
   }
   return { version: 2, ...options, execution: undefined, signal: undefined, batchRetryGroup: undefined, bookOperation: undefined,
-    configVersion: options.task.startsWith('book.') ? execution.configVersion : nonBookCheckpointVersion(execution), model: execution.taskBindings[options.task] }
+    configVersion: options.task.startsWith('book.') || isConceptTask(options.task) ? execution.configVersion : nonBookCheckpointVersion(execution), model: execution.taskBindings[options.task] }
 }
 
 /** The initial request remains compatible with checkpoints created before repair support. */

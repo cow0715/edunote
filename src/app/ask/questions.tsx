@@ -10,7 +10,8 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import s from './ask.module.css'
 
 const api = '/api/homepage/questions'
-const board = process.env.NODE_ENV === 'development' ? '/teacher#questions' : 'https://chujihye.com/qna'
+const board = process.env.NODE_ENV === 'development' ? '/teacher#questions' : 'https://chujihye.pages.dev/#questions'
+const contact = process.env.NODE_ENV === 'development' ? '/teacher#contact' : 'https://chujihye.pages.dev/#contact'
 type Privacy = { contact: string; url: string }
 type Question = {
   id: string; category: string; title: string; body: string; answer: string | null
@@ -25,16 +26,18 @@ type Action = { kind: 'create'; form: HTMLFormElement } | { kind: 'logout' } | {
 
 function PrivacyNote({ privacy }: { privacy: Privacy }) {
   return <details className={s.policy}>
-    <summary>질문 이용 안내<ChevronDown size={18} /></summary>
+    <summary>개인정보 처리 안내<ChevronDown size={18} /></summary>
     {(!privacy.url || !privacy.contact) && <p><b>검토용 안내</b> · 운영에 앞서 처리방침과 문의처를 확정할 예정입니다.</p>}
-    <p>글과 사진에 이름이나 연락처를 남기지 마세요.</p>
-    <p>질문과 답변은 등록일로부터 1년간 볼 수 있습니다.</p>
-    <p><a href="/ask/privacy">사진 열람 기한과 개인정보 안내</a></p>
-    {privacy.url && privacy.url !== '/ask/privacy' && <p><a href={privacy.url} target="_blank" rel="noreferrer">개인정보 처리방침</a></p>}
+    <p>카카오 계정에서 변환한 식별값으로 작성자를 구분합니다. 질문 게시판 로그인 쿠키는 최대 24시간 유지됩니다. 여기서 로그아웃해도 ‘내 수업’ 로그인은 유지됩니다.</p>
+    <p>만 14세 미만 자녀를 대신해 질문하실 때는 보호자 본인 계정을 사용하고 자녀의 이름과 연락처는 적지 마세요.</p>
+    <p>질문과 답변은 등록일로부터 1년간 보관합니다. 사진은 첫 답변 후 30일과 질문 등록 후 90일 중 이른 날에 열람을 중단하고 정기 작업으로 삭제합니다.</p>
+    <p>공개를 선택한 글은 운영자 승인 후 누구나 제목과 질문 내용, 답변을 볼 수 있습니다. 사진은 공개하지 않습니다. 내 질문에서 공개 동의를 철회하거나 글을 삭제할 수 있습니다. 이미 복사된 내용이나 검색 결과는 남을 수 있습니다.</p>
+    <p><a href={privacy.url || '/ask/privacy'} target="_blank" rel="noreferrer">개인정보 처리방침 보기</a></p>
+    <p>{privacy.contact ? '개인정보 문의 · ' + privacy.contact : <a href={contact}>문의처 설정 전 · 홈페이지 수강 문의 보기</a>}</p>
   </details>
 }
 
-function SignIn({ write, retry, canonicalLogin }: { write: boolean; retry: boolean; canonicalLogin: boolean }) {
+function SignIn({ write, retry, canonicalLogin, canonical }: { write: boolean; retry: boolean; canonicalLogin: boolean; canonical: boolean }) {
   const [eligible, setEligible] = useState(false)
   const login = <Image src="/homepage-view/kakao-login.png" alt="카카오 로그인" width={366} height={90} unoptimized />
   return <section className={s.signIn} aria-label="로그인">
@@ -43,7 +46,7 @@ function SignIn({ write, retry, canonicalLogin }: { write: boolean; retry: boole
       <Check size={15} aria-hidden strokeWidth={3} />만 14세 이상입니다.
     </label>
     {eligible
-      ? <a className={s.kakaoLogin} href={(canonicalLogin ? '/api/auth/kakao/login' : '/api/auth/ask/login') + '?intent=ask&view=' + (write ? 'write' : 'mine')}>{login}</a>
+      ? <a className={s.kakaoLogin} href={(canonicalLogin ? '/api/auth/kakao/login' : canonical ? '/api/auth/ask/login' : '/api/auth/course/login') + '?intent=ask&view=' + (write ? 'write' : 'mine')}>{login}</a>
       : <button type="button" className={s.kakaoLogin} disabled>{login}</button>}
     <p>만 14세 미만은 보호자가 대신 질문해 주세요.</p>
   </section>
@@ -71,7 +74,7 @@ function MyQuestion({ q, busy, onAction }: { q: Question; busy: boolean; onActio
       <span aria-hidden="true">A</span><p>{q.answer}</p>
     </div>}
     {pending ? <div className={s.confirm}>
-      <p>{withdraw ? '질문과 답변을 비공개로 바꿀까요?' : '질문을 삭제할까요? 답변과 사진도 복구할 수 없습니다.'}</p>
+      <p>{withdraw ? '공개 동의를 철회할까요? 질문과 답변은 비공개로 유지됩니다.' : '질문과 답변, 첨부 사진을 모두 삭제할까요? 삭제하면 되돌릴 수 없습니다.'}</p>
       <div className={s.actions}>
         <button type="button" disabled={busy} onClick={() => setPending(undefined)}>취소</button>
         <button type="button" disabled={busy} className={withdraw ? '' : s.remove} onClick={() => {
@@ -122,7 +125,7 @@ function QuestionForm({ busy, onCreate }: { busy: boolean; onCreate: (form: HTML
         options={[{value:'private', label:'비공개'}, {value:'public', label:'공개'}]}/>
     </div>
     {visible && <p id="publication" className={s.publication} role="note">
-      승인 후 질문과 답변은 누구나 볼 수 있습니다. 사진은 비공개입니다.
+      운영자 검토 후 질문 제목과 내용, 답변을 홈페이지에 공개하는 데 동의합니다.
     </p>}
     <input className={s.subject} name="title" aria-label="제목" placeholder="제목" required maxLength={120} readOnly={busy} />
     <AutoTextarea name="body" aria-label="질문 내용" placeholder="질문 내용" required maxLength={2500} rows={6} readOnly={busy} />
@@ -146,10 +149,10 @@ function QuestionForm({ busy, onCreate }: { busy: boolean; onCreate: (form: HTML
         }
         setPhoto(undefined)
       }}><X size={20} aria-hidden /></button>}
-      {!photo && <small id="photo-info">최대 3MB</small>}
+      {!photo && <small id="photo-info">비공개 · 최대 3MB</small>}
     </div>
     {photo?.error && <p className={s.fileError} role="alert" id="photo-error">{photo.error}</p>}
-    {photo && !photo.error && <p className={s.photoPrivacy} id="photo-info">이름과 연락처는 가려 주세요.</p>}
+    {photo && !photo.error && <p className={s.photoPrivacy} id="photo-info">사진은 비공개입니다. 이름과 연락처는 가려 주세요.</p>}
     <button className={s.action} disabled={busy || !!photo?.error} type="submit">{busy ? '등록 중…' : '질문 등록'}</button>
   </form>
 }
@@ -289,7 +292,7 @@ export function Questions({ privacy = { contact: '', url: '' }, initialView, can
         router.replace(mine)
         refresh({ cursors: [] })
       } else {
-        setMessage(action.kind === 'withdraw' ? '공개 동의를 철회했습니다.' : '삭제 요청을 받았습니다.')
+        setMessage(action.kind === 'withdraw' ? '공개 동의를 철회했습니다.' : '질문 삭제를 접수했습니다.')
         const last = action.kind === 'delete' && session?.rows.length === 1
         refresh(last ? { ...page, cursors: page.cursors.slice(0, -1) } : page)
       }
@@ -301,19 +304,17 @@ export function Questions({ privacy = { contact: '', url: '' }, initialView, can
   }
 
   return <main className={s.page}>
-    <div className={s.topBar}><div className={s.wrap}>
+    <div className={s.wrap}>
       <header>
-        <a href={board} aria-label="추지혜 영어 Q&A 목록"><ArrowLeft size={18} aria-hidden /><span>추지혜 영어<span className={s.dot}>.</span></span></a>
+        <a href={board}><ArrowLeft size={18} />추지혜 영어</a>
         {nonce && !checking && !failed && <button type="button" disabled={busy} aria-label="질문 게시판 로그아웃"
           title="질문 게시판 로그아웃" onClick={() => submit({ kind: 'logout' })}>
           <LogOut size={20} aria-hidden="true" />
         </button>}
       </header>
-    </div></div>
-    <h1 ref={title} className={s.titleBand}>Q&A</h1>
-    <div className={s.wrap}>
+      <h1 ref={title}>질문과 답변</h1>
       <nav aria-label="내 질문 메뉴">
-        <Link href={mine} aria-current={!write ? 'page' : undefined} onClick={() => setMessage('')}>내 질문</Link>
+        <Link href="/ask?view=mine" aria-current={!write ? 'page' : undefined} onClick={() => setMessage('')}>내 질문</Link>
         <Link href={compose} aria-current={write ? 'page' : undefined} onClick={() => setMessage('')}>질문하기</Link>
       </nav>
       {message && <p role="status" className={s.status}>{message}</p>}
@@ -325,7 +326,7 @@ export function Questions({ privacy = { contact: '', url: '' }, initialView, can
       <div hidden={checking || failed}>
         {guest && (guest.login ?
           write && guest.canSubmit === false ? <IntakePaused mine={mine} /> :
-            <SignIn canonicalLogin={canonicalLogin} write={write} retry={params.get('login') === 'retry'} />
+            <SignIn canonical={canonical} canonicalLogin={canonicalLogin} write={write} retry={params.get('login') === 'retry'} />
           : <section className={s.notice}>
             {write ? <PencilLine size={28} /> : <MessageCircle size={28} />}
             <h2>{write ? '지금은 새 질문을 받지 않습니다.' : '지금은 내 질문을 확인할 수 없습니다.'}</h2>

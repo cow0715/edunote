@@ -38,8 +38,8 @@ export function getTaskCatalog() {
 // A complete task map makes adding an unbound task a type error. Never select
 // a provider by guessing from the keys present in a deployment.
 const OPENAI_MODELS = {
-  'week.conceptCandidate': MODEL_IDS.sonnet,
-  'week.conceptVerify': MODEL_IDS.opus,
+  'week.conceptCandidate': MODEL_IDS.sol,
+  'week.conceptVerify': MODEL_IDS.sol,
   'book.mapSource': MODEL_IDS.luna, 'book.auditSource': MODEL_IDS.sol,
   'book.enrichMaterial': MODEL_IDS.luna, 'book.verifyLegacy': MODEL_IDS.sol,
   'vocab.gradeMeaning': MODEL_IDS.sol, 'week.gradeSubjective': MODEL_IDS.sol,

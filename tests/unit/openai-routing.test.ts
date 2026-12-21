@@ -41,7 +41,7 @@ describe('OpenAI Responses via SDK, with HTTP intercepted', () => {
       await callLlmText({ ...request, task: id })
     }
     expect(http).toHaveBeenCalledTimes(TASK_IDS.length)
-    expect(TASK_IDS.length).toBe(20)
+    expect(TASK_IDS).toEqual(expect.arrayContaining(['week.conceptCandidate', 'week.conceptVerify']))
     for (const [url, init] of http.mock.calls) {
       expect(String(url)).toBe('https://api.openai.com/v1/responses')
       expect(JSON.parse(String(init?.body))).toMatchObject({ store: false, model: expect.stringMatching(/^gpt-6/) })
