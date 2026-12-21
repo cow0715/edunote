@@ -277,7 +277,7 @@ export function launchFiles(live, review, options) {
   }
   const webAssets = 'public/homepage-view/revision'
   for (const name of readdirSync(webAssets)) {
-    if (['favicon.svg','favicon-16.png','favicon-32.png','apple-touch-icon-180.png','icon-512.png'].includes(name)) {
+    if (['favicon.svg','favicon-16.png','favicon-32.png','favicon-48.png','favicon-96.png','apple-touch-icon-180.png','icon-512.png'].includes(name)) {
       files[name] = readFileSync(webAssets + '/' + name)
       continue
     }
@@ -288,6 +288,14 @@ export function launchFiles(live, review, options) {
   const shell = files['index.html'].toString()
     .replace('<body>', '<body class="teacher-site">')
     .replace(/<link rel="preload" as="image"[^>]*>/g, '')
+  const website = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: brand,
+    alternateName: '추지혜 영어 | 출제자의 시선',
+    url: site,
+    sameAs: ['https://www.youtube.com/@chuapex_eng', 'https://www.instagram.com/chuapex_eng'],
+  })
   const page = (path, name, copy, indexable) => {
     const canonical = new URL(path, site).href
     const preload = options?.greetingFontPath
@@ -301,7 +309,7 @@ export function launchFiles(live, review, options) {
       .replace(/<title>[^<]*<\/title>/, '<title>' + name + '</title>')
       .replace(/<meta name="description"[^>]*>/, '<meta name="description" content="' + copy + '">')
       .replace(/<meta property="og:title"[^>]*>/, '<meta property="og:title" content="' + name + '">')
-      .replace('</head>', '<link rel="canonical" href="' + canonical + '"><meta property="og:url" content="' + canonical + '">' + verification + preload + '</head>')
+      .replace('</head>', '<link rel="canonical" href="' + canonical + '"><meta property="og:url" content="' + canonical + '">' + verification + preload + (path === "/" ? '<script type="application/ld+json">' + website + '</script>' : '') + '</head>')
       .replace('<div id="root"></div>', '<div id="root">' + renderSeason(path) + '</div>')
   }
   for (const [path, [name, copy]] of Object.entries(launchPages)) {
@@ -320,7 +328,11 @@ export function launchFiles(live, review, options) {
     + '/privacy\n  X-Robots-Tag: noindex\n/teacher*\n  X-Robots-Tag: noindex\n'
   files['404.html'] = live['404.html']
   const brandHead = `
+<meta property="og:site_name" content="${brand}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
+<link rel="icon" href="/favicon-96.png" sizes="96x96" type="image/png">
+<link rel="icon" href="/icon-512.png" sizes="512x512" type="image/png">
 <link rel="icon" href="/favicon-32.png" sizes="32x32">
 <link rel="icon" href="/favicon-16.png" sizes="16x16">
 <link rel="apple-touch-icon" href="/apple-touch-icon-180.png">
@@ -329,6 +341,7 @@ export function launchFiles(live, review, options) {
   for (const file of Object.keys(files).filter(name => name.endsWith('.html'))) {
     files[file] = files[file].toString()
       .replace(/<link rel="icon"[^>]*>|<meta name="theme-color"[^>]*>/g, '')
+      .replace(/<meta property="og:site_name"[^>]*>/g, '')
       .replace('</head>', brandHead + '</head>')
   }
   files['_headers'] = files['_headers'].replace('  Cache-Control: no-store\n', '')
