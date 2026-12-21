@@ -1,5 +1,5 @@
 import 'server-only'
-import {requestOrigin,siteFor} from '@/lib/portal-urls'
+import {requestOrigin,siteFor,siteOrigin} from '@/lib/portal-urls'
 import { askPrivacy } from './privacy'
 import { createHash, randomBytes } from 'node:crypto'
 import { cookies } from 'next/headers'
@@ -84,5 +84,7 @@ export async function readAskSession(req: NextRequest) {
 }
 
 export function isAskRequest(req: NextRequest) {
-  return req.headers.get('origin') === requestOrigin(req) && req.headers.get('x-homepage') === 'ask'
+  const origin = requestOrigin(req)
+  const expected = siteFor(origin) === 'admin' ? siteOrigin('homepage', origin) : origin
+  return req.headers.get('origin') === expected && req.headers.get('x-homepage') === 'ask'
 }

@@ -87,6 +87,9 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next({ request })
   }
   // OAuth validates its own login state. Do not refresh a staff session here.
+  if (['GET','HEAD'].includes(request.method) && /^\/api\/auth\/ask\/(?:login|callback)$/.test(pathname)) {
+    return NextResponse.next({ request })
+  }
   if (request.method === 'GET' && /^\/api\/auth\/(course|kakao)\/(login|callback)$/.test(pathname)) {
     return NextResponse.next({ request })
   }
