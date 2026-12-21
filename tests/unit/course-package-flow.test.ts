@@ -8,6 +8,8 @@ import { courseAction } from '@/app/course/actions'
 import ReviewPage from '@/app/course/review/[exam]/[seat]/page'
 import { CourseSummary } from '@/components/course/course-summary'
 
+vi.mock('server-only',()=>({}))
+
 const auth = vi.hoisted(()=>({ teacher:true, student:'student' as string|null, classes:['class'] }))
 const catalog = vi.hoisted(() => ({tags:[] as import('@/lib/course-taxonomy').CourseTag[]}))
 vi.mock('@/lib/course-taxonomy-server',()=>({
@@ -15,7 +17,7 @@ vi.mock('@/lib/course-taxonomy-server',()=>({
 }))
 vi.mock('@/lib/course-access',()=>({
   staffClasses:async()=>({teacher:auth.teacher,classes:auth.classes.map(id=>({id}))}),
-  activeClasses:async()=>auth.classes, studentAccount:async()=>auth.student,
+  enrollmentStarts:async()=>new Map(auth.classes.map(id=>[id,'2020-01-01'])),canStartExam:async()=>true, activeClasses:async()=>auth.classes, studentAccount:async()=>auth.student,
 }))
 vi.mock('next/navigation',async load => ({...await load<typeof import('next/navigation')>(),useRouter:()=>({replace:vi.fn(),back:vi.fn()})}))
 vi.mock('next/cache',()=>({revalidatePath:vi.fn()}))
@@ -26,7 +28,7 @@ vi.mock('next/server',async (load) => ({
 }))
 vi.mock('@/lib/course-retry-delivery',()=>({dispatchCourseRetryNotice:notifyRetry,dispatchMockNotice:notifyMock}))
 vi.mock('@/lib/supabase/service',()=>({createServiceClient:()=>db}))
-const tables = new Map<string, Array<Record<string,unknown>>>()
+const tables = new Map<string, Array<Record<string,unknown>>>([['course_online_vocab',[]]])
 const db = createClient('http://localhost:54321','test-key',{global:{fetch: async (input,options)=>{
   const url = new URL(String(input))
   const table = url.pathname.split('/').at(-1)!
@@ -40,11 +42,15 @@ const db = createClient('http://localhost:54321','test-key',{global:{fetch: asyn
     if (table==='course_vocab_check' && rows.some(r=>r.test_id===row.test_id && r.student_id===row.student_id)) {
       return Response.json({code:'23505',message:'duplicate'},{status:409})
     }
+    if (table==='course_attempt' && rows.some(r=>r.exam_id===row.exam_id && r.student_id===row.student_id)) {
+      return Response.json({code:'23505',message:'duplicate'},{status:409})
+    }
     rows.push({id:'exam',...row})
     return new Response(null,{status:201})
   }
   const matches=rows.filter(row=>Array.from(url.searchParams).every(([k,v])=>{
     if (k==='select' || k==='order') return true
+    if (k==='or' && table==='course_activity') return row.student_id==null || v.includes('student_id.eq.'+row.student_id)
     if (k==='week.class_id') return v==='in.(class)' && row.week_id==='week'
     if (v.startsWith('in.(')) return v.slice(4,-1).split(',').includes(String(row[k]))
     return v==='eq.'+row[k]
@@ -80,6 +86,13 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
     tables.set('course_exam_recipient',[{exam_id:'exam',student_id:'student'}])
     Object.assign(auth,{teacher:true,student:'student',classes:['class']})
   })
+  it.each(['attempt','vocabCheck'])('입력 마감 후 열린 양식에서도 최초 제출을 거절한다 %s',async op=>{
+    tables.set('week',[{...startedWeek,course_policy:{mock:'ended',vocab:'closed',parent:'closed'}}])
+    const form=new FormData()
+    for(const [k,v] of Object.entries({op,classId:'class',weekId:'week',exam:'exam',testId:'vocab'}))form.set(k,v)
+    expect(await courseAction({ok:false,message:''},form)).toMatchObject({ok:false,message:expect.stringContaining('입력 기간')})
+    expect(tables.get('course_attempt')).toHaveLength(0)
+  })
   it.each(['2099-12-31',null])('시작 전 또는 날짜 미정인 주차(%s)의 시험 제출과 재응시를 막는다',async start_date=>{
     tables.set('week',[{...startedWeek,start_date}])
     tables.set('course_exam',[{id:'exam',week_id:'week',items:[{type:'요지',answer:1,points:2}]}])
@@ -97,6 +110,21 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
     expect(notifyMock).not.toHaveBeenCalled()
     expect(notifyRetry).not.toHaveBeenCalled()
   })
+  it('preserves the first submitted OMR answers when a second input method sends another request',async()=>{
+    auth.teacher=false
+    const first = Array(12).fill(1)
+    tables.set('course_exam',[{id:'exam',week_id:'week',title:'하프',items:first.map(answer=>({answer,type:'요지',points:2}))}])
+    const send=(answers:number[])=>{
+      const form=new FormData()
+      for(const [key,value] of Object.entries({op:'attempt',classId:'class',weekId:'week',exam:'exam',answers:JSON.stringify(answers)})) form.set(key,value)
+      return courseAction({ok:false,message:''},form)
+    }
+    expect((await send(first)).ok).toBe(true)
+    expect(await send(Array(12).fill(5))).toMatchObject({ok:true,message:expect.stringContaining('최초 답안을 유지')})
+    expect(tables.get('course_attempt')).toHaveLength(1)
+    expect(tables.get('course_attempt')![0].answers).toEqual(first)
+  })
+
   it('모의고사 최초 성적과 오답 재시험을 분리하고 학부모 공개 범위를 지킨다',async()=>{
     notifyMock.mockClear()
     tables.set('class',[{id:'class',class_type:'regular'}])
@@ -205,6 +233,29 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
     expect(parent).toContain('OMR 미제출')
     expect(parent).not.toContain('/course/task/')
     expect(parent).not.toContain('자가채점 저장')
+  })
+  it('hides previously assigned individual homework and rejects stale submission or assignment forms',async()=>{
+    tables.set('class',[{id:'class',class_type:'regular'}])
+    tables.set('class_period',[])
+    tables.set('week',[{id:'week',class_id:'class',week_number:1,start_date:'2025-01-01'}])
+    tables.set('course_exam',[])
+    tables.set('course_activity',[
+      {id:'old',kind:'homework',week_id:'week',student_id:'student',title:'OLD_HOMEWORK',state:'open'},
+      {id:'video',kind:'makeup',week_id:'week',student_id:'student',title:'QA_VIDEO',state:'open',url:'https://example.com/video'},
+    ])
+    const html=renderToStaticMarkup(await CourseSummary({studentId:'student',view:'lessons'}))
+    expect(html).toContain('QA_VIDEO')
+    expect(html).not.toContain('OLD_HOMEWORK')
+    expect(html).not.toContain('숙제 제출')
+    for (const op of ['respond','followup','activity']) {
+      const form=new FormData()
+      form.set('op',op)
+      form.set('kind','homework')
+      expect(await courseAction({ok:false,message:''},form)).toEqual({
+        ok:false,message:'개별 온라인 숙제는 더 이상 사용하지 않습니다.',
+      })
+    }
+    expect(tables.get('course_activity')).toHaveLength(2)
   })
   it('학생 홈은 이번 주 시험 두 건과 조교가 기록한 숙제만 집계하고 지난 미완료는 따로 표시한다',async()=>{
     const date=(days:number)=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(Date.now()+days*86400000)

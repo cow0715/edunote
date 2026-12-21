@@ -1,3 +1,4 @@
+import {courseSmsEnabled} from '@/lib/course-channel-policy'
 import {createHmac,randomInt} from 'node:crypto'
 
 export function newOtp(){
@@ -9,6 +10,6 @@ export function otpDigest(token:string,code:string){
   return createHmac('sha256',key).update('course-otp-v1|'+token+'|'+code).digest('hex')
 }
 export function smsReleased(){
-  return process.env.COURSE_SIGNUP_SMS_RELEASE==='approved'&&
+  return courseSmsEnabled() && process.env.COURSE_SIGNUP_SMS_RELEASE==='approved'&&
     !!(process.env.SOLAPI_API_KEY&&process.env.SOLAPI_API_SECRET&&process.env.SOLAPI_SENDER)
 }

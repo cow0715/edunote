@@ -7,6 +7,20 @@ import { CourseWrongNote } from '@/components/course/course-type-analysis'
 import { CourseNoteContext } from '@/components/course/course-wrong-note'
 import { gradeCourseAttempt } from '@/lib/course-exam'
 
+it('한 주차의 시험과 숙제만 보이고 빠진 단어 기록은 다른 주차로 대체하지 않는다',()=>{
+  const panel=(weekId:string)=><CourseRecordTarget.Provider value={{id:null,weekId}}>
+    {['모의고사','숙제','단어'].map(title=><CourseRecords key={title} title={title} entries={(title==='단어'?['10']:['10','9']).map(id=>({weekId:id,id:title+id,label:title+id,content:<p>{title+id}</p>}))}/>)}
+  </CourseRecordTarget.Provider>
+  const {rerender}=render(panel('10'))
+  expect(screen.getByText('단어10')).toBeTruthy()
+  rerender(panel('9'))
+  expect(screen.getByText('모의고사9')).toBeTruthy()
+  expect(screen.getByText('숙제9')).toBeTruthy()
+  expect(screen.queryByText('단어10')).toBeNull()
+  expect(screen.getByText('이 주차에 표시할 기록이 없어요.')).toBeTruthy()
+  expect(screen.queryByRole('button')).toBeNull()
+})
+
 const router=vi.hoisted(()=>({replace:vi.fn(),back:vi.fn()}))
 vi.mock('next/navigation',()=>({useRouter:()=>router}))
 

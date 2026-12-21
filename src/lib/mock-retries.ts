@@ -1,6 +1,6 @@
 import { gradeCourseAttempt, type CourseItem } from './course-exam'
 
-export type MockRound={answers:number[]; remaining:number[]; submittedAt:string}
+export type MockRound={originalRemaining?:number[];answers:number[]; remaining:number[]; submittedAt:string}
 
 export function pendingMock(items:CourseItem[],answers:number[],rounds:MockRound[]){
   return rounds.at(-1)?.remaining ?? gradeCourseAttempt(items,answers).wrong.map(q=>q.number)

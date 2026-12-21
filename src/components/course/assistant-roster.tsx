@@ -26,6 +26,17 @@ export async function assistantScope(classId:string){
   return {db,teacher,classes:[group],authId:owner.auth_id}
 }
 
+function rosterContext(weekId:unknown,fromTab:unknown,record:unknown){
+  const query=new URLSearchParams()
+  const week=z.string().uuid().safeParse(weekId)
+  if(week.success)query.set('weekId',week.data)
+  const tab=z.enum(['mock','vocab','work']).safeParse(fromTab)
+  const section=z.enum(['attendance','sheets','questions','add','history']).safeParse(record)
+  if(tab.success)query.set('fromTab',tab.data)
+  if(section.success)query.set('record',section.data)
+  return query
+}
+
 export async function assistantUpdate(classId:string,form:FormData){
   'use server'
   const scope=await assistantScope(classId)
@@ -54,10 +65,16 @@ export async function assistantUpdate(classId:string,form:FormData){
     result='saved'
   }catch{result='error'}
   revalidatePath('/course/manage')
-  redirect('/course/manage?role=assistant&tab=roster&classId='+classId+'&result='+result)
+  const context=rosterContext(form.get('weekId'),form.get('fromTab'),form.get('record'))
+  redirect('/course/manage?role=assistant&tab=roster&classId='+classId+'&result='+result+(context.size?'&'+context:''))
 }
 
-export async function AssistantRoster({classId,result}:{classId:string;result?:string}){
+export async function AssistantRoster({classId,result,weekId,fromTab,record}:{classId:string;result?:string;weekId?:string;fromTab?:string;record?:string}){
+  const context=rosterContext(weekId,fromTab,record)
+  const fields=Array.from(context,([key,value])=><input key={key} type="hidden" name={key} value={value}/>)
+  const back=new URLSearchParams(context)
+  back.set('tab',back.get('fromTab')??'work')
+  back.delete('fromTab')
   const scope=await assistantScope(classId)
   const {db,teacher,classes}=scope
   const [members,settings,history]=await Promise.all([
@@ -69,13 +86,13 @@ export async function AssistantRoster({classId,result}:{classId:string;result?:s
   const config=settings.data.find(s=>s.scope===classId)??settings.data.find(s=>s.scope==='all')
   const plan=noticePlan(classes,members,config?.config??defaults(),{},new Date())
   const save=assistantUpdate.bind(null,classId)
-  return <main className="mx-auto max-w-2xl space-y-4 p-4 text-sm">
-    <a className="inline-flex min-h-11 items-center underline" href={'/course/manage?role=assistant&classId='+classId}>← 수업 운영</a>
+  return <main className="course-workspace mx-auto max-w-2xl space-y-4 p-4 text-sm [overflow-wrap:anywhere]">
+    <a className="inline-flex min-h-11 items-center underline" href={'/course/manage?role=assistant&classId='+classId+'&'+back}>← 수업 운영</a>
     <h1 className="text-xl font-bold">{classes[0].name} · 학생 관리 ({members.length}명)</h1>
     <p>연락처 변경은 강사에게 요청하세요.</p>
     {result&&<p role="status">{result==='saved'?'학생 정보를 저장했습니다.':'저장하지 못했습니다. 번호 중복과 등록 상태를 확인하세요.'}</p>}
     <details className="rounded-xl border px-4"><summary className="cursor-pointer py-4 font-semibold">학생 등록</summary>
-      <form action={save} className="space-y-3 pb-4">
+      <form action={save} className="space-y-3 pb-4">{fields}
         <input type="hidden" name="action" value="create"/>
         {Object.entries({name:'이름',phone:'학생 휴대폰',mother_phone:'어머니 휴대폰 (선택)',father_phone:'아버지 휴대폰 (선택)'}).map(([key,label])=><label className="block" key={key}>{label}<Input className="h-11" name={key} type={key==='name'?'text':'tel'} required={key==='name'||key==='phone'}/></label>)}
         <Button className="h-11">이 반에 등록</Button>
@@ -92,7 +109,7 @@ export async function AssistantRoster({classId,result}:{classId:string;result?:s
     </details>
     <div className="divide-y">{members.map(m=><details key={m.id}>
       <summary className="cursor-pointer py-4">{m.name} · {m.phone} · {m.linked?'가입 완료':'가입 확인 필요'}</summary>
-      <form action={save} className="flex gap-2">
+      <form action={save} className="flex gap-2">{fields}
         <input type="hidden" name="id" value={m.id}/><input type="hidden" name="action" value="rename"/>
         <Input className="h-11" name="name" aria-label="학생 이름" defaultValue={m.name} required/><Button className="h-11" variant="outline">이름 수정</Button>
       </form>

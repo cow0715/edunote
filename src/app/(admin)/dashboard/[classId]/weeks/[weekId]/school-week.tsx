@@ -11,7 +11,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useGradeData } from '@/hooks/use-grade'
 import { GradeGrid } from '@/components/grade/grade-grid'
-import { SmsSheet } from '@/components/grade/sms-sheet'
 import { SettingsEditContext, type SettingsEditState } from '@/components/grade/settings-edit-state'
 import { UnsavedChangesGuard } from '@/components/grade/unsaved-changes-guard'
 import { AttendanceManager } from '@/components/attendance/attendance-manager'
@@ -136,9 +135,7 @@ export default function WeekDetailPage({ params }: { params: Promise<{ classId: 
           <Button variant="outline" onClick={() => { reset({ start_date: week.start_date ?? '', vocab_total: week.vocab_total, homework_total: week.homework_total }); setBasicError(null); setSettingsOpen(true) }}>
             <Settings className="mr-2 h-4 w-4" />
             설정
-          </Button>
-          <SmsSheet weekId={weekId} weekNumber={week.week_number} weekLabel={weekDisplay} />
-        </div>
+          </Button>        </div>
       </div>
 
       {/* 해설 미생성 복구 칩 — 업로드 중 끊겨 해설이 비어 있을 때만 나타남 */}

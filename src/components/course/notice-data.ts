@@ -1,4 +1,5 @@
 import 'server-only'
+import {invitationRecipient} from '@/lib/invite-delivery'
 import {getAuth,getTeacherId} from '@/lib/api'
 import {createServiceClient} from '@/lib/supabase/service'
 import {koreanKakaoMobile} from '@/lib/course-kakao-phone'
@@ -9,7 +10,7 @@ export async function noticeOwner(){
   const teacher=user&&await getTeacherId(supabase,user.id)
   if(!teacher)throw Error('승인된 강사만 사용할 수 있습니다.')
   const db=createServiceClient()
-  const classes=await db.from('class').select('id,name').eq('learning_mode','csat').eq('teacher_id',teacher).is('archived_at',null).order('start_date',{ascending:false})
+  const classes=await db.from('class').select('id,name').eq('teacher_id',teacher).is('archived_at',null).order('start_date',{ascending:false})
   if(classes.error)throw classes.error
   return {db,teacher,classes:classes.data}
 }
@@ -44,11 +45,11 @@ export async function noticeRoster(owner:Awaited<ReturnType<typeof noticeOwner>>
   return all.data.filter(r=>ids.has(r.id)).map(r=>{
     const m=links.find(t=>t.student_id===r.id)
     const duplicate=(count.get(koreanKakaoMobile(r.phone)??'')??0)>1
-    const parents=[...new Set([r.mother_phone,r.father_phone].map(koreanKakaoMobile).filter(Boolean))].map(maskPhone)
+    const parents=[...new Set([invitationRecipient(r,'mother').phone,invitationRecipient(r,'father').phone].filter(Boolean))].map(maskPhone)
     const records=proof.filter(t=>t.student_id===r.id)
     const confirmed=records.some(t=>t.relation==='student'&&t.kakao_id===m?.kakao_id&&t.roster_phone===koreanKakaoMobile(r.phone)&&t.kakao_phone===m?.kakao_phone)
     const guardians=guardianContacts(r,records)
-    return {classIds:activeClassIds(classes,roster.data,r.id),guardians,confirmed,id:r.id,name:r.name,linked:!!m?.kakao_id,phone:maskPhone(r.phone),verified:maskPhone(m?.kakao_phone),parents,
+    return {classIds:activeClassIds(classes,roster.data,r.id),guardians,confirmed,id:r.id,name:r.name,linked:!!m?.kakao_id,phone:maskPhone(invitationRecipient(r,'student').phone),verified:maskPhone(m?.kakao_phone),parents,
       invited:!!m?.invite_expires&&Date.parse(m.invite_expires)>Date.now(),
       status:confirmed&&!duplicate?'연결 완료':studentStatus(r.phone,!!m?.kakao_id,m?.kakao_phone,duplicate)}
   })

@@ -1,4 +1,5 @@
 'use client'
+import {directPortalEnabled} from '@/lib/direct-portal'
 
 import { useGradeData } from '@/hooks/use-grade'
 import { useAttendance } from '@/hooks/use-attendance'
@@ -115,7 +116,7 @@ export function WeekResultTable({ weekId, classId, startDate, vocabTotal, readin
                       <span className="text-gray-300">-</span>
                     )}
                     </button>
-                    {cs.student?.share_token && (
+                    {!directPortalEnabled && cs.student?.share_token && (
                       <button
                         onClick={() => window.open(`/share/${cs.student.share_token}`, '_blank')}
                         className="text-gray-300 hover:text-blue-500 transition-colors"

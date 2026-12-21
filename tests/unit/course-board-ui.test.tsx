@@ -44,7 +44,7 @@ it.each([
   expect(modal.queryByText(notice.title)).toBeNull()
   const extra = modal.queryByRole('link', {name:'공개 학습 자료'})
   if (guardianToken === undefined) {
-    expect(extra?.getAttribute('href')).toBe('https://chujihye.pages.dev/#resources')
+    expect(extra?.getAttribute('href')).toBe('https://chujihye.com/#resources')
     expect(extra?.getAttribute('rel')).toContain('noreferrer')
     expect(extra?.getAttribute('referrerpolicy')).toBe('no-referrer')
     expect(extra?.getAttribute('target')).toBeNull()

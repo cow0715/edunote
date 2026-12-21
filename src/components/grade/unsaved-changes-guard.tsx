@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 /** Protect local grade edits without changing Next.js history entries. */
 export function UnsavedChangesGuard({ dirty, busy = false, preserveTabNavigation = false }: { dirty: boolean; busy?: boolean; preserveTabNavigation?: boolean }) {
   const [pendingLink, setPendingLink] = useState<HTMLAnchorElement | null>(null)
+  const returnFocus = useRef<HTMLAnchorElement | null>(null)
   const allowNavigation = useRef(false)
   useEffect(() => {
     if (!dirty && !busy) return
@@ -20,6 +21,7 @@ export function UnsavedChangesGuard({ dirty, busy = false, preserveTabNavigation
       if (destination.origin === location.origin && destination.pathname === location.pathname && destination.search === location.search) return
       event.preventDefault()
       event.stopImmediatePropagation()
+      returnFocus.current = link
       setPendingLink(link)
     }
     // Chromium's Navigation API also allows cancellation of same-document Back/Forward.
@@ -34,7 +36,7 @@ export function UnsavedChangesGuard({ dirty, busy = false, preserveTabNavigation
         current.hash = ''; next.hash = ''
         if (current.href === next.href) return
       }
-      if (busy || !window.confirm('저장하지 않은 채점 변경이 있습니다. 저장하지 않고 이동할까요?')) event.preventDefault()
+      if (busy || !window.confirm('저장하지 않은 변경이 있습니다. 저장하지 않고 이동할까요?')) event.preventDefault()
     }
     document.addEventListener('click', protectLink, true)
     window.addEventListener('beforeunload', warn)
@@ -46,14 +48,20 @@ export function UnsavedChangesGuard({ dirty, busy = false, preserveTabNavigation
     }
   }, [dirty, busy, preserveTabNavigation])
   return <Dialog open={pendingLink !== null} onOpenChange={open => { if (!open) setPendingLink(null) }}>
-    <DialogContent className="sm:max-w-sm">
+    <DialogContent className="sm:max-w-sm" showCloseButton={false} onCloseAutoFocus={event => {
+      if (!returnFocus.current?.isConnected) return
+      event.preventDefault()
+      returnFocus.current.focus()
+      returnFocus.current = null
+    }}>
       <DialogHeader><DialogTitle>{busy ? '저장이 진행 중입니다' : '저장하지 않은 변경이 있습니다'}</DialogTitle>
-        <DialogDescription>{busy ? '저장이 끝난 뒤 이동해 주세요.' : '이동하면 저장하지 않은 입력이 사라집니다. 계속 편집하거나 채점표에서 저장한 뒤 이동해 주세요.'}</DialogDescription></DialogHeader>
-      <DialogFooter>
+        <DialogDescription>{busy ? '저장이 끝난 뒤 이동해 주세요.' : '이동하면 저장하지 않은 입력이 사라집니다. 계속 편집하거나 저장한 뒤 이동해 주세요.'}</DialogDescription></DialogHeader>
+      <DialogFooter className="[&_button]:min-h-11">
         <Button variant="outline" onClick={() => setPendingLink(null)}>계속 편집</Button>
         {!busy && <Button onClick={() => {
           const link = pendingLink
           if (!link) return
+          returnFocus.current = null
           allowNavigation.current = true
           setPendingLink(null)
           link.click()

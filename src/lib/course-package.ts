@@ -26,6 +26,8 @@ const explanation = z.object({
 const itemSchema = z.object({
   seat: z.number().int(), question_type: text.trim().min(1), answer: z.union([z.number(),text]),
   points: z.union([z.literal(2),z.literal(3)]), source_key: text.optional(), source_group_key: text.nullish(),
+  correct_rate: z.union([z.number(),text]).nullish().catch(null),
+  choice_rates: z.array(z.union([z.number(),text]).nullable().catch(null)).max(5).nullish().catch(null),
   layout: z.array(layoutBlock).min(1), explanation,
 })
 const token = z.object({ font_size_pt: z.number().positive().optional(), line_height: z.number().positive().nullish(),

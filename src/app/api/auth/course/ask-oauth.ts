@@ -1,4 +1,5 @@
 import 'server-only'
+import { kakaoCallback,siteFor,requestOrigin } from '@/lib/portal-urls'
 import { createHash, randomBytes } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { NextResponse, type NextRequest } from 'next/server'
@@ -19,9 +20,9 @@ const go = (url:URL) => NextResponse.redirect(url,{status:302,headers})
 function configured(req:NextRequest,callback:string) {
   if (!isAskEnabled() || req.method!=='GET' || !URL.canParse(callback)) return false
   const cb = new URL(callback)
-  return cb.pathname==='/api/auth/course/callback' && !cb.search && !cb.hash &&
+  return (cb.pathname==='/api/auth/course/callback'||cb.pathname===kakaoCallback) && !cb.search && !cb.hash &&
     !cb.username && !cb.password && cb.host===(req.headers.get('host')??req.nextUrl.host) &&
-    (cb.protocol==='https:' || (process.env.NODE_ENV!=='production' && cb.protocol==='http:' && ['localhost','127.0.0.1'].includes(cb.hostname)))
+    (cb.protocol==='https:' || (process.env.NODE_ENV!=='production' && cb.protocol==='http:' && (['localhost','127.0.0.1'].includes(cb.hostname)||siteFor(cb.origin)==='homepage')))
 }
 
 export async function startAsk(req:NextRequest,key:string,callback:string) {
@@ -70,7 +71,8 @@ export async function finishAsk(req:NextRequest,key:string,callback:string) {
   if(!configured(req,callback))return paused()
   const q=req.nextUrl.searchParams
   const state=q.get('state')??''
-  const retry=(view='mine')=>go(new URL('/ask?view='+view+'&login=retry',callback))
+  const back=(view:string)=>siteFor(requestOrigin(req))==='homepage'?'/ask/'+view:'/ask?view='+view
+  const retry=(view='mine')=>go(new URL(back(view)+(back(view).includes('?')?'&':'?')+'login=retry',callback))
   if(!/^ask\.[\w-]{43}$/.test(state)||[...q.keys()].some(k=>
     !['state','code','error','error_description','error_uri'].includes(k)||q.getAll(k).length!==1)||
     (q.has('error')&&q.has('code')))return retry()
@@ -92,6 +94,6 @@ export async function finishAsk(req:NextRequest,key:string,callback:string) {
     const id=await verifiedId(code,key,callback)
     if(!id)return retry(view)
     await issueAskSession(id)
-    return go(new URL('/ask?view='+view,callback))
+    return go(new URL(back(view),callback))
   } catch {return retry(view)}
 }

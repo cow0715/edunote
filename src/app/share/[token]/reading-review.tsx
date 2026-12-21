@@ -29,6 +29,7 @@ export type ReviewQuestion = {
   inlineChoices?: boolean
   paper?: React.ReactNode
   commentary?: React.ReactNode
+  commentaryContainsPaper?: boolean
   stem: string
   choices: string[]
   /** 선지 앞 기호. 없으면 ①②③ 을 쓴다 (OX 는 T/F · O/X) */

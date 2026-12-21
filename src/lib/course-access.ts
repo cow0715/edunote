@@ -27,17 +27,30 @@ export const studentAccount = cache(async () => {
   return data?.student_id as string | undefined ?? null
 })
 
-export const activeClasses = cache(async (studentId: string) => {
-  const { data, error } = await createServiceClient().from('class_student').select('class_id,class!inner(archived_at,learning_mode)').eq('class.learning_mode','csat').eq('student_id',studentId).is('left_at',null).is('class.archived_at',null).lte('joined_at',new Date().toISOString())
+export const enrollmentStarts = cache(async (studentId: string) => {
+  const { data, error } = await createServiceClient().from('class_student').select('class_id,joined_at,class!inner(archived_at)').eq('student_id',studentId).is('left_at',null).is('class.archived_at',null).lte('joined_at',new Date().toISOString())
   if (error) throw error
-  return (data ?? []).map(row => String(row.class_id))
+  const kst=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'})
+  return new Map<string,string>((data ?? []).map(row=>[String(row.class_id),kst.format(new Date(row.joined_at))]))
+})
+
+export const activeClasses = cache(async (studentId:string)=>[...(await enrollmentStarts(studentId)).keys()])
+
+export const canStartExam = cache(async (studentId:string,classId:string,day:string,weekId?:string,kind?:'mock'|'vocab'|'material')=>{
+  const start=(await enrollmentStarts(studentId)).get(classId)
+  if(!start||!day)return false
+  if(day>=start)return true
+  if(!weekId||!kind)return false
+  const extra=await createServiceClient().from('course_week_extra').select('mock,vocab,material').eq('student_id',studentId).eq('week_id',weekId).maybeSingle()
+  if(extra.error)throw extra.error
+  return !!extra.data?.[kind]
 })
 
 export async function staffClasses(assistantOnly = false) {
   const auth = assistantOnly ? null : await getAuth()
   const teacher = auth?.user && await getTeacherId(auth.supabase,auth.user.id)
   const db = createServiceClient()
-  let classes = db.from('class').select('id,name').eq('learning_mode','csat').is('archived_at',null).order('name')
+  let classes = db.from('class').select('id,name').is('archived_at',null).order('name')
   if (teacher) classes = classes.eq('teacher_id',teacher)
   else {
     const account = await courseIdentity()

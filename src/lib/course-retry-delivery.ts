@@ -1,3 +1,6 @@
+import {courseSmsEnabled} from '@/lib/course-channel-policy'
+import {allowedCourseRecipient} from './course-delivery-guard'
+import {koreanKakaoMobile} from './course-kakao-phone'
 import {noticePath} from './notice-links'
 import { createHmac, randomBytes } from 'node:crypto'
 import { SolapiMessageService } from 'solapi'
@@ -5,7 +8,7 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { recordUsage } from '@/lib/costs/record'
 
 export const retryDeliveryLabels = {
-  preview: '미리보기 · 도입 전 기록', no_phone: '미발송 · 전화번호 동의 필요',
+  preview: '미리보기 · 도입 전 기록', no_phone: '발송 실패 · 명부 번호 누락 또는 오류',
   get pending() { return pendingNoticeLabel('vocab') }, sending: '접수 확인 중', accepted: '접수 · 결과 대기',
   delivered: '전달 완료', failed: '발송 실패', unknown: 'SOLAPI 내역 확인 필요',
   skipped: '미발송 · 수신 대상 변경',
@@ -17,12 +20,17 @@ export function solapiDeliveryStatus(code?: string) {
   return /^[123]\d{3}$/.test(code ?? '') ? 'failed' : 'unknown'
 }
 
+function fallbackSender() {
+  const from = process.env.SOLAPI_SENDER?.replace(/[ -]/g,'')
+  return from && /^\d{8,11}$/.test(from) ? from : null
+}
+
 // No live course delivery until Kakao review and a separate release.
 function deliveryConfig(kind: 'vocab' | 'homework' = 'vocab') {
-  if(process.env.COURSE_ALIMTALK_RELEASE!=='approved') return null
+  if(process.env.NODE_ENV==='development'||process.env.COURSE_ALIMTALK_RELEASE!=='approved') return null
   const { SOLAPI_API_KEY: key, SOLAPI_API_SECRET: secret, SOLAPI_KAKAO_PF_ID: pfId } = process.env
   const templateId = kind === 'vocab' ? process.env.SOLAPI_VOCAB_RETRY_TEMPLATE_ID : process.env.SOLAPI_HOMEWORK_TEMPLATE_ID
-  return key && secret && pfId && templateId ? { key, secret, pfId, templateId } : null
+  return key && secret && pfId && templateId && (!courseSmsEnabled() || fallbackSender()) ? { key, secret, pfId, templateId } : null
 }
 
 export function pendingNoticeLabel(kind: 'vocab' | 'homework') {
@@ -32,7 +40,11 @@ export function pendingNoticeLabel(kind: 'vocab' | 'homework') {
 type NoticeKey = { test_id: string; student_id: string }
 type Recipient = { phone: string; title: string; mistakes: number }
 
-async function submitCourseAlimtalk(config: { key:string; secret:string; pfId:string; templateId:string }, phone:string, variables:Record<string,string>) {
+export async function submitCourseAlimtalk(config: { key:string; secret:string; pfId:string; templateId:string }, phone:string, variables:Record<string,string>) {
+  if(process.env.NODE_ENV==='development') throw Error('개발환경 실제 발송 보류')
+  const from = courseSmsEnabled() ? fallbackSender() : undefined
+  if ((courseSmsEnabled() && !from) || !allowedCourseRecipient(phone)) throw Error('발신·수신 번호 확인 필요')
+  // Never retry an ambiguous POST or send a separate SMS.
   // SDK 5.x retries even POSTs on a connection reset. Submit just once so a lost
   // response cannot send the student a second copy.
   const date = new Date().toISOString()
@@ -42,8 +54,8 @@ async function submitCourseAlimtalk(config: { key:string; secret:string; pfId:st
     method: 'POST', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(12_000),
     headers: { 'Content-Type': 'application/json',
       Authorization: `HMAC-SHA256 apiKey=${config.key}, date=${date}, salt=${salt}, signature=${signature}` },
-    body: JSON.stringify({ message: { type: 'ATA', to: phone, kakaoOptions: {
-      pfId: config.pfId, templateId: config.templateId, disableSms: true,
+    body: JSON.stringify({ message: { type: 'ATA', from, to: koreanKakaoMobile(phone), kakaoOptions: {
+      pfId: config.pfId, templateId: config.templateId, disableSms: !courseSmsEnabled(),
       variables,
     } } }),
   })
@@ -52,22 +64,25 @@ async function submitCourseAlimtalk(config: { key:string; secret:string; pfId:st
 async function sendNotice(key: NoticeKey, config: NonNullable<ReturnType<typeof deliveryConfig>>) {
   const db = createServiceClient()
   const claim = await db.rpc('claim_course_retry_notice', { p_test_id: key.test_id, p_student_id: key.student_id })
-    .maybeSingle<Recipient>()
+    .returns<Recipient[]>()
   if (claim.error) throw new Error('재시험 알림을 조회하지 못했습니다.')
-  if (!claim.data) return
-  const { phone, title, mistakes } = claim.data
+  if (!Array.isArray(claim.data)||!claim.data[0]) return
+  const { phone, title, mistakes } = claim.data[0]
   let status: keyof typeof retryDeliveryLabels = 'unknown'
   let messageId: string | null = null
   try {
-    const response = await submitCourseAlimtalk(config, phone, { '#{이동경로}':noticePath('vocab',key.test_id).slice(1), '#{시험명}': title, '#{오답수}': String(mistakes) })
-    if (response.ok) {
-      const result = await response.json()
-      if (typeof result.messageId === 'string' && result.messageId) {
-        messageId = result.messageId
-        status = solapiDeliveryStatus(result.statusCode)
+    if (!allowedCourseRecipient(phone)) status='skipped'
+    else {
+      const response = await submitCourseAlimtalk(config, phone, { '#{이동경로}':noticePath('vocab',key.test_id).slice(1), '#{시험명}': title, '#{오답수}': String(mistakes) })
+      if (response.ok) {
+        const result = await response.json()
+        if (typeof result.messageId === 'string' && result.messageId) {
+          messageId = result.messageId
+          status = solapiDeliveryStatus(result.statusCode)
+        }
+      } else if (response.status >= 400 && response.status < 500 && response.status !== 408) {
+        status = 'failed'
       }
-    } else if (response.status >= 400 && response.status < 500 && response.status !== 408) {
-      status = 'failed'
     }
   } catch {
     status = 'unknown'
@@ -86,12 +101,12 @@ export async function dispatchCourseRetryNotice(testId: string, studentId: strin
 
 export async function dispatchHomeworkNotice(id:string, studentId:string) {
   const db=createServiceClient()
-  if(process.env.COURSE_ALIMTALK_RELEASE!=='approved')return
+  if(process.env.NODE_ENV==='development'||process.env.COURSE_ALIMTALK_RELEASE!=='approved')return
   const {SOLAPI_API_KEY:key,SOLAPI_API_SECRET:secret,SOLAPI_KAKAO_PF_ID:pfId,SOLAPI_HOMEWORK_TEMPLATE_ID:templateId}=process.env
-  const member=await db.from('course_membership').select('kakao_phone').eq('student_id',studentId).maybeSingle()
+  const member=await db.from('student').select('phone').eq('id',studentId).maybeSingle()
   if(member.error) throw new Error('알림 수신처 조회 실패')
-  const phone=member.data?.kakao_phone
-  const status=!phone?'no_phone':key&&secret&&pfId&&templateId?'sending':'no_config'
+  const phone=koreanKakaoMobile(member.data?.phone)
+  const status=!phone?'no_phone':!allowedCourseRecipient(phone)?'no_config':key&&secret&&pfId&&templateId&&(!courseSmsEnabled()||fallbackSender())?'sending':'no_config'
   // Ignore notices superseded by a later staff check.
   const current=await db.from('course_homework_notice')
     .select('revision,course_homework_sheet!inner(revision,student_id,week_id)').eq('id',id).maybeSingle()
@@ -103,7 +118,7 @@ export async function dispatchHomeworkNotice(id:string, studentId:string) {
   }
   const claim=await db.from('course_homework_notice').update({status}).eq('id',id).eq('status','pending').select('stage,items').maybeSingle()
   if(claim.error) throw new Error('알림 상태 저장 실패')
-  if(!claim.data||status!=='sending'||!key||!secret||!pfId||!templateId) return
+  if(!claim.data||!phone||status!=='sending'||!key||!secret||!pfId||!templateId) return
   let result='unknown'
   let messageId=null
   try {
@@ -159,17 +174,17 @@ export async function maintainCourseRetryDelivery() {
 
 export async function dispatchMockNotice(examId:string,studentId:string,title:string,revision:number,count:number){
   const db=createServiceClient()
-  if(process.env.COURSE_ALIMTALK_RELEASE!=='approved')return
+  if(process.env.NODE_ENV==='development'||process.env.COURSE_ALIMTALK_RELEASE!=='approved')return
   const {SOLAPI_API_KEY:key,SOLAPI_API_SECRET:secret,SOLAPI_KAKAO_PF_ID:pfId,SOLAPI_MOCK_RETRY_TEMPLATE_ID:templateId}=process.env
-  const member=await db.from('course_membership').select('kakao_phone').eq('student_id',studentId).maybeSingle()
+  const member=await db.from('student').select('phone').eq('id',studentId).maybeSingle()
   if(member.error) throw member.error
-  const phone=member.data?.kakao_phone
+  const phone=koreanKakaoMobile(member.data?.phone)
   const match={exam_id:examId,student_id:studentId,retry_count:revision}
-  const status=!phone?'no_phone':key&&secret&&pfId&&templateId?'sending':'no_config'
+  const status=!phone?'no_phone':!allowedCourseRecipient(phone)?'no_config':key&&secret&&pfId&&templateId&&(!courseSmsEnabled()||fallbackSender())?'sending':'no_config'
   const claim=await db.from('course_attempt').update({retry_notice:status}).match(match)
     .is('retry_notice',null).select('exam_id').maybeSingle()
   if(claim.error) throw claim.error
-  if(!claim.data||!phone||!key||!secret||!pfId||!templateId)return
+  if(!claim.data||status!=='sending'||!phone||!key||!secret||!pfId||!templateId)return
   let result='unknown',messageId=null
   try{
     const response=await submitCourseAlimtalk({key,secret,pfId,templateId},phone,{

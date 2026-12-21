@@ -1,8 +1,9 @@
 'use client'
 
-import Link from 'next/link'
+import { LearningLink as Link } from '@/components/course/learning-link'
 import { ChartNoAxesCombined, ChevronRight, CircleCheck } from 'lucide-react'
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { CourseRecordTarget } from './course-records'
+import { useContext, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Card } from '@/app/share/[token]/share-components'
 import { PRESS, PRESS_ROW, T } from '@/app/share/[token]/share-tokens'
 import { Chevron } from '@/app/share/[token]/share-ui'
@@ -34,7 +35,14 @@ export function CourseScoreTrend({ newestFirst }: { newestFirst: readonly ExamSc
 }
 
 function ScoreOverview({ scores }: { scores: ExamScore[] }) {
-  const [selectedId, setSelectedId] = useState(scores[0].id)
+  const record = useContext(CourseRecordTarget)
+  const [localId, setLocalId] = useState(scores[0].id)
+  const linked = record.id?.startsWith('mock-') && record.onPick
+  const selectedId = linked ? record.id?.slice(5) : localId
+  function setSelectedId(id:string) {
+    if (linked) linked('mock-'+id)
+    else setLocalId(id)
+  }
   const [open, setOpen] = useState(false)
   const [showTrend, setShowTrend] = useState(false)
   const historyId = useId()
@@ -85,7 +93,7 @@ function ScoreOverview({ scores }: { scores: ExamScore[] }) {
           전체 {scores.length}회 <Chevron open={open}/>
         </button>}
       </div>
-      <div role="status" aria-atomic="true" className="mt-3">
+      <div role="status" aria-atomic="true" className={record.weekId?'sr-only':'mt-3'}>
         <span className="sr-only">{when}</span>
         <p className="text-[13px] font-medium text-[var(--share-body2)] [overflow-wrap:anywhere]">{exam.title}</p>
         <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 tabular-nums">

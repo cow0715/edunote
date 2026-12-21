@@ -63,7 +63,7 @@ export function StudentFormDialog({ actions,removeAction,description,roster=[],o
   const [closing,setClosing]=useState(false)
   const [inviteAfter,setInviteAfter]=useState(false)
   const classId = watch('class_id')
-  const canInvite = classes.some(c=>c.id===classId && c.learning_mode==='csat')
+  const canInvite = classes.some(c=>c.id===classId)
   const hasActiveEnrollment = enrollments.some((e) => !e.left_at)
 
   useEffect(() => {
@@ -86,7 +86,7 @@ export function StudentFormDialog({ actions,removeAction,description,roster=[],o
             class_id: '',
             joined_at: '',
           }
-        : { name: '', phone: '', father_phone: '', mother_phone: '', school: '', grade: '', memo: '', class_id: '', joined_at: new Date().toISOString().slice(0, 10) }
+        : { name: '', phone: '', father_phone: '', mother_phone: '', school: '', grade: '', memo: '', class_id: '', joined_at: new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date()) }
       )
     }
   }, [open, editTarget, reset])
@@ -169,6 +169,7 @@ export function StudentFormDialog({ actions,removeAction,description,roster=[],o
             {classId&&<div className="space-y-2">
               <Label htmlFor="student-start">수강 시작일</Label>
               <Input id="student-start" type="date" {...register('joined_at',{validate:v=>!classId||!!v||'시작일을 선택하세요.'})}/>
+              <p className="text-xs text-muted-foreground">이 날짜부터 수업일에 맞춰 모의고사와 단어시험이 열려요.</p>
               {errors.joined_at&&<p role="alert" className="text-sm text-destructive">{errors.joined_at.message}</p>}
             </div>}
           </div>}
@@ -184,7 +185,7 @@ export function StudentFormDialog({ actions,removeAction,description,roster=[],o
                 <Input id={field} type="tel" inputMode="tel" placeholder="010-0000-0000" {...register(field)}/>
                 {field==='phone'&&errors.phone&&<p role="alert" className="text-sm text-destructive">{errors.phone.message}</p>}
                 {field==='phone'&&status==='동의 필요'&&<p className="text-xs text-muted-foreground">카카오 로그인에서 전화번호 제공 동의를 확인하세요.</p>}
-                {field==='phone'&&status==='번호 불일치'&&<p className="text-xs text-muted-foreground">카카오 번호 {account?.verified} · 명부 번호가 맞으면 가입 화면에서 문자 인증을 진행하세요.</p>}
+                {field==='phone'&&status==='번호 불일치'&&<p className="text-xs text-muted-foreground">카카오 번호 {account?.verified} · 본인과 연락처를 확인한 뒤 가입 링크를 다시 안내하세요.</p>}
               </div>
             })}
           </div>

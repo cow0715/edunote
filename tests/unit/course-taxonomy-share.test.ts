@@ -9,7 +9,7 @@ import StudentTaskPage from '@/app/course/task/[kind]/[id]/page'
 
 vi.mock('server-only',()=>({}))
 vi.mock('@/lib/course-access',()=>({
-  activeClasses: async()=>['a','b'], studentAccount: async()=>'student',
+  enrollmentStarts:async()=>new Map([['a','2026-01-01'],['b','2026-01-01']]), canStartExam:async()=>true, activeClasses: async()=>['a','b'], studentAccount: async()=>'student',
 }))
 vi.mock('@/app/course/start-word-task',()=>({startWordTask:vi.fn()}))
 vi.mock('@/components/course/action-form',()=>({ActionForm:({children}:{children:ReactNode})=>children}))

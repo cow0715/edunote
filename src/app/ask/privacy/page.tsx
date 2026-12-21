@@ -8,7 +8,7 @@ export const metadata = { title: '학습 Q&A 개인정보 처리 안내 | 추지
 export default async function QuestionPrivacy() {
   await connection()
   const {contact,url}=askPrivacy()
-  const home=process.env.NODE_ENV==='development'?'/teacher':'https://chujihye.pages.dev/'
+  const home=process.env.NODE_ENV==='development'?'/teacher':'https://chujihye.com/'
   return <main className={s.page}>
     <div className={s.wrap}>
       <header><a href={home+'#questions'}><ArrowLeft size={18}/>공개 학습 Q&amp;A</a></header>

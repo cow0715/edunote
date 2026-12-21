@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
+import { CourseRecords, CourseRecordTarget } from '@/components/course/course-records'
 import { CourseScoreTrend } from '@/components/course/course-score-trend'
 
 afterEach(cleanup)
@@ -14,6 +15,24 @@ function scores(count: number) {
 function chartButtons() {
   return within(screen.getByRole('group', {name: '회차별 기록'})).getAllByRole('button')
 }
+
+it('shares the initial selected week and graph changes with the score and retry details',()=>{
+  const rows=scores(3)
+  render(<CourseRecordTarget.Provider value={{id:'mock-exam-2'}}>
+    <CourseRecords title="모의고사 성적 기록" entries={rows.map(r=>({
+      id:'mock-'+r.id,label:r.title,content:<p>점수 {r.id}</p>,extra:<p>재시험 {r.id}</p>
+    }))}>
+      <CourseScoreTrend newestFirst={rows}/>
+    </CourseRecords>
+  </CourseRecordTarget.Provider>)
+  fireEvent.click(screen.getByText('재시험 및 오답 상세'))
+  expect(screen.getByRole('status').textContent).toContain('2회 모의고사')
+  fireEvent.click(screen.getByRole('button',{name:'지난 성적'}))
+  fireEvent.click(chartButtons()[0])
+  expect(screen.getByText('점수 exam-1')).toBeTruthy()
+  expect(screen.getByText('재시험 exam-1')).toBeTruthy()
+  expect(screen.getByRole('status').textContent).toContain('1회 모의고사')
+})
 
 it('omits the card when there are no scored exams', () => {
   const {container} = render(<CourseScoreTrend newestFirst={[]}/>)

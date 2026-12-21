@@ -1,3 +1,4 @@
+import {rosterAtDate} from '@/lib/week-roster'
 import { createServiceClient } from '@/lib/supabase/service'
 import { roundStatus, type QuizRound, type SelfMark } from '@/lib/course-vocab-quiz'
 import { StaffVocabReview } from './vocab-quiz'
@@ -19,22 +20,24 @@ export function stage(saved:boolean, rounds:QuizRound[], marks:SelfMark[]):keyof
 }
 
 /** The calling staff page has verified class and week access. */
-export async function WeekVocabStatus({classId,weekId,assistant=false,archived=false}:{
-  classId:string;weekId:string;assistant?:boolean;archived?:boolean
+export async function WeekVocabStatus({classId,weekId,assistant=false,archived=false,rosterIds,date}:{
+  classId:string;weekId:string;assistant?:boolean;archived?:boolean;rosterIds?:string[];date?:string|null
 }) {
   const db = createServiceClient()
   const tests = await db.from('vocab_test').select('id,title,is_active').eq('week_id',weekId).order('created_at',{ascending:false})
   if (tests.error) throw tests.error
   if (!tests.data.length) return <section className="mb-5 rounded-2xl border p-5"><h2 className="font-bold">주차 단어시험 현황</h2><p className="mt-2 text-sm text-muted-foreground">등록된 단어시험이 없습니다.</p></section>
   const [members,checks,notices] = await Promise.all([
-    db.from('class_student').select('student_id,student!inner(name)').eq('class_id',classId).is('left_at',null).lte('joined_at',new Date().toISOString()),
+    db.from('class_student').select('student_id,joined_at,student!inner(name)').eq('class_id',classId).is('left_at',null).lte('joined_at',new Date().toISOString()),
     db.from('course_vocab_check').select('student_id,test_id,revision,marked_items,online_rounds,student!inner(name)').in('test_id',tests.data.map(test=>test.id)),
     db.from('course_vocab_retry_notice').select('*').in('test_id',tests.data.map(test=>test.id)),
   ])
   if (members.error || checks.error || notices.error) throw members.error || checks.error || notices.error
-  const current = new Map(members.data.map(m=>[String(m.student_id),(m.student as unknown as {name:string}).name]))
+  const rosterIdsSet=rosterIds?new Set(rosterIds):null
+  const current = new Map(rosterAtDate(members.data,date??null,checks.data.map(c=>c.student_id)).filter(m=>!rosterIdsSet||rosterIdsSet.has(m.student_id)).map(m=>[String(m.student_id),(m.student as unknown as {name:string}).name]))
   return <section className="grid gap-5 rounded-[20px] bg-card p-4 sm:p-6">
-    <header className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">주차 단어시험 현황</h2><RefreshStatus/></header>
+    <header className="flex items-center justify-between gap-3"><h2 className="text-[15px] font-bold">이번 주 단어 시험</h2><RefreshStatus/></header>
+    {!tests.data.some(t=>t.is_active||checks.data.some(c=>c.test_id===t.id))&&<p>진행 중인 시험이나 저장된 결과가 없습니다.</p>}
     {tests.data.map(test=>{
       const saved = new Map(checks.data.filter(c=>c.test_id===test.id).map(c=>[String(c.student_id),c]))
       if (!test.is_active && !saved.size) return null
@@ -45,15 +48,15 @@ export async function WeekVocabStatus({classId,weekId,assistant=false,archived=f
         const rounds = (check?.online_rounds ?? []) as QuizRound[]
         return {id,name,check,rounds,state:stage(!!check,rounds,(check?.marked_items??[]) as SelfMark[])}
       }).sort((a,b)=>Number(b.state==='review')-Number(a.state==='review') || a.name.localeCompare(b.name,'ko'))
-      return <article key={test.id} className="grid min-w-0 gap-4 border-t pt-4">
+      return <article key={test.id} className="grid min-w-0 gap-2 border-t pt-3">
         <h3 className="font-bold">{test.title} <span className="text-xs font-normal text-muted-foreground">{test.is_active?'':'종료 · '}학생 {rows.length}명</span></h3>
         {!assistant&&!archived&&test.is_active&&<RetryPanel classId={classId} weekId={weekId} kind="vocab" title={test.title} rows={rows.flatMap(({id,name,state,rounds,check})=>{
           if(state!=='retry'||!current.has(id))return []
           const wrong=rounds.at(-1)?.filter(i=>i.verdict==='wrong').length??(check?.marked_items as SelfMark[]).filter(m=>m.missed).length
           return wrong?[{id,name,wrong}]:[]
         })}/>}
-        <dl className="grid grid-cols-3 gap-2">{([rows.some(r=>r.state==='review')?'review':'retryOpen','retry','passed'] as const).map(key=><div key={key} className="rounded-xl bg-muted px-2 py-3 text-center">
-          <dt className="text-xs">{labels[key]}</dt><dd className="mt-1 text-xl font-bold tabular-nums">{rows.filter(r=>r.state===key).length}명</dd>
+        <dl className="flex flex-wrap gap-x-4 gap-y-1">{([rows.some(r=>r.state==='review')?'review':'retryOpen','retry','passed'] as const).map(key=><div key={key} className="flex items-baseline gap-1">
+          <dt className="text-xs">{labels[key]}</dt><dd className="text-sm font-bold tabular-nums">{rows.filter(r=>r.state===key).length}명</dd>
         </div>)}</dl>
         <ul className="divide-y">{rows.map(({id,name,state,rounds,check})=>{
           const notice = notices.data.find(n=>n.student_id===id && n.test_id===test.id)

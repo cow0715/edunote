@@ -72,9 +72,9 @@ async function allowedPosts(db: Db, guardian?: Guardian, id?: string) {
   const student = await currentStudent(db, guardian)
   if (!student) return reject(401)
   const enrollment = await db.from('class_student')
-    .select('class_id,class!inner(archived_at,learning_mode,teacher_id,teacher!inner(approval_status))')
+    .select('class_id,class!inner(archived_at,teacher_id,teacher!inner(approval_status))')
     .eq('student_id', student.id).is('left_at', null).lte('joined_at', new Date().toISOString())
-    .eq('class.learning_mode','csat').eq('class.teacher_id', student.teacher_id).is('class.archived_at', null)
+    .eq('class.teacher_id', student.teacher_id).is('class.archived_at', null)
     .eq('class.teacher.approval_status', 'approved')
   if (enrollment.error) throw enrollment.error
   const classes = new Set(enrollment.data.map(row => row.class_id))

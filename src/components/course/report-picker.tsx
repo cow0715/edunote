@@ -1,9 +1,19 @@
 'use client'
 
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { Check, ChevronDown, X } from 'lucide-react'
 
 type Choice = { value: string; label: string; disabled?: boolean }
+
+export function QuestionWeekPicker({options,initial}:{options:Choice[];initial?:string}){
+  const [picked,setPicked]=useState(initial)
+  const value=options.find(item=>item.value===picked)?.value ?? options[0]?.value ?? ''
+  return <div className="grid gap-1 text-sm font-semibold">
+    수업 주차
+    <input type="hidden" name="weekId" value={value}/>
+    <ReportPicker title="수업 주차 선택" options={options} value={value} onPick={setPicked}/>
+  </div>
+}
 
 export function ReportPicker({ title, options, value, onPick, compact, className = 'w-full' }: {
   title: string

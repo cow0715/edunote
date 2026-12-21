@@ -1,5 +1,6 @@
+import {directPortalEnabled} from '@/lib/direct-portal'
 import {directLink,videoTemplate} from './talk-destinations'
-import {listItems} from './talk-presets'
+import {listItems,presets} from './talk-presets'
 import { koreanKakaoMobile } from './course-kakao-phone'
 
 export const events={
@@ -23,7 +24,12 @@ export function defaults():Config{
   const rules={} as Config['rules']
   for(const k of kinds)rules[k]={student:k!=='weekly',parent:['invite','homework','again','absent','weekly','overdue'].includes(k),time:k==='weekly'?'18:00':'',template:'',
     text:'[추지혜영어] '+events[k][0]+'\n#{학생명} 학생, '+events[k][2]}
-  return {parentInvite:'[추지혜영어] 학부모 리포트 안내\n#{학생명} 학생의 출결과 숙제, 시험 결과를 확인해 주세요.',parentTemplate:'',quiet:true,fallback:false,weekday:0,rules}
+  rules.invite.text=presets.invite.body
+  for(const key of ['homework','vocab','mock'] as const){
+    const preset=presets[key]
+    rules[key]={...rules[key],text:preset.body,format:preset.format,headline:preset.title,buttonLabel:preset.button,buttonUrl:'#{이동경로}'}
+  }
+  return {parentInvite:presets.guardian.body,parentTemplate:'',quiet:true,fallback:false,weekday:0,rules}
 }
 export function validConfig(x:Config){
   return !!x&&(!x.categories||Object.entries(x.categories).every(([k,v])=>(k==='guardian'||Object.hasOwn(events,k))&&typeof v==='string'&&/^(?:\d{6})?$/.test(v)))&&(!x.sms||[x.sms.student,x.sms.parent].every(t=>typeof t==='string'&&!!t.trim()&&t.length<=200))&&typeof x.parentInvite==='string'&&!!x.parentInvite.trim()&&x.parentInvite.length<=1000&&typeof x.parentTemplate==='string'&&/^[a-zA-Z0-9_-]{0,80}$/.test(x.parentTemplate)&&typeof x.quiet==='boolean'&&typeof x.fallback==='boolean'&&Number.isInteger(x.weekday)&&x.weekday>=0&&x.weekday<=6&&kinds.every(k=>{
@@ -99,7 +105,7 @@ export function inviteContacts(rows:Member[],audience:'student'|'parent'):Invite
 }
 export type SignupText={student:string;parent:string}
 export const defaultSignup:SignupText={
-  student:'[에듀노트] 내 수업 가입 (24시간 이내)',
+  student:directPortalEnabled?'[에듀노트] 내 수업 로그인':'[에듀노트] 내 수업 가입 (24시간 이내)',
   parent:'[에듀노트] 학부모 리포트 인증',
 }
 export function signupMessage(parent:boolean,link:string,sms:SignupText=defaultSignup,name='김민수'){

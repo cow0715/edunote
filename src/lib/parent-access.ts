@@ -19,3 +19,12 @@ export async function canReadReport(student:Contacts & {id:string},parentOnly=fa
   }
   return !parentOnly&&await studentAccount()===student.id
 }
+
+// The development preview uses the same own-student check as the Share page.
+// The board still applies its parent audience and class filters.
+export function boardReader(request:Request) {
+  if(process.env.NODE_ENV==='development' && new URL(request.url).searchParams.get('preview')==='own'){
+    return (student:Contacts & {id:string})=>canReadReport(student,false)
+  }
+  return canReadReport
+}

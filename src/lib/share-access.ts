@@ -10,7 +10,6 @@
 // 주의: "볼 수 있는가" 는 활성 등록으로 판정하지만, 실제로 보여줄 데이터 범위는
 // 퇴원한 반까지 포함한다. 정규반에 다니면서 지난 특강반 기록을 보는 경우가 정상이기 때문.
 
-import { legacyOnly } from './learning-mode'
 import { createServiceClient } from '@/lib/supabase/server'
 
 type ServiceClient = ReturnType<typeof createServiceClient>
@@ -111,7 +110,6 @@ export type ShareAccess = {
   /** 전체 등록 이력 — 지난 기간 조회에 쓰이므로 퇴원분도 그대로 담는다 */
   enrollments: ShareEnrollment[]
   /** 공유 링크를 열어줄지 */
-  legacy?: boolean
   canView: boolean
 }
 
@@ -119,13 +117,10 @@ export type ShareAccess = {
 export async function loadShareAccess(supabase: ServiceClient, studentId: string): Promise<ShareAccess> {
   const { data: rows, error } = await supabase
     .from('class_student')
-    .select('class_id, joined_at, left_at, class(learning_mode)')
+    .select('class_id, joined_at, left_at')
     .eq('student_id', studentId)
 
   if (error) throw error
-  const legacy = legacyOnly((rows ?? []).map(row => ({
-    class: Array.isArray(row.class) ? row.class[0] : row.class,
-  })))
   const enrollments = (rows ?? []).map(({class_id, joined_at, left_at})=>({class_id, joined_at, left_at})) as ShareEnrollment[]
   const activeClassIds = [...new Set(
     enrollments.filter((e) => e.left_at === null).map((e) => e.class_id).filter(Boolean)
@@ -139,7 +134,7 @@ export async function loadShareAccess(supabase: ServiceClient, studentId: string
     .is('archived_at', null)
 
   return {
-    enrollments, legacy,
+    enrollments,
     canView: canViewShare(enrollments, (openClasses ?? []).map((c) => c.id as string)),
   }
 }

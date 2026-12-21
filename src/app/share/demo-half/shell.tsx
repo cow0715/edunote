@@ -4,7 +4,7 @@ import { Card } from '../[token]/share-components'
 import { ShareReport } from '../[token]/share-client'
 import { VocabHistory } from '@/components/course/vocab-history'
 import { WordCards } from '@/components/course/word-cards'
-import { paperResult, gradeQuizAnswer, retryChoices, roundStatus, vocabMistakes, type QuizRound } from '@/lib/course-vocab-quiz'
+import { paperResult, gradeQuizAnswer, retryRound, retryChoices, roundStatus, vocabMistakes, type QuizRound } from '@/lib/course-vocab-quiz'
 import { previewData, words } from './preview-data'
 
 
@@ -25,7 +25,7 @@ export function DemoShell({home,wrong,analysis,score,wrongCount,parent,submitted
   const latest = rounds[rounds.length-1]
   const status = latest ? roundStatus(latest,rounds.length-1) : 'paper'
   const marks=(rounds[0]??[]).map(w=>({id:w.id,missed:w.verdict==='wrong'}))
-  const pending = (latest??[]).filter(item=>item.verdict==='wrong')
+  const pending = latest && status==='retry' ? retryRound(latest,rounds.length-1) : []
   const entry = {id:'w3',week:4,title:'4주차 필수 어휘',marks,rounds,mistakes:vocabMistakes(marks,rounds,words)}
   const remaining = Number(status==='retry'||status==='paper')+Number(!submitted)
   if (testing && status==='paper') return <main className="mx-auto grid max-w-[430px] gap-4 p-4">

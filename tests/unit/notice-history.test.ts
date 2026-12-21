@@ -14,7 +14,11 @@ it('keeps the original vocabulary event once with its actionable status, includi
     student: [{ id: 's', name: '가상학생' }, { id: 'other', name: '가상학생' }],
     week: [{ id: 'w', class_id: 'c' }],
     vocab_test: [{ id: 'test', week_id: 'w' }, { id: 'old', week_id: 'w' }],
+    course_homework_notice: [{id:'hw',status:'failed'}],
+    course_attempt: [{exam_id:'exam',student_id:'s',retry_count:2,retry_notice:'unknown'}],
     course_notice_hold: [
+      { ...held,id:'homework-failure',kind:'homework',event_key:'hw' },
+      { ...held,id:'mock-unknown',kind:'mock',event_key:'exam:2' },
       { ...held, id: 'matched' },
       { ...held, id: 'different-round', event_key: 'test:2' },
       { ...held, id: 'different-student', student_id: 'other' },
@@ -38,7 +42,9 @@ it('keeps the original vocabulary event once with its actionable status, includi
   owner.mockResolvedValue({ db, classes: [{ id: 'c' }, { id: 'd' }], teacher: 'teacher' })
   const page = await NoticePage({ showHistory: true })
   const history: Held[] = page.props.history
-  expect(history).toHaveLength(6)
+  expect(history).toHaveLength(8)
+  expect(history.find(h=>h.id==='homework-failure')).toMatchObject({studentId:'s',status:'failed'})
+  expect(history.find(h=>h.id==='mock-unknown')).toMatchObject({studentId:'s',status:'unknown'})
   expect(history.filter(row => row.status === 'no_phone')).toEqual([
     expect.objectContaining({ id: 'matched', studentId: 's', classId: 'c', detail: held.detail, date: held.created_at }),
   ])

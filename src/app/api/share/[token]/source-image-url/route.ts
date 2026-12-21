@@ -50,7 +50,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
   }
 
   const {canReadReport}=await import('@/lib/parent-access')
-  if(!access.legacy && !await canReadReport(student))return NextResponse.json({error:'인증이 필요합니다.'},{status:401})
+  if(!await canReadReport(student))return NextResponse.json({error:'인증이 필요합니다.'},{status:401})
   const { data: question } = await supabase
     .from('exam_question')
     .select('id, passage, shared_passage, question_stem, question_text, question_number, source_question_number, source_page, source_bbox, source_image_path, week(id,class_id,answer_sheet_path)')

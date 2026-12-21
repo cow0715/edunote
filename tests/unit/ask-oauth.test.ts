@@ -168,3 +168,32 @@ it.each(['invalid-id','expired','network','storage'])('keeps the saved write des
   expect(ctx.rpc).not.toHaveBeenCalled()
   expect(Object.fromEntries(ctx.jar)).toEqual(existing)
 })
+
+it.each(['write','mine'])('returns to the homepage %s path without account linking',async view=>{
+  vi.stubEnv('EDUNOTE_DOMAIN','chujihye.com')
+  const home='https://chujihye.com'
+  const call=(step:string,q:string)=>GET(new NextRequest(home+'/api/auth/kakao/'+step+'?'+q),{params:Promise.resolve({step})})
+  const url=new URL((await call('login','intent=ask&view='+view)).headers.get('location')!)
+  expect(url.searchParams.get('redirect_uri')).toBe(home+'/api/auth/kakao/callback')
+  expect(url.searchParams.has('scope')).toBe(false)
+  success()
+  const result=await call('callback','state='+url.searchParams.get('state')+'&code=ok')
+  expect(result.headers.get('location')).toBe(home+'/ask/'+view)
+  expect(ctx.fetch.mock.calls[0][1].body.get('redirect_uri')).toBe(home+'/api/auth/kakao/callback')
+  expect(Object.fromEntries(ctx.jar)).toMatchObject(existing)
+  expect(ctx.rpc).not.toHaveBeenCalled()
+})
+
+it('serves homepage OAuth on the custom domain without falling back to a hosting-provider origin',async()=>{
+  vi.stubEnv('NODE_ENV','production')
+  vi.stubEnv('EDUNOTE_DOMAIN','chujihye.com')
+  vi.stubEnv('HOMEPAGE_PRIVACY_CONTACT','테스트 문의처')
+  vi.stubEnv('COURSE_KAKAO_REDIRECT_URI',base+'callback')
+  expect((await visit('login','intent=ask&view=write')).status).toBe(400)
+  vi.stubEnv('COURSE_KAKAO_REDIRECT_URI','')
+  const home='https://chujihye.com'
+  const result=await GET(new NextRequest(home+'/api/auth/kakao/login?intent=ask&view=write'),{params:Promise.resolve({step:'login'})})
+  const authorize=new URL(result.headers.get('location')!)
+  expect(authorize.searchParams.get('redirect_uri')).toBe(home+'/api/auth/kakao/callback')
+  expect(authorize.searchParams.has('scope')).toBe(false)
+})

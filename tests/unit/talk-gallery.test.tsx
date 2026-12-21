@@ -51,8 +51,8 @@ it('inserts fields at the cursor and previews custom, automatic and removed butt
   const body=screen.getByLabelText('알림톡 문구 초안') as HTMLTextAreaElement
   fireEvent.change(body,{target:{value:'이번 주차'}})
   body.setSelectionRange(3,3)
-  click('주차 추가')
-  expect(body.value).toBe('이번 #{주차}주차')
+  click('시험명 추가')
+  expect(body.value).toBe('이번 #{시험명}주차')
   const mode=screen.getByLabelText('연결 화면')
   fireEvent.change(mode,{target:{value:'url'}})
   fireEvent.change(screen.getByLabelText('버튼 연결 주소'),{target:{value:'https://example.com/test'}})

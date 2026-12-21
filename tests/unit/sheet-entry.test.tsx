@@ -81,28 +81,32 @@ it('locks the current sheet while saving and skips completed students for the ne
   await waitFor(()=>expect(save).toHaveBeenCalledOnce())
   expect(person.getByLabelText('안 냈어요').matches(':disabled')).toBe(true)
   expect(last.open).toBe(false)
+  expect(screen.getByText(/1\/3명 기록/)).toBeTruthy()
   release!()
   await waitFor(()=>expect(last.open).toBe(true))
+  expect(screen.getByText(/2\/3명 기록/)).toBeTruthy()
+  expect(screen.getByRole('option',{name:'완료 2'})).toBeTruthy()
   expect(first.open).toBe(false)
-  expect(document.activeElement).toBe(last.querySelector('summary'))
+  await waitFor(()=>expect(document.activeElement).toBe(last.querySelector('summary')))
   expect((within(last).getByLabelText('냈어요') as HTMLInputElement).checked).toBe(false)
 })
 
-it('keeps focus on the next name search after a searched student is saved',async()=>{
+it('advances beyond a name search after successful save',async()=>{
   const {first,last}=roster()
   const search=screen.getByLabelText('학생 이름 검색') as HTMLInputElement
   fireEvent.change(search,{target:{value:'가람'}})
   fireEvent.click(within(first).getByLabelText('안 냈어요'))
   fireEvent.click(within(first).getByRole('button',{name:/미제출 마감/}))
   await waitFor(()=>expect(search.value).toBe(''))
-  expect(document.activeElement).toBe(search)
-  expect(last.open).toBe(false)
+  expect(screen.getByRole('option',{name:'미제출 1'})).toBeTruthy()
+  await waitFor(()=>expect(last.open).toBe(true))
+  expect(document.activeElement).toBe(last.querySelector('summary'))
 })
 
 it('keeps one draft per student when switching tablet rows, filtering or resizing into a narrow drawer',async()=>{
   let measure!:()=>void
   const tablet={matches:true,addEventListener:vi.fn(),removeEventListener:vi.fn()}
-  vi.stubGlobal('matchMedia',vi.fn(()=>tablet))
+  vi.stubGlobal('matchMedia',vi.fn((query:string)=>query==='(min-width: 768px)'?tablet:{matches:false,addEventListener:vi.fn(),removeEventListener:vi.fn()}))
   vi.stubGlobal('ResizeObserver',class {
     constructor(run:()=>void){measure=run}
     observe(){}
@@ -137,10 +141,12 @@ it('keeps one draft per student when switching tablet rows, filtering or resizin
     act(()=>measure())
     fireEvent.change(within(first).getByLabelText('문항 번호'),{target:{value:'5'}})
     fireEvent.click(within(first).getByRole('button',{name:/숙제지 저장/}))
-    await waitFor(()=>expect(last.open).toBe(true))
+    await waitFor(()=>{
+      expect(last.open).toBe(true)
+      expect(document.activeElement).toBe(last.querySelector('h3'))
+    })
     expect(save.mock.calls[0][1].get('studentId')).toBe('0')
     expect(save.mock.calls[0][1].get('text0')).toBe('해석 질문')
-    expect(document.activeElement).toBe(last.querySelector('h3'))
     tablet.matches=false
     const listener=tablet.addEventListener.mock.calls.find(([event])=>event==='change')![1]
     act(()=>{listener()})
@@ -150,4 +156,16 @@ it('keeps one draft per student when switching tablet rows, filtering or resizin
     width.mockRestore()
     vi.unstubAllGlobals()
   }
+})
+
+it('does not wrap to a saved student before the roster refreshes',async()=>{
+ const {first,last}=roster()
+ expect(screen.getByText(/저장 후 다음 학생 · 다인/)).toBeTruthy()
+ for(const sheet of [first,last]){
+   fireEvent.click(within(sheet).getByLabelText('안 냈어요'))
+   fireEvent.click(within(sheet).getByRole('button',{name:/미제출 마감/}))
+   await waitFor(()=>expect(sheet.open).toBe(false))
+ }
+ expect(first.open).toBe(false)
+ expect(save.mock.calls.map(call=>call[1].get('studentId'))).toEqual(['0','2'])
 })

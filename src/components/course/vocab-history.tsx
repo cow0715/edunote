@@ -11,6 +11,7 @@ export type WordExtras = {
 }
 
 export type VocabHistoryEntry = {
+  weekId?:string
   id: string
   title: string
   week: number
@@ -47,7 +48,7 @@ function ScoreTimeline({marks, rounds, showWords}:Pick<VocabHistoryEntry,'marks'
     :latest.correct===null?latest.name+' 응시 중'
     :(retries+1)+'차 재시험 대기'
   return <>
-    <div className="mt-3 grid grid-cols-2 gap-3 rounded-[14px] bg-[var(--share-box)] p-3.5">
+    <div className="mt-3 grid grid-cols-2 gap-3 border-y border-[var(--share-line)] py-3">
       <div><p className="text-xs text-[var(--share-muted)]">첫 시험</p>
         <p className="mt-1 text-xl font-extrabold tabular-nums">{original.correct} / {original.total}</p></div>
       <div><p className="text-xs text-[var(--share-muted)]">{passed?'결과':label}</p>
@@ -55,7 +56,7 @@ function ScoreTimeline({marks, rounds, showWords}:Pick<VocabHistoryEntry,'marks'
           {passed?<><Check size={16} className="shrink-0" aria-hidden="true"/>{label}</>:latest.status==='조교 확인 중'?'판정 대기':latest.correct===null?left+'문항':('남은 오답 '+left+'개')}</p></div>
     </div>
     {(steps.length>1 || errors.size>0)&&<details>
-    <summary className="text-sm font-semibold text-[var(--share-blue-deep)]">
+    <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-[var(--share-blue-deep)]">
       {steps.length>1 ? '응시 기록 · '+steps.length+'회' : '오답 보기'}{errors.size>0?' · 틀린 단어 '+errors.size+'개':''}
     </summary>
     {steps.length>1 && <ol className="mt-3 rounded-[14px] bg-[var(--share-box-on-card)] px-3.5 py-1">
@@ -122,6 +123,7 @@ export function VocabHistory({entries,notes=false}:{entries:VocabHistoryEntry[];
     {notes && <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-bold"><span className="font-medium text-[var(--share-muted)]">기간 전체</span><span>복습 필요 {visible.reduce((sum,e)=>sum+e.mistakes.filter(m=>!m.completed).length,0)}개</span>
       <span className="text-[var(--share-blue-deep)]">복습 완료 {visible.reduce((sum,e)=>sum+e.mistakes.filter(m=>m.completed).length,0)}개</span></p>}
     <CourseRecords title={notes?'단어 오답노트':'단어 성적 기록'} entries={visible.map(entry=>({
+      weekId:notes?undefined:entry.weekId,
       id:(notes?'words-':'vocab-')+entry.id,
       label:entry.week+'주차 · '+entry.title,
       content:<Card id={notes?undefined:'vocab-'+entry.id} title={entry.title} aside={visible.length === 1 ? entry.week+'주차' : undefined}>

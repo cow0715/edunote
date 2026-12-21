@@ -15,7 +15,7 @@ export function preflight(key:TalkKey,copy:Version['copy'],category:string,hasIm
   if(!content.trim())issues.push('본문을 입력하세요.')
   if(content.length>1000||talkSample(content).length>1000)issues.push('예시 값 적용 후 본문을 1,000자 이내로 줄이세요.')
   const fields=fieldsFor(key)
-  const source=[content,title].join('\n')
+  const source=[content,title,...(format==='list'?listItems(key,copy.listLabels).map(([,value])=>value):[])].join('\n')
   const remaining=source.replace(/#\{([^{}\n]+)\}/g,(_,name:string)=>{
     if(!fields.includes(name))issues.push('이 알림에서 지원하지 않는 변수 · '+name)
     return ''
@@ -24,6 +24,7 @@ export function preflight(key:TalkKey,copy:Version['copy'],category:string,hasIm
   if(format==='title'&&!title.trim())issues.push('강조 제목을 입력하세요.')
   if(format==='list'&&!listItems(key,copy.listLabels).length)issues.push('목록 항목이 있는 유형을 선택하세요.')
   if(format==='image'&&!hasImage)issues.push('문구 수정에서 이미지를 첨부하고 저장하세요.')
+  if(/[{}]/.test(button))issues.push('버튼 이름에는 변수를 사용할 수 없어요.')
   if(button.length>14||button&&!button.trim())issues.push('버튼 이름은 1~14자로 입력하세요.')
   if(button||url){
     if(!button||!url)issues.push('버튼 이름과 주소를 모두 입력하세요.')

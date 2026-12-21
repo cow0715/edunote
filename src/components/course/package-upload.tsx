@@ -55,7 +55,7 @@ export function PackageUpload({classId, weekId}: {classId:string; weekId:string}
       <label className="cursor-pointer underline">data.json 선택<input className="sr-only" type="file" accept=".json" onChange={choose} disabled={busy}/></label>
     </div>
     {files.length>0 && <p>{files[0].webkitRelativePath.split('/')[0] || files[0].name}</p>}
-    <button type="button" disabled={!files.length||busy} className="min-h-11 rounded-xl bg-primary px-4 text-primary-foreground disabled:opacity-50" onClick={upload}>{busy?'등록 중…':'이 주차에 등록하고 응시 열기'}</button>
+    <button type="button" disabled={!files.length||busy} className="min-h-11 rounded-xl bg-primary px-4 text-primary-foreground disabled:opacity-50" onClick={upload}>{busy?'등록 중…':'이 주차에 등록'}</button>
     <p role="status" className="text-sm">{message}</p>
   </div>
 }

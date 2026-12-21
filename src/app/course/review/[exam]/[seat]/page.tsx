@@ -21,7 +21,7 @@ export default async function ReviewPage({params,searchParams}:{params:Promise<{
   const attempt = await db.from('course_attempt').select('answers').eq('student_id',student).eq('exam_id',exam).maybeSingle()
   if (attempt.error) throw attempt.error
   if (!attempt.data) notFound()
-  const {data,error} = await db.from('course_exam').select('title,items,package_review,week!inner(class_id)')
+  const {data,error} = await db.from('course_exam').select('title,items,package_review,week_id,week!inner(class_id)')
     .eq('id',exam).in('week.class_id',classes).maybeSingle()
   if (error) throw error
   const item: PackageQuestion | undefined = data?.package_review?.items[number-1]
@@ -43,5 +43,5 @@ export default async function ReviewPage({params,searchParams}:{params:Promise<{
     textStyles:data.package_review.text_styles,
     wrong:[miss],
   })
-  return <CourseExplanation title={data.title} question={question} points={items[number-1].points}/>
+  return <CourseExplanation askHref={week?.class_id && '/course/questions?'+new URLSearchParams({classId:week.class_id,weekId:data.week_id,source:data.title.slice(0,150)+' · '+number+'번'})} title={data.title} question={question} points={items[number-1].points}/>
 }

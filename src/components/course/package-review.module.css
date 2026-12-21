@@ -45,3 +45,9 @@
 .judge>div { min-width:0 }
 .judge[data-correct] { font-weight:500 }
 .comment summary { cursor:pointer;padding-block:.5em;font-weight:700 }
+
+.judge small { display:block;font-size:.8rem;font-weight:800; }
+.judge[data-picked] {border-inline-start:2px solid var(--share-red-deep);padding-inline-start:.5em}
+.judge[data-correct] {border-inline-start:2px solid var(--share-blue-deep);padding-inline-start:.5em}
+.judge[data-picked] small {color:var(--share-red-deep)}
+.judge[data-correct] small {color:var(--share-blue-deep)}

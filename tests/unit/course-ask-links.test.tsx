@@ -2,6 +2,7 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
+import { HomepageQuestionsLink } from '@/components/course/homepage-links'
 import Questions from '@/app/course/questions/page'
 
 const access = vi.hoisted(() => ({
@@ -13,7 +14,7 @@ vi.mock('@/lib/course-access', () => access)
 vi.mock('@/lib/supabase/service', () => ({ createServiceClient: () => ({ from: access.from }) }))
 vi.mock('next/navigation', () => ({ redirect: (path: string) => { throw new Error(path) } }))
 vi.mock('next/link', () => ({
-  default: ({ href, target, children }: ComponentProps<'a'>) => <a href={href} target={target}>{children}</a>,
+  default: ({ href, target, children, 'aria-current':current }: ComponentProps<'a'>) => <a href={href} target={target} aria-current={current}>{children}</a>,
 }))
 vi.mock('@/components/course/action-form', () => ({
   ActionForm: ({ children }: { children: ReactNode }) => <form>{children}</form>,
@@ -44,7 +45,7 @@ it('does not query course records for a student with no active class', async () 
   expect(access.from).not.toHaveBeenCalled()
 })
 
-it('keeps private questions and answers above the separate same-tab homepage question history', async () => {
+it('keeps course questions separate from account history and links to the student tabs', async () => {
   const rows: Record<string, unknown[]> = {
     class: [{ id: 'course-a', name: '테스트반' }],
     week: [{ id: 'week-a', class_id: 'course-a', week_number: 2, start_date: '2025-01-01' }],
@@ -68,11 +69,17 @@ it('keeps private questions and answers above the separate same-tab homepage que
   expect(screen.getByText('첫 문장을 확인하세요.')).toBeTruthy()
   expect(screen.queryByText('다른 질문')).toBeNull()
   expect(screen.getByText('질문 작성')).toBeTruthy()
+  expect(screen.queryByRole('link',{name:'홈페이지 질문 내역'})).toBeNull()
+  expect(screen.getByRole('link',{name:'시험'}).getAttribute('href')).toBe('/course?tab=score')
+  expect(screen.getByRole('link',{name:'질문'}).getAttribute('aria-current')).toBe('page')
+})
+
+it('retains the separate same-tab homepage history on the account screen',()=>{
+  render(<HomepageQuestionsLink/>)
   const link = screen.getByRole('link', { name: '홈페이지 질문 내역' })
   expect(link.getAttribute('href')).toBe('/ask?view=mine')
   expect(link.getAttribute('referrerpolicy')).toBe('no-referrer')
   expect([null, '_self']).toContain(link.getAttribute('target'))
-  expect(screen.getByRole('main').lastElementChild?.contains(link)).toBe(true)
   expect(screen.getByText(/카카오 계정으로 따로 로그인/)).toBeTruthy()
   expect(screen.queryByRole('link', { name: '공개 학습 자료' })).toBeNull()
 })

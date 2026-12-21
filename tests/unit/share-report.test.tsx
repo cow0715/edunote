@@ -73,6 +73,7 @@ describe('수능반 주간 기록', () => {
     setup({data,audience,initialTab:'score',courseExam:{weekIds:[data.weeks[0].id],wrong:1},
       coursePanels:{score:<p>모의고사 2차 재시험 통과</p>}})
     expect(screen.getByText(audience==='student'?'내 수업':'학부모 리포트')).toBeTruthy()
+    expect(screen.getByRole('heading',{level:1,name:audience==='student'?'시험':'주간기록'})).toBeTruthy()
     expect(screen.getByText('모의고사 2차 재시험 통과')).toBeTruthy()
     expect(screen.queryByRole('heading',{name:'출결 현황'})).toBeNull()
     expect(screen.queryByText('아직 기록된 회차가 없어요.')).toBeNull()
@@ -196,7 +197,7 @@ describe('수능반 주간 기록', () => {
     expect(screen.getByText('2026-11-30')).toBeTruthy()
     expect(screen.getByRole('group',{name:'수업 출결 달력 · 2026년 11월'})).toBeTruthy()
     expect(screen.queryByRole('button',{name:'이전 달'})).toBeNull()
-    expect(screen.getByText('2회 기록')).toBeTruthy()
+    expect(screen.getByText('누적 2회 기록')).toBeTruthy()
   })
 
   it('단어 오답만 있는 학생은 단어가 먼저 열리고 시험으로 돌아간다', () => {

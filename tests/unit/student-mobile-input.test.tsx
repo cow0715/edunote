@@ -5,6 +5,9 @@ import { StudentOmr } from '@/components/course/student-omr'
 import { VocabPaper } from '@/components/course/vocab-paper'
 import { WordCards } from '@/components/course/word-cards'
 
+const readPhoto=vi.hoisted(()=>vi.fn())
+vi.mock('@/lib/course-omr-reader',()=>({readCourseOmrPhoto:readPhoto}))
+
 const save=vi.hoisted(()=>vi.fn(async (_state:unknown, data:FormData)=>({ok:true,message:data.get('op')+' 저장'})))
 vi.mock('@/app/course/actions',()=>({courseAction:save}))
 
@@ -12,6 +15,7 @@ afterEach(()=>{
   cleanup()
   sessionStorage.clear()
   save.mockReset()
+  readPhoto.mockReset()
 })
 
 const omr={id:'student',classId:'class',weekId:'week',exam:'mock',size:12}
@@ -29,11 +33,11 @@ it('jumps to the first blank or a chosen missing number and keeps the other OMR 
   fireEvent.click(choice(2,4))
   fireEvent.click(screen.getByText('제출 전 확인'))
   expect(screen.getByText('미응답 9개')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button',{name:'12번'}))
-  expect(document.activeElement).toBe(choice(12,1))
-  expect(choice(2,4).getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(screen.getByRole('button',{name:'12번 빈칸'}))
+  expect(document.activeElement).toBe(screen.getByRole('button',{name:'닫기'}))
+  expect(screen.getByRole('button',{name:'2번 ④'})).toBeTruthy()
   fireEvent.click(choice(12,5))
-  fireEvent.click(screen.getByText('제출 전 확인'))
+  expect(screen.getByRole('heading',{name:'답안 확인'})).toBeTruthy()
   fireEvent.click(screen.getByText('답안 수정'))
   expect(document.activeElement).toBe(choice(1,1))
   expect(choice(12,5).getAttribute('aria-pressed')).toBe('true')
@@ -53,7 +57,7 @@ it('retains an OMR draft across remount and a failed submit, then clears just th
   expect(save).not.toHaveBeenCalled()
   fireEvent.click(screen.getByText('최종 제출'))
   await screen.findByText('제출 오류')
-  expect(JSON.parse(sessionStorage.getItem(draft)!)[0]).toBe(3)
+  expect(JSON.parse(sessionStorage.getItem(draft)!).answers[0]).toBe(3)
   fireEvent.click(screen.getByText('답안 수정'))
   fireEvent.click(choice(1,4))
   fireEvent.click(screen.getByText('제출 전 확인'))
@@ -65,7 +69,7 @@ it('retains an OMR draft across remount and a failed submit, then clears just th
     op:'attempt',classId:'class',weekId:'week',exam:'mock',answers:JSON.stringify([4,...Array(11).fill(0)]),
   })
   expect(sessionStorage.getItem(draft)).toBeNull()
-  expect(JSON.parse(sessionStorage.getItem('course-omr:other:mock')!)[0]).toBe(5)
+  expect(JSON.parse(sessionStorage.getItem('course-omr:other:mock')!).answers[0]).toBe(5)
 })
 
 it('confirms a full 45-question paper and blocks edits and duplicate submits while saving',async()=>{
@@ -104,8 +108,43 @@ it.each([12,45])('preserves one ordered set of answers when navigating between c
     fireEvent.click(choice(row,5))
     answers[row-1]=5
   }
-  expect(JSON.parse(sessionStorage.getItem(draft)!)).toEqual(answers)
+  expect(JSON.parse(sessionStorage.getItem(draft)!).answers).toEqual(answers)
   expect(screen.queryByText(/^빈칸 /)).toBeNull()
+  expect(save).not.toHaveBeenCalled()
+})
+
+
+it('reviews a camera scan with the manual draft and prevents final submission until ambiguous marks are resolved',async()=>{
+  readPhoto.mockResolvedValue({ok:true,scan:[
+    {number:1,mark:{kind:'marked',value:3}},
+    {number:2,mark:{kind:'marked',value:5}},
+    {number:3,mark:{kind:'multiple'}},
+  ]})
+  const view=render(<StudentOmr {...omr}/>)
+  fireEvent.click(choice(1,4))
+  fireEvent.change(view.container.querySelector('input[type=file]')!,{target:{files:[new File(['data'],'paper.jpg',{type:'image/jpeg'})]}})
+  await screen.findByRole('heading',{name:'답안 확인'})
+  expect(screen.getByRole('button',{name:'1번 입력한 답과 다름'})).toBeTruthy()
+  expect(screen.getByRole('button',{name:'2번 ⑤'})).toBeTruthy()
+  expect((screen.getByText('최종 제출') as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.click(screen.getByRole('button',{name:'1번 입력한 답과 다름'}))
+  expect(choice(1,4).getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(choice(1,4))
+  fireEvent.click(screen.getByRole('button',{name:'3번 복수 마킹'}))
+  fireEvent.click(screen.getByRole('button',{name:'3번 빈칸으로 두기'}))
+  fireEvent.click(screen.getByText('최종 제출'))
+  await screen.findByText(/답안 제출 완료/)
+  expect(save).toHaveBeenCalledOnce()
+  expect(JSON.parse(String(save.mock.calls[0][1].get('answers')))).toEqual([4,5,...Array(10).fill(0)])
+})
+
+it('keeps the manual draft if the photographed sheet has the wrong layout',async()=>{
+  readPhoto.mockResolvedValue({ok:false,reason:'layout'})
+  const view=render(<StudentOmr {...omr}/>)
+  fireEvent.click(choice(5,2))
+  fireEvent.change(view.container.querySelector('input[type=file]')!,{target:{files:[new File(['data'],'wrong.jpg',{type:'image/jpeg'})]}})
+  await screen.findByRole('alert')
+  expect(choice(5,2).getAttribute('aria-pressed')).toBe('true')
   expect(save).not.toHaveBeenCalled()
 })
 

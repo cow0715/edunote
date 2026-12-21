@@ -32,12 +32,12 @@ describe('transaction services against isolated PostgreSQL (PGlite)', () => {
     return work({ tx: tx as unknown as TeacherTransaction['tx'], teacherId })
   })
 
-  it('defaults existing and newly created school classes to legacy and opts in only the CSAT class', async () => {
+  it('uses the same course workflow for every new class without mixing records', async () => {
     const input={name:'고1 수요일반',start_date:'2027-01-01',end_date:'2027-03-03',schedule_days:['wed']}
     await expect(run(async ctx=>{
       const school=await createClass(ctx,input)
       const course=await createClass(ctx,{...input,name:'수능반',learning_mode:'csat'})
-      expect(school.learning_mode).toBe('legacy')
+      expect(school.learning_mode).toBe('csat')
       expect(course.learning_mode).toBe('csat')
       const rows = await ctx.tx.select().from(schema.weeks).orderBy(schema.weeks.week_number)
       const schoolWeeks = rows.filter(row => row.class_id === school.id)

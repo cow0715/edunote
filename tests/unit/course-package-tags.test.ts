@@ -8,6 +8,8 @@ import { parseCoursePackage } from '@/lib/course-package'
 import type { CourseItem } from '@/lib/course-exam'
 import type { CourseTag } from '@/lib/course-taxonomy'
 
+vi.mock('server-only',()=>({}))
+
 const staff=vi.hoisted(()=>({teacher:true,classes:[{id:'class'}]}))
 const load=vi.hoisted(()=>vi.fn<(classId:string)=>Promise<CourseTag[]>>())
 vi.mock('@/components/course/week-student-table',()=>({WeekStudentTable:()=>null}))

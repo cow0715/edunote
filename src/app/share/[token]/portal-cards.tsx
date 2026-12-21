@@ -20,15 +20,16 @@ function AttendanceCard({rows,clinic=false}:{rows:ShareData['attendance'] | Shar
     months.set(key,rows)
   }
   const list = (rows: typeof records) => rows.map(r=><div key={r.id} className="flex justify-between border-t border-[var(--share-line)] py-3 text-sm">
-    <span>{r.date}</span><b className={r.status==='absent'?'text-[var(--share-red)]':''}>{status[r.status]}</b>
+    <time className="tabular-nums text-[var(--share-body2)]" dateTime={r.date}>{r.date}</time><b className={r.status==='absent'?'text-[var(--share-red-deep)]':''}>{status[r.status]}</b>
   </div>)
   const monthView = (items: typeof records) => <>
+    <p className="mb-2 text-sm font-semibold text-[var(--share-body2)]">{Number(items[0].date.slice(5,7))}월 · {(['present','late','absent'] as const).filter(key=>!clinic||key!=='late').map(key=>status[key]+' '+items.filter(r=>r.status===key).length+'회').join(' · ')}</p>
     <AttendanceCalendar attendance={items} variant={clinic?'clinic':'regular'} externalMonth={months.size>1}/>
     <div className="mt-3">{list(items)}</div>
   </>
-  return <Card title={clinic?'클리닉 출결':'수업 출결'} aside={records.length+'회 기록'}>
-    <div className="mb-3 flex gap-4 text-sm">{(['present','late','absent'] as const).filter(key=>!clinic||key!=='late').map(key=>
-      <span key={key}>{status[key]} <b>{records.filter(r=>r.status===key).length}</b></span>)}</div>
+  return <Card title={clinic?'클리닉 출결':'수업 출결'} aside={'누적 '+records.length+'회 기록'}>
+    <div className="mb-4 flex divide-x divide-[var(--share-line)] rounded-[14px] bg-[var(--share-box-on-card)] py-3">{(['present','late','absent'] as const).filter(key=>!clinic||key!=='late').map(key=>
+      <span key={key} className="flex flex-1 flex-col items-center gap-1 text-xs font-medium text-[var(--share-muted)]">{status[key]} <b className={'text-xl tabular-nums '+(key==='absent'&&records.some(r=>r.status==='absent')?'text-[var(--share-red-deep)]':key==='present'?'text-[var(--share-blue-deep)]':'text-[var(--share-ink)]')}>{records.filter(r=>r.status===key).length}</b></span>)}</div>
     {months.size>0 && (months.size < 2 ? monthView(records) : <CourseRecords title={clinic?'클리닉 월별 출결':'월별 출결'} entries={Array.from(months,([month,rows])=>({
       id:month, label:month.slice(0,4)+'년 '+Number(month.slice(5))+'월 · '+rows.length+'회', content:monthView(rows),
     }))}/>)}

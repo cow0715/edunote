@@ -6,7 +6,7 @@ import {retryValues,type RetryKind} from '@/lib/retry-settings'
 import {retrySettings} from './retry-actions'
 import {TalkExample} from './talk-preview'
 
-export function RetryPanel({classId,weekId,kind,title,rows}:{classId:string;weekId:string;kind:RetryKind;title:string;rows:{id:string;name:string;wrong:number}[]}){
+export function RetryPanel({classId,weekId,kind,title,rows}:{classId:string;weekId:string;kind:RetryKind;title:string;rows:{id:string;name:string;wrong:number;round?:number}[]}){
   const [data,setData]=useState<Awaited<ReturnType<typeof retrySettings>>>()
   const [open,setOpen]=useState(false)
   const [busy,start]=useTransition()
@@ -47,7 +47,7 @@ export function RetryPanel({classId,weekId,kind,title,rows}:{classId:string;week
         <label>재시험 대상 <select className="min-h-11 max-w-full rounded-xl border bg-background px-2" value={person.id} onChange={e=>setStudent(e.target.value)}>
           {rows.map(r=><option key={r.id} value={r.id}>{r.name} · 오답 {r.wrong}개</option>)}
         </select></label>
-        <TalkExample id={kind} rule={data.rule} values={retryValues(person.name,person.wrong,title,data.week,due,range)}/>
+        <TalkExample id={kind} rule={data.rule} values={{...retryValues(person.name,person.wrong,title,data.week,due,range),재시험차수:String(person.round??1)}}/>
         <p className="text-center text-xs text-muted-foreground">학생용 미리보기 · 실제 발송되지 않아요.</p>
       </div>:<p>현재 재시험 대상이 없어요.</p>)}
     </div>}

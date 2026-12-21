@@ -1,6 +1,5 @@
 import {it,expect,vi} from 'vitest'
 import WeekRouter from '@/app/(admin)/dashboard/[classId]/weeks/[weekId]/week-router'
-import School from '@/app/(admin)/dashboard/[classId]/weeks/[weekId]/school-week'
 import Course from '@/app/(admin)/dashboard/[classId]/weeks/[weekId]/week-screen'
 
 const fixture=vi.hoisted(()=>({mode:'legacy', found:true}))
@@ -15,10 +14,10 @@ vi.mock('@/lib/api',()=>({
   }
 }))
 const params=Promise.resolve({classId:'class',weekId:'week'})
-it('selects the original school week and redirects course-only settings',async()=>{
+it('uses the shared week and settings for existing classes',async()=>{
  fixture.mode='legacy'
- expect((await WeekRouter({params})).type).toBe(School)
- await expect(WeekRouter({params,view:'settings'})).rejects.toThrow('/dashboard/class/weeks/week')
+ expect((await WeekRouter({params})).type).toBe(Course)
+ expect((await WeekRouter({params,view:'settings'})).type).toBe(Course)
 })
 it('selects CSAT records and rejects unknown weeks',async()=>{
  fixture.mode='csat'

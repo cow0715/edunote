@@ -43,7 +43,7 @@ export function TalkExample({id,rule,students=[],banner,preview,values,scope="al
   const headline=rule?.headline??preset.title
   const label=kind==='invite'?preset.button:rule?rule.buttonLabel:preset.button
   const button=!custom&&parent&&label&&['mock','vocab','overdue'].includes(id)?'자녀 시험 기록 보기':label
-  const render=(text:string)=>talkSample(text,values)
+  const render=(text:string)=>talkSample(text,values??(id==='vocab'?{시험명:'3주차 · Day 11~15',오답수:'3'}:undefined))
   const body=preview?.text??render(rule?.text??preset.body)
   return <>
     {!values&&!preview&&button&&<div className="mx-auto mt-3 grid max-w-[370px] gap-2">

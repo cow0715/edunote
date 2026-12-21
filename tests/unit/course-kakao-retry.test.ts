@@ -13,7 +13,7 @@ vi.mock('@/lib/supabase/service', () => ({
   createServiceClient: () => ({ rpc: mocks.rpc, from: mocks.from }),
 }))
 vi.mock('@/lib/costs/record', () => ({ recordUsage: mocks.recordUsage }))
-import { dispatchCourseRetryNotice, dispatchHomeworkNotice, maintainCourseRetryDelivery, solapiDeliveryStatus, pendingNoticeLabel, retryDeliveryLabels } from '@/lib/course-retry-delivery'
+import { dispatchCourseRetryNotice, dispatchMockNotice, dispatchHomeworkNotice, maintainCourseRetryDelivery, solapiDeliveryStatus, pendingNoticeLabel, retryDeliveryLabels } from '@/lib/course-retry-delivery'
 
 it('normalizes a consented Korean Kakao mobile number and rejects missing or unusable numbers', () => {
   expect(koreanKakaoMobile('+82 10-1234-5678')).toBe('01012345678')
@@ -26,16 +26,21 @@ it('normalizes a consented Korean Kakao mobile number and rejects missing or unu
 describe('course retry Alimtalk', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    vi.stubEnv('SOLAPI_SENDER','02-1234-5678')
     vi.stubEnv('COURSE_ALIMTALK_RELEASE','approved')
     vi.stubGlobal('fetch',mocks.fetch)
     mocks.from.mockReturnValue({ update: mocks.update })
     for (const key of ['SOLAPI_API_KEY','SOLAPI_API_SECRET','SOLAPI_KAKAO_PF_ID','SOLAPI_VOCAB_RETRY_TEMPLATE_ID']) {
       vi.stubEnv(key,'test')
     }
-    mocks.rpc.mockReturnValue({ maybeSingle: () => ({ data: { phone: '01012345678', title: '3주차', mistakes: 2 }, error: null }) })
+    mocks.rpc.mockReturnValue({ returns: () => ({ data: [{ phone: '01012345678', title: '3주차', mistakes: 2 }], error: null }) })
     mocks.update.mockReturnValue({ match: () => ({ eq: () => ({ error: null }) }) })
   })
   afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
+  it('does not need an SMS sender for Kakao-only delivery',()=>{
+    vi.stubEnv('SOLAPI_SENDER','')
+    expect(pendingNoticeLabel('vocab')).toBe('발송 대기')
+  })
   it('labels pending notices as held until the release and the corresponding template are ready', () => {
     vi.stubEnv('SOLAPI_HOMEWORK_TEMPLATE_ID', '')
     expect(pendingNoticeLabel('homework')).toBe('보류 · 미발송')
@@ -56,11 +61,21 @@ describe('course retry Alimtalk', () => {
     expect(mocks.rpc).not.toHaveBeenCalled()
     expect(mocks.fetch).not.toHaveBeenCalled()
   })
-  it('submits only outstanding homework items to the consented number on recheck',async()=>{
+  it.each([null,'02-0000-1111','잘못된 번호'])('marks each missing or invalid roster phone as failed without a Kakao fallback: %s',async phone=>{
+    const updates:unknown[]=[]
+    const q={select:()=>q,eq:()=>q,is:()=>q,match:()=>q,update:(value:unknown)=>{updates.push(value);return q},
+      maybeSingle:()=>({data:{revision:1,course_homework_sheet:{revision:1,student_id:'s'}}})}
+    mocks.from.mockImplementation((table:string)=>table==='student'?{...q,select:()=>({eq:()=>({maybeSingle:()=>({data:{phone,kakao_phone:'01012345678'}})})})}:q)
+    await dispatchHomeworkNotice('notice','s')
+    await dispatchMockNotice('exam','s','exam',1,1)
+    expect(updates).toEqual([{status:'no_phone'},{retry_notice:'no_phone'}])
+    expect(mocks.fetch).not.toHaveBeenCalled()
+  })
+  it('submits only outstanding homework items to the roster number on recheck',async()=>{
     vi.stubEnv('SOLAPI_HOMEWORK_TEMPLATE_ID','homework')
     const finish=vi.fn().mockReturnValue({error:null})
-    mocks.from.mockImplementation((table:string)=>table==='course_membership'
-      ? {select:()=>({eq:()=>({maybeSingle:()=>({data:{kakao_phone:'01012345678'}})})})}
+    mocks.from.mockImplementation((table:string)=>table==='student'
+      ? {select:()=>({eq:()=>({maybeSingle:()=>({data:{phone:'010-1234-5678',kakao_phone:'01000000000'}})})})}
       : {select:()=>({eq:()=>({maybeSingle:()=>({data:{revision:1,course_homework_sheet:{revision:1,week_id:'01234567-1234-1234-1234-123456789abc',student_id:'student'}}})})}),
         update:(row:{status:string})=>row.status==='sending'
         ? {eq:()=>({eq:()=>({select:()=>({maybeSingle:()=>({data:{stage:1,items:['듣기']}})})})})}
@@ -76,7 +91,7 @@ describe('course retry Alimtalk', () => {
     vi.stubEnv('SOLAPI_HOMEWORK_TEMPLATE_ID','homework')
     const stop=vi.fn().mockReturnValue({eq:()=>({eq:()=>({error:null})})})
     mocks.from.mockImplementation((table:string)=>({
-      select:()=>({eq:()=>({maybeSingle:()=>({data:table==='course_membership'?{kakao_phone:'01012345678'}:
+      select:()=>({eq:()=>({maybeSingle:()=>({data:table==='student'?{phone:'010-1234-5678',kakao_phone:'01000000000'}:
         {revision:0,course_homework_sheet:{revision:1,week_id:'01234567-1234-1234-1234-123456789abc',student_id:'student'}}})})}),
       update:stop,
     }))
@@ -103,7 +118,7 @@ describe('course retry Alimtalk', () => {
     await dispatchCourseRetryNotice('01234567-1234-1234-1234-123456789abc','b')
     expect(mocks.rpc).not.toHaveBeenCalled()
     vi.stubEnv('SOLAPI_KAKAO_PF_ID','test')
-    mocks.rpc.mockReturnValue({ maybeSingle: () => ({ data: null }) })
+    mocks.rpc.mockReturnValue({ returns: () => ({ data: [] }) })
     await dispatchCourseRetryNotice('01234567-1234-1234-1234-123456789abc','b')
     expect(mocks.fetch).not.toHaveBeenCalled()
   })

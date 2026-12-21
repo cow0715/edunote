@@ -131,7 +131,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   // 채점된 답안 수 — 0보다 크면 출제 UI가 시험지 변경을 잠근다
   const gradedCount = await countGradedVocabAnswers(supabase, weekId)
 
-  return ok({ tests: data, activeTest: data.find((test) => test.is_active) ?? data[0] ?? null, gradedCount })
+  const activeTest=data.find((test)=>test.is_active)??data[0]??null
+  const online=activeTest?await supabase.from('course_online_vocab').select('published_at').eq('test_id',activeTest.id).maybeSingle():null
+  return ok({ tests:data,activeTest,gradedCount,onlinePublished:!!online?.data?.published_at })
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {

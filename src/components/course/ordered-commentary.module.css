@@ -33,3 +33,9 @@
   .sheet .items[data-layout=grid2] { grid-template-columns: minmax(0, 1fr); }
   .sheet .verdict + .verdict { margin-top: .6rem; }
 }
+
+.sheet .verdict[data-picked] { border-inline-start:2px solid #bf3343; padding-inline-start:.5rem; }
+.sheet .verdict[data-correct] { border-inline-start:2px solid #17529d; padding-inline-start:.5rem; }
+.verdictLabel { display:block; font-size:.8rem; font-weight:800; }
+.verdict[data-picked] .verdictLabel { color:#9e2938; }
+.verdict[data-correct] .verdictLabel { color:#17529d; }

@@ -3,27 +3,46 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { ReportPicker } from '@/components/course/report-picker'
 
-export const CourseRecordTarget = createContext<{id: string | null; onPick?: (id: string) => void}>({id:null})
-type Entry = {id: string; label: string; content: ReactNode; extra?: ReactNode}
+export const CourseRecordTarget = createContext<{id: string | null; weekId?:string; hasResources?:boolean; onPick?: (id: string) => void}>({id:null})
+export function LessonMaterials({children}:{children:ReactNode}){
+  const target=useContext(CourseRecordTarget)
+  return target.weekId&&!target.hasResources?<p className="text-sm text-[var(--share-body2)]">이 주차에 등록된 자료나 과제가 없어요.</p>:children
+}
+
+export function WeekContent({id,children}:{id:string;children:ReactNode}){
+  const {weekId}=useContext(CourseRecordTarget)
+  return !weekId||weekId===id ? children : null
+}
+
+type Entry = {weekId?:string; id: string; label: string; content: ReactNode; extra?: ReactNode}
 
 // Keep the week chosen on the home graph, even if it is far outside the latest few weeks.
 export function CourseRecords({title, entries, children}: {title: string; entries: Entry[]; children?: ReactNode}) {
   const target = useContext(CourseRecordTarget)
   const [picked, setPicked] = useState(target.id)
-  const active = entries.find(r => r.id === picked) ?? entries[0]
+  const scoped=target.weekId && entries.some(row=>row.weekId)
+  const available=scoped?entries.filter(row=>row.weekId===target.weekId):entries
+  const active = available.find(r => target.onPick && r.id === target.id) ?? available.find(r=>r.id===picked) ?? available[0]
+  if (!active && scoped) return <section className="rounded-2xl bg-[var(--share-card)] p-4 text-sm"><h2 className="font-bold">{title.split(' · ')[0]}</h2><p className="mt-2 text-[var(--share-body2)]">이 주차에 표시할 기록이 없어요.</p></section>
   if (!active) return null
+  function pick(id:string) {
+    setPicked(id)
+    target.onPick?.(id)
+  }
   return <section className="grid min-w-0 grid-cols-1 gap-2">
     <div className="flex min-h-11 items-center justify-between gap-2">
-      <h2 className="min-w-0 text-[15px] font-extrabold">{title}</h2>
-      {entries.length > 1 && <ReportPicker title={title + ' 선택'} compact className="max-w-[53%]"
-        value={active.id} options={entries.map(({ id, label }) => ({ value: id, label }))}
-        onPick={id => { setPicked(id); target.onPick?.(id) }} />}
+      <h2 className="min-w-0 text-[15px] font-extrabold">{scoped?title.split(' · ')[0]:title}</h2>
+      {available.length > 1 && <ReportPicker title={title + ' 선택'} compact className="max-w-[53%]"
+        value={active.id} options={available.map(({ id, label }) => ({ value: id, label }))}
+        onPick={pick} />}
     </div>
-    <div key={active.id} className="min-w-0">{active.content}
-      {children && <details className="mt-1 px-1">
-        <summary className="text-sm font-semibold text-[var(--share-blue-deep)]">재시험 및 오답 상세</summary>
+    <div className="min-w-0"><div key={active.id} className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150">{active.content}</div>
+      {children && <details className="mt-1 rounded-[14px] bg-[var(--share-card)] px-4 open:pb-3">
+        <summary className="min-h-12 cursor-pointer content-center text-sm font-semibold text-[var(--share-blue-deep)]">재시험 및 오답 상세</summary>
         {active.extra}
-        {children}
+        <CourseRecordTarget.Provider value={{id:active.id,onPick:pick,weekId:target.weekId}}>
+          {children}
+        </CourseRecordTarget.Provider>
       </details>}
     </div>
   </section>

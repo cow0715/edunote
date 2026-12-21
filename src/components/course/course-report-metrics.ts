@@ -1,3 +1,4 @@
+import {allowed} from '@/lib/week-policy'
 import 'server-only'
 import { gradeCourseAttempt, validCourseAnswers, type CourseItem } from '@/lib/course-exam'
 import type { SelfMark } from '@/lib/course-vocab-quiz'
@@ -98,6 +99,7 @@ export async function courseReportMetrics(studentId: string, periodId?: string, 
     if (sheets.error && !['42P01', 'PGRST205'].includes(sheets.error.code)) throw sheets.error
     for (const test of tests.data) {
       const row = week(test.week_id)
+      if(parent&&!allowed(course.weeks.find(w=>w.id===test.week_id)?.course_policy,'parent'))continue
       const marks = test.course_vocab_check[0]?.marked_items
       if (row.vocab || !validMarks(marks)) continue
       const ids = new Set(marks.map(item => item.id))

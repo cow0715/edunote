@@ -5,6 +5,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import WeekDetailPage from '@/app/(admin)/dashboard/[classId]/weeks/[weekId]/week-screen'
 
+vi.mock('server-only',()=>({}))
+vi.mock('@/components/course/action-form',()=>({ActionForm:()=>null}))
 const fixture = vi.hoisted(() => ({
  week: {id:'w',class_id:'c',week_number:1,start_date:'2026-07-15',vocab_total:0,reading_total:0,homework_total:0},
  cls: {archived_at:'2026-08-01',id:'c',name:'설정 테스트반',start_date:'2026-07-15',end_date:'2026-07-22',schedule_days:['wed']},
@@ -164,6 +166,11 @@ it('automatically selects and saves, preserves failed selection and retries the 
  vi.spyOn(window,'open').mockImplementation(()=>{const handle={document:{title:'',body:{textContent:''}},location:{href:''},closed:false,close:vi.fn()};windows.push(handle);return handle as unknown as Window})
  render(<QueryClientProvider client={client}><VocabWordSetup weekId="w"/></QueryClientProvider>)
  await screen.findByText('1문항 저장됨')
+ fireEvent.click(screen.getByRole('button',{name:'자동 출제'}))
+ expect(writes).toHaveLength(0)
+ fireEvent.click(screen.getByRole('button',{name:'취소'}))
+ expect(writes).toHaveLength(0)
+ fireEvent.click(screen.getByRole('button',{name:'자동 출제'}))
  fireEvent.click(screen.getByRole('button',{name:'자동 출제·저장'}))
  await screen.findByRole('alert')
  expect(writes).toHaveLength(1)

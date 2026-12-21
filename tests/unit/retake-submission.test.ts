@@ -51,9 +51,10 @@ it.each([null,'another'])('rejects retake reads and writes without the matching 
  expect(state.save).not.toHaveBeenCalled()
 })
 
-it('keeps link-based school retake submissions without a Kakao account',async()=>{
+it('requires student authentication even for old school links',async()=>{
  state.legacy=true
  vi.mocked(studentAccount).mockResolvedValue(null)
- expect((await submit([answer])).status).toBe(200)
- expect(studentAccount).not.toHaveBeenCalled()
+ expect((await submit([answer])).status).toBe(403)
+ expect(studentAccount).toHaveBeenCalled()
+ expect(state.save).not.toHaveBeenCalled()
 })

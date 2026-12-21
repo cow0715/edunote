@@ -71,13 +71,24 @@ it('rejects missing student sessions and never accepts a client-provided identit
 
 it.each([
   {student_id: 'someone-else'}, {left_at: '2025-01-01'}, {joined_at: '2999-01-01'},
-  {'class.learning_mode': 'legacy'}, {'class.archived_at': '2025-01-01'}, {'class.teacher_id': 'another'}, {'class.teacher.approval_status': 'blocked'},
+  {'class.archived_at': '2025-01-01'}, {'class.teacher_id': 'another'}, {'class.teacher.approval_status': 'blocked'},
 ])('blocks all posts and assets for an invalid enrollment %o', async patch => {
   const {tables} = setup()
   tables.class_student = [{...active, ...patch}]
   expect((await courseBoard()).status).toBe(403)
   expect((await courseBoardAsset(all.id, 'file')).status).toBe(403)
   expect(bucket).not.toHaveBeenCalled()
+})
+
+it('checks current enrollment and assigned classes for former school classes too',async()=>{
+  const {tables}=setup()
+  tables.class_student=[{...active,'class.learning_mode':'legacy'}]
+  tables.homepage_course_post=[post,{...row('other'),class_ids:['past']}]
+  const response=await courseBoard()
+  expect(response.status).toBe(200)
+  const text=await response.text()
+  expect(text).toContain(post.id)
+  expect(text).not.toContain('other')
 })
 
 it('returns only visible notices and materials for the current teacher and active classes', async () => {

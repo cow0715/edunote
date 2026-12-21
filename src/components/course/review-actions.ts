@@ -6,12 +6,22 @@ import {isDeepStrictEqual} from 'node:util'
 import {noticeOwner} from './notice-data'
 import {defaults,validConfig,type Config} from '@/lib/notice-center'
 import {presets,type TalkKey} from '@/lib/talk-presets'
-import {preflight,validOrigin} from '@/lib/notice-planning'
+import {inspectionComment,inspectionIssues,templateOrigin} from '@/lib/talk-inspection'
+import {preflight} from '@/lib/notice-planning'
 import {copyFor,registration,reconcile,type Review,type Remote} from '@/lib/talk-review'
+
+function originFor(key:TalkKey){
+  return templateOrigin(key,{
+    common:process.env.COURSE_REVIEW_ORIGIN,
+    student:process.env.COURSE_REVIEW_STUDENT_ORIGIN,
+    parent:process.env.COURSE_REVIEW_PARENT_ORIGIN,
+  })
+}
 
 export async function reviewTalk(key:TalkKey,action:'submit'|'refresh'|'retry',n:number,shown:ReturnType<typeof copyFor>,category:string,image:string){
   const {teacher,db}=await noticeOwner()
-  const {SOLAPI_API_KEY:apiKey,SOLAPI_API_SECRET:secret,SOLAPI_KAKAO_PF_ID:channel,COURSE_REVIEW_ORIGIN:origin=''}=process.env
+  const {SOLAPI_API_KEY:apiKey,SOLAPI_API_SECRET:secret,SOLAPI_KAKAO_PF_ID:channel}=process.env
+  const origin=originFor(key)
   if((action!=='refresh'&&process.env.COURSE_ALIMTALK_REVIEW_RELEASE!=='approved')||teacher!==process.env.COURSE_REVIEW_TEACHER_ID||
     !apiKey||!secret||!channel||!Object.hasOwn(presets,key)||!['submit','refresh','retry'].includes(action))return '검수 연동이 잠겨 있습니다.'
   const match={teacher_id:teacher,scope:'review:'+key}
@@ -46,11 +56,12 @@ export async function reviewTalk(key:TalkKey,action:'submit'|'refresh'|'retry',n
     const base=await db.from('course_notice_settings').select('config').match({...match,scope:'all'}).maybeSingle()
     if(base.error)throw base.error
     const copy=copyFor(base.data?.config??defaults(),key)
-    const problems=preflight(key,copy,category,!!ready.asset?.id,validOrigin(origin))
+    const problems=preflight(key,copy,category,!!ready.asset?.id,!!origin)
+    problems.push(...inspectionIssues(key,copy))
     if(problems.length)return problems.join(' ')
     if(!isDeepStrictEqual(copy,shown))return '먼저 최신 문구를 저장해 주세요.'
-    if(state?.latest.status==='APPROVED'&&isDeepStrictEqual(copy,state.latest.copy)&&category===state.latest.category&&image===state.latest.image)return '이미 승인된 버전입니다.'
-    state={approved:state?.approved,latest:{n:n+1,copy,status:'creating',category,image}}
+    if(state?.latest.status==='APPROVED'&&isDeepStrictEqual(copy,state.latest.copy)&&category===state.latest.category&&image===state.latest.image&&state.latest.origin===origin&&state.latest.channel===channel)return '이미 승인된 버전입니다.'
+    state={approved:state?.approved,latest:{n:n+1,copy,status:'creating',category,image,origin,channel}}
     let payload
     try{payload=registration(key,state.latest,channel,origin)}catch{return '카테고리, 강조 형식, 이미지 ID와 HTTPS 연결 주소를 확인해 주세요.'}
     await save(state)
@@ -61,6 +72,11 @@ export async function reviewTalk(key:TalkKey,action:'submit'|'refresh'|'retry',n
     if(state.latest.status!=='PENDING')return ''
   }
   if(!state?.latest.id||!['INSPECTING','PENDING'].includes(state.latest.status))return stale
+  if(action==='retry'){
+    if(state.latest.channel!==channel||state.latest.origin!==origin)return '등록 당시의 채널과 연결 주소를 SOLAPI에서 확인하세요.'
+    const issues=[...preflight(key,state.latest.copy,state.latest.category,!!state.latest.image,!!origin),...inspectionIssues(key,state.latest.copy)]
+    if(issues.length)return issues.join(' ')
+  }
   const path='/'+encodeURIComponent(state.latest.id)
   try{
     if(action!=='submit'){
@@ -68,7 +84,7 @@ export async function reviewTalk(key:TalkKey,action:'submit'|'refresh'|'retry',n
       if(action==='refresh'||state.latest.status!=='PENDING'){await save(state);return ''}
       await save(state)
     }
-    await save(reconcile(state,await api('PUT',path+'/inspection',{}),channel))
+    await save(reconcile(state,await api('PUT',path+'/inspection',{comment:inspectionComment(key,state.latest.copy)}),channel))
     return ''
   }catch{return '검수 상태를 확인하지 못했어요. 상태를 다시 조회해 주세요.'}
 }
@@ -102,7 +118,7 @@ export async function reviewOptions(key:TalkKey){
       categories=list.filter(x=>/^\d{6}$/.test(x.code)&&typeof x.name==='string').map(({name,code})=>({name,code}))
     }catch{categories=[]}
   }
-  return {asset,categories,online,hasOrigin:validOrigin(process.env.COURSE_REVIEW_ORIGIN??'')}
+  return {asset,categories,online,hasOrigin:!!originFor(key),origin:originFor(key),channel:process.env.SOLAPI_KAKAO_PF_ID}
 }
 async function decodeBanner(file:File){
   if(file.size>500*1024)return null

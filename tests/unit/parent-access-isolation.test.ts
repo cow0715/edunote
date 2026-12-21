@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { canReadReport } from '@/lib/parent-access'
+import { boardReader, canReadReport } from '@/lib/parent-access'
 
 const auth = vi.hoisted(() => ({
   cookies: new Map<string, string>(),
@@ -74,4 +74,18 @@ it('requires an unexpired guardian session with the same linked account, role an
   expect(await canReadReport(child, true)).toBe(false)
   database()
   expect(await canReadReport({ ...child, mother_phone: '010-0000-3333' }, true)).toBe(false)
+})
+
+it('limits parent board preview to the current student in development',async()=>{
+  const own=new Request('https://example.org/api/share/a/board?preview=own')
+  auth.cookies.clear()
+  auth.student.mockResolvedValue('a')
+  try {
+    vi.stubEnv('NODE_ENV','development')
+    expect(await boardReader(own)(child,true)).toBe(true)
+    expect(await boardReader(own)({...child,id:'b'},true)).toBe(false)
+    expect(await boardReader(new Request('https://example.org/api/share/a/board'))(child,true)).toBe(false)
+    vi.stubEnv('NODE_ENV','production')
+    expect(await boardReader(own)(child,true)).toBe(false)
+  } finally { vi.unstubAllEnvs() }
 })

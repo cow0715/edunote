@@ -6,8 +6,8 @@ const copy=copyFor(config,'mock')
 const latest:Version={n:1,category:'003001',image:'',copy,status:'creating'}
 const response={templateId:'TP1',channelId:'CH1',content:copy.content,status:'APPROVED' as const}
 it('keeps parent and student invitations separate',()=>{
-  expect(copyFor(config,'guardian')).toMatchObject({button:'보호자 인증하기',url:'#{이동경로}'})
-  expect(copyFor(config,'invite')).toMatchObject({button:'내 수업 가입하기',url:'#{이동경로}'})
+  expect(copyFor(config,'guardian')).toMatchObject({button:'보호자 계정 연결',url:'#{이동경로}'})
+  expect(copyFor(config,'invite')).toMatchObject({button:'내 수업 연결하기',url:'#{이동경로}'})
   expect(copyFor(config,'guardian').content).toBe(config.parentInvite)
   expect(copyFor(config,'invite').content).not.toBe(config.parentInvite)
 })

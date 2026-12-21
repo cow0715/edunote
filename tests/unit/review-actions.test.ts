@@ -18,6 +18,7 @@ it('blocks external calls even for a direct action while held',async()=>{
   expect(api).not.toHaveBeenCalled()
 })
 it('registers once, requests inspection, then binds approval on refresh without sending',async()=>{
+  vi.stubEnv('COURSE_REVIEW_STUDENT_ORIGIN','https://student.example.org')
   const responses=['PENDING','INSPECTING','APPROVED']
   const api=vi.fn(async(url:string)=>url.endsWith('/categories')?Response.json([{code:'003001',name:'주문/결제'}]):Response.json({status:responses.shift(),templateId:'TP1',channelId:'CH1',content:copy.content}))
   vi.stubGlobal('fetch',api)

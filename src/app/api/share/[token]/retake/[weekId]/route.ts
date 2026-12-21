@@ -85,7 +85,7 @@ export async function GET(_: Request, { params }: { params: Promise<Params> }) {
   if (found.status !== 'ok') return NextResponse.json({ error: SHARE_NOT_FOUND_ERROR }, { status: 404 })
   const student = found.student
   const access = await loadShareAccess(supabase,student.id)
-  if (!access.legacy && await studentAccount() !== student.id) return NextResponse.json({error:'학생 본인의 카카오 로그인이 필요합니다.'},{status:403})
+  if (await studentAccount() !== student.id) return NextResponse.json({error:'학생 본인의 카카오 로그인이 필요합니다.'},{status:403})
   if (!access.canView) {
     return NextResponse.json({ error: SHARE_CLOSED_ERROR }, { status: 403 })
   }
@@ -201,7 +201,7 @@ async function submitRetake(request: Request, { params }: { params: Promise<Para
   if (found.status !== 'ok') return NextResponse.json({ error: SHARE_NOT_FOUND_ERROR }, { status: 404 })
   const student = found.student
   const access = await loadShareAccess(supabase,student.id)
-  if (!access.legacy && await studentAccount() !== student.id) return NextResponse.json({error:'학생 본인의 카카오 로그인이 필요합니다.'},{status:403})
+  if (await studentAccount() !== student.id) return NextResponse.json({error:'학생 본인의 카카오 로그인이 필요합니다.'},{status:403})
   if (!access.canView) {
     return NextResponse.json({ error: SHARE_CLOSED_ERROR }, { status: 403 })
   }

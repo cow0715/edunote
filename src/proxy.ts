@@ -1,9 +1,64 @@
+import {directPortalEnabled} from '@/lib/direct-portal'
+import { portalRoute, siteFor, pathTab, requestOrigin, siteOrigin } from '@/lib/portal-urls'
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 export async function proxy(request: NextRequest) {
   // These routes verify their own signatures or secrets and must work without a browser session.
   const pathname = request.nextUrl.pathname
+  const site=siteFor(requestOrigin(request))
+  if(site==='admin'&&request.method==='GET'&&/^\/share\/[a-f0-9-]{36}$/i.test(pathname)){
+    const to=new URL(siteOrigin('parent',requestOrigin(request))!)
+    to.pathname=directPortalEnabled?'/login':pathname
+    if(!directPortalEnabled)to.search=request.nextUrl.search
+    return NextResponse.redirect(to)
+  }
+  if(directPortalEnabled&&site==='parent'&&request.method==='GET'&&/^\/share\/[a-f0-9-]{36}$/i.test(pathname)){
+    return NextResponse.redirect(new URL('/login',requestOrigin(request)))
+  }
+  const target=site&&portalRoute(site,pathname)
+  if(site&&target&&site!=='admin'){
+    const next=request.nextUrl.clone()
+    next.pathname=target
+    if(site==='homepage'){
+      if(pathname==='/login'){
+        next.pathname='/ask'
+        next.searchParams.set('view','mine')
+      }else if(target==='/ask')next.searchParams.set('view',pathname.slice(5))
+    }else{
+      next.searchParams.set('tab',pathTab(site,pathname)??'home')
+    }
+    return NextResponse.rewrite(next)
+  }
+  if(site==='admin'&&pathname==='/account'){
+    const next=request.nextUrl.clone()
+    next.pathname='/course/account'
+    return NextResponse.rewrite(next)
+  }
+  const joinQuery=request.nextUrl.searchParams
+  if(request.method==='GET' && /^\/api\/auth\/(course|kakao)\/login$/.test(pathname)
+      && !joinQuery.has('reviewed') && joinQuery.has('invite') && !joinQuery.has('intent') && !joinQuery.has('role')){
+    const target=new URL('/join',requestOrigin(request))
+    for(const code of joinQuery.getAll('invite'))target.searchParams.append('invite',code)
+    const response=NextResponse.redirect(target)
+    response.headers.set('Referrer-Policy','no-referrer')
+    response.headers.set('Cache-Control','private, no-store')
+    return response
+  }
+  // The public walkthrough contains only local, fictional data.
+  if (pathname === '/guide' && (request.method === 'GET' || request.method === 'HEAD')) {
+    return NextResponse.next({request})
+  }
+  if(pathname==='/join'&&['GET','HEAD'].includes(request.method)){
+    const res=NextResponse.next({request})
+    res.headers.set('Referrer-Policy','no-referrer')
+    res.headers.set('Cache-Control','private, no-store')
+    return res
+  }
+  // Student tasks check their own sessions. Avoid a second staff auth round trip.
+  if (request.method === 'GET' && (pathname === '/course' || pathname.startsWith('/course/task/'))) {
+    return NextResponse.next({request})
+  }
   const question = /^\/api\/homepage\/questions\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(\/withdraw)?$/.exec(pathname)
   // These endpoints validate their own question session, independently of staff auth.
   if (
@@ -16,7 +71,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next({ request })
   }
   // OAuth validates its own login state. Do not refresh a staff session here.
-  if (request.method === 'GET' && (pathname === '/api/auth/course/login' || pathname === '/api/auth/course/callback')) {
+  if (request.method === 'GET' && /^\/api\/auth\/(course|kakao)\/(login|callback)$/.test(pathname)) {
     return NextResponse.next({ request })
   }
   // Authenticated by Kakao or the scheduler. Never redirect a provider to staff login.
@@ -90,6 +145,13 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
+  if(site==='admin'&&user&&pathname==='/'){
+    const next=request.nextUrl.clone()
+    next.pathname='/dashboard'
+    const response=NextResponse.rewrite(next)
+    for(const cookie of supabaseResponse.cookies.getAll())response.cookies.set(cookie)
+    return response
+  }
   return supabaseResponse
 }
 

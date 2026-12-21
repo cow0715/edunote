@@ -10,6 +10,11 @@ import { ResourceLibrary } from './resource-library'
 
 type Post = NoticeInfo & {section:'notice'|'resource'; fingerprint?:string; unread?:boolean}
 type Feed = {status: number; posts: Post[]}
+function boardUrl(path:string) {
+  return process.env.NODE_ENV==='development' && path.startsWith('/api/share/') &&
+    !path.startsWith('/api/share/board') && typeof window!=='undefined' &&
+    new URLSearchParams(window.location.search).get('preview')==='own' ? path+'?preview=own' : path
+}
 const loading: Feed = {status: 0, posts: []}
 type BoardProps = {
   guardianToken?:string
@@ -27,8 +32,24 @@ export function CourseBoard({guardianToken,...props}:BoardProps) {
   return <Board key={JSON.stringify([base,props.readerKey,props.resources])} base={base} student={student} {...props}/>
 }
 
-function Board({base,student,readerKey='',allowAuto=false,onResources,resources,onBack}:BoardProps & {base:string;student:boolean}) {
-  const [feed, setFeed] = useState<Feed>(loading)
+// A text-only board can reuse the same list, dialogs and search without a reader or API.
+export type BoardText = Pick<Post, 'id' | 'section' | 'title' | 'date' | 'category' | 'pinned' | 'text'>
+
+export function CourseTextBoard({posts, resources, onBack, onResources}: {
+  posts: readonly BoardText[]
+} & Pick<BoardProps, 'resources' | 'onBack' | 'onResources'>) {
+  const local: Feed = {
+    status: 200,
+    posts: posts.map(({id, section, title, date, category, pinned, text}) =>
+      ({id, section, title, date, category, pinned, text, file: null, images: [], link: ''})),
+  }
+  return <Board base={null} student={false} local={local} resources={resources} onBack={onBack} onResources={onResources}/>
+}
+
+type Source = {base: string; student: boolean; local?: never} | {base: null; student: false; local: Feed}
+function Board({base,student,local,readerKey='',allowAuto=false,onResources,resources,onBack}:BoardProps & Source) {
+  const [remote, setFeed] = useState<Feed>(loading)
+  const feed = local ?? remote
   const [opened, setOpened] = useState(false)
   const [expanded, setExpanded] = useState('')
   const prompted = useRef(false)
@@ -39,6 +60,7 @@ function Board({base,student,readerKey='',allowAuto=false,onResources,resources,
   const request = useRef<AbortController | null>(null)
 
   const refresh = useCallback(async (info = '') => {
+    if (base === null) return
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
@@ -50,7 +72,7 @@ function Board({base,student,readerKey='',allowAuto=false,onResources,resources,
       return
     }
     try {
-      const res = await fetch(base, {cache: 'no-store', signal: controller.signal, referrerPolicy: 'no-referrer'})
+      const res = await fetch(boardUrl(base), {cache: 'no-store', signal: controller.signal, referrerPolicy: 'no-referrer'})
       const posts: Post[] = res.ok ? (await res.json()).posts : []
       if (controller.signal.aborted) return
       if (!Array.isArray(posts)) throw new Error()
@@ -66,6 +88,7 @@ function Board({base,student,readerKey='',allowAuto=false,onResources,resources,
   }, [base,readerKey,resources])
 
   useEffect(() => {
+    if (base === null) return
     function clear() {
       request.current?.abort()
       setFeed(navigator.onLine ? loading : {status: 503, posts: []})
@@ -100,7 +123,7 @@ function Board({base,student,readerKey='',allowAuto=false,onResources,resources,
       window.removeEventListener('focus', resume)
       window.removeEventListener('popstate', resume)
     }
-  }, [refresh])
+  }, [base, refresh])
 
   const notices = feed.posts.filter(p=>p.section==='notice')
   const selected = notices.find(p=>p.id===expanded)
@@ -152,11 +175,11 @@ function Board({base,student,readerKey='',allowAuto=false,onResources,resources,
 
   async function download(post: NoticeInfo, href: string) {
     const current = request.current
-    if (!current || !post.file || busy) return
+    if (base === null || !current || !post.file || busy) return
     setBusy(post.id)
     setMessage('')
     try {
-      const result = await fetch(href, {cache: 'no-store', signal: current.signal, referrerPolicy: 'no-referrer'})
+      const result = await fetch(boardUrl(href), {cache: 'no-store', signal: current.signal, referrerPolicy: 'no-referrer'})
       if (current.signal.aborted) return
       if (result.status === 404) return removed()
       if (result.status === 401 || result.status === 403) {
@@ -209,7 +232,7 @@ function Board({base,student,readerKey='',allowAuto=false,onResources,resources,
         if (failedImages.includes(key)) return <button key={key} className="min-h-11 text-sm font-bold text-[var(--share-blue-deep)]"
           onClick={()=>{setFailedImages(list=>list.filter(k=>k!==key));void refresh()}}>이미지 다시 불러오기</button>
         return <Image unoptimized key={key} width={700} height={500} className="h-auto w-full rounded-xl" alt={img.alt}
-          src={path(post)+img.asset} onError={()=>{setFailedImages(list=>[...list,key]);removed()}} referrerPolicy="no-referrer"/>
+          src={boardUrl(path(post)+img.asset)} onError={()=>{setFailedImages(list=>[...list,key]);removed()}} referrerPolicy="no-referrer"/>
       })}
       {post.link && <a href={post.link} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center gap-1 font-semibold text-[var(--share-blue-deep)]">
         링크 열기 <ArrowUpRight aria-hidden size={16}/></a>}
@@ -230,12 +253,15 @@ function Board({base,student,readerKey='',allowAuto=false,onResources,resources,
       <ChevronRight aria-hidden size={16} className="shrink-0 text-[var(--share-muted)]"/>
     </button>
   }
+  const emptyNews=!feedback&&!notices.length&&!opened
+  if(emptyNews&&!onResources)return null
   return <section aria-label="수업 소식" className={CARD_CLASS+' min-w-0 px-4 py-2 text-sm'}>
-    <div className="flex items-center justify-between gap-3">
+    {!emptyNews&&<><div className="flex items-center justify-between gap-3">
       <h2 className="flex items-center gap-2 text-[15px] font-extrabold"><Megaphone size={17} aria-hidden/>공지사항</h2>
       <button className="min-h-11 px-1 font-semibold text-[var(--share-muted)]" onClick={e=>open(e.currentTarget)} aria-label="공지사항 전체 보기">전체 보기</button>
     </div>
     {feedback??(notices.length?notices.slice(0,2).map(post=>row(post,true)):<p className="pb-3 text-[var(--share-muted)]">등록된 공지가 없어요.</p>)}
+    </>}
     {onResources&&<button type="button" className={PRESS_ROW+' flex min-h-12 w-full items-center gap-2 border-t border-[var(--share-line)] font-bold'} onClick={onResources}>
       <FolderOpen aria-hidden size={17}/>자료실 <ChevronRight className="ml-auto" aria-hidden size={16}/>
     </button>}

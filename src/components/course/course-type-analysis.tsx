@@ -5,7 +5,7 @@ import { CourseNoteList } from './course-wrong-note'
 import { CourseScoreTrend } from './course-score-trend'
 import { analysisStatuses, ANALYSIS_RECENT_APPEARANCES } from '@/lib/share-analysis'
 import { mockRetryProgress, type MockRound } from '@/lib/mock-retries'
-import Link from 'next/link'
+import { LearningLink as Link } from '@/components/course/learning-link'
 import type { CourseItem, gradeCourseAttempt } from '@/lib/course-exam'
 
 type ExamResult = {rounds?:MockRound[]; week?:number; date?:string; exam:{id:string;title:string;package_name?:string|null}; items:CourseItem[]; result:ReturnType<typeof gradeCourseAttempt>}

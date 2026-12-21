@@ -23,8 +23,23 @@ export async function NoticePage({requested,showHistory}:{requested?:string;show
   const name=(id:string)=>students.data.find(s=>s.id===id)?.name??'이전 수강생'
   // The hold and the delivery row describe one event. Match the trigger's exact test and round key.
   const vocabHolds=new Map<string,Held>()
+  const homeworkIds=logs.data.filter(r=>['homework','check','again'].includes(r.kind)).map(r=>r.event_key)
+  const mockIds=[...new Set(logs.data.filter(r=>r.kind==='mock').map(r=>String(r.event_key).split(':')[0]))]
+  const [homework,attempts]=await Promise.all([
+    homeworkIds.length?db.from('course_homework_notice').select('id,status').in('id',homeworkIds):{data:[],error:null},
+    mockIds.length?db.from('course_attempt').select('exam_id,student_id,retry_count,retry_notice').in('exam_id',mockIds).not('retry_notice','is',null):{data:[],error:null},
+  ])
+  if(homework.error||attempts.error)throw homework.error||attempts.error
+  const homeworkStatus=new Map<string,string>(homework.data.map(n=>[n.id,n.status] as const))
+  const mockStatus=new Map<string,string|null>(attempts.data.map(n=>[[n.student_id,n.exam_id,n.retry_count].join(':'),n.retry_notice] as const))
   const history:Held[]=logs.data.map(r=>{
     const entry:Held={classId:r.class_id,id:r.id,name:name(r.student_id),kind:r.kind,detail:r.detail,date:r.created_at,status:'승인 대기'}
+    const status=['homework','check','again'].includes(r.kind)?homeworkStatus.get(r.event_key)
+      :r.kind==='mock'?mockStatus.get(r.student_id+':'+r.event_key):null
+    if(status&&status!=='pending'){
+      entry.status=status
+      entry.studentId=r.student_id
+    }
     if(r.kind==='vocab')vocabHolds.set([r.class_id,r.student_id,r.event_key].join(':'),entry)
     return entry
   })

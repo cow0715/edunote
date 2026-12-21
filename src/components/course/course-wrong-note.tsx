@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useContext, useState, type ReactNode } from 'react'
-import Link from 'next/link'
+import { LearningLink as Link } from '@/components/course/learning-link'
 import { BookOpenCheck, ChevronRight } from 'lucide-react'
 import { CourseRecords } from './course-records'
 import { Card, SURFACE_CLASS } from '@/app/share/[token]/share-components'

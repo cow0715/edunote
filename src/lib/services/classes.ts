@@ -1,4 +1,5 @@
 import 'server-only'
+import {newClassMode} from '@/lib/learning-mode'
 import { z } from 'zod'
 import { classes, periods, weeks } from '@/lib/db/schema'
 import { dateInput, parseInput } from '@/lib/db/input'
@@ -17,14 +18,14 @@ export async function createClass({ tx, teacherId }: TeacherTransaction, input: 
     academic_year: optionalNumber,
     school_name: z.string().nullable().optional(),
     grade_level: optionalNumber,
-    learning_mode: z.enum(['legacy', 'csat']).default('legacy'),
+    learning_mode: newClassMode,
     class_type: z.enum(['regular', 'special']).default('regular'),
-    period_label: z.string().trim().min(1).max(200).default('1학기 중간'),
+    period_label: z.string().trim().min(1).max(200).default('수능 과정'),
   }), input)
   if (values.end_date < values.start_date) throw new SaveError('종료일은 시작일 이후여야 합니다.')
   const dates = sessionDates(values.start_date, values.end_date, values.schedule_days)
   const [created] = await tx.insert(classes).values({ ...values, teacher_id: teacherId }).returning()
   if (dates.length) await tx.insert(weeks).values(dates.map((date, i) => ({ class_id: created.id, week_number: i + 1, start_date: date })))
-  await tx.insert(periods).values({ class_id: created.id, label: period_label, semester: 1, exam_type: 'midterm', start_date: values.start_date, is_current: true, sort_order: 1 })
+  await tx.insert(periods).values({ class_id: created.id, label: period_label, semester: 1, exam_type: 'other', start_date: values.start_date, is_current: true, sort_order: 1 })
   return created
 }

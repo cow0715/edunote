@@ -45,11 +45,12 @@ export default async function AdminLayout({
 
   return (
     <div className="flex h-screen flex-col bg-background print:block print:h-auto print:bg-white md:flex-row">
+      <a href="#admin-content" className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-2 focus-visible:left-2 focus-visible:z-50 focus-visible:rounded-xl focus-visible:bg-background focus-visible:p-3 focus-visible:ring-2">본문 바로가기</a>
       <div className="print:hidden">
         <Sidebar />
         <MobileNav />
       </div>
-      <main className="flex-1 overflow-auto print:block print:overflow-visible">
+      <main id="admin-content" tabIndex={-1} className="flex-1 overflow-auto print:block print:overflow-visible">
         <div className="p-4 print:p-0 md:p-6 md:pb-24">{children}</div>
       </main>
     </div>

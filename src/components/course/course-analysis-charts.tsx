@@ -153,15 +153,19 @@ function TypeRow({row, detail = false, counts = false}: {row: Series; detail?: b
   const contents = <>
     <span className="min-w-0 flex-1">
       <b className="block break-keep text-[15px] tracking-tight [overflow-wrap:anywhere]">{row.name}</b>
+      {!detail&&!counts&&<span className="block text-[13px] text-[var(--share-body2)]">{recent?row.recentTotal:row.total}문제 중 {recent?row.recentCorrect:row.total-row.misses}문제 정답</span>}
       {counts && <span className="block text-xs text-[var(--share-muted)]">{row.total}문제 중 {row.misses}문제 오답</span>}
       {detail && <span className="block text-xs text-[var(--share-muted)]">{ANALYSIS_STATUS_LABELS[row.status]} · {row.total - row.misses}/{row.total}<span className="sr-only min-[380px]:not-sr-only"> 정답</span></span>}
       {recent && <span className="block text-xs text-[var(--share-muted)]">최근 {ANALYSIS_RECENT_APPEARANCES}회 기준</span>}
     </span>
-    <b className="shrink-0 text-[15px] tabular-nums" style={{color:row.status !== 'insufficient' && rate < 60 ? T.redDeep : T.ink}}>
+    {!detail && <span aria-hidden className="hidden h-2 w-[24%] shrink-0 overflow-hidden rounded-full bg-[var(--share-line-strong)] min-[375px]:block">
+      <span className="block h-full rounded-full bg-[var(--share-muted)]" style={{width:rate+'%'}}/>
+    </span>}
+    <b className="min-w-11 shrink-0 text-right text-[16px] tabular-nums" style={{color:row.status !== 'insufficient' && rate < 60 ? T.redDeep : T.ink}}>
       <span className="sr-only">정답률 </span>{rate}%
     </b>
-    {action && <span className="ml-1 inline-flex min-w-[72px] shrink-0 items-center justify-end gap-0.5 whitespace-nowrap text-[13px] font-bold text-[var(--share-blue-deep)]">
-      {label}<ChevronRight size={14} aria-hidden="true"/>
+    {action && <span className="inline-flex min-h-11 min-w-5 shrink-0 items-center justify-center gap-0.5 whitespace-nowrap text-[13px] font-bold text-[var(--share-blue-deep)]">
+      <span className="sr-only">{label}</span><ChevronRight size={14} aria-hidden="true"/>
     </span>}
   </>
   if (action && row.practiceHref) return <Link href={row.practiceHref} prefetch={false} className={`${classes} ${PRESS_ROW}`}>{contents}</Link>

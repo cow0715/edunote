@@ -1,3 +1,4 @@
+import {directPortalEnabled} from '@/lib/direct-portal'
 import { timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
@@ -20,6 +21,8 @@ export async function GET(request: Request) {
   if (!secret?.trim() || expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) {
     return NextResponse.json({ error: '인증 실패' }, { status: 401 })
   }
+
+  if(directPortalEnabled)return NextResponse.json({ok:true,skipped:true})
 
   const force = new URL(request.url).searchParams.get('force') === '1'
   if (!force && !isRotationDue(new Date())) {

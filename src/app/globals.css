@@ -6,6 +6,11 @@
 
 @custom-variant dark (&:is(.dark *):not(:where(.print-surface, .print-surface *)));
 
+/* Keep secondary course labels legible on both neutral card surfaces. */
+:root:not(.dark) .course-workspace {
+  --muted-foreground: color-mix(in srgb, var(--share-muted) 65%, var(--share-body2));
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

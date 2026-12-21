@@ -1,6 +1,4 @@
-export type LearningMode = 'legacy' | 'csat'
+import {z} from 'zod'
 
-// A share token covers historical terms too. Never unlock a mixed history on a link alone.
-export function legacyOnly(rows: readonly { class: { learning_mode?: string | null } | null }[]) {
-  return rows.length > 0 && rows.every(row => row.class?.learning_mode === 'legacy')
-}
+// Accept older registration clients without allowing them to reopen the retired workflow.
+export const newClassMode=z.enum(['legacy','csat']).default('csat').transform(()=>'csat' as const)

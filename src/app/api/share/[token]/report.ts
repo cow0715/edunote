@@ -116,7 +116,7 @@ export const reportAccess = cache(async (token:string,parentOnly=false) => {
   const access = await loadShareAccess(supabase, found.student.id)
   if (!access.canView) return {status:'closed'} as const
   const {canReadReport}=await import('@/lib/parent-access')
-  if(!access.legacy && !await canReadReport(found.student,parentOnly))return {status:'auth'} as const
+  if(!await canReadReport(found.student,parentOnly))return {status:'auth'} as const
   const {id,teacher_id,name,school,grade}=found.student
   return {status:'ok',student:{id,teacher_id,name,school,grade},access} as const
 })
@@ -130,10 +130,6 @@ export async function loadReport(token:string,periodId:string|null,allScope=fals
   if (found.status!=='ok') return NextResponse.json({error:SHARE_NOT_FOUND_ERROR},{status:404})
   const {student,access}=found
   const enrollments = access.enrollments as EnrollmentRow[]
-  if (access.legacy) {
-    const { schoolReport } = await import('./school-report')
-    return schoolReport(student,enrollments,periodId,allScope)
-  }
   const allClassIds = [...new Set(enrollments.map((cs) => cs.class_id).filter(Boolean))]
 
   // 반 정보와 기간은 서로 무관 — 같이 던진다

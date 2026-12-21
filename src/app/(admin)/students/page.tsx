@@ -1,4 +1,5 @@
 'use client'
+import {directPortalEnabled} from '@/lib/direct-portal'
 
 import styles from './roster.module.css'
 import {useQuery} from '@tanstack/react-query'
@@ -453,7 +454,7 @@ function StudentList() {
                           {member&&member.classIds.length>0&&(member.status==='미가입'||member.guardians.some(g=>!g.linked))&&
                             <Button variant="secondary" className="min-h-11 px-3" onClick={()=>setInviteId(s.id)}>가입 안내</Button>}
                           <Button variant="secondary" className="min-h-11 px-3" onClick={()=>setDetailId(s.id)}>연락처·상세</Button>
-                          <Button variant="ghost" className="min-h-11 px-3" onClick={()=>window.open('/share/'+s.share_token,'_blank','noopener,noreferrer')}>리포트</Button>
+                          {!directPortalEnabled && <Button variant="ghost" className="min-h-11 px-3" onClick={()=>window.open('/share/'+s.share_token,'_blank','noopener,noreferrer')}>리포트</Button>}
                         </div>
                       </td>
                     </tr>
@@ -472,7 +473,7 @@ function StudentList() {
         actions={<>
           <div className="grid grid-cols-2 gap-2">
             <Button variant="secondary" onClick={()=>{setDetailId(undefined);setReportCardTarget(detail)}}><FileText/>성적표</Button>
-            <Button variant="secondary" onClick={()=>window.open('/share/'+detail.share_token,'_blank','noopener,noreferrer')}><ExternalLink/>학부모 리포트</Button>
+            {!directPortalEnabled && <Button variant="secondary" onClick={()=>window.open('/share/'+detail.share_token,'_blank','noopener,noreferrer')}><ExternalLink/>학부모 리포트</Button>}
           </div>
           {account&&<div className="flex flex-wrap items-center justify-between gap-2">
             <Link className="inline-flex min-h-11 items-center text-sm font-medium text-primary" href={'/students?view=accounts&studentId='+detail.id} onClick={()=>setDetailId(undefined)}>가족별 가입 상태 <ChevronRight className="size-4"/></Link>

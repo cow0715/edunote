@@ -4,6 +4,7 @@ import {useRouter} from 'next/navigation'
 import {toast} from 'sonner'
 
 import {Button} from '@/components/ui/button'
+import {inspectionIssues} from '@/lib/talk-inspection'
 import {preflight} from '@/lib/notice-planning'
 import {states,type Reviews,type Review,type Version} from '@/lib/talk-review'
 import type {TalkKey} from '@/lib/talk-presets'
@@ -59,10 +60,11 @@ export function ReviewPanel({id,selected,onSelect,onAsset,readable,review,enable
   const [pending,start]=useTransition()
   const router=useRouter()
   const dirty=JSON.stringify(saved)!==JSON.stringify(copy)
-  const same=latest&&Object.entries(copy).every(([k,v])=>latest.copy[k as keyof typeof copy]===v)
+  const same=latest&&latest.origin===options?.origin&&latest.channel===options?.channel&&Object.entries(copy).every(([k,v])=>JSON.stringify(latest.copy[k as keyof typeof copy])===JSON.stringify(v))&&Object.keys(copy).length===Object.keys(latest.copy).length
   const active=latest&&['PENDING','INSPECTING','creating'].includes(latest.status)
   const asset=copy.format==='image'?image:''
   const problems=preflight(id,copy,category,!!options?.asset?.src,!!options?.hasOrigin)
+  problems.push(...inspectionIssues(id,copy))
   if(options?.categories.length&&category&&!options.categories.some(c=>c.code===category))problems.push('카테고리를 다시 선택하세요.')
   if(dirty)problems.push('변경한 문구를 저장하세요.')
   function run(action:'submit'|'refresh'|'retry'){
@@ -89,6 +91,7 @@ export function ReviewPanel({id,selected,onSelect,onAsset,readable,review,enable
   return <section className="grid min-w-0 gap-3 rounded-2xl border p-4 text-sm">
     <h3 className="font-semibold">카카오 검수 · {latest?'v'+latest.n+' '+states[latest.status]:'초안'}</h3>
     <p className="text-xs text-muted-foreground">설정 저장은 에듀노트에만 반영됩니다. {enabled?'검수 요청 후 자동으로 상태를 조회합니다.':'외부 등록과 검수 요청은 잠겨 있습니다.'}</p>
+    {copy.url==='#{이동경로}'&&options?.origin&&<p className="break-all text-xs text-muted-foreground">버튼 주소 · {options.origin}/{'#{이동경로}'}</p>}
     {review?.approved?<details><summary className="cursor-pointer break-all">승인본 v{review.approved.n} · {review.approved.id}</summary><p className="mt-2 whitespace-pre-wrap break-words">{review.approved.copy.content}</p></details>:legacy&&<p>기존 ID · {legacy} (승인 미확인)</p>}
     {latest&&latest.status!=='APPROVED'&&<details><summary className="cursor-pointer">등록 문구 확인 · {latest.id||'SOLAPI 확인 필요'}</summary><p className="whitespace-pre-wrap break-words">{latest.copy.content}</p></details>}
     {latest?.reason&&<p role="status" className="break-words text-destructive">{latest.reason}</p>}

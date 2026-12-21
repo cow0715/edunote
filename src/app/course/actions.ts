@@ -1,5 +1,7 @@
 'use server'
 
+import { allowed,readPolicy } from '@/lib/week-policy'
+import { paper as onlinePaper } from './online/service'
 import { dayLabel, missingPaper, validateSheet } from '@/lib/homework-sheet'
 import { paperResult, sourceWords, type SelfMark, type SourceItem } from '@/lib/course-vocab-quiz'
 import { changeVocabQuiz, readQuiz, notifyVocabRetry } from './vocab-quiz'
@@ -8,8 +10,7 @@ import { nextMockRound, pendingMock } from '@/lib/mock-retries'
 import { dispatchMockNotice, dispatchHomeworkNotice } from '@/lib/course-retry-delivery'
 import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
-import { requiresCoursePhone } from "@/lib/course-kakao-phone"
-import { activeClasses, courseIdentity, courseToken, hashToken, sessionCookie, staffClasses, studentAccount } from '@/lib/course-access'
+import { activeClasses, canStartExam, courseIdentity, hashToken, sessionCookie, staffClasses, studentAccount } from '@/lib/course-access'
 import { courseItemTag, parseCourseItems, validCourseAnswers, type CourseItem } from '@/lib/course-exam'
 import { loadClassTags } from '@/lib/course-taxonomy-server'
 import { createServiceClient } from '@/lib/supabase/service'
@@ -26,8 +27,10 @@ function checked(error:{message:string}|null) {
     console.error('[course]',error.message);throw new Error('저장하지 못했습니다. 다시 확인해 주세요.')}
 }
 async function mutate(f:FormData) {
-  const db=createServiceClient()
   const op=field(f,'op')
+  if(op==='respond'||op==='followup'||(op==='activity'&&field(f,'kind')==='homework'))
+    throw new Error('개별 온라인 숙제는 더 이상 사용하지 않습니다.')
+  const db=createServiceClient()
   if(op==='logout'){
     const jar=await cookies()
     const value=jar.get(sessionCookie)?.value
@@ -35,35 +38,9 @@ async function mutate(f:FormData) {
     jar.delete(sessionCookie)
     return '로그아웃했습니다.'
   }
-  if(op==='claim'){
-    const token = (await cookies()).get(sessionCookie)?.value
-    if (!token) throw new Error('로그인이 필요합니다.')
-    const inviteHash = hashToken(required(f,'code',80))
-    const { data, error } = await db.rpc('claim_course_invite', {
-      p_token_hash: hashToken(token), p_invite_hash: inviteHash,
-    })
-    checked(error)
-    if (data === 'phone_required' && !requiresCoursePhone()) {
-      // The RPC already verified the session and invitation. Consume only the same
-      // unclaimed student code, keeping the unique Kakao account constraint.
-      const account = await courseIdentity()
-      if (!account) throw new Error('다시 로그인해 주세요.')
-      const linked = await db.from('course_membership')
-        .update({ kakao_id: account, invite_hash: null, invite_expires: null })
-        .eq('invite_hash', inviteHash).is('kakao_id', null).not('student_id', 'is', null)
-        .gt('invite_expires', new Date().toISOString()).select('id').maybeSingle()
-      if (linked.error?.code === '23505') throw new Error('이미 다른 학생과 연결된 카카오 계정입니다.')
-      checked(linked.error)
-      if (!linked.data) throw new Error('코드가 만료되었거나 이미 연결된 계정입니다.')
-      return '연결했습니다.'
-    }
-    if (data === 'phone_required') throw new Error('학생 가입에는 카카오 전화번호 동의가 필요합니다. 학생 카카오 로그인을 다시 진행해 주세요.')
-    if (data === 'login_required') throw new Error('다시 로그인해 주세요.')
-    if (data !== 'linked') throw new Error('코드가 만료되었거나 이미 연결된 계정입니다.')
-    return '연결했습니다.'
-  }
+  if(op==='claim'||op==='invite')throw new Error('가입은 최신 초대 알림톡에서 진행해 주세요.')
   const classId=required(f,'classId',40)
-  const studentOps=['attempt','mockRetry','respond','ask','vocabCheck','vocabStart','vocabSubmit','vocabRetry']
+  const studentOps=['attempt','mockRetry','ask','vocabCheck','vocabStart','vocabSubmit','vocabRetry']
   const beforeSession=performance.now()
   const ownStudent=studentOps.includes(op)?await studentAccount():null
   let teacher=false
@@ -76,7 +53,7 @@ async function mutate(f:FormData) {
     // Read only this account's answers in parallel. Validate enrollment and week before grading.
     const [classes,weekResult,quiz]=await Promise.all([
       activeClasses(ownStudent),
-      db.from('week').select('id,start_date').eq('id',weekId).eq('class_id',classId).maybeSingle(),
+      db.from('week').select('id,start_date,course_policy').eq('id',weekId).eq('class_id',classId).maybeSingle(),
       quizOp?readQuiz(required(f,'testId',40),ownStudent,weekId):undefined,
     ])
     if(!classes.includes(classId)) throw new Error('수강 권한이 필요합니다.')
@@ -87,7 +64,10 @@ async function mutate(f:FormData) {
       const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
       if(!weekResult.data.start_date || weekResult.data.start_date>today)
         throw new Error('해당 주차가 시작된 후에 제출할 수 있어요.')
+      if((op==='attempt'||op==='vocabCheck') && !await canStartExam(ownStudent,classId,weekResult.data.start_date,weekId,op==='attempt'?'mock':'vocab'))
+        throw new Error('수강 시작일 이전 시험은 제출할 수 없어요.')
     }
+    if((op==='attempt'||op==='vocabCheck')&&!allowed(weekResult.data.course_policy,op==='attempt'?'mock':'vocab'))throw new Error('지금은 입력 기간이 아닙니다.')
     if (quiz) {
       if (process.env.NODE_ENV==='development') {
         console.info('[course] session '+Math.round(beforeChecks-beforeSession)+'ms, quiz checks '+Math.round(performance.now()-beforeChecks)+'ms')
@@ -95,57 +75,45 @@ async function mutate(f:FormData) {
       return changeVocabQuiz(f,ownStudent,weekId,op,quiz)
     }
     authorizedWeek=weekResult.data
+  }else if(op==='homeworkSheet' && field(f,'role')==='assistant'){
+    const account=await courseIdentity()
+    if(!account) throw new Error('담당 반 권한이 필요합니다.')
+    const assignment=await db.from('course_membership').select('class_id,class!inner(archived_at)')
+      .eq('kakao_id',account).eq('class_id',classId).is('class.archived_at',null).maybeSingle()
+    checked(assignment.error)
+    if(!assignment.data) throw new Error('담당 반 권한이 필요합니다.')
   }else{
     const staff=await staffClasses(field(f,'role')==='assistant')
     if(!staff.classes.some(c=>c.id===classId)) throw new Error('담당 반 권한이 필요합니다.')
     teacher=staff.teacher
   }
   const target=ownStudent || field(f,'studentId')
-  if(!ownStudent && target && !(await activeClasses(target)).includes(classId)) throw new Error('수강 명단을 확인해 주세요.')
-
-  if(op==='invite'){
-    if(!teacher) throw new Error('강사 권한이 필요합니다.')
-    const code=courseToken()
-    const invite={invite_hash:hashToken(code),invite_expires:new Date(Date.now()+86400000).toISOString()}
-    if(target){
-      const {data:existing,error}=await db.from('course_membership').select('id,kakao_id').eq('student_id',target).maybeSingle()
-      checked(error)
-      if(existing?.kakao_id) throw new Error('이미 학생 계정이 연결되어 있습니다.')
-      if(existing){
-        const changed=await db.from('course_membership').update(invite).eq('id',existing.id).is('kakao_id',null).select('id').single()
-        checked(changed.error)
-      }else checked((await db.from('course_membership').insert({...invite,student_id:target})).error)
-    }else checked((await db.from('course_membership').insert({...invite,class_id:classId})).error)
-    return '24시간 유효한 일회용 코드　'+code
-  }
-  if(op==='revoke'){
-    if(!teacher) throw new Error('강사 권한이 필요합니다.')
-    const query=db.from('course_membership').delete().eq('id',required(f,'membership',40))
-    checked((await (target?query.eq('student_id',target):query.eq('class_id',classId))).error)
-    return '연결 또는 초대를 해제했습니다.'
-  }
-  const weekId=required(f,'weekId',40)
-  const {data:week,error:weekError}=authorizedWeek?{data:authorizedWeek,error:null}:await db.from('week').select('id,start_date').eq('id',weekId).eq('class_id',classId).maybeSingle()
-  checked(weekError)
-  if(!week) throw new Error('주차를 확인해 주세요.')
-  if(op==='vocabVisibility'){
-    if(!teacher) throw new Error('강사 권한이 필요합니다.')
-    const visible=required(f,'visible',5)
-    if(!['true','false'].includes(visible)) throw new Error('공개 여부를 확인해 주세요.')
-    const result=await db.from('week').update({vocab_list_public:visible==='true'})
-      .eq('id',weekId).eq('class_id',classId).eq('vocab_list_public',visible==='false').select('id').maybeSingle()
-    checked(result.error)
-    if(!result.data) throw new Error('공개 상태가 변경되었습니다. 다시 확인해 주세요.')
-    return '공개 상태를 저장했습니다.'
-  }
   if(op==='homeworkSheet'){
     if(!target) throw new Error('학생을 선택해 주세요.')
-    const {data:previous,error:lookupError}=await db.from('course_homework_sheet')
-      .select('id,submitted,completed,remaining,revision,checks').eq('week_id',weekId).eq('student_id',target).maybeSingle()
-    checked(lookupError)
-    validateSheet(f,previous)
+    const weekId=required(f,'weekId',40)
+    const authorized=performance.now()
+    // Only read within the authorized class. Check enrollment before using any sheet.
+    const [classes,lookup]=await Promise.all([
+      activeClasses(target),
+      db.from('week').select('id,course_tasks,course_homework_sheet(id,submitted,completed,remaining,revision,checks)')
+        .eq('id',weekId).eq('class_id',classId).eq('course_homework_sheet.student_id',target).maybeSingle(),
+    ])
+    if(!classes.includes(classId)) throw new Error('수강 명단을 확인해 주세요.')
+    checked(lookup.error)
+    const week=lookup.data
+    if(!week) throw new Error('주차를 확인해 주세요.')
+    const previous=week.course_homework_sheet[0]??null
+    const loaded=performance.now()
+    let custom:string[]=[]
+    if(!previous&&field(f,'submitted')==='yes'){
+      custom=week.course_tasks??[]
+    }
+    if(custom.length){
+      if(field(f,'taskVersion')!==JSON.stringify(custom)||field(f,'revision')!=='-1'||f.has('completed')||f.has('remaining')||f.has('dayStatus0'))throw new Error('체크리스트가 변경되었습니다. 다시 열어 주세요.')
+    }else validateSheet(f,previous)
     const lines=(key:string)=>f.getAll(key).flatMap(v=>String(v).split(/\r?\n/)).map(v=>v.trim()).filter(Boolean)
     const completed=lines('completed'), remaining=lines('remaining'), items=[...completed,...remaining]
+    for(const name of custom)(f.getAll('doneTask').includes(name)?completed:remaining).push(name)
     const paper=f.has('dayStatus0') && field(f,'submitted')==='yes'
     const dayRows=Array.from({length:5},(_,i)=>{
       const status=field(f,'dayStatus'+i)
@@ -170,6 +138,10 @@ async function mutate(f:FormData) {
     const args={p_week:weekId,p_student:target,p_revision:revision,
       p_submitted:field(f,'submitted')==='yes',p_completed:completed,p_remaining:remaining,p_question:question}
     const saved=paper?await db.rpc('save_course_learning_log',{...args,p_log:log}):await db.rpc('save_homework_sheet',args)
+    if(process.env.NODE_ENV==='development'){
+      console.info('[homeworkSheet] ms', {access:Math.round(authorized-beforeSession),
+        lookup:Math.round(loaded-authorized),save:Math.round(performance.now()-loaded)})
+    }
     if(saved.error) throw new Error('접수 기록을 저장하지 못했습니다. 최신 기록을 확인해 주세요.')
     let notice=saved.data
     // The existing RPC enqueues incomplete checklist items only. Keep the checklist
@@ -190,12 +162,75 @@ async function mutate(f:FormData) {
     }
     return '숙제지 확인 기록을 저장했습니다.'
   }
+  if(!ownStudent && target && !(await activeClasses(target)).includes(classId)) throw new Error('수강 명단을 확인해 주세요.')
+
+  if(op==='revoke'){
+    if(!target)throw new Error('조교 관리에서 담당 반을 해제해 주세요.')
+    if(!teacher) throw new Error('강사 권한이 필요합니다.')
+    const query=db.from('course_membership').delete().eq('id',required(f,'membership',40))
+    checked((await (target?query.eq('student_id',target):query.eq('class_id',classId))).error)
+    return '연결 또는 초대를 해제했습니다.'
+  }
+  const weekId=required(f,'weekId',40)
+  const {data:week,error:weekError}=authorizedWeek?{data:{...authorizedWeek,course_tasks:null},error:null}:await db.from('week').select('id,start_date,course_tasks').eq('id',weekId).eq('class_id',classId).maybeSingle()
+  checked(weekError)
+  if(!week) throw new Error('주차를 확인해 주세요.')
+  if(op==='weekTasks'){
+    if(!teacher)throw new Error('강사 권한이 필요합니다.')
+    const tasks=field(f,'tasks').split(/\r?\n/).map(t=>t.trim()).filter(Boolean)
+    if(tasks.length>20||tasks.join(', ').length>750||tasks.some(t=>t.length>150)||new Set(tasks).size!==tasks.length)throw new Error('항목을 중복 없이 20개 이하로 입력하세요.')
+    const sheets=await db.from('course_homework_sheet').select('id').eq('week_id',weekId).limit(1)
+    checked(sheets.error)
+    if(sheets.data?.length)throw new Error('이미 접수된 숙제지가 있어 변경할 수 없습니다.')
+    checked((await db.from('week').update({course_tasks:tasks.length?tasks:null,homework_total:tasks.length||5}).eq('class_id',classId).eq('id',weekId).select('id').single()).error)
+    return '체크리스트를 저장했습니다.'
+  }
+  if(op==='extraWeek'){
+    if(!teacher||!target)throw new Error('담당 강사와 학생을 확인하세요.')
+    const mock=f.has('mock'),vocab=f.has('vocab'),material=f.has('material')
+    if(mock){
+      const papers=await db.from('course_exam').select('id').eq('week_id',weekId)
+      checked(papers.error)
+      if(!papers.data?.length)throw new Error('모의고사 등록 후 다시 선택하세요.')
+      checked((await db.from('course_exam_recipient').upsert(papers.data.map(p=>({exam_id:p.id,student_id:target})),{onConflict:'exam_id,student_id',ignoreDuplicates:true})).error)
+    }
+    checked((await db.from('course_week_extra').upsert({week_id:weekId,student_id:target,mock,vocab,material})).error)
+    return '지난 주차 접근을 저장했습니다. 기존 제출 기록은 유지됩니다.'
+  }
+  if(op==='weekPolicy'||op==='correctKey'){
+    if(!teacher)throw new Error('강사 권한이 필요합니다.')
+    if(op==='weekPolicy'){
+      const policy=readPolicy(f,week.start_date)
+      const previous=required(f,'previousPolicy',500)
+      const update=db.from('week').update({course_policy:policy}).eq('class_id',classId).eq('id',weekId)
+      const result=await (previous==='null'?update.is('course_policy',null):update.eq('course_policy',previous)).select('id').maybeSingle()
+      checked(result.error)
+      if(!result.data)throw new Error('다른 화면에서 설정이 변경됐습니다. 현황을 새로고침한 뒤 다시 확인해 주세요.')
+      return '입력·공개 설정을 저장했습니다.'
+    }
+    const before=JSON.parse(field(f,'before')) as CourseItem[]
+    const items=parseCourseItems(f,await loadClassTags(classId))
+    if(items.length!==before.length)throw new Error('문항 수를 변경할 수 없습니다.')
+    checked((await db.rpc('correct_course_key',{p_week:weekId,p_exam:required(f,'exam',40),p_before:before,p_after:items.map((item,i)=>({...before[i],...item}))})).error)
+    return '재채점 완료 · 학부모 결과 공개를 다시 확인하세요.'
+  }
+  if(op==='vocabVisibility'){
+    if(!teacher) throw new Error('강사 권한이 필요합니다.')
+    const visible=required(f,'visible',5)
+    if(!['true','false'].includes(visible)) throw new Error('공개 여부를 확인해 주세요.')
+    const result=await db.from('week').update({vocab_list_public:visible==='true'})
+      .eq('id',weekId).eq('class_id',classId).eq('vocab_list_public',visible==='false').select('id').maybeSingle()
+    checked(result.error)
+    if(!result.data) throw new Error('공개 상태가 변경되었습니다. 다시 확인해 주세요.')
+    return '공개 상태를 저장했습니다.'
+  }
   if (op==='vocabReview') {
     if (!target) throw new Error('학생을 확인해 주세요.')
     return changeVocabQuiz(f,target,weekId,op)
   }
   if (op === 'vocabCheck') {
     const testId = required(f, 'testId', 40)
+    if(await onlinePaper(testId,true))throw Error('온라인 시험은 학생 앱에서 직접 응시해 주세요.')
     const { data, error } = await db.from('vocab_test').select('vocab_test_item(id,test_number,vocab_word(english_word,correct_answer),vocab_word_variant(word,meaning))')
       .eq('id', testId).eq('week_id', weekId).eq('is_active', true).single()
     checked(error)
@@ -232,7 +267,7 @@ async function mutate(f:FormData) {
     if(!teacher) throw new Error('강사 권한이 필요합니다.')
     const items=parseCourseItems(f,await loadClassTags(classId))
     checked((await db.from('course_exam').insert({week_id:weekId,title:required(f,'title',120),items})).error)
-    return '시험을 열었습니다.'
+    return '시험을 등록했습니다. 주차 홈에서 입력 설정을 확인하세요.'
   }
   if (op === 'examTypes') {
     if (!teacher) throw new Error('강사 권한이 필요합니다.')
@@ -309,8 +344,8 @@ async function mutate(f:FormData) {
   }
   if(op==='activity'||op==='ask'){
     const kind=op==='ask'?'question':field(f,'kind')
-    if(!['material','homework','makeup','question'].includes(kind) || (kind!=='material'&&!target)) throw new Error('학생과 활동 종류를 확인해 주세요.')
-    if(!teacher && ['material','homework'].includes(kind)) throw new Error('강사만 배정할 수 있습니다.')
+    if(!['material','makeup','question'].includes(kind) || (kind!=='material'&&!target)) throw new Error('학생과 활동 종류를 확인해 주세요.')
+    if(!teacher && kind==='material') throw new Error('강사만 배정할 수 있습니다.')
     const url=field(f,'url')
     if(url && !/^https?:\/\//i.test(url)) throw new Error('http 또는 https 링크를 입력해 주세요.')
     if(kind==='makeup'&&!url) throw new Error('보강 영상 링크를 입력해 주세요.')
@@ -323,29 +358,14 @@ async function mutate(f:FormData) {
     checked((await db.from('attendance').upsert({student_id:target,class_id:classId,date,status},{onConflict:'class_id,student_id,date'})).error)
     return '출결을 기록했습니다.'
   }
-  if (op === 'followup') {
-    const count = Number(field(f, 'count'))
-    if (![0, 1].includes(count)) throw new Error('확인 차수를 확인해 주세요.')
-    const saved = await db.from('course_activity').update({ followups: count + 1, updated_at: new Date().toISOString() })
-      .eq('id', field(f, 'activity')).eq('week_id', weekId).eq('kind', 'homework').in('state', ['open','revise'])
-      .eq('updated_at', field(f, 'version')).eq('followups', count).select('id').single()
-    checked(saved.error)
-    return '미완료 숙제 확인을 기록했습니다.'
-  }
-  if(op==='respond'||op==='review'){
+  if(op==='review'){
     const id=field(f,'activity')
     const {data:item,error}=await db.from('course_activity').select('kind,state,student_id,updated_at').eq('id',id).eq('week_id',weekId).single()
     checked(error)
     if(!item || item.updated_at!==field(f,'version')) throw new Error('기록이 변경되었습니다. 새로고침해 주세요.')
-    let change
-    if(op==='respond'){
-      if(item.student_id!==ownStudent || item.kind!=='homework' || item.state==='confirmed') throw new Error('수정할 수 없는 기록입니다.')
-      change={state:'submitted',response:required(f,'response',3000)}
-    }else{
-      const state=field(f,'state')
-      if(item.kind==='makeup'||item.kind==='material'||!['confirmed','revise'].includes(state) || (item.kind!=='question'&&item.state!=='submitted')) throw new Error('확인할 제출물이 없습니다.')
-      change={state,staff_note:state==='revise'||item.kind==='question'?required(f,'staff_note',3000):field(f,'staff_note')}
-    }
+    const state=field(f,'state')
+    if(item.kind!=='question'||!['confirmed','revise'].includes(state))throw new Error('확인할 질문이 없습니다.')
+    const change={state,staff_note:required(f,'staff_note',3000)}
     checked((await db.from('course_activity').update({...change,updated_at:new Date().toISOString()}).eq('id',id).eq('updated_at',item.updated_at).select('id').single()).error)
     return '반영했습니다.'
   }
@@ -370,7 +390,8 @@ export async function courseAction(_: {ok:boolean;message:string},f:FormData) {
     }
     // Return the committed result directly. Task and report reads are request-scoped.
     if (typeof message!=='string') return {ok:true,...message}
-    if (op==='attempt') return {ok:true,message}
+    // Both sheet panels refresh their own roster after a burst of entries.
+    if (op==='attempt'||(op==='homeworkSheet'&&field(f,'panelRefresh')==='yes')) return {ok:true,message}
     if(op==='mockRetry') revalidatePath('/course/task/omr/'+field(f,'exam'))
     revalidatePath('/course')
     revalidatePath('/course/manage')

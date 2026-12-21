@@ -51,6 +51,7 @@ it('separates invitation text by audience and validates optional link drafts',()
   const config=defaults()
   config.sms={student:'#{학생명} 학생',parent:'#{학생명} 보호자님'}
   expect(signupMessage(true,'LINK',config.sms,'학생A')).toContain('학생A 보호자님\nLINK')
+  config.rules.mock.buttonUrl=undefined
   config.rules.mock.buttonLabel='내 수업'
   expect(validConfig(config)).toBe(false)
   config.rules.mock.buttonUrl='https://example.com'
@@ -64,7 +65,8 @@ it('provides a complete preview for each notice and both invitation audiences',a
   expect(Object.keys(presets).sort()).toEqual([...Object.keys(defaults().rules),'guardian'].sort())
   for(const preset of Object.values(presets)){
     expect(preset.button).toBeTruthy()
-    expect(talkSample(preset.body)).toContain('김민수')
+    if(preset.body.includes('#{학생명}'))expect(talkSample(preset.body)).toContain('김민수')
+    expect(talkSample(preset.body).trim().length).toBeGreaterThan(10)
     expect(talkSample(JSON.stringify(preset))).not.toContain('#{')
     if(preset.format==='list')expect(preset.items?.length).toBeGreaterThan(1)
   }

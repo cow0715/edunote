@@ -11,8 +11,13 @@ import type { ShareModel } from '../use-share-model'
 import { CommentCard, PeriodSummaryCard, ThisWeekCard } from './home-tab'
 
 export type PortalHomeData = {
+  cleanUrls?:boolean
+  startTab?:string
   readerKey: string
   allowAuto: boolean
+  weeks?:{value:string;label:string;status?:string;resources:boolean}[]
+  pendingExams?:ReactNode
+  focusWeek?:string
   metrics?: CourseReportWeek[]
   secondary: ReactNode
   footer: ReactNode
@@ -60,18 +65,19 @@ export function PortalHomeTab({
       {showLegacy && <ThisWeekCard report={lesson} periodLabel={periodLabel}/>}
       {tasks}
       {shortcuts}
-      {comments}
+      {parent && comments}
       {home?.secondary}
     </div>
     <div className="grid min-w-0 grid-cols-1 gap-3">
       <div className={'grid min-w-0 grid-cols-1 gap-3 empty:hidden' + (parent ? '' : ' order-1 md:order-none')}>
-        {period}
+        {(parent || !course || !home?.weeks?.length) && period}
         {prior && <PeriodSummaryCard
           summary={prior} periodLabel="기존 수업" attendanceStreak={0} absentCount={null}
           onGoHistory={onAttendance} onGoHistoryWeek={weekId => onRecord('history-' + weekId, false)}
         />}
       </div>
-      {home && <CourseBoard guardianToken={guardianToken} readerKey={home.readerKey}
+      {!parent && comments && <div className="order-2">{comments}</div>}
+      {home?.readerKey && <CourseBoard guardianToken={guardianToken} readerKey={home.readerKey}
         allowAuto={home.allowAuto && allowAuto} onResources={parent ? onResources : undefined}/>}
     </div>
     {home?.footer}

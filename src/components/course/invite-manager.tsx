@@ -66,7 +66,7 @@ export function InviteManager({students,classes,classId,invitation,focusId,editM
     </div>
     {focused&&visible.length>0&&<Button className="justify-self-start" variant="ghost" onClick={()=>setFocused(undefined)}>전체 학생 보기</Button>}
     {!focused&&filter==='안내 필요'&&<p className="text-xs text-muted-foreground">미가입 학생과 보호자를 학생별로 모았어요.</p>}
-    {filter==='번호 확인'&&<p className="text-muted-foreground">학생의 번호·동의 상태 또는 보호자 연락처를 확인하세요. 번호가 다르면 가입 화면에서 명부 번호로 문자 인증할 수 있어요.</p>}
+    {filter==='번호 확인'&&<p className="text-muted-foreground">학생의 번호·동의 상태 또는 보호자 연락처를 확인하세요. 번호가 다르면 본인에게 연락처를 확인한 뒤 가입 링크를 다시 안내하세요.</p>}
     {multi&&<label className="flex min-h-11 items-center gap-2 px-3">
       <input className="size-4 accent-primary" type="checkbox" disabled={!eligible.length} checked={checked}
         onChange={()=>setPicked(checked?picked.filter(id=>!eligible.some(r=>r.m.id===id)):[...new Set([...picked,...eligible.map(r=>r.m.id)])])}/>

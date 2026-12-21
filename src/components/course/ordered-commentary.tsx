@@ -1,5 +1,9 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { ReadingBlock, RichText, TextStyles, BlockBox } from '@/lib/course-reading-order'
+import type { PackageQuestion } from '@/lib/course-package'
+import { commentaryChoice, commentaryPieces, commentarySection, factualCommentary, flattenCommentary, richText } from '@/lib/course-commentary'
+import { CommentaryNavigation, type CommentaryDestination } from './commentary-navigation'
+import { CommentaryStats } from './commentary-answer'
 import css from './ordered-commentary.module.css'
 
 function borders(box?:BlockBox):CSSProperties {
@@ -12,12 +16,55 @@ function textStyle(s:TextStyles[string]):CSSProperties {
     fontStyle:s.font_style,fontSize:s.font_size_pt ? s.font_size_pt/10+'rem' : undefined}
 }
 
-export function OrderedCommentary({blocks,styles,unit}:{blocks:ReadingBlock[]; styles:TextStyles;unit:string}) {
-  function rich(value?:RichText) {
-    if (!value?.segments) return value?.text
+const navigationLabels = {passage:'원문',translation:'해석',vocabulary:'어휘',judgement:'선지 판단'}
+
+export function OrderedCommentary({blocks, styles, question, mine, showOwnAnswer=true}: {
+  blocks:ReadingBlock[]
+  styles:TextStyles
+  question:PackageQuestion
+  mine?:number|null
+  showOwnAnswer?:boolean
+}) {
+  const displayBlocks=factualCommentary(question.question_type)&&!question.explanation.unit.includes('-')
+    ? blocks.filter(b=>!(b.type==='section' && /^(새로운세계,?맥락잡기|문장의의도|f\(x\)=ax\+b)$/i.test(b.title?.replace(/^\s*▶|\s/g,'')??'')))
+    : blocks
+  const flat = flattenCommentary(displayBlocks)
+  const sources = flat.filter(block=>block.role==='passage')
+  const markerCount = new Map<string,number>()
+  for (const source of sources) for (const part of commentaryPieces(richText(source))) {
+    if (part.marker) markerCount.set(part.text,(markerCount.get(part.text)??0)+1)
+  }
+  const targets = new Map<string,string>()
+  const destinations:CommentaryDestination[] = []
+  for (const [key,label] of Object.entries(navigationLabels)) {
+    const first = flat.find(block=>commentarySection(block)===key)
+    if(!first)continue
+    targets.set(first.id,key)
+    destinations.push({key,label})
+  }
+  const ownSolution=flat.find(b=>b.type==='solution' && b.questions.length===1 && b.questions[0]===question.seat)
+  if(ownSolution){
+    targets.set(ownSolution.id,'own')
+    destinations.push({key:'own',label:question.seat+'번 풀이'})
+  }
+  const firstAnswer=flat.find(b=>b.type==='answer'&&(b.questions.includes(question.seat)||!b.questions.length))
+  const authoredRateLines=flat.map(richText).filter(text=>/^\s*(?:\d+번\s*)?(?:정답률|선택률)/u.test(text))
+  const stats=<CommentaryStats question={question}
+    hideCorrect={authoredRateLines.some(text=>text.includes('정답률'))}
+    hideChoices={authoredRateLines.some(text=>text.includes('선택률'))}/>
+
+  function linked(value:string, source=false) {
+    return commentaryPieces(value).map(({text,marker},i)=>{
+      if(!marker||markerCount.get(text)!==1)return text
+      if(source)return <span key={i} tabIndex={-1} data-commentary-target={'sentence-'+text}>{text}</span>
+      return <button type="button" key={i} data-sentence="true" data-commentary-jump={'sentence-'+text} aria-label={text+' 원문 근거로 이동'}>{text}</button>
+    })
+  }
+  function rich(value?:RichText, source=false) {
+    if (!value?.segments?.length) return linked(value?.text ?? '',source)
     return value.segments.map((seg,i)=>{
       const style=styles[seg.style]
-      let content:ReactNode=seg.text
+      let content:ReactNode=linked(seg.text,source)
       for (const line of style?.lines ?? []) {
         content=<span style={{textDecorationLine:'underline',textDecorationColor:line.color,textDecorationStyle:line.style,
           textDecorationThickness:line.thickness_px,textUnderlineOffset:line.offset_px,textDecorationSkipInk:'none'}}>{content}</span>
@@ -44,20 +91,38 @@ export function OrderedCommentary({blocks,styles,unit}:{blocks:ReadingBlock[]; s
           {b.fx_line && <p>{rich(b.fx_line.formula)} {b.fx_line.arrow} {b.fx_line.answer}</p>}</>
         break
       case 'judge':
-        content=b.rows?.map((row,i)=>!Array.isArray(row) && <div className={css.verdict} key={i} data-correct={row.correct || undefined}>
-          {row.no && <b>{row.no}</b>}<div>{[row.en,row.ko,row.why].map((v,j)=>v && <p key={j}>{rich(v)}</p>)}</div></div>)
+        content=b.rows?.map((row,i)=>{
+          if(Array.isArray(row))return null
+          const choice=commentaryChoice(row.no)
+          const forSeat=row.question===undefined ? b.questions.length===1 && b.questions[0]===question.seat : row.question===question.seat
+          const pickedWrong=forSeat&&choice!==undefined&&choice===mine&&!row.correct
+          return <div className={css.verdict} key={i} data-correct={row.correct || undefined} data-picked={pickedWrong || undefined}>
+            {row.no && <b>{row.no}</b>}
+            <div>{(row.correct || pickedWrong)&&<span className={css.verdictLabel}>{row.correct?'정답':'시험에서 고른 오답'}</span>}
+              {[row.en,row.ko,row.why].map((v,j)=>v && <p key={j}>{rich(v)}</p>)}</div>
+          </div>
+        })
         break
       case 'solution':
         content=<><h4>{rich(b.head)}</h4>{b.reasons?.map((v,i)=><p key={i}>{rich(v)}</p>)}</>
         break
-      case 'answer':
-        content=<><b>{b.title} </b>{rich(b)}</>
+      case 'answer': {
+        const plain = richText(b).trim()
+        const duplicate = !showOwnAnswer && b.questions.length===1 && commentaryChoice(plain)===Number(question.answer)
+        content=<>{!duplicate&&<><b>{b.title} </b>{rich(b)}</>}{b===firstAnswer&&stats}</>
         break
+      }
       default:
-        content=<>{b.marker && <b>{b.marker} </b>}{rich(b)}</>
+        content=<>{b.marker && <b>{linked(b.marker)} </b>}{rich(b,b.role==='passage')}</>
     }
+    const target=targets.get(b.id)
     return <div key={b.id} data-block={b.id} data-type={b.type} data-role={b.role} data-page={b.page}
-      data-questions={b.questions.join(',')} style={borders(b.box)}>{content}</div>
+      data-questions={b.questions.join(',')} style={borders(b.box)} data-commentary-target={target} tabIndex={target?-1:undefined}>{content}</div>
   }
-  return <section aria-label={'해설 '+unit+'번'} className={css.sheet}>{blocks.map(block)}</section>
+
+  return <CommentaryNavigation destinations={destinations}>
+    <section aria-label={'해설 '+question.explanation.unit+'번'} className={css.sheet}>
+      {!firstAnswer&&stats}{displayBlocks.map(block)}
+    </section>
+  </CommentaryNavigation>
 }

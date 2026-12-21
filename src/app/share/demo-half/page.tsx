@@ -73,7 +73,7 @@ export default async function DemoPage({searchParams}:{searchParams:Promise<{sea
   if(wrong)return <main className="mx-auto grid max-w-[540px] gap-4 p-4"><Link href={url}>← 내 수업</Link>
     <header><h1 className="text-xl font-bold">{pkg.material.title} · {seat}번</h1><p>{wrong.type} · 내 답 {wrong.selected||'미응답'} · 정답 {wrong.answer} · {pkg.keys[seat-1].points}점</p></header>
     <Link className="min-h-11 underline" href={reviewHref(seat)+'&practice=one'}>이 문제 다시 풀기</Link>
-    <PackageReview textStyles={pkg.textStyles} question={pkg.items[seat-1]} tokens={pkg.tokens} assets={{}}/>{retry}</main>
+    <PackageReview mine={wrong.selected || null} showOwnAnswer={false} textStyles={pkg.textStyles} question={pkg.items[seat-1]} tokens={pkg.tokens} assets={{}}/>{retry}</main>
   const card="grid gap-3 rounded-[20px] bg-[var(--share-card)] p-5"
   return <DemoShell initialTab={sample?'analysis':'home'} parent={parent} submitted={!!result} wrongCount={result?.wrong.length ?? 0} score={result && <p>{pkg.material.title} · {result.score}/{result.total}점</p>} analysis={result && <section className={card}><h2 className="font-extrabold">모의고사 학습 분석</h2>
     {sample && <Link href={url+(multi?'?sample=review':'?sample=trend')} className="text-sm text-[var(--share-blue)]">{multi?'3회 예시 · 첫 회차 보기':'3회 누적 예시 보기'}</Link>}

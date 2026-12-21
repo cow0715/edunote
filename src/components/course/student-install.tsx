@@ -16,7 +16,7 @@ export function StudentInstallButton(){
     onClick={()=>window.dispatchEvent(new Event(openEvent))}><Download size={16}/>설치 안내</button>
 }
 
-export function StudentInstall({studentKey}:{studentKey:string}){
+export function StudentInstall({studentKey,manual=false}:{studentKey:string;manual?:boolean}){
   const [open,setOpen]=useState(false)
   const [prompt,setPrompt]=useState<InstallEvent|null>(null)
   const [message,setMessage]=useState('')
@@ -38,6 +38,7 @@ export function StudentInstall({studentKey}:{studentKey:string}){
     window.addEventListener('beforeinstallprompt',capture)
     window.addEventListener('appinstalled',installed)
     const timer=window.setTimeout(()=>{
+      if(manual)return
       try{if(localStorage.getItem(key))return}catch{}
       show()
     },350)
@@ -47,7 +48,7 @@ export function StudentInstall({studentKey}:{studentKey:string}){
       window.removeEventListener('beforeinstallprompt',capture)
       window.removeEventListener('appinstalled',installed)
     }
-  },[key])
+  },[key,manual])
   if(!open)return null
   const ua=navigator.userAgent
   const kakao=/KAKAOTALK/i.test(ua)

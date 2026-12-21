@@ -7,6 +7,7 @@ import {attachBanner} from './review-actions'
 import {ReviewSync,ReviewPanel} from './review-panel'
 import {copyFor,states,type Reviews} from '@/lib/talk-review'
 import {autoLink,videoTemplate,screens} from '@/lib/talk-destinations'
+import {InvitePreview} from './invite-preview'
 import {LinkPreview,TalkExample} from './talk-preview'
 import {talkSample,presets,formats,type TalkKey} from '@/lib/talk-presets'
 import {defaults} from '@/lib/notice-center'
@@ -25,7 +26,7 @@ import {saveNotice} from './notice-actions'
 const panel='min-w-0 rounded-2xl border bg-card p-3 sm:p-5'
 const select='min-w-0 min-h-11 max-w-full rounded-xl border bg-background px-3 text-sm'
 const muted='text-sm text-muted-foreground'
-const tabs=['자동 발송','알림톡 관리','발송 이력','설정','','발송 예정']
+const tabs=['자동 발송','문구 관리','발송 이력','설정','','발송 예정']
 const sections=[{name:'발송 현황',ids:[5,2]},{name:'자동 발송',ids:[0]},{name:'메시지 관리',ids:[1]}]
 const groups:[string,Kind[]][]=[['숙제',['homework','check','again']],['시험',['mock','vocab','overdue']],['출결·보강',['absent','makeup']],['학습 소식',['answer','weekly']]]
 const triggers:Record<Kind,string>={
@@ -33,7 +34,7 @@ const triggers:Record<Kind,string>={
   mock:'모의고사 오답이 있으면',vocab:'단어시험 오답이 있으면',overdue:'마감 전까지 응시하지 않으면',
   absent:'결석으로 처리하면',makeup:'보강 영상 링크를 등록하면',answer:'답변을 등록하면',weekly:'주간 리포트'
 }
-const labels:Record<string,string>={'승인 대기':'보류 · 미발송',no_phone:'번호 확인',delivered:'전달 완료',accepted:'접수',failed:'실패',unknown:'확인 필요',skipped:'제외',sending:'처리 중'}
+const labels:Record<string,string>={'승인 대기':'보류 · 미발송',no_config:'미발송 · 설정 확인',superseded:'제외 · 이전 기록',no_phone:'실패 · 명부 번호 확인',delivered:'전달 완료',accepted:'접수',failed:'실패',unknown:'확인 필요',skipped:'제외',sending:'처리 중'}
 type Props={showHistory?:boolean;smsError?:boolean;canRead?:boolean;reviews?:Reviews;reviewEnabled?:boolean;reportStudents?:{id:string;name:string}[];overrides?:Record<string,Config>;classId:string;classes:{id:string;name:string}[];base:Config;history:Held[];connected:boolean}
 
 export function NoticeCenter({showHistory,smsError,canRead=false,reviews={},reviewEnabled=false,reportStudents=[],classId,classes,base,history,connected,overrides={}}:Props){
@@ -107,7 +108,7 @@ export function NoticeCenter({showHistory,smsError,canRead=false,reviews={},revi
   const designKey:TalkKey=editingParent?'guardian':kind
   const preset=presets[designKey]
   const initial=defaults()
-  const unedited=rule.text===(editingParent?initial.parentInvite:initial.rules[kind].text)&&!rule.format&&!rule.headline&&!rule.buttonLabel&&!rule.template
+  const unedited=kind!=='invite'&&rule.text===initial.rules[kind].text&&!rule.format&&!rule.headline&&!rule.buttonLabel&&!rule.template
   const activeReview=reviews[designKey]
   const reviewStatus=(key:TalkKey)=>scope==='all'&&reviews[key]?states[reviews[key].latest.status]:'초안'
   const editing=!!before
@@ -142,7 +143,7 @@ export function NoticeCenter({showHistory,smsError,canRead=false,reviews={},revi
     }
   }
   const title=(h:Held)=>h.kind==='sms'?'문자':events[h.kind][0]
-  const needsReview=(h:Held)=>['failed','unknown','no_phone','skipped'].includes(h.status)
+  const needsReview=(h:Held)=>['failed','unknown','no_phone','skipped','no_config'].includes(h.status)
   const logs=history.filter(h=>channel==='전체'||(channel==='보류'?h.status==='승인 대기':channel==='문자'?h.kind==='sms':h.kind!=='sms'&&h.status!=='승인 대기')).filter(h=>[h.name,h.detail,title(h)].join(' ').includes(logQuery.trim())).filter(h=>!onlyErrors||needsReview(h)).sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))
   function run(work:()=>Promise<void>){
     start(async()=>{try{await work()}catch{toast.error('처리하지 못했어요. 새로고침 후 다시 확인해 주세요.')}})
@@ -245,7 +246,7 @@ export function NoticeCenter({showHistory,smsError,canRead=false,reviews={},revi
             </button>)}
         </div>
         <div className="min-w-0">
-          <select className={select+' mb-3 w-full sm:hidden'} disabled={pending} aria-label="알림톡 선택" value={designKey} onChange={e=>choose(e.target.value as TalkKey)}>
+          <select className={select+' mb-3 w-full sm:hidden'} disabled={pending} aria-label="알림 선택" value={designKey} onChange={e=>choose(e.target.value as TalkKey)}>
             {[...kinds,'guardian' as const].map(k=><option key={k} value={k}>{k==='guardian'?'보호자 가입 안내':k==='invite'?'학생 가입 안내':events[k][0]}</option>)}
           </select>
 
@@ -256,7 +257,7 @@ export function NoticeCenter({showHistory,smsError,canRead=false,reviews={},revi
               {scope==='all'&&<Button variant="outline" aria-expanded={checking} onClick={()=>setChecking(!checking)}>{checking?'검수 설정 닫기':'검수 관리'}</Button>}
             </div>}
           </div>
-          {kind==='invite'&&<p className={muted}>학생 관리에서 가입을 안내할 때 사용해요. 가입 버튼은 대상별 인증 화면으로 연결됩니다.</p>}
+          {kind==='invite'&&<p className={muted}>학생 관리에서 가입을 안내할 때 사용해요. 검수된 알림톡의 버튼으로 개인별 가입 링크를 안내해요.</p>}
           {editing&&<div className="sticky top-0 z-10 mb-3 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 xl:hidden">
             <Button variant={previewOnly?'ghost':'secondary'} aria-pressed={!previewOnly} onClick={()=>setPreviewOnly(false)}>편집</Button>
             <Button variant={previewOnly?'secondary':'ghost'} aria-pressed={previewOnly} onClick={()=>setPreviewOnly(true)}>미리보기</Button>
@@ -291,7 +292,7 @@ export function NoticeCenter({showHistory,smsError,canRead=false,reviews={},revi
         {(rule.format==='list'||rule.format==='title'||(!rule.format&&rule.headline))&&<label className="text-sm">{rule.format==='list'?'목록 제목':'강조 제목'}<Input maxLength={30} placeholder="예시 · 단어 재시험 안내" value={rule.headline??''} onChange={e=>editTemplate({headline:e.target.value})}/></label>}
       </>}
       <section className="grid min-w-0 gap-2 border-t pt-4 text-sm">
-        <h3 className="font-semibold">버튼 설정</h3>
+        <h3 className="font-semibold">{kind==='invite'?'가입 링크':'버튼 설정'}</h3>
         {kind==='invite'?<p className={muted}>{preset.button} · 개인별 인증 화면으로 자동 연결돼요.</p>:<>
           <label className="grid gap-1">연결 화면
             <select className={select+' w-full'} value={rule.buttonUrl===autoLink?'auto':rule.buttonUrl===videoTemplate?'video':rule.buttonUrl||rule.buttonLabel?'url':'none'}
@@ -340,7 +341,7 @@ export function NoticeCenter({showHistory,smsError,canRead=false,reviews={},revi
             </div>
             <div className={'mx-auto w-full min-w-0 max-w-[370px] xl:sticky xl:top-20 '+(editing&&!previewOnly?'hidden xl:block':'')}>
               <p className={muted}>{unedited?'추천 시안 · '+formats[preset.format]:editing?'실시간 미리보기':'저장한 문구'} · 예시 데이터</p>
-              <TalkExample scope={scope} key={designKey} id={designKey} banner={banner} rule={unedited?undefined:rule} students={reportStudents}/>
+              {kind==='invite'?<InvitePreview parent={editingParent} name="김민수" invitation={{student:rule.text,parent:rule.text}}/>:<TalkExample scope={scope} key={designKey} id={designKey} banner={banner} rule={unedited?undefined:rule} students={reportStudents}/>}
               {rule.format==='image'&&<p className={muted}>{banner?'첨부 이미지 미리보기':'예시 이미지 · 실제 검수에는 이미지 첨부가 필요합니다.'}</p>}
               {!checking&&activeReview?.latest.reason&&scope==='all'&&<p className="text-sm text-destructive">{activeReview.latest.reason}</p>}
             </div>
@@ -355,7 +356,7 @@ export function NoticeCenter({showHistory,smsError,canRead=false,reviews={},revi
       {(logQuery||channel!=='전체'||onlyErrors)&&<Button variant="ghost" onClick={()=>{setLogQuery('');setChannel('전체');setOnlyErrors(false)}}>검색·상태 초기화</Button>}</div>
       <p className={'my-3 '+muted}>최근 300건 기준 · 보류 건은 자동 발송되지 않습니다. <Link href="/messages" className="underline">이전 문자 내역 전체 보기</Link></p>
       {smsError&&<p role="alert">문자 기록을 불러오지 못했습니다. 이전 문자 내역에서 확인해 주세요.</p>}
-      {logs.some(needsReview)&&<p className={muted}>연락처를 수정해도 이전 알림은 다시 발송되지 않습니다.</p>}
+      {logs.some(needsReview)&&<p className={muted}>실패한 건은 연락처를 확인하세요. 결과가 불명확하면 SOLAPI 내역을 먼저 확인하세요. 문자는 자동 발송되지 않아요.</p>}
       {logs.map(h=><div key={h.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-3 text-sm"><div className="min-w-0 break-words">
         <b>{[h.name,title(h),classes.find(c=>c.id===h.classId)?.name].filter(Boolean).join(' · ')}</b><p className={muted}>{h.detail}</p>
         <span className="text-xs text-muted-foreground">{new Date(h.date).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})}</span></div>
@@ -369,9 +370,8 @@ export function NoticeCenter({showHistory,smsError,canRead=false,reviews={},revi
       <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={draft.quiet} onChange={e=>setDraft({...draft,quiet:e.target.checked})}/> 야간 알림을 오전 8시로 미루기 (21시~08시)</label>
       <Button className="min-h-11 justify-self-start" variant="outline" onClick={()=>{setTab(0);setExpandedRule('weekly')}}>주간 리포트 요일·시각 설정</Button>
       <details className="border-t">
-        <summary className="cursor-pointer py-4 font-semibold">고급 설정 · 대체 문자 및 발송 서비스</summary>
-        <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={draft.fallback} onChange={e=>setDraft({...draft,fallback:e.target.checked})}/> 수업 알림 실패 시 문자 대체 희망</label>
-        <p className={muted}>가입 안내는 별도로 문자 대체를 적용할 예정입니다.</p>
+        <summary className="cursor-pointer py-4 font-semibold">발송 방식 및 연결 상태</summary>
+        <p>가입 안내와 수업 알림은 알림톡만 사용해요. 실패하면 발송 이력에서 연락처를 확인하세요. 문자 대체는 중지되어 있어요.</p>
         <p className="mt-4">카카오 · SOLAPI 발신 채널 및 API 키 · {connected?'환경변수 등록됨':'설정 필요'} / 실제 발송 잠금</p>
       </details>
       <Link className="text-primary" href="/settings/costs">월별 비용 관리 →</Link></section>}
@@ -379,7 +379,7 @@ export function NoticeCenter({showHistory,smsError,canRead=false,reviews={},revi
       <DialogTitle>알림톡 · {events[kind][0]} 미리보기</DialogTitle>
       <DialogDescription>실제 발송은 보류 중입니다. 알림톡과 문자가 전송되지 않습니다.</DialogDescription>
         {unedited&&<p className={muted}>추천 시안 · 저장 전 예시</p>}
-        <TalkExample scope={scope} id={designKey} banner={unedited?undefined:banners[designKey]} rule={unedited?undefined:rule} students={reportStudents}/>
+        {kind==='invite'?<InvitePreview parent={editingParent} name="김민수" invitation={{student:rule.text,parent:rule.text}}/>:<TalkExample scope={scope} id={designKey} banner={unedited?undefined:banners[designKey]} rule={unedited?undefined:rule} students={reportStudents}/>}
         <p className={muted}>예시 화면 · {rule.student||rule.parent?[rule.student?'학생':'',rule.parent?'보호자':''].filter(Boolean).join(' + ')+' · '+plannedTime(draft,kind,clock)+' 기준 예시':'사용 안 함'}</p>
         <Button onClick={()=>{setDialog(null);setTab(1);begin()}}>알림 문구 수정</Button>
     </DialogContent></Dialog>

@@ -71,3 +71,6 @@ tmp/pdfs/
 
 # Local UI/capture integration backup and review artifacts
 /tmp/capture-style-integration-20261101/
+
+# Local teacher exam fixture for the development-only OMR preview
+/tmp/course-demo/

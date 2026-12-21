@@ -39,12 +39,14 @@ const MODE_CHIPS: { id: VocabStudyMode; label: string }[] = [
 ]
 
 export function VocabTab({
+  showHeading = true,
   reviewByWord,
   model,
   filter,
   onFilterChange,
   onResetFilters,
 }: {
+  showHeading?: boolean
   reviewByWord?: Record<string,boolean>
   model: ShareModel
   filter: VocabFilterState
@@ -52,7 +54,7 @@ export function VocabTab({
   onResetFilters: () => void
 }) {
   const { vocabStudyGroups, vocabStudyItems, vocabWeekOptions, vocabPassageOptions, vocabPosOptions } = model
-  const [expandedWeekIds, setExpandedWeekIds] = useState<Set<string>>(new Set())
+  const [expandedWeekIds, setExpandedWeekIds] = useState<Set<string>>(()=>new Set(filter.week==='all'?[]:[filter.week]))
 
   // 검색어 입력은 즉시 반영하고, 1600개 단어 필터링만 지연시킨다
   const deferredSearch = useDeferredValue(filter.search)
@@ -113,8 +115,8 @@ export function VocabTab({
   return (
     <>
       <div className="px-1.5 pt-1">
-        <h1 className="text-[22px] font-extrabold tracking-[-0.02em]">단어장</h1>
-        <p className="mt-0.5 text-[13px] text-[var(--share-muted2)] tabular-nums">
+        {showHeading && <h1 className="text-[22px] font-extrabold tracking-[-0.02em]">단어장</h1>}
+        <p className="mt-0.5 text-[13px] text-[var(--share-muted)] tabular-nums">
           {filteredVocabItems.length}/{vocabStudyItems.length}개 표시
         </p>
       </div>
@@ -126,8 +128,8 @@ export function VocabTab({
           <input
             value={filter.search}
             onChange={(e) => onFilterChange({ search: e.target.value })}
-            placeholder="단어, 뜻, 유의어, 반의어 검색"
-            className="h-11 w-full rounded-[18px] bg-[var(--share-box)] pr-3 pl-10 text-[14px] font-medium text-[var(--share-ink)] outline-none placeholder:text-[var(--share-disabled)]"
+            aria-label="단어장 검색" placeholder="단어, 뜻, 유의어, 반의어 검색"
+            className="h-11 w-full rounded-[18px] bg-[var(--share-box)] pr-3 pl-10 text-base font-medium text-[var(--share-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--share-blue)] placeholder:text-[var(--share-muted)]"
           />
         </div>
 
