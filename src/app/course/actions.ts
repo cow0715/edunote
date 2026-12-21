@@ -53,7 +53,7 @@ async function mutate(f:FormData) {
     // Read only this account's answers in parallel. Validate enrollment and week before grading.
     const [classes,weekResult,quiz]=await Promise.all([
       activeClasses(ownStudent),
-      db.from('week').select('id,start_date,course_policy,course_tasks').eq('id',weekId).eq('class_id',classId).maybeSingle(),
+      db.from('week').select('id,start_date,course_policy,course_tasks,class!inner(learning_mode)').eq('id',weekId).eq('class_id',classId).maybeSingle(),
       quizOp?readQuiz(required(f,'testId',40),ownStudent,weekId):undefined,
     ])
     if(!classes.includes(classId)) throw new Error('수강 권한이 필요합니다.')
@@ -78,6 +78,7 @@ async function mutate(f:FormData) {
       const week=weekResult.data
       const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
       if(!week.start_date || week.start_date>today) throw new Error('수업이 시작된 뒤 제출할 수 있어요.')
+      if(week.class?.learning_mode!=='csat') throw new Error('학생 직접 제출 과제가 없습니다.')
       const since=(await enrollmentStarts(ownStudent)).get(classId)
       if(!since||week.start_date<since) throw new Error('수강 시작일 이전 과제는 제출할 수 없어요.')
       const tasks: string[]=week.course_tasks??[]
@@ -114,14 +115,14 @@ async function mutate(f:FormData) {
     // Only read within the authorized class. Check enrollment before using any sheet.
     const [classes,lookup]=await Promise.all([
       activeClasses(target),
-      db.from('week').select('id,course_tasks,course_homework_sheet(id,submitted,completed,remaining,revision,checks)')
+      db.from('week').select('id,course_tasks,class!inner(learning_mode),course_homework_sheet(id,submitted,completed,remaining,revision,checks)')
         .eq('id',weekId).eq('class_id',classId).eq('course_homework_sheet.student_id',target).maybeSingle(),
     ])
     if(!classes.includes(classId)) throw new Error('수강 명단을 확인해 주세요.')
     checked(lookup.error)
     const week=lookup.data
     if(!week) throw new Error('주차를 확인해 주세요.')
-    if(week.course_tasks?.length) throw new Error('이 주차 과제는 학생이 직접 제출합니다.')
+    if(week.class?.learning_mode==='csat'&&week.course_tasks?.length) throw new Error('이 주차 과제는 학생이 직접 제출합니다.')
     const previous=week.course_homework_sheet[0]??null
     const loaded=performance.now()
     let custom:string[]=[]

@@ -50,7 +50,7 @@ export async function staffClasses(assistantOnly = false) {
   const auth = assistantOnly ? null : await getAuth()
   const teacher = auth?.user && await getTeacherId(auth.supabase,auth.user.id)
   const db = createServiceClient()
-  let classes = db.from('class').select('id,name').is('archived_at',null).order('name')
+  let classes = db.from('class').select('id,name,learning_mode').is('archived_at',null).order('name')
   if (teacher) classes = classes.eq('teacher_id',teacher)
   else {
     const account = await courseIdentity()

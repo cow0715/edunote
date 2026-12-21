@@ -34,7 +34,7 @@ const loadWeeks = cache(async (studentId: string, periodId?: string, parent=fals
   const [weekRows, periods, classRows] = await Promise.all([
     db.from('week').select('id,class_id,week_number,start_date,course_policy,vocab_list_public,course_tasks').in('class_id',classes).order('start_date',{ascending:false}),
     db.from('class_period').select('*').in('class_id',classes),
-    db.from('class').select('id,class_type,teacher_id').in('id',classes),
+    db.from('class').select('id,class_type,teacher_id,learning_mode').in('id',classes),
   ])
   if (weekRows.error || periods.error || classRows.error) throw weekRows.error || periods.error || classRows.error
   const regular = classRows.data.filter(row => row.class_type === 'regular').map(row => row.id)
@@ -45,7 +45,8 @@ const loadWeeks = cache(async (studentId: string, periodId?: string, parent=fals
   const weekIds=(weeks??[]).map(w=>w.id)
   if(!weekIds.length)return null
   const teachers = new Map<string,string>(classRows.data.map(row=>[row.id,row.teacher_id]))
-  return {weeks,weekIds,own,teachers}
+  const studentHomeworkClasses=new Set(classRows.data.filter(row=>row.learning_mode==='csat').map(row=>row.id))
+  return {weeks,weekIds,own,teachers,studentHomeworkClasses}
 })
 
 export const loadCourse = cache(async (studentId:string,periodId?:string,parent=false)=>{
@@ -90,7 +91,7 @@ export const loadCourse = cache(async (studentId:string,periodId?:string,parent=
     return {...exam, items,results_public:allowed(weeks.find(w=>w.id===exam.week_id)?.course_policy,'parent',exam.results_public)}
   })
   const courseWeeks = weeks.filter(w => papers.some(e => e.week_id === w.id)).map(w => w.id)
-  return {today, own, weeks, examWeeks, courseWeeks, exams:papers, activities:activities.data.filter(a=>a.kind!=='homework'&&(a.kind!=='material'||examWeeks.has(a.week_id)||extra.get(a.week_id)?.material)),extra, attempts:attempts.data, weekIds}
+  return {today, own, weeks, examWeeks, courseWeeks,studentHomeworkClasses:scope.studentHomeworkClasses, exams:papers, activities:activities.data.filter(a=>a.kind!=='homework'&&(a.kind!=='material'||examWeeks.has(a.week_id)||extra.get(a.week_id)?.material)),extra, attempts:attempts.data, weekIds}
 })
 
 export async function courseVocabHistory(studentId:string, periodId?:string, parent=false) {
@@ -177,7 +178,7 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
   const studentHome = own && !all && !!sheets
   const guardianHome = !own && !!overview?.familySheets
   const activeSheets = studentHome ? sheets : guardianHome ? overview?.familySheets : undefined
-  if (!availableTests.length && !course.courseWeeks.length && !activeSheets?.length && !(studentHome&&started.some(week=>course.examWeeks.has(week.id)&&week.course_tasks?.length))) return null
+  if (!availableTests.length && !course.courseWeeks.length && !activeSheets?.length && !(studentHome&&started.some(week=>course.studentHomeworkClasses.has(week.class_id)&&course.examWeeks.has(week.id)&&week.course_tasks?.length))) return null
   const tasks = started.flatMap(week => {
     const mocks = exams.filter(e=>e.week_id===week.id&&(!own||allowed(week.course_policy,'mock')||attempts.some(a=>a.exam_id===e.id))).slice(0,all?undefined:1).map((exam):WorkRow => {
       const attempt=attempts.find(a=>a.exam_id===exam.id)
@@ -223,7 +224,7 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
     })
     const sheet=activeSheets?.find(s=>s.week_id===week.id)
     const rows=[...mocks,...vocab]
-    if(studentHome&&course.examWeeks.has(week.id)&&week.course_tasks?.length){
+    if(studentHome&&course.studentHomeworkClasses.has(week.class_id)&&course.examWeeks.has(week.id)&&week.course_tasks?.length){
       const submitted=!!sheet?.submitted
       rows.push({id:'sheet-'+week.id,week:week.id,name:'과제',pending:!submitted,status:submitted?'done':'input',body:<>
         <TaskLine name="과제" note={submitted?'제출 완료':'체크리스트 제출 전'} indicator={submitted}

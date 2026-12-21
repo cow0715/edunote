@@ -6,7 +6,7 @@ vi.mock('server-only',()=>({}))
 vi.mock('@/lib/supabase/service',()=>({createServiceClient:mocks.db}))
 vi.mock('@/lib/course-access',()=>({courseIdentity:async()=>'assistant',activeClasses:mocks.active}))
 
-async function submit(assigned:boolean,enrolled:boolean){
+async function submit(assigned:boolean,enrolled:boolean,learning_mode='legacy'){
   const rpc=vi.fn().mockResolvedValue({error:null,data:null})
   const eq=vi.fn().mockReturnThis()
   const is=vi.fn().mockReturnThis()
@@ -14,7 +14,7 @@ async function submit(assigned:boolean,enrolled:boolean){
     select:vi.fn().mockReturnThis(),eq,is,
     maybeSingle:async()=>({error:null,data:table==='course_membership'
       ?assigned?{class_id:'c'}:null
-      :{course_tasks:['reading'],course_homework_sheet:[]}})
+      :{class:{learning_mode},course_tasks:['reading'],course_homework_sheet:[]}})
   }))
   mocks.db.mockReturnValue({from,rpc})
   mocks.active.mockResolvedValue(enrolled?['c']:[])
@@ -48,4 +48,11 @@ it('scopes the joined sheet to one student and saves the first submission once',
   expect(rpc).toHaveBeenCalledWith('save_homework_sheet',expect.objectContaining({
     p_student:'s',p_week:'w',p_revision:-1,p_completed:['reading']
   }))
+})
+
+it('keeps a student-managed CSAT checklist read-only for staff',async()=>{
+  const {result,rpc}=await submit(true,true,'csat')
+  expect(result.ok).toBe(false)
+  expect(result.message).toContain('학생이 직접 제출')
+  expect(rpc).not.toHaveBeenCalled()
 })

@@ -11,14 +11,14 @@ const noticeLabels: Record<string,string> = {
 
 import { SavedLearningLog } from './learning-log'
 
-export async function HomeworkSheets({students,fields,questions,tasks}:{tasks?:string[]|null;questions:{student_id:string|null;title:string;staff_note:string|null}[];students:{id:string;name:string}[];fields:{classId:string;weekId:string;role:string}}){
+export async function HomeworkSheets({students,fields,questions,tasks,studentManaged}:{studentManaged?:boolean;tasks?:string[]|null;questions:{student_id:string|null;title:string;staff_note:string|null}[];students:{id:string;name:string}[];fields:{classId:string;weekId:string;role:string}}){
   const {data,error}=await createServiceClient().from('course_homework_sheet')
     .select('*,course_homework_notice(revision,status,items,stage)').eq('week_id',fields.weekId)
   if(error){
     if(['PGRST205','42P01'].includes(error.code)) return <section><h2>등원 숙제지 접수</h2><p>숙제지 DB 설정 후 사용할 수 있습니다.</p></section>
     throw error
   }
-  if(tasks?.length){
+  if(studentManaged&&tasks?.length){
     const review=<section className="grid gap-3">
       <h2 className="font-bold">학생 과제 제출</h2>
       {students.map(student=>{

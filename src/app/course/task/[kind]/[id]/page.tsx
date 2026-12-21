@@ -29,12 +29,12 @@ export default async function StudentTaskPage({params}:{params:Promise<{kind:str
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
   if(kind==='homework'){
     const {data:week,error}=await db.from('week')
-      .select('id,class_id,week_number,start_date,course_tasks,course_homework_sheet(id,submitted,completed,remaining)')
+      .select('id,class_id,week_number,start_date,course_tasks,class!inner(learning_mode),course_homework_sheet(id,submitted,completed,remaining)')
       .eq('id',id).in('class_id',classes).lte('start_date',today)
       .eq('course_homework_sheet.student_id',studentId).maybeSingle()
     if(error) throw error
     const since=week?(await enrollmentStarts(studentId)).get(week.class_id):undefined
-    if(!week?.course_tasks?.length||!since||week.start_date<since) notFound()
+    if(week?.class?.learning_mode!=='csat'||!week.course_tasks?.length||!since||week.start_date<since) notFound()
     const tasks: string[]=week.course_tasks
     const sheet=week.course_homework_sheet[0]
     return <TaskScreen title="이번 주 과제" week={week.week_number} kind="과제 체크">
