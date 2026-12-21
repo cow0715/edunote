@@ -118,7 +118,7 @@ export function Dashboard({ doc, pending, go, edit, add, classes }: CollectionPr
     <div className="hm-stats">{stats.map(({ name, value, to, filter }) =>
       <button key={to} onClick={() => go(to, filter)}>
         <span>{name}<ChevronRight size={15} /></span>
-        <strong data-active={filter === 'pending' && !!value}>{value}</strong>
+        <strong data-active={filter === 'pending' && !!value && value !== '—'}>{value}</strong>
       </button>)}
     </div>
     <div className="hm-columns">
@@ -217,7 +217,7 @@ export function Records({ doc, page, initialFilter, images, go, edit, add, toggl
           {value:'all', label:board ? '전체' : '전체 상태'},
           {value:'visible', label:post ? '게시 중' : '표시 중'},
           ...(post ? [{value:'draft', label:'임시저장'}] : []),
-          ...(board ? [{value:'web', label:'홈페이지'}] : []),
+          ...(board ? [{value:'web', label:'홈페이지'}, {value:'course', label:'내 수업'}] : []),
           {value:'hidden', label:post ? '숨김' : '미표시'},
           ...(page === 'review' ? [{value:'pending', label:'승인 대기'}] : []),
         ]}/>

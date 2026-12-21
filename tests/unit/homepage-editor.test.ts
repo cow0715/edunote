@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 describe('homepage editorial workflow', () => {
   it('uses Pages only in production and allows an explicit HTTPS override', () => {
-    expect(homepageUrl('production')).toBe('https://chujihye.com/')
+    expect(homepageUrl('production')).toBe('https://chujihye.pages.dev/')
     expect(homepageUrl('preview')).toBe('')
     expect(homepageUrl('production', 'https://example.org')).toBe('https://example.org/')
     expect(homepageUrl('production', 'javascript:alert(1)')).toBe('')

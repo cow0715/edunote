@@ -8,7 +8,7 @@ export type AskStatus = 'ready' | 'paused' | 'offline'
 export type Answer = {id:string;title:string;body:string;category:string;answer:string}
 const shortDate=(date:string)=>date.replace(/^\d{4}-(\d{2})-(\d{2})$/,(_,m,d)=>Number(m)+'월 '+Number(d)+'일')
 const bookKeys=['book-syntax','book-reading','book-final']
-const app='https://chujihye.com'
+const app='https://edunote-psi.vercel.app'
 const phone=(s:string)=>s.replace(/[^0-9]/g,'')
 function NumberLink({value}:{value:string}){
   return /^0[0-9 -]{8,15}$/.test(value)?<a href={'tel:'+phone(value)}>{value}</a>:<span>{value}</span>
@@ -448,8 +448,8 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
           <h2>질문과 답변</h2>
           {askStatus!=='offline'&&
             <div className="qa-actions">
-              <a className="outline" href={askBase+'/ask/mine'}><MessageSquareText size={17} aria-hidden/> 내 질문</a>
-              {askStatus==='ready'?<a className="cta" href={askBase+'/ask/write'}><PenLine size={17} aria-hidden/> 질문하기</a>:
+              <a className="outline" href={askBase+'/ask?view=mine'}><MessageSquareText size={17} aria-hidden/> 내 질문</a>
+              {askStatus==='ready'?<a className="cta" href={askBase+'/ask?view=write'}><PenLine size={17} aria-hidden/> 질문하기</a>:
                 <span className="qa-pending">지금은 새 질문을 받지 않습니다.</span>}
             </div>}
         </div>
@@ -499,7 +499,7 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
       </div>
     </div>}
     <footer className="wrap"><b>© {doc.brand}</b>
-      {courseReady?<a className="course-link" href={'https://student.chujihye.com/'}>내 수업 <ArrowUpRight aria-hidden size={15}/></a>
+      {courseReady?<a className="course-link" href={app+'/course'}>내 수업 <ArrowUpRight aria-hidden size={15}/></a>
         :<button type="button" className="course-link" aria-haspopup="dialog" onClick={()=>open('내 수업')}>내 수업</button>}
       <button onClick={()=>open('이용약관')}>이용약관</button>
       <button className="privacy-link" onClick={()=>open('개인정보 처리방침')}>개인정보 처리방침</button>
@@ -540,7 +540,7 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
           <p>작성자 확인에 카카오 계정에서 변환한 식별값과 최대 24시간 유지되는 쿠키를 사용합니다. 답변을 위해 질문 분류, 제목, 내용과 선택한 사진을 보관합니다.</p>
           <p><strong>질문은 기본 비공개입니다.</strong> 작성자가 동의하고 선생님이 승인한 경우에만 제목과 본문, 답변을 공개합니다. 사진은 공개하지 않습니다.</p>
           <h3>보관과 삭제</h3>
-          <p>글과 답변은 질문 등록 후 1년까지 열람할 수 있습니다. 사진은 첫 답변 후 30일과 질문 등록 후 90일 중 이른 날까지 열람할 수 있습니다. 내 질문에서 공개 동의를 철회하거나 삭제를 요청할 수 있습니다.</p>
+          <p>글과 답변은 질문 등록 후 1년까지 보관합니다. 사진은 첫 답변 후 30일과 질문 등록 후 90일 중 이른 날까지 보관합니다. 내 질문에서 공개 동의를 철회하거나 삭제를 요청할 수 있습니다.</p>
           {askStatus!=='offline'&&<a className="ext" href={askBase+'/ask/privacy'}>개인정보 처리 안내와 문의처</a>}
         </>}
       </article>}

@@ -5,11 +5,6 @@ on:
     paths:
       - '.github/workflows/homepage-pages.yml'
       - 'scripts/build-teacher-pages.mjs'
-      - 'scripts/homepage-ask-worker.mjs'
-      - 'public/homepage-view/kakao-login.png'
-      - 'scripts/subset-teacher-font.py'
-      - 'src/components/homepage/revision/**'
-      - 'public/homepage-view/revision/**'
       - 'public/teacher/book.svg'
       - 'public/teacher/share.png'
       - 'tests/unit/homepage-pages.test.ts'
@@ -59,23 +54,10 @@ jobs:
       - name: Build and check the public site
         env:
           HOMEPAGE_PUBLISHABLE_KEY: ${{ vars.HOMEPAGE_PUBLISHABLE_KEY }}
-          HOMEPAGE_STUDENT_URL: ${{ vars.HOMEPAGE_STUDENT_URL }}
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install vitest run tests/unit/homepage-pages.test.ts tests/unit/homepage-pages-runtime.test.ts tests/unit/homepage-editor.test.ts tests/unit/homepage-format.test.ts tests/unit/homepage-catalog.test.ts
-          # Convert the official font to lossless WOFF2 for the deployed website.
-          source_font="$RUNNER_TEMP/KyoboHandwriting2020pdy.ttf"
-          export HOMEPAGE_GREETING_FONT_PATH="$RUNNER_TEMP/KyoboHandwriting2020pdy.woff2"
-          curl --fail --location --silent --show-error --retry 2 --max-time 60 \
-            'https://store.kyobobook.co.kr/api/s3/download/hwrt-handwritingFont-font?fileName=KyoboHandwriting2020pdy.ttf' \
-            --output "$source_font"
-          printf '%s  %s\n' b144bc49d528d35cde32c17ccd6fc785ca819d4081ceaac9433ee6e2bf1c5ea1 "$source_font" | sha256sum --check --strict
-          python3 -m venv "$RUNNER_TEMP/homepage-font-tools"
-          "$RUNNER_TEMP/homepage-font-tools/bin/python" -m pip install 'fonttools[woff]==4.55.3'
-          "$RUNNER_TEMP/homepage-font-tools/bin/python" -m fontTools.ttLib.woff2 compress "$source_font" -o "$HOMEPAGE_GREETING_FONT_PATH"
           node scripts/build-teacher-pages.mjs
-          "$RUNNER_TEMP/homepage-font-tools/bin/python" scripts/subset-teacher-font.py
-          cmp "$HOMEPAGE_GREETING_FONT_PATH" tmp/teacher-pages/dist/revision/KyoboHandwriting2020pdy.woff2
           test -s tmp/teacher-pages/dist/index.html
           test -s tmp/teacher-pages/dist/site.css
           test -s tmp/teacher-pages/dist/site.js

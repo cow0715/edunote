@@ -6,6 +6,14 @@ import { NextResponse, type NextRequest } from 'next/server'
 export async function proxy(request: NextRequest) {
   // These routes verify their own signatures or secrets and must work without a browser session.
   const pathname = request.nextUrl.pathname
+  if (process.env.NODE_ENV === 'development' && /^edunote[.]localhost(?::[0-9]+)?$/.test(request.headers.get('host') ?? '')) {
+    const target = pathname === '/' ? '/teacher' : pathname === '/login' ? '/ask/mine' : null
+    if (target) {
+      const url = request.nextUrl.clone()
+      url.pathname = target
+      return NextResponse.rewrite(url)
+    }
+  }
   const site=siteFor(requestOrigin(request))
   if(site==='admin'&&request.method==='GET'&&/^\/share\/[a-f0-9-]{36}$/i.test(pathname)){
     const to=new URL(siteOrigin('parent',requestOrigin(request))!)
@@ -62,12 +70,20 @@ export async function proxy(request: NextRequest) {
   const question = /^\/api\/homepage\/questions\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(\/withdraw)?$/.exec(pathname)
   // These endpoints validate their own question session, independently of staff auth.
   if (
-    ((pathname === '/ask' || pathname === '/ask/privacy') && ['GET', 'HEAD'].includes(request.method)) ||
+    ((/^\/ask(?:\/(?:privacy|write|mine))?$/.test(pathname)) && ['GET', 'HEAD'].includes(request.method)) ||
     (pathname === '/api/homepage/questions' && ['GET', 'POST'].includes(request.method)) ||
     (question && request.method === (question[1] ? 'POST' : 'DELETE')) ||
+    (pathname === '/api/homepage/maintenance' && request.method === 'GET') ||
     (pathname === '/api/homepage/logout' && request.method === 'POST')
   ) return NextResponse.next({request})
+  // Standalone homepage preview uses the same public CSS and font as Pages.
+  if (['/homepage-view/site.css', '/homepage-view/PretendardVariable.woff2'].includes(pathname) &&
+      ['GET', 'HEAD'].includes(request.method)) return NextResponse.next({ request })
   if (pathname === '/teacher' || pathname.startsWith('/teacher/')) {
+    const publicPage = /^\/teacher(?:\/ask-status)?\/?$/.test(pathname)
+    const localPreview = process.env.NODE_ENV === 'development' &&
+      /^\/teacher\/(?:manage|samples\/[a-z0-9-]+)\/?$/.test(pathname)
+    if (!publicPage && !localPreview) return new NextResponse(null, { status: 404 })
     return NextResponse.next({ request })
   }
   // OAuth validates its own login state. Do not refresh a staff session here.

@@ -4,7 +4,7 @@ import { getAskStatus } from './policy'
 export function GET() {
   return Response.json({ status: getAskStatus() }, {
     headers: {
-      'Access-Control-Allow-Origin': 'https://chujihye.com',
+      'Access-Control-Allow-Origin': 'https://chujihye.pages.dev',
       'Cache-Control': 'public, max-age=30, s-maxage=30, must-revalidate',
     },
   })

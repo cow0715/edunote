@@ -107,13 +107,11 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty, busy])
 
-
-
   useEffect(() => {
     if (!db || demo || page === 'questions') return
     let active = true
-    void db.from('homepage_question').select('id', {head: true, count: 'exact'}).is('answer', null)
-      .then(({count, error}) => { if (active) setPending(error ? undefined : count ?? 0) })
+    void db.from('homepage_question').select('id', { head: true, count: 'exact' }).is('answer', null)
+      .then(({ count, error }) => { if (active) setPending(error ? undefined : count ?? 0) })
     return () => { active = false }
   }, [db, demo, page])
 
@@ -236,7 +234,6 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
   }
   function add(section: Section) {
     const entry = newItem(section)
-    if (isBoard(entry)) entry.audience = { web:true, course:'off', classIds:[], parents:false }
     if (isBoard(entry)) entry.fields = { date: koreanDate() }
     edit(entry)
   }
@@ -342,7 +339,7 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
       <div>
         <div className="hm-title-row">
           <h1>홈페이지·게시판 관리{demo && <span>시안</span>}</h1>
-          <a className="hm-live-link" href="https://chujihye.com/" target="_blank" rel="noopener noreferrer"
+          <a className="hm-live-link" href="https://chujihye.pages.dev/" target="_blank" rel="noopener noreferrer"
             aria-label="홈페이지 열기 (새 탭)" title="홈페이지 열기 (새 탭)">
             <span>홈페이지</span><ArrowUpRight size={18} aria-hidden />
           </a>
@@ -411,7 +408,7 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
         {mode === 'preview' ? <>
           <div className="hm-preview-switch" role="group" aria-label="미리 볼 화면">
             <button aria-pressed={!courseView} onClick={() => setCourseView(false)}>홈페이지</button>
-            {demo && <button aria-pressed={courseView} onClick={() => setCourseView(true)}>내 수업</button>}
+            <button aria-pressed={courseView} onClick={() => setCourseView(true)}>내 수업</button>
           </div>
           {courseView
             ? <BoardPreview doc={preview} images={images} classes={classes} error={classError} download={downloadPreview}/>
@@ -451,7 +448,7 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
                 <AutoTextarea rows={key === 'banner' ? 2 : 1} required={key === 'academy' || key === 'faq' || board} maxLength={150} value={item.title}
                   onChange={e => patch({ title: e.target.value })} />
               </label>
-              {board && demo && <AudiencePicker value={audienceOf(item)} onChange={audience => patch({ audience })}
+              {board && <AudiencePicker value={audienceOf(item)} onChange={audience => patch({ audience })}
                 classes={classes} error={classError} />}
               {Object.keys(extras[key]).length > 0 && <div className="hm-fields">
                 {Object.entries(extras[key]).map(([k, name]) => {

@@ -12,14 +12,14 @@ it('keeps public sections and the course entry separate from private question ac
   expect(link('공지사항')).toBe('#board')
   expect(link('자료실')).toBe('#resources')
   expect(link('질문과 답변')).toBe('#questions')
-  const app = 'https://chujihye.com'
-  expect(link('내 수업')).toBe('https://student.chujihye.com/')
+  const app = 'https://edunote-psi.vercel.app'
+  expect(link('내 수업')).toBe(app+'/course')
   expect(screen.getByRole('link',{name:'내 수업'}).closest('footer')).toBeTruthy()
   const header=screen.getByRole('banner')
   expect(header.querySelector('a[href$="/course"]')).toBeNull()
   expect(header.querySelector('a[href="#contact"]')?.textContent).toBe('수강 문의')
-  expect(link('내 질문')).toBe(app+'/ask/mine')
-  expect(link('질문하기')).toBe(app+'/ask/write')
+  expect(link('내 질문')).toBe(app+'/ask?view=mine')
+  expect(link('질문하기')).toBe(app+'/ask?view=write')
   expect(screen.queryByRole('link',{name:/로그인|회원가입/})).toBeNull()
 })
 
@@ -62,7 +62,7 @@ it('searches public answers without authentication and resets the filters', () =
   fireEvent.click(screen.getByRole('button',{name:'교재'}))
   fireEvent.click(screen.getByRole('button',{name:'전체 보기'}))
   expect(screen.getByText('교재 질문')).toBeTruthy()
-  expect(screen.getByRole('link',{name:'질문하기'}).getAttribute('href')).toBe('/ask/write')
+  expect(screen.getByRole('link',{name:'질문하기'}).getAttribute('href')).toBe('/ask?view=write')
 })
 
 it('connects the business identity to a public English lesson without a street address', () => {

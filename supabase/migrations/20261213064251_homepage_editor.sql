@@ -72,4 +72,3 @@ end $$;
 revoke all on function public.save_homepage(uuid,jsonb,jsonb,boolean) from public, anon;
 grant execute on function public.save_homepage(uuid,jsonb,jsonb,boolean) to authenticated;
 commit;
-

@@ -13,7 +13,7 @@ const file = 'fa000000-1234-1234-1234-123456789abc.pdf'
 const student = {id: 'student', teacher_id: 'teacher', share_token: token, mother_phone: 'contact', father_phone: null}
 const active = {
   class_id: 'current', student_id: student.id, joined_at: '2020-01-01', left_at: null,
-  'class.teacher_id': 'teacher', 'class.learning_mode': 'csat', 'class.archived_at': null, 'class.teacher.approval_status': 'approved',
+  'class.teacher_id': 'teacher', 'class.archived_at': null, 'class.teacher.approval_status': 'approved',
 }
 function row(id: string) {
   return {
@@ -78,17 +78,6 @@ it.each([
   expect((await courseBoard()).status).toBe(403)
   expect((await courseBoardAsset(all.id, 'file')).status).toBe(403)
   expect(bucket).not.toHaveBeenCalled()
-})
-
-it('checks current enrollment and assigned classes for former school classes too',async()=>{
-  const {tables}=setup()
-  tables.class_student=[{...active,'class.learning_mode':'legacy'}]
-  tables.homepage_course_post=[post,{...row('other'),class_ids:['past']}]
-  const response=await courseBoard()
-  expect(response.status).toBe(200)
-  const text=await response.text()
-  expect(text).toContain(post.id)
-  expect(text).not.toContain('other')
 })
 
 it('returns only visible notices and materials for the current teacher and active classes', async () => {
@@ -180,4 +169,75 @@ it('serves MP3 as a sanitized attachment and does not expose a storage error', a
   const missing = await courseBoardAsset(post.id, 'file')
   expect(missing.status).toBe(503)
   expect(await missing.text()).toBe('')
+})
+
+const linkedParent = {token, canReadReport: async () => true}
+async function expectUnavailable(status: number, guardian?: Parameters<typeof courseBoard>[0]) {
+  const reads = download.mock.calls.length
+  for (const asset of ['file', 'image-0', 'image-1']) {
+    const response = await courseBoardAsset(post.id, asset, guardian)
+    expect(response.status).toBe(status)
+    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    expect(await response.text()).toBe('')
+  }
+  expect(download).toHaveBeenCalledTimes(reads)
+}
+
+it.each([
+  {left_at: '2025-01-01'},
+  {'class.archived_at': '2025-01-01'},
+])('revokes only the former class assets while another class stays active %o', async change => {
+  const {tables} = setup()
+  const other = {...active, class_id: 'second'}
+  const both = {...row('both'), class_ids: [active.class_id, other.class_id]}
+  tables.class_student = [active, other]
+  tables.homepage_course_post = [post, both, {...all, parents: true}]
+  const readers = [undefined, linkedParent]
+  for (const reader of readers) {
+    const {posts} = await (await courseBoard(reader)).json()
+    expect(posts.map(({id}: {id: string}) => id)).toEqual(['both', 'everyone', 'winter'])
+    expect((await courseBoardAsset(post.id, 'file', reader)).status).toBe(200)
+  }
+
+  tables.class_student = [{...active, ...change}, other]
+  for (const reader of readers) {
+    await expectUnavailable(404, reader)
+    const {posts} = await (await courseBoard(reader)).json()
+    expect(posts.map(({id}: {id: string}) => id)).toEqual(['both', 'everyone'])
+    expect((await courseBoardAsset(both.id, 'file', reader)).status).toBe(200)
+    expect((await courseBoardAsset(all.id, 'image-0', reader)).status).toBe(200)
+  }
+})
+
+it('rechecks parent visibility and withdrawal on every previously authorized resource URL', async () => {
+  const {tables} = setup()
+  const audio = {...post, body: {...post.body, section: 'resource',
+    fields: {file: file.replace('.pdf', '.mp3'), filename: '듣기.mp3'}}}
+  tables.homepage_course_post = [audio]
+  const response = await courseBoardAsset(post.id, 'file', linkedParent)
+  expect(response.headers.get('content-type')).toBe('audio/mpeg')
+  expect((await courseBoardAsset(post.id, 'image-0', linkedParent)).status).toBe(200)
+  tables.homepage_course_post = [{...audio, parents: false}]
+  await expectUnavailable(404, linkedParent)
+  expect(await (await courseBoard(linkedParent)).json()).toEqual({posts: []})
+  expect((await courseBoardAsset(post.id, 'file')).status).toBe(200)
+
+  tables.homepage_course_post = []
+  await expectUnavailable(404)
+  await expectUnavailable(404, linkedParent)
+})
+
+it('rechecks child contact and token rotation before downloading despite a student session', async () => {
+  const {tables} = setup()
+  const guardian = {token, canReadReport: async (child: {mother_phone: string | null}) =>
+    child.mother_phone === student.mother_phone}
+  const rotated = {...student, share_token: oldImage, previous_share_token: token,
+    previous_share_token_expires_at: '2999-01-01'}
+  tables.student = [rotated]
+  expect((await courseBoardAsset(post.id, 'file', guardian)).status).toBe(200)
+  tables.student = [{...rotated, mother_phone: 'new contact'}]
+  await expectUnavailable(401, guardian)
+  tables.student = [{...rotated, previous_share_token_expires_at: '2025-01-01'}]
+  await expectUnavailable(401, guardian)
+  expect(mocks.student).not.toHaveBeenCalled()
 })

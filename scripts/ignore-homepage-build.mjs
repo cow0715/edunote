@@ -5,10 +5,7 @@ import { fileURLToPath } from 'node:url'
 // Public presentation changes reach the embedded preview on the next app build.
 // Keep shared data, access rules, dashboard code and deployment config out of this list.
 const pagesOnly = new Set([
-  '.github/workflows/homepage-pages.yml',
   'scripts/build-teacher-pages.mjs',
-  'scripts/subset-teacher-font.py',
-  'scripts/ignore-homepage-build.mjs',
   'tests/unit/homepage-pages.test.ts',
   'tests/unit/homepage-pages-runtime.test.ts',
   'public/teacher/book.svg',
@@ -26,8 +23,6 @@ const pagesOnly = new Set([
 
 export function onlyPages(paths) {
   return paths.length > 0 && paths.every(path => pagesOnly.has(path) ||
-    path.startsWith('src/components/homepage/revision/') ||
-    path.startsWith('public/homepage-view/revision/') ||
     /^public\/homepage-view\/sample-[a-z0-9-]+\.(?:html|csv)$/.test(path) ||
     /^src\/components\/homepage\/[\w-]+\.webp$/.test(path))
 }

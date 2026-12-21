@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { onlyPages } from '../../scripts/ignore-homepage-build.mjs'
 import { beforeAll, expect, it } from 'vitest'
-import { buildTeacherPages, launchFiles, prelaunchFiles } from '../../scripts/build-teacher-pages.mjs'
+import { buildTeacherPages, prelaunchFiles } from '../../scripts/build-teacher-pages.mjs'
 
-const canonical = 'https://chujihye.com/'
+const canonical = 'https://chujihye.pages.dev/'
 const fixture = 'sb_publishable_offline_fixture'
 let pages: ReturnType<typeof buildTeacherPages>
 
@@ -54,13 +54,13 @@ it('only lists the canonical homepage for crawlers', () => {
 it('excludes demo posts, management, private boards and their credentials from Pages', () => {
   expect(Object.keys(pages).sort()).toEqual([
     '404.html', 'Pretendard-LICENSE.txt', 'PretendardVariable.woff2', '_headers', 'book.svg',
-    'collection-small.webp', 'collection.webp', 'index.html', 'kakao-consult.png', 'lesson.webp', 'portrait.webp', 'preview.html', 'preview.js', 'robots.txt', 'sample-blank.html', 'sample-order.html', 'sample-review.csv', 'sample-schedule.csv', 'sample-syntax.html', 'sample-vocab.csv', 'share.png', 'site.css', 'site.js', 'sitemap.xml', 'syntax.webp',
+    'collection-small.webp', 'collection.webp', 'index.html', 'kakao-consult.png', 'preview.html', 'preview.js', 'robots.txt', 'share.png', 'site.css', 'site.js', 'sitemap.xml', 'syntax.webp',
   ].sort())
   const js = pages['site.js'].toString()
   expect(js).toContain(fixture)
   expect(js).toContain('/homepage_document?kind=eq.public')
   expect(js).not.toMatch(/2026\.12\.10|schedule\.csv|resource-monday|sample-syntax|\/teacher\/manage|\/api\/share\/|homepage_course_post|sb_secret_|save_homepage/)
-  expect(pages._headers).toMatch(/connect-src https:\/\/[a-z]+\.supabase\.co https:\/\/chujihye\.com\/teacher\/ask-status;/)
+  expect(pages._headers).toMatch(/connect-src https:\/\/[a-z]+\.supabase\.co https:\/\/edunote-psi\.vercel\.app\/teacher\/ask-status;/)
   expect(pages._headers).toContain("frame-ancestors 'none'")
 })
 
@@ -85,7 +85,7 @@ it('keeps Git history available for the Vercel build decision', () => {
 it('limits the draft frame to the dashboard and ships no database key in it', () => {
   expect(pages['preview.html']).toContain('noindex')
   expect(pages['preview.js'].toString()).not.toContain(fixture)
-  expect(pages._headers).toContain("/preview\n  Content-Security-Policy: frame-ancestors https://admin.chujihye.com; connect-src 'none'")
+  expect(pages._headers).toContain("/preview\n  Content-Security-Policy: frame-ancestors https://edunote-psi.vercel.app; connect-src 'none'")
   expect(pages._headers).toContain("/\n  Content-Security-Policy: frame-ancestors 'none'")
 })
 
@@ -105,55 +105,6 @@ it('keeps the prelaunch site offline and the draft frame independent', () => {
   expect(files['preview.css']).toEqual(pages['site.css'])
   expect(files._headers).toContain("connect-src 'none'")
   expect(files._headers).toContain('X-Robots-Tag: noindex')
-  expect(files._headers).toContain('frame-ancestors https://admin.chujihye.com')
+  expect(files._headers).toContain('frame-ancestors https://edunote-psi.vercel.app')
   expect(() => prelaunchFiles(pages,{...review,'site.js':'supabase'})).toThrow()
-})
-
-it('publishes searchable standalone enrollment pages and leaves drafts out of search', () => {
-  const html = '<html lang="ko"><head><title>시안</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/site.css"></head>' +
-    '<body><div id="root"></div></body></html>'
-  const files = launchFiles(pages, { 'index.html':html, 'teacher.html':html, 'site.js':'offline' })
-  expect(files['index.html']).toContain('<h1><span>수능 영어</span><em>출제자의 시선</em></h1>')
-  expect(files['index.html']).toContain('<meta name="naver-site-verification" content="e3db5a33472f4acca05cf7469d34bbe199e9c1b1">')
-  expect(files['academies.html']).not.toContain('naver-site-verification')
-  expect(files['consult.html']).toMatch(/href="\/site\.css\?v=[a-f0-9]{12}"/)
-  expect(files['consult.html']).toContain('href="https://pf.kakao.com/_LxcdDX/chat"')
-  for (const phone of ['0232731144','0220618500','029296833']) {
-    expect(files['consult.html']).toContain('href="tel:'+phone+'"')
-  }
-  const scheduleHtml = files['academies.html'].toString().replaceAll('<!-- -->', '')
-  expect(scheduleHtml).toContain('12월 26일 개강')
-  expect(scheduleHtml).toContain('1월 1일 개강')
-  expect(files['index.html']).not.toMatch(/개강일은 예시|지문에서 x|noindex/)
-  expect(files['books.html']).toContain('book_s4_practice.png')
-  expect(files['method.html']).toContain('<h1>f(x) 독해</h1>')
-  expect(files['index.html']).not.toContain('id="schedule"')
-  for (const [path,title] of [['notices','공지사항'],['replay','복습 영상'],['resources','자료실'],['qna','Q&A']]) {
-    expect(files[path+'.html']).toContain('<h1>'+title.replaceAll('&','&amp;')+'</h1>')
-    expect(files[path+'.html']).toContain('noindex')
-  }
-  expect(files['site.js']).toContain('/homepage_document?kind=eq.public')
-  expect(files['site.js']).toContain('/rpc/homepage_answers')
-  for (const view of ['write','mine']) expect(files['site.js']).toContain('https://chujihye.com/ask/'+view)
-  expect(files['site.js']).not.toContain('/teacher/ask-status')
-  expect(files['site.js']).not.toMatch(/시안용 예시|example-0|save_homepage|sb_secret_/)
-  expect(files['_headers']).toContain('connect-src https://')
-  expect(files['greeting.html']).toContain('추지혜입니다.</span>')
-  expect(files['greeting.html']).toContain('2027년 11월 18일')
-  expect(files['greeting.html']).toContain('평가문제집 집필\u00a0등')
-  expect(files['method.html']).toContain('지문에서 x')
-  expect(files['privacy.html']).not.toContain('검토용 초안')
-  for (const term of ['최종 수강 종료 후 최대 30일', '발송 후 최대 90일', '추지혜 대표가 매일', '직접 운영하는 개인정보처리자', '사진만 삭제', '솔라피 주식회사', 'CLOVA OCR', 'Claude API', '싱가포르', '국외 이전']) {
-    expect(files['privacy.html']).toContain(term)
-  }
-  expect(files['teacher.html']).toContain('noindex')
-  expect(files['teacher.html']).toContain('<body class="teacher-site">')
-  expect(files['teacher.html']).toContain('aria-busy="true"')
-  expect(files['teacher.html']).not.toContain('hero wrap')
-  expect(files['robots.txt']).not.toContain('Disallow: /')
-  expect(files['_headers'].toString().split('\n/')[0]).not.toContain('X-Robots-Tag')
-  expect(files['_headers']).toContain('/privacy\n  X-Robots-Tag: noindex')
-  expect(files['sitemap.xml']).toContain(canonical + 'books</loc>')
-  expect(files['sitemap.xml']).not.toMatch(/privacy|preview|teacher/)
-  expect(onlyPages(['src/components/homepage/revision/season.tsx', 'public/homepage-view/revision/book_eye.png'])).toBe(true)
 })
