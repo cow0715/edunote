@@ -1,226 +1,199 @@
 'use client'
 
-import { useState } from 'react'
-import { ChevronDown, ChevronRight, Pencil, Trash2, Plus, Check, X, RotateCcw } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { Archive, ChevronDown, Pencil, Plus, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { ConceptCategory, ConceptTag } from '@/lib/types'
+import type { ConceptCategory, ConceptTag } from '@/lib/types'
 import {
-  useConceptCategories, useCreateConceptCategory, useUpdateConceptCategory, useDeleteConceptCategory,
-  useConceptTags, useCreateConceptTag, useUpdateConceptTag, useDeleteConceptTag,
+  useConceptCategories, useConceptTags, useSaveConceptCategory, useSaveConceptTag,
 } from '@/hooks/use-concept-tags'
-import { useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
-import { runWithLoading } from '@/lib/async-ui'
 
-function TagRow({ tag, onEdit, onDelete, deleteDisabled }: { tag: ConceptTag; onEdit: (t: ConceptTag) => void; onDelete: (id: string) => void; deleteDisabled?: boolean }) {
-  return (
-    <div className="flex items-center gap-2 py-1.5 pl-8 pr-2 hover:bg-[var(--control-bg)] rounded">
-      <span className="flex-1 text-sm text-gray-700">{tag.name}</span>
-      <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => onEdit(tag)}>
-        <Pencil className="h-3 w-3 text-gray-400" />
-      </Button>
-      <Button size="icon" variant="ghost" className="h-6 w-6" disabled={deleteDisabled} onClick={() => onDelete(tag.id)}>
-        <Trash2 className="h-3 w-3 text-red-400" />
-      </Button>
+type Edit =
+  | { kind: 'area'; area?: ConceptCategory }
+  | { kind: 'type'; area: ConceptCategory; tag?: ConceptTag }
+
+const normalize = (name: string) => name.replace(/\s+/g, '').toLowerCase()
+const nextOrder = (rows: { sort_order: number }[]) => Math.max(-1, ...rows.map(row => row.sort_order)) + 1
+
+function NameEditor({ edit, areas, tags, onSaved, onCancel }: {
+  edit: Edit
+  areas: ConceptCategory[]
+  tags: ConceptTag[]
+  onSaved: (areaId: string) => void
+  onCancel: () => void
+}) {
+  const saveArea = useSaveConceptCategory()
+  const saveTag = useSaveConceptTag()
+  const original = edit.kind === 'area' ? edit.area : edit.tag
+  const [name, setName] = useState(original?.name ?? '')
+  const [areaId, setAreaId] = useState(edit.area?.id ?? '')
+  const targetTags = tags.filter(tag => tag.concept_category_id === areaId)
+  const label = edit.kind === 'area' ? '영역' : '유형'
+  const moved = edit.kind === 'type' && areaId !== edit.area.id
+  const duplicate = (edit.kind === 'area' ? areas : targetTags).some(row =>
+    row.id !== original?.id && normalize(row.name) === normalize(name))
+  const changed = moved || name.trim() !== original?.name
+  const pending = saveArea.isPending || saveTag.isPending
+  const error = saveArea.error ?? saveTag.error
+  const valid = !pending && !duplicate && changed && !!name.trim()
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    if (!valid) return
+    if (edit.kind === 'area') {
+      saveArea.mutate({
+        id: edit.area?.id, name: name.trim(), sort_order: edit.area?.sort_order ?? nextOrder(areas),
+      }, { onSuccess: area => onSaved(area.id) })
+    } else {
+      saveTag.mutate({
+        id: edit.tag?.id, name: name.trim(), concept_category_id: areaId,
+        sort_order: moved || !edit.tag ? nextOrder(targetTags) : edit.tag.sort_order,
+      }, { onSuccess: () => onSaved(areaId) })
+    }
+  }
+
+  return <form onSubmit={submit} className="grid gap-3 rounded-xl bg-[var(--share-box)] p-3"
+    onKeyDown={event => {
+      if (event.key === 'Escape' && !event.nativeEvent.isComposing && !pending) onCancel()
+    }}>
+    <div className="grid gap-3 sm:grid-flow-col sm:auto-cols-fr">
+      <label className="grid min-w-0 gap-1.5 text-[13px] font-semibold">
+        {label} 이름
+        <Input autoFocus maxLength={40} disabled={pending} value={name} placeholder={label + ' 이름 입력'}
+          className="h-11 font-normal" aria-invalid={duplicate}
+          onChange={event => setName(event.target.value)}/>
+      </label>
+      {edit.kind === 'type' && edit.tag && <label className="grid min-w-0 gap-1.5 text-[13px] font-semibold">
+        소속 영역
+        <select value={areaId} onChange={event => setAreaId(event.target.value)} disabled={pending}
+          className="h-11 w-full min-w-0 rounded-xl border border-input bg-[var(--share-box-on-card)] px-2 text-base font-normal md:text-sm">
+          {areas.map(area => <option key={area.id} value={area.id}>{area.name}</option>)}
+        </select>
+      </label>}
     </div>
-  )
+    {(duplicate || error) && <p role="alert" className="text-sm text-[var(--share-red-deep)]">
+      {duplicate ? (edit.kind === 'area' ? '이미 사용 중인 영역 이름이에요.' : '이 영역에 같은 이름의 유형이 있어요.') : error?.message}
+    </p>}
+    {moved && <p className="text-[13px] text-[var(--share-body2)]">이 유형을 사용한 모의고사도 새 영역으로 집계돼요.</p>}
+    <div className="flex justify-end gap-2">
+      <Button type="button" variant="ghost" className="h-11" disabled={pending} onClick={onCancel}>취소</Button>
+      <Button type="submit" className="h-11" disabled={!valid}>{pending ? '저장 중…' : '저장'}</Button>
+    </div>
+  </form>
+}
+
+function ArchivedTypes({ areas, tags }: { areas: ConceptCategory[]; tags: ConceptTag[] }) {
+  if (!areas.length && !tags.length) return null
+  const byArea = areas.map(area => ({
+    id: area.id, name: area.name, types: tags.filter(tag => tag.concept_category_id === area.id),
+  }))
+  const other = tags.filter(tag => !areas.some(area => area.id === tag.concept_category_id))
+  if (other.length) byArea.push({id: 'other', name: '영역 미지정', types: other})
+  return <details className="group text-sm text-[var(--share-body2)]">
+    <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-xl px-2">
+      <Archive className="size-4" aria-hidden="true"/>
+      <span className="font-semibold">기존 내신 유형 {tags.length}개</span>
+      <span className="text-xs">읽기 전용</span>
+      <ChevronDown className="ml-auto size-4 group-open:rotate-180" aria-hidden="true"/>
+    </summary>
+    <div className="space-y-3 px-2 pb-4">
+      <p>이전 내신 성적과 연결된 분류예요. 수능 모의고사에는 사용하지 않아요.</p>
+      {byArea.map(area => <div key={area.id}>
+        <h3 className="font-semibold text-foreground">{area.name}</h3>
+        <p className="mt-1 leading-relaxed">{area.types.map(t => t.name).join(' · ') || '등록된 유형이 없어요.'}</p>
+      </div>)}
+    </div>
+  </details>
 }
 
 export function ConceptTagManager() {
-  const { data: categories = [], isLoading: catLoading } = useConceptCategories()
-  const { data: allTags = [], isLoading: tagLoading } = useConceptTags()
-  const createCategory = useCreateConceptCategory()
-  const updateCategory = useUpdateConceptCategory()
-  const deleteCategory = useDeleteConceptCategory()
-  const createTag = useCreateConceptTag()
-  const updateTag = useUpdateConceptTag()
-  const deleteTag = useDeleteConceptTag()
-  const queryClient = useQueryClient()
-  const [seeding, setSeeding] = useState(false)
+  const categories = useConceptCategories('all')
+  const tagList = useConceptTags('all')
+  const [expanded, setExpanded] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [edit, setEdit] = useState<Edit | null>(null)
 
-  async function handleSeedDefaults() {
-    if (!confirm('기존 문제 유형을 모두 삭제하고 수능 기본 유형으로 교체합니다. 계속할까요?')) return
-    await runWithLoading(setSeeding, async () => {
-      const res = await fetch('/api/concept-tags/seed-defaults', { method: 'POST' })
-      if (!res.ok) throw new Error('교체 실패')
-      await queryClient.invalidateQueries({ queryKey: ['concept-categories'] })
-      await queryClient.invalidateQueries({ queryKey: ['concept-tags'] })
-      toast.success('기본 유형으로 교체 완료')
-    }, () => toast.error('교체 실패'))
+  if (categories.isLoading || tagList.isLoading) {
+    return <div role="status" className="rounded-[20px] bg-card p-5 text-sm text-muted-foreground">문제 유형을 불러오고 있어요.</div>
   }
 
-  const [expandedCats, setExpandedCats] = useState<Set<string>>(new Set())
-  const [newCatName, setNewCatName] = useState('')
-  const [editCatId, setEditCatId] = useState<string | null>(null)
-  const [editCatName, setEditCatName] = useState('')
-
-  // 태그 추가 상태: categoryId별 입력값
-  const [newTagNames, setNewTagNames] = useState<Record<string, string>>({})
-  const [editTagId, setEditTagId] = useState<string | null>(null)
-  const [editTagName, setEditTagName] = useState('')
-
-  function toggleCat(id: string) {
-    setExpandedCats((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-  }
-
-  async function handleCreateCategory() {
-    if (!newCatName.trim()) return
-    await createCategory.mutateAsync({ name: newCatName.trim(), sort_order: categories.length })
-    setNewCatName('')
-  }
-
-  async function handleUpdateCategory(cat: ConceptCategory) {
-    if (!editCatName.trim()) return
-    await updateCategory.mutateAsync({ id: cat.id, name: editCatName.trim(), sort_order: cat.sort_order })
-    setEditCatId(null)
-  }
-
-  async function handleCreateTag(categoryId: string, categoryTags: ConceptTag[]) {
-    const name = newTagNames[categoryId]?.trim()
-    if (!name) return
-    await createTag.mutateAsync({ name, concept_category_id: categoryId, sort_order: categoryTags.length })
-    setNewTagNames((prev) => ({ ...prev, [categoryId]: '' }))
-  }
-
-  async function handleUpdateTag(tag: ConceptTag) {
-    if (!editTagName.trim()) return
-    await updateTag.mutateAsync({ id: tag.id, name: editTagName.trim(), concept_category_id: tag.concept_category_id, sort_order: tag.sort_order })
-    setEditTagId(null)
-  }
-
-  if (catLoading || tagLoading) return <div className="h-40 animate-pulse rounded-xl bg-gray-100" />
-
-  return (
-    <div className="space-y-1">
-      {categories.map((cat) => {
-        const isExpanded = expandedCats.has(cat.id)
-        const tags = allTags.filter((t) => t.concept_category_id === cat.id)
-
-        return (
-          <div key={cat.id} className="rounded-lg border bg-white">
-            {/* 대분류 행 */}
-            <div className="flex items-center gap-2 px-3 py-2">
-              <button type="button" onClick={() => toggleCat(cat.id)} className="flex items-center gap-1.5 flex-1 text-left">
-                {isExpanded ? <ChevronDown className="h-4 w-4 text-gray-400" /> : <ChevronRight className="h-4 w-4 text-gray-400" />}
-                {editCatId === cat.id ? null : (
-                  <span className="font-medium text-sm">{cat.name}</span>
-                )}
-                {editCatId !== cat.id && (
-                  <span className="text-xs text-gray-400">({tags.length}개)</span>
-                )}
-              </button>
-
-              {editCatId === cat.id ? (
-                <div className="flex flex-1 items-center gap-1">
-                  <Input
-                    value={editCatName}
-                    onChange={(e) => setEditCatName(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleUpdateCategory(cat)}
-                    className="h-7 flex-1"
-                    autoFocus
-                  />
-                  <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => handleUpdateCategory(cat)}>
-                    <Check className="h-3.5 w-3.5 text-green-600" />
-                  </Button>
-                  <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setEditCatId(null)}>
-                    <X className="h-3.5 w-3.5 text-gray-400" />
-                  </Button>
-                </div>
-              ) : (
-                <>
-                  <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => { setEditCatId(cat.id); setEditCatName(cat.name) }}>
-                    <Pencil className="h-3.5 w-3.5 text-gray-400" />
-                  </Button>
-                  <Button size="icon" variant="ghost" className="h-7 w-7" disabled={deleteCategory.isPending} onClick={() => { if (confirm('대분류를 삭제하면 소속 태그도 삭제됩니다. 삭제할까요?')) deleteCategory.mutate(cat.id) }}>
-                    <Trash2 className="h-3.5 w-3.5 text-red-400" />
-                  </Button>
-                </>
-              )}
-            </div>
-
-            {/* 소분류 목록 */}
-            {isExpanded && (
-              <div className="border-t pb-2">
-                {tags.map((tag) => (
-                  editTagId === tag.id ? (
-                    <div key={tag.id} className="flex items-center gap-1 py-1 pl-8 pr-2">
-                      <Input
-                        value={editTagName}
-                        onChange={(e) => setEditTagName(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && handleUpdateTag(tag)}
-                        className="h-7 flex-1"
-                        autoFocus
-                      />
-                      <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => handleUpdateTag(tag)}>
-                        <Check className="h-3 w-3 text-green-600" />
-                      </Button>
-                      <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => setEditTagId(null)}>
-                        <X className="h-3 w-3 text-gray-400" />
-                      </Button>
-                    </div>
-                  ) : (
-                    <TagRow
-                      key={tag.id}
-                      tag={tag}
-                      onEdit={(t) => { setEditTagId(t.id); setEditTagName(t.name) }}
-                      onDelete={(id) => { if (confirm('태그를 삭제할까요?')) deleteTag.mutate(id) }}
-                      deleteDisabled={deleteTag.isPending}
-                    />
-                  )
-                ))}
-
-                {/* 새 태그 추가 */}
-                <div className="flex items-center gap-1 pl-8 pr-2 pt-1">
-                  <Input
-                    placeholder="새 태그 이름"
-                    value={newTagNames[cat.id] ?? ''}
-                    onChange={(e) => setNewTagNames((prev) => ({ ...prev, [cat.id]: e.target.value }))}
-                    onKeyDown={(e) => e.key === 'Enter' && handleCreateTag(cat.id, tags)}
-                    className="h-7 flex-1"
-                  />
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-7 w-7"
-                    onClick={() => handleCreateTag(cat.id, tags)}
-                    disabled={!newTagNames[cat.id]?.trim()}
-                  >
-                    <Plus className="h-3.5 w-3.5 text-gray-500" />
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
-        )
-      })}
-
-      {/* 기본 유형 불러오기 */}
-      <div className="flex justify-end pt-1">
-        <Button variant="outline" size="sm" onClick={handleSeedDefaults} disabled={seeding}>
-          <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-          {seeding ? '교체 중...' : '수능 기본 유형으로 초기화'}
-        </Button>
-      </div>
-
-      {/* 새 대분류 추가 */}
-      <div className="flex gap-2 pt-2">
-        <Input
-          placeholder="새 대분류 이름 (예: 문법, 어휘)"
-          value={newCatName}
-          onChange={(e) => setNewCatName(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && handleCreateCategory()}
-        />
-        <Button onClick={handleCreateCategory} disabled={createCategory.isPending || !newCatName.trim()}>
-          <Plus className="mr-1 h-4 w-4" />
-          추가
-        </Button>
-      </div>
+  if (!categories.data || !tagList.data) {
+    return <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] bg-card p-5 text-sm">
+      문제 유형을 불러오지 못했어요.
+      <Button type="button" className="h-11" onClick={() => { void categories.refetch(); void tagList.refetch() }}>다시 불러오기</Button>
     </div>
-  )
+  }
+
+  const areas = categories.data.filter(area => area.exam_scope === 'csat')
+  const tags = tagList.data.filter(tag => tag.exam_scope === 'csat')
+  const keyword = normalize(query)
+  const rows = areas.map(area => ({
+    area, types: tags.filter(tag => tag.concept_category_id === area.id),
+  })).filter(({area, types}) => normalize(area.name).includes(keyword) || types.some(tag => normalize(tag.name).includes(keyword)))
+
+  const editor = edit && <NameEditor edit={edit} areas={areas} tags={tags} onCancel={() => setEdit(null)}
+    onSaved={id => { setEdit(null); setQuery(''); setExpanded(id) }}/>
+
+  return <section className="space-y-3 [overflow-wrap:anywhere]" aria-label="수능 문제 유형 관리">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="text-[15px] font-extrabold tabular-nums">수능 영역 {areas.length}개 <span className="font-medium text-muted-foreground">· 유형 {tags.length}개</span></h2>
+      <Button type="button" className="h-11" disabled={!!edit} onClick={() => setEdit({kind:'area'})}>
+        <Plus aria-hidden="true"/>영역 추가
+      </Button>
+    </div>
+    {edit?.kind === 'area' && !edit.area && editor}
+    {areas.length > 0 && <div className="relative">
+      <Search className="absolute left-3 top-3.5 size-4 text-muted-foreground" aria-hidden="true"/>
+      <Input aria-label="영역 또는 유형 검색" placeholder="영역 또는 유형 검색" value={query}
+        disabled={!!edit} onChange={event => setQuery(event.target.value)} className="h-11 px-10"/>
+      {query && <Button type="button" variant="ghost" size="icon" aria-label="검색어 지우기"
+        disabled={!!edit} className="absolute right-0 top-0 size-11" onClick={() => setQuery('')}><X/></Button>}
+    </div>}
+    <div className="divide-y divide-[var(--share-line-strong)] rounded-[20px] bg-card px-4 sm:px-5">
+      {rows.map(({area, types}) => {
+        const open = expanded === area.id
+        const editing = edit?.area?.id === area.id
+        return <div key={area.id}>
+          <h3>
+            <button type="button" aria-expanded={open} aria-label={area.name + ' 유형 ' + types.length + '개'}
+              disabled={!!edit} onClick={() => setExpanded(open ? null : area.id)}
+              className="flex min-h-16 w-full items-center gap-3 rounded-xl py-3 text-left focus-visible:outline-ring">
+              <span className="min-w-0 flex-1 space-y-1">
+                <span className="block text-[15px] font-bold">{area.name} <span className="ml-1 text-xs font-medium text-muted-foreground tabular-nums">{types.length}개</span></span>
+                {!open && <span className="line-clamp-2 text-[13px] font-medium leading-5 text-[var(--share-body2)]">
+                  {types.map(t => t.name).join(' · ') || '등록된 유형이 없어요.'}
+                </span>}
+              </span>
+              <ChevronDown aria-hidden="true" className={'size-4 shrink-0 text-muted-foreground motion-safe:transition-transform ' + (open ? 'rotate-180' : '')}/>
+            </button>
+          </h3>
+          {open && <div className="space-y-2 pb-4">
+            {editing && edit.kind === 'area' ? editor : <div className="flex flex-wrap gap-2">
+              <Button type="button" className="h-11" disabled={!!edit} onClick={() => setEdit({kind:'type', area})}><Plus/>유형 추가</Button>
+              <Button type="button" variant="ghost" className="h-11" disabled={!!edit} onClick={() => setEdit({kind:'area', area})}>영역 이름 수정</Button>
+            </div>}
+            {editing && edit.kind === 'type' && !edit.tag && editor}
+            {types.length > 0 && <ul className="divide-y divide-[var(--share-line)] rounded-xl bg-[var(--share-box-on-card)] px-3">
+              {types.map(tag => <li key={tag.id} className="py-1">
+                {editing && edit.kind === 'type' && edit.tag?.id === tag.id ? editor :
+                  <div className="flex min-h-11 items-center justify-between gap-2 text-sm">
+                    <span className="min-w-0">{tag.name}</span>
+                    <Button type="button" variant="ghost" className="h-11 px-2 text-[13px] text-[var(--share-body2)]"
+                      aria-label={tag.name + ' 수정'} disabled={!!edit} onClick={() => setEdit({kind:'type', area, tag})}>
+                      <Pencil className="size-3.5" aria-hidden="true"/>수정
+                    </Button>
+                  </div>}
+              </li>)}
+            </ul>}
+          </div>}
+        </div>
+      })}
+      {!rows.length && <p className="py-5 text-sm text-muted-foreground">
+        {areas.length ? '일치하는 영역이나 유형이 없어요.' : '영역을 추가하고 그 안에 문제 유형을 등록하세요.'}
+      </p>}
+    </div>
+    <ArchivedTypes areas={categories.data.filter(area => area.exam_scope !== 'csat')}
+      tags={tagList.data.filter(tag => tag.exam_scope !== 'csat')}/>
+  </section>
 }

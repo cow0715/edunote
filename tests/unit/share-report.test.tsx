@@ -3,7 +3,11 @@ import { useMemo, useState, type ComponentProps } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { CourseTypeAnalysis, CourseWrongNote } from '@/components/course/course-type-analysis'
+import { CourseRecords } from '@/components/course/course-records'
+import { gradeCourseAttempt } from '@/lib/course-exam'
 import { ShareReport } from '@/app/share/[token]/share-client'
+import { noticeTab } from '@/lib/notice-links'
 import { AnalysisTab } from '@/app/share/[token]/tabs/analysis-tab'
 import { ShareAnalysisHistory } from '@/components/dev/share-analysis-versions'
 import { getShareDesignSample } from '@/components/dev/share-design-samples'
@@ -14,6 +18,8 @@ vi.mock('@/components/layout/theme-select', () => ({ ThemeSelect: () => null }))
 
 const clients: QueryClient[] = []
 beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function(){this.open=true}
+  HTMLDialogElement.prototype.close = function(){this.open=false}
   vi.stubGlobal('fetch', vi.fn())
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   Element.prototype.scrollIntoView = vi.fn()
@@ -41,6 +47,188 @@ function setup(overrides: Partial<ReportProps> = {}) {
 function selectTab(name: string) {
   fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name }))
 }
+
+describe('수능반 주간 기록', () => {
+  it.each(['student', 'parent'] as const)('%s의 추이에서 고른 기록만 강조하고 즉시 포커스한다', audience => {
+    const data = getShareDesignSample('october')
+    const metrics = data.weeks.map((week, i) => ({
+      weekId: week.id, mock: {recordId: 'paper' + i, correct: 8, total: 10, classRate: null},
+    }))
+    setup({data, audience,
+      portalHome: {metrics, readerKey:'test', allowAuto:false, secondary:null, footer:null},
+      coursePanels: {score: metrics.map(({mock}) =>
+        <article id={'mock-' + mock.recordId} key={mock.recordId}>{mock.recordId}</article>)},
+    })
+    const firstWeek = [...data.weeks].sort((a,b) => (a.start_date ?? '').localeCompare(b.start_date ?? ''))[0]
+    const target = metrics.find(row => row.weekId === firstWeek.id)!.mock.recordId
+    fireEvent.click(within(screen.getByRole('group', {name: '회차별 기록'})).getAllByRole('button')[0])
+    expect(document.activeElement).toBe(screen.getByText(target))
+    expect([...document.querySelectorAll('[data-share-arrival]')]).toEqual([screen.getByText(target)])
+  })
+
+  it.each(['parent','student'] as const)('%s가 시험 결과와 출결을 볼 때 이전 성적표의 빈 기록을 덧붙이지 않는다', audience => {
+    const data = structuredClone(getShareDesignSample('october'))
+    data.weekScores = []
+    data.attendance = [{id:'a',class_id:data.weeks[0].class_id,date:'2026-12-14',status:'absent'}]
+    setup({data,audience,initialTab:'score',courseExam:{weekIds:[data.weeks[0].id],wrong:1},
+      coursePanels:{score:<p>모의고사 2차 재시험 통과</p>}})
+    expect(screen.getByText(audience==='student'?'내 수업':'학부모 리포트')).toBeTruthy()
+    expect(screen.getByRole('heading',{level:1,name:audience==='student'?'시험':'주간기록'})).toBeTruthy()
+    expect(screen.getByText('모의고사 2차 재시험 통과')).toBeTruthy()
+    expect(screen.queryByRole('heading',{name:'출결 현황'})).toBeNull()
+    expect(screen.queryByText('아직 기록된 회차가 없어요.')).toBeNull()
+    expect(screen.queryByText(/ 0회차$/)).toBeNull()
+    fireEvent.click(screen.getByRole('button',{name:'전체 기간'}))
+    expect(screen.getByRole('heading',{name:'회차별 기록'})).toBeTruthy()
+  })
+
+  it.each(['student','parent'] as const)('%s의 성적분석에서는 유형 리포트를 먼저 보여주고 역할에 맞는 메뉴만 남긴다', audience => {
+    const data = getShareDesignSample('october')
+    setup({data, audience, initialTab:'analysis', rates:{homework:100,vocab:80},
+      courseExam:{weekIds:[data.weeks[0].id],wrong:1},
+      coursePanels:{analysis:<p>유형 리포트</p>, wrongnote:<p>시험 오답</p>}})
+    const report = screen.getByRole('main')
+    expect(report.firstElementChild?.textContent).toBe('유형 리포트')
+    if (audience === 'student') {
+      expect(screen.queryByText('기간별 학습 현황')).toBeNull()
+      fireEvent.click(screen.getByRole('button', {name:'오답노트'}))
+      fireEvent.click(screen.getByRole('button', {name:/돌아가기/}))
+      expect(screen.getByText('유형 리포트')).toBeTruthy()
+    } else {
+      expect(screen.queryByRole('button', {name:'오답노트'})).toBeNull()
+      expect(screen.queryByText('기간별 학습 현황')).toBeNull()
+    }
+  })
+
+  it.each(['student','parent'] as const)('%s의 분석에서 학생만 선택한 유형의 실제 오답노트를 연다', audience => {
+    const data = getShareDesignSample('october')
+    const items = ['빈칸 추론','어법'].map(type=>({type,points:2,answer:1}))
+    const results = [[2,1],[1,3],[3,3]].map((answers, i)=>({
+      exam:{id:String(i), title:'모의고사 '+i, package_name:i===0?'half':null},
+      items, result:gradeCourseAttempt(items,answers),
+    }))
+    setup({data, audience, initialTab:'analysis', courseExam:{weekIds:[data.weeks[0].id],wrong:4},
+      coursePanels:{analysis:<CourseTypeAnalysis results={results} parent={audience==='parent'}/>,
+        wrongnote:audience==='student'?<CourseWrongNote periodId="october" results={results}/>:null}})
+    expect(screen.queryByText('모의고사 0')).toBeNull()
+    if (audience === 'parent') {
+      expect(screen.queryByRole('button',{name:/오답 보기/})).toBeNull()
+      expect(screen.queryByRole('link',{name:/다시 풀기/})).toBeNull()
+      return
+    }
+    fireEvent.click(screen.getByRole('button',{name:/빈칸 추론.*오답 보기/}))
+    expect(screen.getByRole('heading',{name:'빈칸 추론 오답노트'})).toBeTruthy()
+    expect(screen.getByText('처음 틀린 문제 2개')).toBeTruthy()
+    expect(screen.queryByRole('button',{name:'모의고사 4'})).toBeNull()
+    expect(screen.getByText('모의고사 0')).toBeTruthy()
+    expect(screen.queryByText('모의고사 1')).toBeNull()
+    expect(screen.queryByRole('button',{name:/어법.*오답 보기/})).toBeNull()
+    expect(screen.queryByRole('link',{name:/어법/})).toBeNull()
+    expect(screen.getByText('내 답 3 · 정답 1')).toBeTruthy()
+    const href=screen.getByRole('link',{name:/1문제 다시 풀기/}).getAttribute('href')
+    expect(href).toBe('/course/practice/type?'+new URLSearchParams({type:'빈칸 추론',periodId:'october'}))
+    expect(screen.getByRole('link',{name:/해설/}).getAttribute('href')).toBe('/course/review/0/1')
+    fireEvent.click(screen.getByRole('button',{name:'전체 보기'}))
+    const picker = screen.getByRole('button',{name:/^모의고사 오답노트 선택/})
+    expect(screen.getByRole('button',{name:'모의고사 4'})).toBeTruthy()
+    expect(screen.queryByRole('heading',{name:'모의고사 1'})).toBeNull()
+    fireEvent.click(picker)
+    fireEvent.click(screen.getByRole('button',{name:/모의고사 1 · 오답/}))
+    fireEvent.click(screen.getByRole('button',{name:/^단어 \d+$/}))
+    expect(screen.queryByRole('heading',{name:'모의고사 1'})).toBeNull()
+    fireEvent.click(screen.getByRole('button',{name:'모의고사 4'}))
+    expect(screen.getByRole('heading',{name:'모의고사 1'})).toBeTruthy()
+    fireEvent.click(screen.getByRole('button',{name:/돌아가기/}))
+    fireEvent.click(screen.getByRole('button',{name:/어법.*오답 보기/}))
+    expect(screen.queryByRole('link',{name:/다시 풀기/})).toBeNull()
+    fireEvent.click(screen.getByRole('button',{name:/돌아가기/}))
+    fireEvent.click(screen.getByRole('button',{name:'오답노트'}))
+    expect(screen.getByRole('heading',{name:'모의고사 0'})).toBeTruthy()
+    expect(screen.queryByRole('heading',{name:'모의고사 1'})).toBeNull()
+  })
+
+  it('유형별 분석에서 돌아오면 검색과 영역 펼침이 유지되고, 같은 유형 표기는 하나로 묶인다', () => {
+    const data = getShareDesignSample('october')
+    const results=['삽입','문장삽입','문장 삽입'].map((type,i)=>{
+      const items=[{type,answer:1,points:2}]
+      return {exam:{id:String(i),title:'회차'+i,package_name:'half'},items,result:gradeCourseAttempt(items,[2])}
+    })
+    setup({data, audience:'student', initialTab:'analysis',courseExam:{weekIds:[],wrong:3},
+      coursePanels:{analysis:<CourseTypeAnalysis results={results}/>,wrongnote:<CourseWrongNote results={results}/>}})
+    fireEvent.click(screen.getByRole('button',{name:'전체 유형과 영역별 정답률'}))
+    fireEvent.change(screen.getByRole('searchbox'),{target:{value:'삽입'}})
+    fireEvent.click(screen.getByRole('button',{name:'영역별'}))
+    fireEvent.click(screen.getByRole('button',{name:/글의 흐름 0\/3/}))
+    const trigger=within(screen.getByRole('list',{name:'글의 흐름 세부 유형'})).getByRole('button',{name:/문장 삽입.*오답 보기/})
+    trigger.focus()
+    fireEvent.click(trigger)
+    expect(screen.getByText('처음 틀린 문제 3개')).toBeTruthy()
+    expect(screen.getAllByRole('link',{name:/문장 삽입 해설/})).toHaveLength(3)
+    fireEvent.click(screen.getByRole('button',{name:'분석으로 돌아가기'}))
+    expect(document.activeElement).toBe(trigger)
+    fireEvent.click(screen.getByRole('button',{name:'유형별'}))
+    expect(screen.getByDisplayValue('삽입')).toBeTruthy()
+  })
+
+  it('시험 탭에서 선택한 지난 시험의 오답을 열고 이전 성적표로 돌아간다',()=>{
+    const items=[{type:'순서',answer:1,points:2}]
+    const results=['B','A'].map(id=>({exam:{id,title:'시험 '+id,package_name:'half'},result:gradeCourseAttempt(items,[2])}))
+    setup({audience:'student',initialTab:'score',courseExam:{weekIds:[],wrong:2},coursePanels:{
+      score:<CourseRecords title="모의고사" entries={results.map(({exam})=>({id:'mock-'+exam.id,label:exam.title,content:<p>성적 {exam.id}</p>}))}/>,
+      wrongnote:<CourseWrongNote results={results}/>,
+    }})
+    fireEvent.click(screen.getByRole('button',{name:/^모의고사 선택/}))
+    fireEvent.click(screen.getByRole('button',{name:'시험 A'}))
+    fireEvent.click(screen.getByRole('button',{name:'오답노트'}))
+    expect(screen.getByRole('heading',{name:'시험 A'})).toBeTruthy()
+    fireEvent.click(screen.getByRole('button',{name:'시험으로 돌아가기'}))
+    expect(screen.getByText('성적 A')).toBeTruthy()
+  })
+
+  it('여러 달의 출결을 월별로 선택해도 기간 전체 횟수를 유지한다',()=>{
+    const data = structuredClone(getShareDesignSample('october'))
+    data.clinicAttendance = []
+    data.attendance = ['2026-11-30','2026-12-07'].map(date=>({id:date,class_id:data.weeks[0].class_id,date,status:'present'}))
+    setup({data,audience:'parent',initialTab:'attendance'})
+    expect(screen.getByText('2026-12-07')).toBeTruthy()
+    expect(screen.queryByText('2026-11-30')).toBeNull()
+    fireEvent.click(screen.getByRole('button',{name:/^월별 출결 선택/}))
+    fireEvent.click(screen.getByRole('button',{name:/^2026년 11월/}))
+    expect(screen.getByText('2026-11-30')).toBeTruthy()
+    expect(screen.getByRole('group',{name:'수업 출결 달력 · 2026년 11월'})).toBeTruthy()
+    expect(screen.queryByRole('button',{name:'이전 달'})).toBeNull()
+    expect(screen.getByText('누적 2회 기록')).toBeTruthy()
+  })
+
+  it('단어 오답만 있는 학생은 단어가 먼저 열리고 시험으로 돌아간다', () => {
+    const data = {...getShareDesignSample('october'),vocabAnswers:[]}
+    setup({data,audience:'student',initialTab:'score',courseExam:{weekIds:[],wrong:0},courseVocab:{count:2,panel:<p>단어 복습 목록</p>}})
+    fireEvent.click(screen.getByRole('button',{name:'오답노트'}))
+    expect(screen.getByText('단어 복습 목록')).toBeTruthy()
+    expect(screen.getByRole('button',{name:/단어.*2/}).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByRole('button',{name:'시험으로 돌아가기'}))
+    expect(screen.getByRole('button',{name:'시험'}).getAttribute('aria-current')).toBe('page')
+  })
+
+  it('학생에게 숙제만 있고 시험이 없으면 시험 탭의 빈 기록 안내를 유지한다',()=>{
+    const data = structuredClone(getShareDesignSample('october'))
+    data.weekScores = []
+    setup({data,audience:'student',initialTab:'score',rates:{homework:100,vocab:null}})
+    expect(screen.getByText('아직 기록된 회차가 없어요.')).toBeTruthy()
+  })
+
+  it('학생이 결석 안내로 들어가면 수업 탭에서 출결을 확인하고 다시 열 수 있다',()=>{
+    const data = structuredClone(getShareDesignSample('october'))
+    data.attendance = [{id:'a',class_id:data.weeks[0].class_id,date:'2026-12-14',status:'absent'}]
+    setup({data,audience:'student',initialTab:noticeTab('absent',false)})
+    expect(screen.getByRole('heading',{name:'수업 출결'})).toBeTruthy()
+    expect(screen.getByText('2026-12-14')).toBeTruthy()
+    expect(within(screen.getByRole('navigation')).getByRole('button',{name:'수업'}).getAttribute('aria-current')).toBe('page')
+    selectTab('수업')
+    fireEvent.click(screen.getByRole('button',{name:'출결 보기'}))
+    expect(screen.getByRole('heading',{name:'수업 출결'})).toBeTruthy()
+  })
+})
 
 describe('공유 리포트 실제 화면 재사용', () => {
   // 다섯 실제 탭을 연속 렌더링하는 통합 흐름은 병렬 빌드 부하도 고려한다.

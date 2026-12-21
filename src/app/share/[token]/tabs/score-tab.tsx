@@ -25,6 +25,8 @@ export function ScoreTab({
   periodLabel,
   selectedPeriodId,
   hasOtherPeriods,
+  hasCourseRecords = false,
+  showAttendance = true,
   onOpenWrongNoteWeek,
   allData,
 }: {
@@ -34,6 +36,8 @@ export function ScoreTab({
   selectedPeriodId: string | null
   /** 기간이 하나뿐이면 스코프 세그먼트를 숨긴다 */
   hasOtherPeriods: boolean
+  hasCourseRecords?: boolean
+  showAttendance?: boolean
   onOpenWrongNoteWeek: (kind: 'reading' | 'vocab', weekId: string, periodId?: string | null) => void
   /** 디자인 이력에서도 실제 기록 화면을 사용하기 위한 전체 기간 데이터. */
   allData?: ShareData
@@ -59,16 +63,18 @@ export function ScoreTab({
 
   const weekCount = groups.reduce((sum, g) => sum + g.rows.length, 0)
   const latestWeekId = groups[0]?.rows[0]?.week.id ?? null
+  // 수능반 성적은 별도 패널에서 보여 주므로 기존 주차 성적표가 비어도 '0회차'로 안내하지 않는다.
+  const showHistory = !hasCourseRecords || weekCount > 0 || waitingForAll
 
   return (
     <>
-      <div className="flex items-end justify-between gap-3 px-1.5 pt-1">
-        <div className="min-w-0">
+      {(showHistory || hasOtherPeriods) && <div className="flex items-end justify-between gap-3 px-1.5 pt-1">
+        {showHistory && <div className="min-w-0">
           <h1 className="text-[22px] font-extrabold tracking-[-0.02em]">회차별 기록</h1>
           <p className="mt-0.5 text-[13px] text-[var(--share-muted2)]">
             {scope === 'all' ? '전체 기간' : periodLabel}{!waitingForAll && ` ${weekCount}회차`}
           </p>
-        </div>
+        </div>}
         {hasOtherPeriods && (
           <Segmented
             size="sm"
@@ -80,7 +86,7 @@ export function ScoreTab({
             ]}
           />
         )}
-      </div>
+      </div>}
 
       {scope === 'all' && !allData && allScopeQuery.isLoading && (
         <EmptyState>전체 기간 기록을 불러오는 중이에요.</EmptyState>
@@ -95,7 +101,7 @@ export function ScoreTab({
         </div>
       )}
 
-      {!waitingForAll && (weekCount === 0
+      {showHistory && !waitingForAll && (weekCount === 0
         ? <EmptyState>아직 기록된 회차가 없어요.</EmptyState>
         : groups.map((group) => (
           <HistoryGroupCard
@@ -107,7 +113,7 @@ export function ScoreTab({
           />
         )))}
 
-      {!waitingForAll && <AttendanceSection key={scope} model={scope === 'all' ? allScopeModel : model} />}
+      {showAttendance && !waitingForAll && <AttendanceSection key={scope} model={scope === 'all' ? allScopeModel : model} />}
     </>
   )
 }

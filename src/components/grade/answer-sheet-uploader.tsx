@@ -11,7 +11,22 @@ import { useSettingsEditState } from './settings-edit-state'
 import { AnswerReviewPanel } from './answer-review-panel'
 import type { AnswerDraft, ReviewAction } from '@/lib/week-answer-review'
 
-interface Props { weekId: string; savedFilePath?: string | null; readingTotal?: number }
+interface Props { autoAnalyze?: boolean; weekId: string; savedFilePath?: string | null; readingTotal?: number }
+
+export async function analyzeConfirmedQuestions(weekId: string) {
+  let remaining = Infinity
+  try {
+    while (remaining > 0) {
+      const response = await fetch(`/api/weeks/${weekId}/concepts-drain`, { method: 'POST' })
+      if (!response.ok) return
+      const batch = await response.json()
+      if (!batch.processed || !Number.isSafeInteger(batch.remaining) || batch.remaining >= remaining) return
+      remaining = batch.remaining
+    }
+  } catch {
+    // The key is already saved. Reports fall back to existing question types.
+  }
+}
 
 async function upload(file: File, weekId: string) {
   const response = await fetch(`/api/weeks/${weekId}/import-upload-url`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fileName: file.name }) })
@@ -32,7 +47,7 @@ export function AnswerSheetUploader(props: Props) {
   return <AnswerSheetUploaderContent key={props.weekId} {...props} />
 }
 
-function AnswerSheetUploaderContent({ weekId, savedFilePath }: Props) {
+function AnswerSheetUploaderContent({ weekId, savedFilePath, autoAnalyze }: Props) {
   const [question, setQuestion] = useState<File | null>(null)
   const [explanation, setExplanation] = useState<File | null>(null)
   const [stage, setStage] = useState('')
@@ -79,6 +94,7 @@ function AnswerSheetUploaderContent({ weekId, savedFilePath }: Props) {
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || '정답 확정 실패')
       await Promise.all(['answer-review', 'exam-questions', 'week', 'grade', 'pdf-import-jobs'].map(key => qc.invalidateQueries({ queryKey: [key, weekId] })))
+      if (autoAnalyze) void analyzeConfirmedQuestions(weekId)
       toast.success('검토한 정답을 확정했습니다. 기존 학생 답안은 보존했습니다.')
     } catch (e) { setError(e instanceof Error ? e.message : '정답 확정 실패') }
     finally { setSaving(false) }

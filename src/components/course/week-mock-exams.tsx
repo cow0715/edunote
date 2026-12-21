@@ -1,0 +1,87 @@
+import styles from './week-layout.module.css'
+import { WeekFiles } from './week-files'
+import { ExamSources } from './exam-sources'
+import { Correction } from './weekly-controls'
+import { createServiceClient } from '@/lib/supabase/service'
+import { classifyCourseItems } from '@/lib/course-taxonomy'
+import { loadClassTags } from '@/lib/course-taxonomy-server'
+import { courseItemTag, gradeCourseAttempt, type CourseItem } from '@/lib/course-exam'
+import {RetryPanel} from './retry-panel'
+import {mockRetryProgress,pendingMock} from '@/lib/mock-retries'
+import { PackageUpload } from './package-upload'
+import { ExamKeyForm, MissingExamTypes } from './exam-key-form'
+
+import { WeekStudentTable } from './week-student-table'
+import { RefreshStatus } from './refresh-status'
+
+/** Call only after verifying the staff member's class and the week's ownership. */
+export async function WeekMockExams({classId,weekId,teacher,date,resultsOnly=false}:{classId:string;weekId:string;teacher:boolean;date?:string|null;resultsOnly?:boolean}) {
+  const db = createServiceClient()
+  const [exams,tags] = await Promise.all([
+    db.from('course_exam').select('id,title,items,results_public').eq('week_id',weekId).order('created_at',{ascending:false}),
+    teacher || resultsOnly ? loadClassTags(classId) : [],
+  ])
+  if(exams.error) throw exams.error
+  const examIds=exams.data.map(exam=>exam.id)
+  const [roster,attempts]=examIds.length ? await Promise.all([
+    db.from('course_exam_recipient').select('exam_id,student_id,student!inner(name)').in('exam_id',examIds),
+    db.from('course_attempt').select('exam_id,student_id,answers,retry_rounds,submitted_at').in('exam_id',examIds),
+  ]) : [{data:[],error:null},{data:[],error:null}]
+  if(roster.error || attempts.error) throw roster.error || attempts.error
+  if (resultsOnly) return <WeekStudentTable classId={classId} weekId={weekId} date={date??null}
+    exams={exams.data.map(exam=>({...exam,items:classifyCourseItems(exam.items as CourseItem[],tags)}))}
+    recipients={roster.data} attempts={attempts.data}/>
+  if (!teacher&&!exams.data.length) return <p className="py-4 text-sm text-muted-foreground">이번 주에 배정된 모의고사가 없습니다.</p>
+  return <section id="mock-exams" className="grid min-w-0 grid-cols-1 gap-5 rounded-[20px] bg-card p-4 sm:p-6 text-card-foreground">
+    {teacher?(
+      <ExamSources classId={classId} weekId={weekId} count={exams.data.length} empty={!exams.data.length} library={process.env.COURSE_MATERIALS_ENABLED==='true'}>
+        <ExamKeyForm key={'key-'+weekId} classId={classId} weekId={weekId} tags={tags}/>
+        <details className="border-t">
+          <summary className="min-h-11 cursor-pointer content-center font-semibold">제작 폴더에서 가져오기</summary>
+          <PackageUpload key={weekId} classId={classId} weekId={weekId}/>
+        </details>
+      </ExamSources>
+    ):<div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="text-[15px] font-bold">이번 주 모의고사 <span className="ml-1 text-sm font-medium text-muted-foreground">{exams.data.length}회</span></h2>
+      <RefreshStatus/>
+    </div>}
+    <h3 className="font-semibold">학생별 제출 · 채점 결과</h3>
+    {!exams.data.length && <p className="text-sm text-muted-foreground">이 주차에 등록된 모의고사가 없습니다.</p>}
+    {exams.data.map(exam=>{
+      const keys=exam.items as CourseItem[]
+      const missing = tags.length ? keys.flatMap((item,index)=>
+        courseItemTag(item,tags,keys.length,index) ? [] : [{index,type:item.type}]) : []
+      const submitted=new Map(attempts.data.filter(a=>a.exam_id===exam.id).map(a=>[a.student_id,a]))
+      const students=new Map(roster.data.filter(r=>r.exam_id===exam.id).map(r=>[r.student_id,(r.student as unknown as {name:string}).name]))
+      return <article key={exam.id} className="grid min-w-0 grid-cols-1 gap-2 border-t pt-3"><div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"><h3 className="text-base font-bold">{exam.title}</h3>
+        <p className="text-sm text-muted-foreground">{keys.length===45?'풀':'하프'} · {keys.length}문항 · 제출 {submitted.size}명 · 미제출 {students.size-submitted.size}명</p></div>
+        {teacher && missing.length>0 && <MissingExamTypes classId={classId} weekId={weekId} exam={exam.id} tags={tags} missing={missing}/>}
+        {teacher&&<RetryPanel classId={classId} weekId={weekId} title={exam.title} kind="mock" rows={[...students].flatMap(([id,name])=>{
+          const attempt=submitted.get(id)
+          const wrong=attempt?pendingMock(keys,attempt.answers,attempt.retry_rounds??[]).length:0
+          return wrong?[{id,name,wrong,round:(attempt?.retry_rounds?.length??0)+1}]:[]
+        })}/>}
+        <div className="overflow-x-auto rounded-xl border"><table className={styles.results}>
+          <caption className="sr-only">{exam.title} 학생별 채점 현황</caption>
+          <thead className="bg-muted"><tr>{['학생','OMR','제출 시각','채점 · 재시험','최초 점수','정답 수'].map(h=><th key={h} scope="col" className="px-3 py-2">{h}</th>)}</tr></thead>
+          <tbody>{Array.from(students).sort((a,b)=>a[1].localeCompare(b[1],'ko')).map(([id,name])=>{
+            const a=submitted.get(id)
+            const result=a && gradeCourseAttempt(keys,a.answers)
+            const retry=result && mockRetryProgress(result.wrong,a.retry_rounds)
+            return <tr key={id} className="border-t [&>td]:px-3 [&>td]:py-2"><th scope="row" className="px-3 py-2">{name}</th><td data-label="답안">{a?'제출':'미제출'}</td>
+              <td data-label="제출 시각">{a?new Date(a.submitted_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'—'}</td>
+              <td data-label="채점 · 재시험">{retry ? retry.label+(retry.remaining.length?' · 오답 '+retry.remaining.length+'개':'') : result?'자동채점 완료':'대기'}</td><td data-label="최초 점수">{result?result.score+' / '+result.total+'점':'—'}</td><td data-label="정답 수">{result?result.correct+' / '+keys.length:'—'}</td></tr>
+          })}</tbody></table></div>
+        {!students.size && <p>이 회차에 배정된 응시 대상이 없습니다.</p>}
+        {teacher&&<Correction scope={{classId,weekId}} exam={exam.id} items={keys} tags={tags} rows={Array.from(submitted,([id,a])=>({name:students.get(id)??'학생',answers:a.answers}))}/>}
+      </article>
+    })}
+    {teacher&&<>
+
+      <details className="border-t">
+        <summary className="min-h-11 cursor-pointer content-center font-semibold">학생용 문제지 · 해설지</summary>
+        <WeekFiles classId={classId} weekId={weekId} exam/>
+      </details>
+    </>}
+  </section>
+}

@@ -6,7 +6,7 @@ import { sql } from 'drizzle-orm'
 import type { TeacherTransaction } from '@/lib/db/transaction'
 import { executeStatements, insertRows, updateRows, deleteRows } from '@/lib/db/statements'
 import { replaceVocabTest } from '@/lib/services/vocab-tests'
-import { registerStudent, enrollStudent, changeEnrollment } from '@/lib/services/students'
+import { saveRosterBatch, registerStudent, enrollStudent, changeEnrollment } from '@/lib/services/students'
 import { confirmGrades } from '@/lib/services/grade-confirm'
 import { saveMockResult, captureMockInputs } from '@/lib/services/mock-results'
 import { replaceMockQuestions, createMockExam } from '@/lib/services/mock-questions'
@@ -58,6 +58,19 @@ describe('compound saves on PostgreSQL with the actual role migration', () => {
     await tx.execute(sql`set local role edunote_app`)
     await tx.execute(sql`select set_config('request.jwt.claims', ${JSON.stringify({sub:user})}, true)`)
     return work({ tx: tx as unknown as TeacherTransaction['tx'], teacherId: teacher })
+  })
+
+  it('checks duplicates and preserves prior enrollment in bulk operations',async()=>{
+    const row={name:'bulk',phone:'01011112222',mother_phone:'',father_phone:'',school:'',grade:''}
+    const common={classId:cls,date:'2026-02-01'}
+    const create={...common,mode:'create',confirmed:false,rows:[row]}
+    await expect(run(c=>saveRosterBatch(c,{...common,mode:'assign',ids:[foreignStudent]}))).rejects.toThrow()
+    await expect(run(c=>saveRosterBatch(c,{...common,mode:'assign',ids:[student]}))).resolves.toMatchObject({assigned:0,skipped:1})
+    await expect(run(async c=>{
+      await saveRosterBatch(c,create)
+      await registerStudent(c,{name:'again',phone:'010-1111-2222'})
+    })).rejects.toThrow(/중복|이미/)
+    expect((await db.query("select id from student where name='bulk'")).rows).toEqual([])
   })
 
   it('rolls back test deactivation and totals when item insertion fails', async () => {
@@ -171,6 +184,11 @@ describe('compound saves on PostgreSQL with the actual role migration', () => {
     await expect(run(c => changeEnrollment(c,student,cls,'withdraw',{left_at:'2026-10-19'}))).rejects.toThrow()
     expect((await db.query('select left_at from class_student where student_id=$1',[student])).rows).toEqual([{left_at:null}])
     await db.exec('drop trigger fail_clinic on clinic_enrollment')
+    const secondClass = '00000000-0000-4000-8000-000000000023'
+    await db.query('insert into class(id,teacher_id,name,start_date,end_date,schedule_days) select $1,teacher_id,name,start_date,end_date,schedule_days from class where id=$2', [secondClass, cls])
+    await db.query('insert into class_student(class_id,student_id,joined_at) values ($1,$2,$3)', [secondClass, student, '2026-01-01'])
+    await run(c => changeEnrollment(c,student,secondClass,'withdraw',{left_at:'2026-10-18'}))
+    expect((await db.query('select end_date from clinic_enrollment')).rows).toEqual([{end_date:null}])
     await run(c => changeEnrollment(c,student,cls,'withdraw',{left_at:'2026-10-19'}))
     expect((await db.query('select end_date::text from clinic_enrollment')).rows).toEqual([{end_date:'2026-10-19'}])
   })

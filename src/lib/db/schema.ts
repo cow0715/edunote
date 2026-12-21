@@ -22,6 +22,7 @@ export const classes = pgTable('class', {
   school_name: text(),
   grade_level: integer(),
   archived_at: time('archived_at'),
+  learning_mode: text().notNull().default('legacy'),
   class_type: text().notNull().default('regular'),
 })
 

@@ -4,7 +4,7 @@ import { locateQuestionRegion } from '@/lib/pdf-question-region'
 import { storeSourceRegions } from '@/lib/source-image-storage'
 import type { SourceRegion } from '@/lib/source-region'
 import { createServiceClient } from '@/lib/supabase/server'
-import { SHARE_CLOSED_ERROR, SHARE_EXPIRED_ERROR, canViewShareByStudentId, resolveShareToken } from '@/lib/share-access'
+import { SHARE_CLOSED_ERROR, SHARE_EXPIRED_ERROR, loadShareAccess, resolveShareToken } from '@/lib/share-access'
 import { NextResponse } from 'next/server'
 
 export const maxDuration = 120
@@ -40,14 +40,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
     return NextResponse.json({ error: '허용되지 않은 경로입니다.' }, { status: 403 })
   }
 
-  const found = await resolveShareToken<{ id: string }>(supabase, token, 'id')
+  const found = await resolveShareToken<{ id:string;mother_phone:string|null;father_phone:string|null }>(supabase, token, 'id,mother_phone,father_phone')
   if (found.status === 'expired') return NextResponse.json({ error: SHARE_EXPIRED_ERROR }, { status: 410 })
   if (found.status !== 'ok') return NextResponse.json({ error: '공유 링크를 찾을 수 없습니다.' }, { status: 404 })
   const student = found.student
-  if (!await canViewShareByStudentId(supabase, student.id)) {
+  const access = await loadShareAccess(supabase,student.id)
+  if (!access.canView) {
     return NextResponse.json({ error: SHARE_CLOSED_ERROR }, { status: 403 })
   }
 
+  const {canReadReport}=await import('@/lib/parent-access')
+  if(!await canReadReport(student))return NextResponse.json({error:'인증이 필요합니다.'},{status:401})
   const { data: question } = await supabase
     .from('exam_question')
     .select('id, passage, shared_passage, question_stem, question_text, question_number, source_question_number, source_page, source_bbox, source_image_path, week(id,class_id,answer_sheet_path)')

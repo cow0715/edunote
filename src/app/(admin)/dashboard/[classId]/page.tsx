@@ -1,14 +1,17 @@
 'use client'
+import {directPortalEnabled} from '@/lib/direct-portal'
 
+import { ClassAssistants } from '@/app/(admin)/assistants/assistant-manager'
+import { CourseDialog } from '@/components/course/course-panel'
 import { use, useRef, useState } from 'react'
 import { errorMessage, runOrReport } from '@/lib/async-ui'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import {
   ChevronLeft,
   ChevronRight,
   Download,
   Link as LinkIcon,
+  MoreHorizontal,
   Plus,
   Printer,
   RefreshCw,
@@ -17,7 +20,8 @@ import {
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Class, ClassPeriod, ClassStudent, Student, Week } from '@/lib/types'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -34,7 +38,7 @@ import {
   useUpdateClassPeriod,
 } from '@/hooks/use-classes'
 import { ClassPeriodControls } from '@/components/classes/class-period-controls'
-import { buildWeekDisplayMap, defaultPeriodLabel, isWeekInPeriod } from '@/lib/class-periods'
+import { buildWeekDisplayMap, isWeekInPeriod } from '@/lib/class-periods'
 
 const DAY_LABEL: Record<string, string> = {
   mon: '월', tue: '화', wed: '수', thu: '목', fri: '금', sat: '토', sun: '일',
@@ -87,14 +91,6 @@ function previousDate(date: string) {
 }
 
 
-
-function nextPeriodPreset(currentPeriod?: ClassPeriod) {
-  if (!currentPeriod) return { semester: '1', examType: 'midterm' as const }
-  if (currentPeriod.semester === 1 && currentPeriod.exam_type === 'midterm') return { semester: '1', examType: 'final' as const }
-  if (currentPeriod.semester === 1) return { semester: '2', examType: 'midterm' as const }
-  if (currentPeriod.exam_type === 'midterm') return { semester: '2', examType: 'final' as const }
-  return { semester: '2', examType: 'other' as const }
-}
 
 type PeriodDraft = {
   periodId: string
@@ -155,7 +151,7 @@ function ClassCalendar({
   initialDate,
   dateWeekMap,
   weekLabelMap,
-  onDateClick,
+  classId,
   onDrop,
 }: {
   classStartDate: string
@@ -163,7 +159,7 @@ function ClassCalendar({
   initialDate?: string
   dateWeekMap: Map<string, string>
   weekLabelMap: Map<string, string>
-  onDateClick: (weekId: string) => void
+  classId: string
   onDrop: (weekId: string, newDate: string) => void
 }) {
   const [year, setYear] = useState(() => {
@@ -181,9 +177,8 @@ function ClassCalendar({
     return parseInt((initialDate ?? classStartDate).slice(5, 7), 10)
   })
 
-  // 드래그 상태: ref로 관리 (리렌더 최소화) + state로 UI 반영
-  const draggingRef = useRef<string | null>(null)
-  const pointerDownPos = useRef<{ x: number; y: number } | null>(null)
+  const pointer = useRef<{ id: number; weekId: string; x: number; y: number } | null>(null)
+  const suppressClick = useRef(false)
   const [draggingWeekId, setDraggingWeekId] = useState<string | null>(null)
   const [dropTarget, setDropTarget] = useState<string | null>(null)
 
@@ -218,150 +213,119 @@ function ClassCalendar({
   const rangeStart = classStartDate.slice(0, 10)
   const rangeEnd = classEndDate.slice(0, 10)
 
-  // pointer move 중 드롭 대상 찾기
-  function handlePointerMove(e: React.PointerEvent) {
-    if (!draggingRef.current) return
-    // 드래그로 간주할 최소 이동 거리
-    if (pointerDownPos.current) {
-      const dx = e.clientX - pointerDownPos.current.x
-      const dy = e.clientY - pointerDownPos.current.y
-      if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return
-      pointerDownPos.current = null // 이후부터는 드래그 모드
-      setDraggingWeekId(draggingRef.current)
-    }
-    // 현재 포인터 아래 data-date 요소 찾기
-    const el = document.elementFromPoint(e.clientX, e.clientY)
-    const dateEl = el?.closest('[data-date]')
-    setDropTarget(dateEl?.getAttribute('data-date') ?? null)
+  function dropDate(e: React.PointerEvent) {
+    const cell = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-date]')
+    return cell?.dataset.date
   }
 
-  function handlePointerUp(e: React.PointerEvent, weekId: string) {
-    const wasDragging = draggingRef.current && !pointerDownPos.current
-    draggingRef.current = null
-    pointerDownPos.current = null
-
-    if (wasDragging) {
-      // 드래그 완료 → 드롭 처리
-      const el = document.elementFromPoint(e.clientX, e.clientY)
-      const dateEl = el?.closest('[data-date]')
-      const newDate = dateEl?.getAttribute('data-date')
-      if (newDate) onDrop(weekId, newDate)
-    } else {
-      // 클릭으로 처리
-      onDateClick(weekId)
+  function handlePointerMove(e: React.PointerEvent) {
+    const start = pointer.current
+    if (!start || start.id !== e.pointerId) return
+    if (!suppressClick.current) {
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) return
+      suppressClick.current = true
+      setDraggingWeekId(start.weekId)
     }
-    setDraggingWeekId(null)
-    setDropTarget(null)
+    setDropTarget(dropDate(e) ?? null)
   }
 
   function cancelDrag() {
-    draggingRef.current = null
-    pointerDownPos.current = null
+    pointer.current = null
     setDraggingWeekId(null)
     setDropTarget(null)
   }
 
-  return (
-    <div
-      onPointerMove={handlePointerMove}
-      onPointerLeave={cancelDrag}
-      style={{ touchAction: 'none' }}
-    >
-      {/* 드래그 안내 */}
-      {draggingWeekId && (
-        <div className="mb-3 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-600 text-center select-none">
-          {weekLabelMap.get(draggingWeekId)} — 이동할 날짜에서 손을 떼세요
-        </div>
-      )}
+  function handlePointerUp(e: React.PointerEvent) {
+    const start = pointer.current
+    if (!start || start.id !== e.pointerId) return
+    const date = suppressClick.current && dropDate(e)
+    cancelDrag()
+    if (date) onDrop(start.weekId, date)
+  }
 
-      <div className="flex items-center justify-between mb-3">
-        <button
-          onClick={prev}
-          disabled={!canPrev}
-          className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-gray-100 transition-colors disabled:opacity-20"
-        >
-          <ChevronLeft className="h-4 w-4 text-gray-600" />
-        </button>
-        <p className="text-sm font-semibold text-gray-800">{year}년 {month}월</p>
-        <button
-          onClick={next}
-          disabled={!canNext}
-          className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-gray-100 transition-colors disabled:opacity-20"
-        >
-          <ChevronRight className="h-4 w-4 text-gray-600" />
-        </button>
+  const hasLessons = cells.some(day => day && dateWeekMap.has(toDateStr(day)))
+
+  return (
+    <div className="@container">
+      <div className="mb-3 flex items-center justify-between">
+        <Button size="icon" variant="ghost" className="size-11" aria-label="이전 달" onClick={prev} disabled={!canPrev}>
+          <ChevronLeft aria-hidden="true" />
+        </Button>
+        <p className="text-sm font-semibold" aria-live="polite" aria-atomic="true">{year}년 {month}월</p>
+        <Button size="icon" variant="ghost" className="size-11" aria-label="다음 달" onClick={next} disabled={!canNext}>
+          <ChevronRight aria-hidden="true" />
+        </Button>
       </div>
 
-      <div className="grid grid-cols-7 gap-y-1 text-center">
-        {DOW.map((d) => (
-          <div key={d} className="pb-1 text-[10px] font-medium text-gray-400">{d}</div>
+      {/* 7열에 44px씩 확보할 수 없는 폭에서는 수업일만 목록으로 표시한다. */}
+      <div className="flex flex-col gap-y-1 @min-[19.25rem]:grid @min-[19.25rem]:grid-cols-7">
+        {DOW.map(day => (
+          <div key={day} aria-hidden="true" className="hidden pb-1 text-center text-xs font-medium text-muted-foreground @min-[19.25rem]:block">{day}</div>
         ))}
-        {cells.map((d, i) => {
-          if (!d) return <div key={`e${i}`} />
-          const dateStr = toDateStr(d)
-          const weekId = dateWeekMap.get(dateStr)
-          const isToday = dateStr === today
-          const isInRange = dateStr >= rangeStart && dateStr <= rangeEnd
-          const isDropTarget = dropTarget === dateStr
-          const isDragging = weekId === draggingWeekId
-
-          // 수업일 (파란 원) — 드래그 소스
+        {cells.map((day, i) => {
+          if (!day) return <div key={`empty-${i}`} className="hidden @min-[19.25rem]:block" />
+          const date = toDateStr(day)
+          const weekId = dateWeekMap.get(date)
+          const isToday = date === today
+          const inRange = date >= rangeStart && date <= rangeEnd
           if (weekId) {
+            const label = weekLabelMap.get(weekId)
             return (
-              <div key={d} className="flex items-center justify-center py-0.5">
-                <div
-                  data-weekid={weekId}
-                  onPointerDown={(e) => {
-                    e.currentTarget.setPointerCapture(e.pointerId)
-                    draggingRef.current = weekId
-                    pointerDownPos.current = { x: e.clientX, y: e.clientY }
-                  }}
-                  onPointerUp={(e) => handlePointerUp(e, weekId)}
-                  title={weekLabelMap.get(weekId)}
-                  className={`flex h-7 w-7 cursor-grab items-center justify-center rounded-full text-[11px] font-semibold transition-all select-none
-                    bg-primary text-white
-                    ${isDragging ? 'opacity-40 scale-90' : 'hover:bg-primary/80'}
-                    ${isToday && !isDragging ? 'ring-2 ring-primary ring-offset-1' : ''}`}
-                >
-                  {d}
-                </div>
-              </div>
+              <Link
+                key={weekId}
+                href={`/dashboard/${classId}/weeks/${weekId}`}
+                data-weekid={weekId}
+                title={label}
+                aria-label={`${year}년 ${month}월 ${day}일 (${DOW[i % 7]}) ${label} 수업 열기`}
+                aria-current={isToday ? 'date' : undefined}
+                draggable={false}
+                onPointerDown={e => {
+                  if (!e.isPrimary || e.button !== 0) return
+                  suppressClick.current = false
+                  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+                  e.currentTarget.setPointerCapture(e.pointerId)
+                  pointer.current = { id: e.pointerId, weekId, x: e.clientX, y: e.clientY }
+                }}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                onPointerCancel={cancelDrag}
+                onLostPointerCapture={cancelDrag}
+                onClick={e => {
+                  // 드롭 직후 합성된 클릭만 막고 Enter로 여는 링크는 유지한다.
+                  if (suppressClick.current && e.detail > 0) e.preventDefault()
+                }}
+                className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 text-sm font-medium select-none hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring @min-[19.25rem]:touch-none @min-[19.25rem]:justify-center @min-[19.25rem]:px-0"
+              >
+                <span className={`flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground
+                  ${draggingWeekId === weekId ? 'opacity-50' : ''}
+                  ${isToday ? 'ring-2 ring-primary ring-offset-2 ring-offset-card' : ''}`}>{day}</span>
+                <span className="min-w-0 break-words @min-[19.25rem]:hidden">{DOW[i % 7]}요일 · {label}</span>
+                <ChevronRight className="ml-auto size-4 shrink-0 text-muted-foreground @min-[19.25rem]:hidden" aria-hidden="true" />
+              </Link>
             )
           }
-
-          // 수업 범위 내 빈 날짜 — 드롭 대상
-          if (isInRange) {
-            return (
-              <div key={d} className="flex items-center justify-center py-0.5">
-                <div
-                  data-date={dateStr}
-                  className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px] transition-all select-none
-                    ${draggingWeekId
-                      ? isDropTarget
-                        ? 'bg-emerald-500 text-white scale-110 font-semibold'
-                        : 'border border-dashed border-emerald-300 text-emerald-400'
-                      : isToday
-                        ? 'border border-primary/30 text-primary/60 font-medium'
-                        : 'text-gray-300'
-                    }`}
-                >
-                  {d}
-                </div>
-              </div>
-            )
-          }
-
-          // 범위 밖
           return (
-            <div key={d} className="flex items-center justify-center py-0.5">
-              <span className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px]
-                ${isToday ? 'border border-primary text-primary font-semibold' : 'text-gray-200'}`}>
-                {d}
-              </span>
+            <div
+              key={date}
+              data-date={inRange ? date : undefined}
+              aria-hidden="true"
+              className="hidden min-h-11 items-center justify-center @min-[19.25rem]:flex"
+            >
+              <span className={`flex size-7 items-center justify-center rounded-full text-xs select-none
+                ${dropTarget === date ? 'bg-primary text-primary-foreground' :
+                  draggingWeekId && inRange ? 'border border-dashed border-primary text-primary' :
+                  isToday ? 'border border-primary font-semibold text-primary' :
+                  inRange ? 'text-muted-foreground' : 'text-muted-foreground/50'}`}>{day}</span>
             </div>
           )
         })}
       </div>
+      {!hasLessons && <p className="py-3 text-center text-sm text-muted-foreground">이달에는 수업이 없어요.</p>}
+      <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
+        {draggingWeekId ? `${weekLabelMap.get(draggingWeekId)} 수업을 옮길 날짜에서 놓으세요.` : (
+          <>수업일을 누르면 해당 수업이 열려요.<span className="hidden @min-[19.25rem]:inline"> 빈 날짜로 끌어서 수업일을 바꿀 수 있어요.</span></>
+        )}
+      </p>
     </div>
   )
 }
@@ -369,7 +333,7 @@ function ClassCalendar({
 // ── 메인 페이지 ───────────────────────────────────────────────────────────────
 export default function ClassDetailPage({ params }: { params: Promise<{ classId: string }> }) {
   const { classId } = use(params)
-  const router = useRouter()
+  const [moveDraft, setMoveDraft] = useState<{ weekId: string; date: string } | null>(null)
   const [addOpen, setAddOpen] = useState(false)
   const [addStep, setAddStep] = useState<{ studentId: string; name: string; joinedAt: string } | null>(null)
   const [removeTarget, setRemoveTarget] = useState<{ studentId: string; name: string; leftAt: string } | null>(null)
@@ -382,8 +346,8 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
   const [activatePeriodTarget, setActivatePeriodTarget] = useState<ClassPeriod | null>(null)
   const [periodForm, setPeriodForm] = useState({
     semester: '1',
-    examType: 'final' as 'midterm' | 'final' | 'other',
-    label: '1학기 기말',
+    examType: 'other' as 'midterm' | 'final' | 'other',
+    label: '수능 과정',
     startDate: todayLocalStr(),
   })
 
@@ -409,25 +373,29 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
   const unenrolled = (allStudents as Student[]).filter((s) => !enrolledIds.has(s.id))
 
   function handleRemoveClick(studentId: string, name: string) {
-    setRemoveTarget({ studentId, name, leftAt: new Date().toISOString().slice(0, 10) })
+    setRemoveTarget({ studentId, name, leftAt: todayLocalStr() })
   }
 
   function confirmRemove() {
     if (!removeTarget) return
-    removeStudent.mutate({ studentId: removeTarget.studentId, left_at: removeTarget.leftAt })
-    setRemoveTarget(null)
+    removeStudent.mutate({ studentId: removeTarget.studentId, left_at: removeTarget.leftAt }, {
+      onSuccess: () => setRemoveTarget(null),
+    })
   }
 
   function confirmAdd() {
     if (!addStep) return
-    addStudent.mutate({ student_id: addStep.studentId, joined_at: addStep.joinedAt })
-    setAddStep(null)
-    setAddOpen(false)
+    addStudent.mutate({ student_id: addStep.studentId, joined_at: addStep.joinedAt }, {
+      onSuccess: () => {
+        setAddStep(null)
+        setAddOpen(false)
+      },
+    })
   }
 
 
-  if (classLoading) return <div className="h-8 w-48 rounded bg-gray-100 animate-pulse" />
-  if (!cls) return <p className="text-sm text-gray-500">수업을 찾을 수 없습니다</p>
+  if (classLoading) return <div role="status" aria-label="수업 불러오는 중" className="h-8 w-48 rounded bg-[var(--share-box)] motion-safe:animate-pulse" />
+  if (!cls) return <p className="text-sm text-muted-foreground">수업을 찾을 수 없습니다</p>
 
   const className = cls.name
   const scheduleDays = cls.schedule_days ?? []
@@ -458,6 +426,14 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
       return byDate !== 0 ? byDate : a.week_number - b.week_number
     })
 
+  const calendarStart = (selectedPeriod?.start_date ?? cls.start_date).slice(0, 10)
+  const calendarEnd = (selectedPeriod?.end_date ?? (cls.end_date < calendarStart ? calendarStart : cls.end_date)).slice(0, 10)
+  const scheduledWeeks = sortedClassWeeks.filter(week => !selectedPeriod || isWeekInPeriod(week, selectedPeriod))
+  const moveError = !moveDraft?.date ? '' :
+    moveDraft.date < calendarStart || moveDraft.date > calendarEnd ? `${calendarStart} ~ ${calendarEnd} 사이의 날짜를 선택하세요.` :
+    dateWeekMap.has(moveDraft.date) ? '이미 수업이 있는 날짜예요. 빈 날짜를 선택하세요.' : ''
+  const canMove = !!moveDraft?.date && !moveError && scheduledWeeks.some(week => week.id === moveDraft.weekId)
+
   function getPeriodImpact(startDate: string) {
     const selectedDayKey = dateKeyToScheduleDay(startDate)
     const isScheduleDay = !selectedDayKey || scheduleDays.length === 0 || scheduleDays.includes(selectedDayKey)
@@ -485,32 +461,11 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
   const periodStartNotAfterLatest = !!latestPeriod && periodForm.startDate <= latestPeriod.start_date
   const quickStartWeeks = sortedClassWeeks.filter((week) => (week.start_date ?? '') >= todayLocalStr()).slice(0, 6)
 
-  function updatePeriodType(semester: string, examType: 'midterm' | 'final' | 'other') {
-    const sem = semester === '2' ? 2 : 1
-    setPeriodForm((prev) => ({
-      ...prev,
-      semester,
-      examType,
-      label: defaultPeriodLabel(sem, examType),
-    }))
-  }
-
-  function updateEditPeriodType(semester: string, examType: 'midterm' | 'final' | 'other') {
-    const sem = semester === '2' ? 2 : 1
-    setPeriodEdit((prev) => prev
-      ? { ...prev, semester, examType, label: defaultPeriodLabel(sem, examType) }
-      : prev
-    )
-  }
-
   function openCreatePeriod() {
-    const preset = nextPeriodPreset(latestPeriod)
-    const semester = preset.semester
-    const examType = preset.examType
     setPeriodForm({
-      semester,
-      examType,
-      label: defaultPeriodLabel(semester === '2' ? 2 : 1, examType),
+      semester: '1',
+      examType: 'other',
+      label: '수능 과정 '+(periods.length+1),
       startDate: suggestedStartDate(),
     })
     setPeriodConfirm(false)
@@ -693,28 +648,29 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
   }
 
   return (
-    <div>
+    <div className="course-workspace [&_[data-slot=select-trigger]]:min-h-11">
       {/* 헤더 */}
-      <div className="flex items-center gap-2 mb-6">
-        <Button variant="ghost" size="sm" asChild>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
+        <Button variant="ghost" size="sm" className="min-h-11" asChild>
           <Link href="/dashboard">
             <ChevronLeft className="h-4 w-4" />
             수업 목록
           </Link>
         </Button>
+        {!cls.archived_at&&<ClassAssistants classId={classId} name={cls.name}/>}
       </div>
 
       <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">{cls.name}</h1>
-          {cls.description && <p className="mt-1 text-sm text-gray-500">{cls.description}</p>}
-          <p className="mt-1 text-xs text-gray-400">
+        <div className="min-w-0 wrap-anywhere">
+          <h1 className="text-2xl font-bold text-foreground">{cls.name}</h1>
+          {cls.description && <p className="mt-1 text-sm text-muted-foreground">{cls.description}</p>}
+          <p className="mt-1 text-xs text-muted-foreground">
             {new Date(cls.start_date).toLocaleDateString('ko-KR')} ~{' '}
             {new Date(cls.end_date).toLocaleDateString('ko-KR')}
             <span className="ml-2">{scheduleLabel}</span>
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 [&_button]:min-h-11">
           <Button variant="outline" size="sm" disabled={periodsLoading || periodsError} onClick={downloadClassVocabCsv}>
             <Download className="h-4 w-4" />
             {selectedPeriod ? '선택 기간 단어 CSV' : '전체 단어 CSV'}
@@ -742,45 +698,60 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
       />
 
       {/* 학생 섹션 */}
-      <div className="mb-6 rounded-xl border bg-white p-4">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-semibold text-gray-800">
-            학생 <span className="text-gray-400 font-normal">({classStudents.length})</span>
+      <div className="mb-6 rounded-[20px] bg-card p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">
+            학생 <span className="font-normal text-muted-foreground">({classStudents.length})</span>
           </h2>
-          <Button size="sm" variant="outline" onClick={() => setAddOpen(true)}>
-            <UserPlus className="mr-1.5 h-3.5 w-3.5" />
-            학생 추가
-          </Button>
+          <div className="flex flex-wrap gap-2 [&_button]:min-h-11">
+            {!cls.archived_at && <CourseDialog classId={classId} />}
+            <Button size="sm" variant="outline" onClick={() => setAddOpen(true)}>
+              <UserPlus aria-hidden="true" />
+              학생 추가
+            </Button>
+          </div>
         </div>
 
         {classStudents.length === 0 ? (
-          <p className="py-3 text-center text-xs text-gray-400">수강 학생이 없어요</p>
+          <p className="py-3 text-center text-sm text-muted-foreground">수강 학생이 없어요</p>
         ) : (
           <div className="flex flex-wrap gap-2">
             {(classStudents as ClassStudent[]).map((cs) => (
-              <div
-                key={cs.id}
-                className="group flex items-center gap-1.5 rounded-full border bg-gray-50 pl-1 pr-2 py-1 text-xs"
-              >
-                <div className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[10px] font-semibold text-primary">
+              <div key={cs.id} className="flex max-w-full items-center gap-1.5 rounded-full border bg-muted/40 pl-2 text-sm">
+                <div aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
                   {cs.student?.name[0]}
                 </div>
-                <span className="text-gray-700 font-medium">{cs.student?.name}</span>
-                {cs.student?.share_token && (
-                  <button
-                    onClick={() => window.open(`/share/${cs.student!.share_token}`, '_blank')}
-                    className="text-blue-400 hover:text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity"
-                    title="학부모 공유 페이지"
-                  >
-                    <LinkIcon className="h-3 w-3" />
-                  </button>
-                )}
-                <button
-                  onClick={() => handleRemoveClick(cs.student_id, cs.student?.name ?? '')}
-                  className="text-red-400 hover:text-red-600 opacity-0 group-hover:opacity-100 transition-opacity"
-                >
-                  <UserMinus className="h-3 w-3" />
-                </button>
+                <span className="min-w-0 font-medium wrap-anywhere">{cs.student?.name || '이름 없음'}</span>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="size-11 rounded-full data-[state=open]:bg-accent"
+                      aria-label={`${cs.student?.name || '이름 없음'} 학생 관리`}
+                    >
+                      <MoreHorizontal aria-hidden="true" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {!directPortalEnabled && cs.student?.share_token && (
+                      <DropdownMenuItem asChild className="min-h-11 cursor-pointer">
+                        <a href={`/share/${cs.student.share_token}`} target="_blank" rel="noreferrer">
+                          <LinkIcon aria-hidden="true" />
+                          학부모 공유 페이지<span className="sr-only"> (새 창)</span>
+                        </a>
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem
+                      variant="destructive"
+                      className="min-h-11 cursor-pointer"
+                      onSelect={() => handleRemoveClick(cs.student_id, cs.student?.name || '이름 없음')}
+                    >
+                      <UserMinus aria-hidden="true" />
+                      퇴원 처리
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
             ))}
           </div>
@@ -788,24 +759,96 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
       </div>
 
       {/* 달력 섹션 */}
-      <div className="rounded-xl border bg-white p-4">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-sm font-semibold text-gray-800">수업 일정</h2>
+      <div className="rounded-[20px] bg-card p-4">
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <h2 className="mr-auto text-sm font-semibold">수업 일정</h2>
+          {scheduledWeeks.length > 0 && (
+            <Dialog
+              open={!!moveDraft}
+              onOpenChange={open => {
+                if (!moveWeekDate.isPending) setMoveDraft(open ? { weekId: '', date: '' } : null)
+              }}
+            >
+              <DialogTrigger asChild>
+                <Button variant="outline" size="sm" className="min-h-11">수업일 변경</Button>
+              </DialogTrigger>
+              <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-sm" showCloseButton={false}>
+                <DialogHeader>
+                  <DialogTitle>수업일 변경</DialogTitle>
+                  <DialogDescription>수업일을 바꾸면 날짜순으로 주차가 다시 정렬돼요.</DialogDescription>
+                </DialogHeader>
+                {moveDraft && (
+                  <form
+                    className="min-w-0 space-y-4"
+                    onSubmit={event => {
+                      event.preventDefault()
+                      if (!canMove || moveWeekDate.isPending) return
+                      moveWeekDate.mutate(moveDraft, { onSuccess: () => setMoveDraft(null) })
+                    }}
+                  >
+                    <div className="space-y-2">
+                      <Label htmlFor="move-week">변경할 수업</Label>
+                      <select
+                        id="move-week"
+                        required
+                        value={moveDraft.weekId}
+                        onChange={event => setMoveDraft({ ...moveDraft, weekId: event.target.value })}
+                        disabled={moveWeekDate.isPending}
+                        className="h-11 w-full rounded-xl border border-input bg-background px-3 text-base focus-visible:outline-2 focus-visible:outline-ring sm:text-sm"
+                      >
+                        <option value="" disabled>수업일 선택</option>
+                        {scheduledWeeks.map(week => (
+                          <option key={week.id} value={week.id}>{formatDateWithDay(week.start_date)} · {weekLabelMap.get(week.id)}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="move-date">새 수업일</Label>
+                      <Input
+                        id="move-date"
+                        type="date"
+                        min={calendarStart}
+                        max={calendarEnd}
+                        required
+                        value={moveDraft.date}
+                        onChange={event => setMoveDraft({ ...moveDraft, date: event.target.value })}
+                        disabled={moveWeekDate.isPending}
+                        aria-invalid={!!moveError}
+                        aria-describedby="move-help"
+                        className="min-h-11 min-w-0 text-base sm:text-sm"
+                      />
+                      <p id="move-help" aria-live="polite" className={`text-xs ${moveError ? 'text-destructive' : 'text-muted-foreground'}`}>
+                        {moveError || `${calendarStart} ~ ${calendarEnd} 중 빈 날짜를 선택하세요.`}
+                      </p>
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <Button type="button" variant="outline" className="min-h-11" disabled={moveWeekDate.isPending} onClick={() => setMoveDraft(null)}>취소</Button>
+                      <Button type="submit" className="min-h-11" disabled={!canMove || moveWeekDate.isPending}>
+                        {moveWeekDate.isPending ? '변경 중…' : '변경하기'}
+                      </Button>
+                    </div>
+                  </form>
+                )}
+              </DialogContent>
+            </Dialog>
+          )}
           {scheduleDays.length > 0 && weeks.length > 0 && (
             <div className="flex items-center gap-1.5">
               <Select value={extendCount} onValueChange={setExtendCount}>
-                <SelectTrigger size="sm" className="h-8 w-[84px]">
+                <SelectTrigger aria-label="추가할 수업 횟수" size="sm" className="min-h-11 w-[84px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {[1, 2, 4, 8, 12, 16].map((n) => (
-                    <SelectItem key={n} value={String(n)}>{n}회</SelectItem>
+                    <SelectItem key={n} className="min-h-11" value={String(n)}>{n}회</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               <Button
                 size="sm"
                 variant="outline"
+                className="min-h-11"
+                aria-label={`수업 ${extendCount}회 추가`}
                 onClick={() => extendWeeks.mutate(parseInt(extendCount, 10))}
                 disabled={extendWeeks.isPending}
               >
@@ -820,12 +863,12 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
 
         {weeks.length === 0 ? (
           <div className="py-8 text-center">
-            <p className="text-sm text-gray-500">아직 주차가 없어요</p>
+            <p className="text-sm text-muted-foreground">아직 주차가 없어요</p>
             {scheduleDays.length === 0 && (
-              <p className="mt-1 text-xs text-gray-400">수업 수정에서 요일을 설정하면 자동으로 생성됩니다</p>
+              <p className="mt-1 text-xs text-muted-foreground">수업 수정에서 요일을 설정하면 자동으로 생성됩니다</p>
             )}
             {scheduleDays.length > 0 && (
-              <Button variant="outline" size="sm" className="mt-3" onClick={() => syncWeeks.mutate()} disabled={syncWeeks.isPending}>
+              <Button variant="outline" size="sm" className="mt-3 min-h-11" onClick={() => syncWeeks.mutate()} disabled={syncWeeks.isPending}>
                 {syncWeeks.isPending && <RefreshCw className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
                 주차 생성하기
               </Button>
@@ -835,70 +878,63 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
           <div className="relative">
             <ClassCalendar
               key={`${selectedPeriod?.id ?? 'all'}:${selectedPeriod?.start_date}:${selectedPeriod?.end_date}`}
-              classStartDate={selectedPeriod?.start_date ?? cls.start_date}
-              classEndDate={selectedPeriod?.end_date ?? (cls.end_date < (selectedPeriod?.start_date ?? '') ? selectedPeriod!.start_date : cls.end_date)}
-              initialDate={visibleWeeks.map(w => w.start_date).filter((date): date is string => !!date).sort()[0]}
-              dateWeekMap={buildDateWeekMap(visibleWeeks)}
+              classId={classId}
+              classStartDate={calendarStart}
+              classEndDate={calendarEnd}
+              initialDate={scheduledWeeks[0]?.start_date ?? undefined}
+              dateWeekMap={buildDateWeekMap(scheduledWeeks)}
               weekLabelMap={weekLabelMap}
-              onDateClick={(weekId) => router.push(`/dashboard/${classId}/weeks/${weekId}`)}
-              onDrop={(weekId, newDate) => moveWeekDate.mutate({ weekId, date: newDate })}
+              onDrop={(weekId, date) => setMoveDraft({ weekId, date })}
             />
             {moveWeekDate.isPending && (
               <div className="absolute inset-0 flex flex-col items-center justify-center rounded-lg bg-card/80 backdrop-blur-[2px]">
                 <RefreshCw className="h-5 w-5 animate-spin text-primary" />
-                <p className="mt-2 text-xs font-medium text-gray-500">주차 재정렬 중...</p>
+                <p className="mt-2 text-xs font-medium text-muted-foreground">주차 재정렬 중...</p>
               </div>
             )}
-          </div>
-        )}
-
-        {weeks.length > 0 && (
-          <div className="mt-3 flex items-center gap-4 pt-3 border-t">
-            <div className="flex items-center gap-1.5">
-              <span className="flex h-4 w-4 rounded-full bg-primary" />
-              <span className="text-[11px] text-gray-400">수업일 (클릭 이동 · 드래그로 날짜 변경)</span>
-            </div>
           </div>
         )}
       </div>
 
       {/* 새 기간: 입력 다음에 변경 범위를 확인한다. */}
-      <Dialog open={periodWizardOpen} onOpenChange={setPeriodWizardOpen}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto shadow-none sm:max-w-md">
-          <DialogHeader><DialogTitle>{periodConfirm ? '이렇게 시작할까요?' : '새 기간 시작'}</DialogTitle></DialogHeader>
+      <Dialog open={periodWizardOpen} onOpenChange={open => { if (!createPeriod.isPending) setPeriodWizardOpen(open) }}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto wrap-anywhere sm:max-w-md" showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>{periodConfirm ? '이렇게 시작할까요?' : '새 기간 시작'}</DialogTitle>
+            <DialogDescription className="sr-only">기간 이름과 첫 수업 날짜를 정한 뒤 적용 범위를 확인하세요.</DialogDescription>
+          </DialogHeader>
           {!periodConfirm ? <div className="space-y-5 pt-2">
-            <div className="space-y-2"><Label htmlFor="period-name">기간 이름</Label><Input id="period-name" className="h-12" value={periodForm.label} onChange={e => setPeriodForm(prev => ({ ...prev, label: e.target.value }))} placeholder="예: 2학기 중간" /></div>
+            <div className="space-y-2"><Label htmlFor="period-name">기간 이름</Label><Input id="period-name" className="h-12" value={periodForm.label} onChange={e => setPeriodForm(prev => ({ ...prev, label: e.target.value }))} placeholder="예: 겨울 집중반" /></div>
             <div className="space-y-2"><Label htmlFor="period-start">첫 수업 날짜</Label><Input id="period-start" className="h-12" type="date" value={periodForm.startDate} onChange={e => setPeriodForm(prev => ({ ...prev, startDate: e.target.value }))} />
               <div className="flex flex-wrap gap-2">{quickStartWeeks.map(week => <Button key={week.id} variant="outline" className="min-h-11 rounded-full text-xs" onClick={() => setPeriodForm(prev => ({ ...prev, startDate: week.start_date ?? prev.startDate }))}>{formatDateWithDay(week.start_date)}</Button>)}</div>
-              {periodForm.startDate && !periodImpact.isScheduleDay && <p className="text-xs leading-5 text-gray-500">정해진 수업 요일과 달라요. 시작할 날짜가 맞는지 확인해 주세요.</p>}
-              {!periodImpact.isGeneratedLesson && periodImpact.firstWeek && <p className="text-xs leading-5 text-gray-500">첫 반영 수업은 {formatDateWithDay(periodImpact.firstWeek.start_date)}이에요.</p>}
-              {periodStartNotAfterLatest && <p role="alert" className="text-xs leading-5 text-red-500">가장 최근 기간의 시작일({latestPeriod.start_date}) 이후로 선택해 주세요. 기존 기간의 날짜는 ‘이름·날짜 수정’에서 바꿀 수 있어요.</p>}
+              {periodForm.startDate && !periodImpact.isScheduleDay && <p className="text-xs leading-5 text-muted-foreground">정해진 수업 요일과 달라요. 시작할 날짜가 맞는지 확인해 주세요.</p>}
+              {!periodImpact.isGeneratedLesson && periodImpact.firstWeek && <p className="text-xs leading-5 text-muted-foreground">첫 반영 수업은 {formatDateWithDay(periodImpact.firstWeek.start_date)}이에요.</p>}
+              {periodStartNotAfterLatest && <p role="alert" className="text-xs leading-5 text-[var(--share-red-deep)]">가장 최근 기간의 시작일({latestPeriod.start_date}) 이후로 선택해 주세요. 기존 기간의 날짜는 ‘이름·날짜 수정’에서 바꿀 수 있어요.</p>}
             </div>
-            <details className="rounded-xl bg-gray-50 p-4"><summary className="cursor-pointer text-sm text-gray-600">학기·시험 구분 · {periodForm.semester}학기 {periodForm.examType === 'midterm' ? '중간' : periodForm.examType === 'final' ? '기말' : '기타'}</summary>
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                <Select value={periodForm.semester} onValueChange={value => updatePeriodType(value, periodForm.examType)}><SelectTrigger aria-label="학기"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="1">1학기</SelectItem><SelectItem value="2">2학기</SelectItem></SelectContent></Select>
-                <Select value={periodForm.examType} onValueChange={value => updatePeriodType(periodForm.semester, value as 'midterm' | 'final' | 'other')}><SelectTrigger aria-label="시험 구분"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="midterm">중간</SelectItem><SelectItem value="final">기말</SelectItem><SelectItem value="other">기타</SelectItem></SelectContent></Select>
-              </div>
-            </details>
-            <Button className="h-12 w-full rounded-xl" disabled={!periodForm.label.trim() || !periodForm.startDate || periodStartNotAfterLatest || !!periodImpact.duplicatePeriod} onClick={() => setPeriodConfirm(true)}>다음</Button>
+
+            <div className="flex gap-2">
+              <Button className="h-12" variant="outline" onClick={() => setPeriodWizardOpen(false)}>취소</Button>
+              <Button className="h-12 flex-1" disabled={!periodForm.label.trim() || !periodForm.startDate || periodStartNotAfterLatest || !!periodImpact.duplicatePeriod} onClick={() => setPeriodConfirm(true)}>다음</Button>
+            </div>
           </div> : <div className="space-y-5 pt-2">
             <p className="text-lg font-semibold">{periodForm.label}</p>
-            <dl className="space-y-4 rounded-2xl bg-gray-50 p-5 text-sm">
-              <div><dt className="text-gray-500">새 기간 시작</dt><dd className="mt-1 font-medium">{formatDateWithDay(periodForm.startDate)}부터 · 수업 {periodImpact.includedCount}회</dd></div>
-              {orderedPeriods.filter(p => p.start_date < periodForm.startDate && (!p.end_date || p.end_date >= periodForm.startDate)).map(p => <div key={p.id}><dt className="text-gray-500">{p.label} 종료</dt><dd className="mt-1 font-medium">{formatDateWithDay(previousDate(periodForm.startDate))}까지</dd></div>)}
-              <div><dt className="text-gray-500">학부모 공유 기본</dt><dd className="mt-1 font-medium">{periodForm.label}</dd></div>
+            <dl className="space-y-4 rounded-2xl bg-[var(--share-card)] p-5 text-sm">
+              <div><dt className="text-muted-foreground">새 기간 시작</dt><dd className="mt-1 font-medium">{formatDateWithDay(periodForm.startDate)}부터 · 수업 {periodImpact.includedCount}회</dd></div>
+              {orderedPeriods.filter(p => p.start_date < periodForm.startDate && (!p.end_date || p.end_date >= periodForm.startDate)).map(p => <div key={p.id}><dt className="text-muted-foreground">{p.label} 종료</dt><dd className="mt-1 font-medium">{formatDateWithDay(previousDate(periodForm.startDate))}까지</dd></div>)}
+              <div><dt className="text-muted-foreground">학부모 공유 기본</dt><dd className="mt-1 font-medium">{periodForm.label}</dd></div>
             </dl>
-            <p className="text-xs leading-5 text-gray-500">기존 수업 기록은 그대로 남고, 새 기간의 첫 수업부터 1주차로 표시해요.</p>
+            <p className="text-xs leading-5 text-muted-foreground">기존 수업 기록은 그대로 남고, 새 기간의 첫 수업부터 1주차로 표시해요.</p>
             <div className="flex gap-2"><Button variant="outline" className="h-12" disabled={createPeriod.isPending} onClick={() => setPeriodConfirm(false)}>이전</Button><Button className="h-12 flex-1" disabled={createPeriod.isPending || !periodForm.label.trim() || !periodForm.startDate || periodStartNotAfterLatest} onClick={createCurrentPeriod}>{createPeriod.isPending ? '시작 중…' : '새 기간 시작하기'}</Button></div>
           </div>}
         </DialogContent>
       </Dialog>
 
       {/* 기간 수정 다이얼로그 */}
-      <Dialog open={!!periodEdit} onOpenChange={(v) => { if (!v) setPeriodEdit(null) }}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto shadow-none sm:max-w-xl">
+      <Dialog open={!!periodEdit} onOpenChange={(v) => { if (!v && !updatePeriod.isPending) setPeriodEdit(null) }}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl [&_button]:min-h-11 [&_input]:min-h-11" showCloseButton={false}>
           <DialogHeader>
             <DialogTitle>기간 수정</DialogTitle>
+            <DialogDescription className="sr-only">기간 이름과 날짜를 수정한 뒤 첫 수업을 확인하세요.</DialogDescription>
           </DialogHeader>
           {periodEdit && (() => {
             const editImpact = getPeriodImpact(periodEdit.startDate)
@@ -907,37 +943,6 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
             return (
               <div className="space-y-4 pt-1">
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label>학기</Label>
-                    <Select
-                      value={periodEdit.semester}
-                      onValueChange={(value) => updateEditPeriodType(value, periodEdit.examType)}
-                    >
-                      <SelectTrigger aria-label="학기">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="1">1학기</SelectItem>
-                        <SelectItem value="2">2학기</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>시험 구분</Label>
-                    <Select
-                      value={periodEdit.examType}
-                      onValueChange={(value) => updateEditPeriodType(periodEdit.semester, value as 'midterm' | 'final' | 'other')}
-                    >
-                      <SelectTrigger aria-label="시험 구분">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="midterm">중간</SelectItem>
-                        <SelectItem value="final">기말</SelectItem>
-                        <SelectItem value="other">기타</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
                   <div className="space-y-2">
                     <Label htmlFor="edit-period-name">기간 이름</Label>
                     <Input
@@ -955,7 +960,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
                         value={periodEdit.startDate}
                         onChange={(e) => setPeriodEdit((prev) => prev ? { ...prev, startDate: e.target.value } : prev)}
                       />
-                      <div className="flex h-9 min-w-16 items-center justify-center rounded-md bg-gray-50 px-3 text-xs font-bold text-gray-600">
+                      <div className="flex h-11 min-w-16 items-center justify-center rounded-md bg-[var(--share-card)] px-3 text-xs font-bold text-[var(--share-body2)]">
                         {editImpact.dayLabel || '요일'}
                       </div>
                     </div>
@@ -968,23 +973,23 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
                       value={periodEdit.endDate}
                       onChange={(e) => setPeriodEdit((prev) => prev ? { ...prev, endDate: e.target.value } : prev)}
                     />
-                    <p className="text-[11px] text-gray-400">진행 중인 기간은 비워두세요. 날짜를 바꾸면 이 기간에 포함되는 수업도 달라져요. 다른 기간의 날짜는 그대로 유지돼요.</p>
+                    <p className="text-xs leading-5 text-muted-foreground">진행 중인 기간은 비워두세요. 날짜를 바꾸면 이 기간에 포함되는 수업도 달라져요. 다른 기간의 날짜는 그대로 유지돼요.</p>
                   </div>
                 </div>
 
-                <div className="rounded-2xl bg-gray-50 px-4 py-3">
-                  <p className="text-xs font-bold text-gray-700">수정 후 표시 미리보기</p>
-                  <p className="mt-1 text-xs leading-5 text-gray-500">
+                <div className="rounded-2xl bg-[var(--share-card)] px-4 py-3">
+                  <p className="text-xs font-bold text-[var(--share-body)]">수정 후 표시 미리보기</p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
                     {editFirstWeek
                       ? `이 기간에 포함되는 첫 수업은 ${formatDateWithDay(editFirstWeek.start_date)}이에요.`
                       : '이 날짜 이후 생성된 수업이 없어 이 기간에 포함될 주차가 아직 없습니다.'}
                   </p>
                 </div>
 
-                {overlappingPeriods.length > 0 && <p role="status" className="text-xs leading-5 text-red-500">{overlappingPeriods.map(p => p.label).join(', ')} 기간과 날짜가 겹쳐요. 공유 리포트에서 같은 수업이 두 기간에 포함될 수 있으니 날짜를 확인해 주세요.</p>}
-                {!!periodEdit.endDate && periodEdit.endDate < periodEdit.startDate && <p role="alert" className="text-xs text-red-500">종료일은 시작일보다 빠를 수 없어요.</p>}
+                {overlappingPeriods.length > 0 && <p role="status" className="text-xs leading-5 text-[var(--share-red-deep)]">{overlappingPeriods.map(p => p.label).join(', ')} 기간과 날짜가 겹쳐요. 공유 리포트에서 같은 수업이 두 기간에 포함될 수 있으니 날짜를 확인해 주세요.</p>}
+                {!!periodEdit.endDate && periodEdit.endDate < periodEdit.startDate && <p role="alert" className="text-xs text-[var(--share-red-deep)]">종료일은 시작일보다 빠를 수 없어요.</p>}
                 <div className="flex justify-end gap-2">
-                  <Button variant="outline" onClick={() => setPeriodEdit(null)}>취소</Button>
+                  <Button variant="outline" disabled={updatePeriod.isPending} onClick={() => setPeriodEdit(null)}>취소</Button>
                   <Button
                     onClick={savePeriodEdit}
                     disabled={!periodEdit.label.trim() || !periodEdit.startDate || (!!periodEdit.endDate && periodEdit.endDate < periodEdit.startDate) || updatePeriod.isPending}
@@ -999,20 +1004,20 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
       </Dialog>
 
       {/* 기간 전환 확인 다이얼로그 */}
-      <Dialog open={!!activatePeriodTarget} onOpenChange={(v) => { if (!v) setActivatePeriodTarget(null) }}>
-        <DialogContent className="shadow-none sm:max-w-sm">
+      <Dialog open={!!activatePeriodTarget} onOpenChange={(v) => { if (!v && !activatePeriod.isPending) setActivatePeriodTarget(null) }}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto wrap-anywhere sm:max-w-sm [&_button]:min-h-11" showCloseButton={false}>
           <DialogHeader>
             <DialogTitle>공유 기본 기간으로 지정할까요?</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 pt-1">
-            <div className="rounded-2xl bg-blue-50 px-4 py-3">
-              <p className="text-sm font-bold text-blue-700">{activatePeriodTarget?.label}</p>
-              <p className="mt-1 text-xs leading-5 text-gray-600">
+            <div className="rounded-2xl bg-[var(--share-blue-bg)] px-4 py-3">
+              <p className="text-sm font-bold text-[var(--share-blue-deep)]">{activatePeriodTarget?.label}</p>
+              <DialogDescription className="mt-1 text-xs leading-5 text-[var(--share-body2)]">
                 학생·학부모가 리포트를 열면 이 기간을 먼저 보여드려요. 각 기간의 시작일·종료일과 수업 기록은 그대로 유지됩니다.
-              </p>
+              </DialogDescription>
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setActivatePeriodTarget(null)}>취소</Button>
+              <Button variant="outline" disabled={activatePeriod.isPending} onClick={() => setActivatePeriodTarget(null)}>취소</Button>
               <Button onClick={confirmActivatePeriod} disabled={activatePeriod.isPending}>
                 {activatePeriod.isPending ? '변경 중...' : '공유 기본으로 지정'}
               </Button>
@@ -1022,20 +1027,20 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
       </Dialog>
 
       {/* 기간 삭제 확인 다이얼로그 */}
-      <Dialog open={!!deletePeriodTarget} onOpenChange={(v) => { if (!v) setDeletePeriodTarget(null) }}>
-        <DialogContent className="shadow-none sm:max-w-sm">
+      <Dialog open={!!deletePeriodTarget} onOpenChange={(v) => { if (!v && !deletePeriod.isPending) setDeletePeriodTarget(null) }}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto wrap-anywhere sm:max-w-sm [&_button]:min-h-11" showCloseButton={false}>
           <DialogHeader>
             <DialogTitle>기간을 삭제할까요?</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 pt-1">
-            <div className="rounded-2xl bg-red-50 px-4 py-3">
-              <p className="text-sm font-bold text-red-600">{deletePeriodTarget?.label}</p>
-              <p className="mt-1 text-xs leading-5 text-gray-600">
+            <div className="rounded-2xl bg-[var(--share-red-bg)] px-4 py-3">
+              <p className="text-sm font-bold text-[var(--share-red-deep)]">{deletePeriodTarget?.label}</p>
+              <DialogDescription className="mt-1 text-xs leading-5 text-[var(--share-body2)]">
                 기간 기록만 삭제됩니다. 주차, 성적, 오답, 출결 데이터는 삭제되지 않지만 SHARE의 지난 기록 선택에서는 이 기간이 사라집니다.
-              </p>
+              </DialogDescription>
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setDeletePeriodTarget(null)}>취소</Button>
+              <Button variant="outline" disabled={deletePeriod.isPending} onClick={() => setDeletePeriodTarget(null)}>취소</Button>
               <Button variant="destructive" onClick={confirmDeletePeriod} disabled={deletePeriod.isPending}>
                 {deletePeriod.isPending ? '삭제 중...' : '삭제'}
               </Button>
@@ -1045,16 +1050,19 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
       </Dialog>
 
       {/* 학생 추가 다이얼로그 */}
-      <Dialog open={addOpen} onOpenChange={(v) => { setAddOpen(v); if (!v) setAddStep(null) }}>
-        <DialogContent className="sm:max-w-sm">
+      <Dialog open={addOpen} onOpenChange={(v) => { if (!addStudent.isPending) { setAddOpen(v); if (!v) setAddStep(null) } }}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto wrap-anywhere sm:max-w-sm [&_button]:min-h-11 [&_input]:min-h-11" showCloseButton={false}>
           <DialogHeader>
             <DialogTitle>{addStep ? `${addStep.name} 입원 날짜` : '학생 추가'}</DialogTitle>
           </DialogHeader>
+          <DialogDescription className="sr-only">추가할 학생과 입원일을 선택하세요.</DialogDescription>
           {addStep ? (
             <div className="space-y-4 pt-1">
               <div className="space-y-2">
-                <Label>입원일</Label>
+                <Label htmlFor="joined-at">입원일</Label>
                 <Input
+                  id="joined-at"
+                  disabled={addStudent.isPending}
                   type="date"
                   value={addStep.joinedAt}
                   onChange={(e) => setAddStep({ ...addStep, joinedAt: e.target.value })}
@@ -1062,12 +1070,12 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
                 />
               </div>
               <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setAddStep(null)}>이전</Button>
+                <Button variant="outline" disabled={addStudent.isPending} onClick={() => setAddStep(null)}>이전</Button>
                 <Button onClick={confirmAdd} disabled={!addStep.joinedAt || addStudent.isPending}>추가</Button>
               </div>
             </div>
           ) : unenrolled.length === 0 ? (
-            <p className="py-4 text-center text-sm text-gray-500">
+            <p className="py-4 text-center text-sm text-muted-foreground">
               추가할 수 있는 학생이 없어요.
               <br />먼저 학생 관리에서 학생을 등록해주세요.
             </p>
@@ -1077,32 +1085,36 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
                 <button
                   key={s.id}
                   className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-[var(--control-bg)] transition-colors"
-                  onClick={() => setAddStep({ studentId: s.id, name: s.name, joinedAt: new Date().toISOString().slice(0, 10) })}
+                  onClick={() => setAddStep({ studentId: s.id, name: s.name, joinedAt: todayLocalStr() })}
                 >
                   <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
                     {s.name[0]}
                   </div>
                   <div>
                     <p className="text-sm font-medium">{s.name}</p>
-                    {s.grade && <p className="text-xs text-gray-400">{s.grade}</p>}
+                    {s.grade && <p className="text-xs text-muted-foreground">{s.grade}</p>}
                   </div>
                 </button>
               ))}
             </div>
           )}
+          {!addStep && <Button variant="outline" onClick={() => setAddOpen(false)}>취소</Button>}
         </DialogContent>
       </Dialog>
 
       {/* 퇴원 확인 다이얼로그 */}
-      <Dialog open={!!removeTarget} onOpenChange={(v) => { if (!v) setRemoveTarget(null) }}>
-        <DialogContent className="sm:max-w-xs">
+      <Dialog open={!!removeTarget} onOpenChange={(v) => { if (!v && !removeStudent.isPending) setRemoveTarget(null) }}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto wrap-anywhere sm:max-w-xs [&_button]:min-h-11 [&_input]:min-h-11" showCloseButton={false}>
           <DialogHeader>
             <DialogTitle>{removeTarget?.name} 퇴원 처리</DialogTitle>
+            <DialogDescription>퇴원 처리할 학생과 날짜를 확인하세요.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 pt-1">
             <div className="space-y-2">
-              <Label>퇴원일</Label>
+              <Label htmlFor="left-at">퇴원일</Label>
               <Input
+                id="left-at"
+                disabled={removeStudent.isPending}
                 type="date"
                 value={removeTarget?.leftAt ?? ''}
                 onChange={(e) => setRemoveTarget((t) => t ? { ...t, leftAt: e.target.value } : null)}
@@ -1110,7 +1122,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
               />
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setRemoveTarget(null)}>취소</Button>
+              <Button variant="outline" disabled={removeStudent.isPending} onClick={() => setRemoveTarget(null)}>취소</Button>
               <Button variant="destructive" onClick={confirmRemove} disabled={!removeTarget?.leftAt || removeStudent.isPending}>
                 퇴원
               </Button>

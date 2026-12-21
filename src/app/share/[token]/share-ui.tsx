@@ -7,14 +7,22 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { PRESS, PRESS_STRONG, T } from './share-tokens'
 
 // ── 세그먼트 컨트롤 ────────────────────────────────────────────────────────
-export function Segmented<V extends string>({ value, options, onChange, size = 'md' }: {
+export function Segmented<V extends string>({ value, options, onChange, size = 'md', equalWidth = false }: {
   value: V
   options: { value: V; label: ReactNode }[]
   onChange: (v: V) => void
   size?: 'sm' | 'md'
+  equalWidth?: boolean
 }) {
+  const index = options.findIndex(o => o.value === value)
   return (
-    <div className="inline-flex rounded-[18px] bg-[var(--share-box)] p-1">
+    <div className="relative inline-flex rounded-[18px] bg-[var(--share-box)] p-1">
+      {equalWidth && index >= 0 && (
+        <span aria-hidden="true" className="pointer-events-none absolute inset-1">
+          <span className="block h-full rounded-[14px] bg-[var(--control-selected)] motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-[cubic-bezier(.2,.8,.2,1)]"
+            style={{width: 100 / options.length + '%', transform: `translateX(${index * 100}%)`}}/>
+        </span>
+      )}
       {options.map((o) => {
         const active = o.value === value
         return (
@@ -23,9 +31,9 @@ export function Segmented<V extends string>({ value, options, onChange, size = '
             type="button"
             aria-pressed={active}
             onClick={() => onChange(o.value)}
-            className={`${PRESS_STRONG} rounded-[14px] font-extrabold transition-colors ${
+            className={`${PRESS_STRONG} relative rounded-[14px] font-extrabold motion-reduce:transition-none motion-reduce:active:scale-100 ${equalWidth ? 'min-w-0 flex-1' : 'transition-colors'} ${
               size === 'sm' ? 'px-3 py-1.5 text-[11px]' : 'px-3.5 py-2 text-[12px]'
-            } ${active ? 'bg-[var(--control-selected)] text-[var(--control-on-selected)]' : 'text-[var(--share-body2)]'}`}
+            } ${active && !equalWidth ? 'bg-[var(--control-selected)]' : ''} ${active ? 'text-[var(--control-on-selected)]' : 'text-[var(--share-body2)]'}`}
           >
             {o.label}
           </button>
@@ -76,12 +84,11 @@ function shouldAnimateCount() {
 export function CountUp({ value, suffix = '' }: { value: number; suffix?: string }) {
   const [shown, setShown] = useState(value)
 
-  // 값이 바뀐 순간 0 으로 되돌리는 건 렌더 중 조정으로 처리한다 (effect 안 setState 금지).
-  // sentinel 을 null 로 두는 이유는 AGENTS.md 참고 — 캐시가 찬 채 재마운트돼도 한 번은 돈다.
-  const [syncedValue, setSyncedValue] = useState<number | null>(null)
+  // 서버와 첫 렌더는 같은 점수를 표시하고 애니메이션은 첫 프레임부터 시작한다.
+  const [syncedValue, setSyncedValue] = useState(value)
   if (syncedValue !== value) {
     setSyncedValue(value)
-    setShown(shouldAnimateCount() ? 0 : value)
+    setShown(value)
   }
 
   useEffect(() => {

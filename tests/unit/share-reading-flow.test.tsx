@@ -43,7 +43,7 @@ describe('모바일 문제 복습 흐름', () => {
     fireEvent.click(screen.getByRole('button', { name: /① 첫 번째/ }))
     fireEvent.click(screen.getByRole('button', { name: '정답 확인' }))
     const feedback = within(screen.getByLabelText('문제와 해설')).getByRole('status')
-    expect(feedback.textContent).toContain('정답은 ②')
+    expect(feedback.textContent).toContain('오답 · 정답 ②')
     expect(feedback.textContent).toContain(question.explanation)
     expect(document.activeElement).toBe(feedback)
     expect((screen.getByRole('button', { name: /② 두 번째/ }) as HTMLButtonElement).disabled).toBe(true)

@@ -7,7 +7,7 @@
 //   · 카테고리(시험/단어/과제)를 색으로 구분하지 않는다. 파랑=액션/긍정, 빨강=주의.
 //   · 스탯 카드 격자·히어로 숫자·이모지 칩·과제 바차트는 전부 이 구조로 대체됐다.
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { Card, EmptyState } from '../share-components'
 import { SummaryChart } from '../summary-chart'
@@ -24,7 +24,9 @@ export function HomeTab({
   onOpenWrongNote,
   onGoHistoryWeek,
   onGoHistory,
+  courseHome,
 }: {
+  courseHome?: ReactNode
   model: ShareModel
   periodLabel: string
   onOpenWrongNote: (kind: 'reading' | 'vocab') => void
@@ -36,7 +38,7 @@ export function HomeTab({
   // 이번 주 코멘트는 코멘트 카드가 본문으로 보여주므로 "이전 코멘트" 에서는 뺀다
   const olderComments = commentFeed.filter((c) => c.week.id !== latestReport?.week.id)
 
-  if (!latestReport) return <EmptyState>아직 기록이 없어요.</EmptyState>
+  if (!latestReport) return courseHome ?? <EmptyState>아직 기록이 없어요.</EmptyState>
 
   return (
     <>
@@ -50,6 +52,7 @@ export function HomeTab({
         />
       )}
 
+      {courseHome}
       <TodoCard report={latestReport} onOpenWrongNote={onOpenWrongNote} />
 
       <PeriodSummaryCard
@@ -65,12 +68,16 @@ export function HomeTab({
 }
 
 // ── ① 이번 주 카드 ─────────────────────────────────────────────────────────
-function ThisWeekCard({ report, periodLabel }: { report: WeeklyReport; periodLabel: string }) {
+export function ThisWeekCard({ report, periodLabel, compact = false }: {
+  compact?: boolean
+  report: Pick<WeeklyReport, 'week' | 'headline' | 'facts' | 'attendanceStatus'>
+  periodLabel: string
+}) {
   const { week, headline, facts, attendanceStatus } = report
   // display_label 은 기간명을 이미 품고 있는 경우가 많다 ("기존 9주차").
   // 앞에 기간명을 또 붙이면 "기존 기존 9주차" 가 된다.
   const weekLabel = getWeekLabel(week)
-  const eyebrowLabel = weekLabel.includes(periodLabel) ? weekLabel : `${periodLabel} ${weekLabel}`
+  const eyebrowLabel = compact ? `${week.week_number}주차` : weekLabel.includes(periodLabel) ? weekLabel : `${periodLabel} ${weekLabel}`
   return (
     <div className="rounded-[20px] bg-[var(--share-card)] px-[22px] pt-[22px] pb-5" style={riseStyle(0)}>
       <div className="mb-3.5 flex items-center justify-between gap-3">
@@ -86,11 +93,11 @@ function ThisWeekCard({ report, periodLabel }: { report: WeeklyReport; periodLab
         )}
       </div>
 
-      <p className="mb-4 text-[23px] font-bold leading-[1.32] tracking-[-0.025em] text-pretty">{headline}</p>
+      <p className="mb-4 text-[23px] font-bold leading-[1.32] tracking-[-0.025em] text-balance">{headline}</p>
 
       <div className="flex flex-col gap-2">
         {facts.map((f, i) => (
-          <div key={i} className="flex items-center gap-2.5 text-[13px] leading-[1.4]">
+          <div key={i} className="flex items-baseline gap-2.5 text-[13px] leading-[1.45] text-pretty">
             <span
               className="h-1.5 w-1.5 shrink-0 rounded-full"
               style={{ background: f.warn ? T.red : T.disabled }}
@@ -104,7 +111,7 @@ function ThisWeekCard({ report, periodLabel }: { report: WeeklyReport; periodLab
 }
 
 // ── ② 선생님 코멘트 카드 ────────────────────────────────────────────────────
-function CommentCard({ memo, date, older }: {
+export function CommentCard({ memo, date, older }: {
   memo: string
   date: string | null
   older: ShareModel['commentFeed']
@@ -116,30 +123,30 @@ function CommentCard({ memo, date, older }: {
         <span className="text-[11px] font-bold tracking-[0.08em] text-[var(--share-muted2)]">선생님 코멘트</span>
         {date && <span className="text-[11px] text-[var(--share-muted2)]">{fmtShortDate(date)}</span>}
       </div>
-      <p className="text-[15px] font-medium leading-[1.6] text-[var(--share-body)]">{memo}</p>
+      <p className="whitespace-pre-line text-[15px] font-medium leading-[1.6] [overflow-wrap:anywhere] text-[var(--share-body)]">{memo}</p>
 
-      {older.length > 0 && (
-        open ? (
+      {older.length > 0 && <>
+        {open && (
           <div className="mt-3.5 flex flex-col gap-3 border-t border-[var(--share-line-strong)] pt-3.5">
             {older.map(({ week, memo: text }) => (
               <div key={week.id}>
                 <p className="text-[11px] text-[var(--share-muted2)]">
                   {getWeekLabel(week)}{week.start_date && ` · ${fmtShortDate(week.start_date)}`}
                 </p>
-                <p className="mt-1 text-[13px] leading-relaxed text-[var(--share-body2)]">{text}</p>
+                <p className="mt-1 whitespace-pre-line text-[13px] leading-relaxed [overflow-wrap:anywhere] text-[var(--share-body2)]">{text}</p>
               </div>
             ))}
           </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            className={`${PRESS} mt-3 text-[13px] font-bold text-[var(--share-blue)]`}
-          >
-            이전 코멘트 {older.length}개
-          </button>
-        )
-      )}
+        )}
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(value => !value)}
+          className={`${PRESS} -mb-3 mt-1 min-h-11 text-[13px] font-bold text-[var(--share-blue)]`}
+        >
+          {open ? '이전 코멘트 접기' : `이전 코멘트 ${older.length}개`}
+        </button>
+      </>}
     </div>
   )
 }
@@ -196,20 +203,16 @@ function TodoRow({ title, hint, action, onClick }: {
 
 // ── ④ 기간 요약 카드 ───────────────────────────────────────────────────────
 const METRIC_LABEL: Record<ChartMetric, string> = { reading: '시험', vocab: '단어', homework: '과제' }
-const CHART_CAPTION: Record<ChartMetric, string> = {
-  reading: '시험 정답률 (%) · 점선은 반 평균',
-  vocab: '단어 정답률 (%) · 점선은 반 평균',
-  homework: '과제 제출률 (%)',
-}
 
-function PeriodSummaryCard({
-  summary, periodLabel, attendanceStreak, absentCount, onGoHistoryWeek, onGoHistory,
+export function PeriodSummaryCard({
+  summary, periodLabel, attendanceStreak, absentCount, onGoHistoryWeek, onGoHistory, course = false,
 }: {
+  course?: boolean
   summary: ShareModel['periodSummary']
   periodLabel: string
   attendanceStreak: number
-  absentCount: number
-  onGoHistoryWeek: (weekId: string) => void
+  absentCount: number | null
+  onGoHistoryWeek: (weekId: string, metric: ChartMetric) => void
   onGoHistory: () => void
 }) {
   const available = (['reading', 'vocab', 'homework'] as const).filter((k) => summary[k])
@@ -219,6 +222,10 @@ function PeriodSummaryCard({
   const selected = metric ? summary[metric] : null
 
   if (available.length === 0) return null
+  const labels = course ? {reading: '모의고사', vocab: '단어', homework: '숙제'} : METRIC_LABEL
+  const hasAverage = selected?.points.some((p, i, points) => i > 0 && p.classAvg !== null && points[i-1].classAvg !== null)
+  const caption = metric === 'homework' ? (course ? '숙제 항목 완료율 (%)' : '과제 제출률 (%)')
+    : (metric ? labels[metric] : '') + (course ? ' 최초 정답률 (%)' : ' 정답률 (%)') + (hasAverage ? ' · 점선은 반 평균' : '')
 
   return (
     <Card title={`${periodLabel} 요약`} aside={`${summary.weekCount}회차`} noPad riseIndex={3}>
@@ -226,28 +233,28 @@ function PeriodSummaryCard({
         {available.map((key) => (
           <SummaryRow
             key={key}
-            label={METRIC_LABEL[key]}
+            label={labels[key]}
             metric={summary[key]!}
             selected={metric === key}
             onClick={() => setPicked(key)}
           />
         ))}
-        <AttendanceRow streak={attendanceStreak} absentCount={absentCount} onClick={onGoHistory} />
+        {absentCount !== null && <AttendanceRow streak={attendanceStreak} absentCount={absentCount} onClick={onGoHistory} />}
       </div>
 
       {selected && (
         <div className="border-t border-[var(--share-line)] px-[22px] pt-4 pb-5">
           {selected.points.length >= 2 ? (
             <SummaryChart
-              // 시리즈가 바뀌면 draw 모션을 처음부터 다시 재생시킨다
+              drawLine={selected.points.length <= 6}
               key={metric ?? 'none'}
               points={selected.points}
-              caption={CHART_CAPTION[metric!]}
-              onSelectWeek={onGoHistoryWeek}
+              caption={caption}
+              onSelectWeek={weekId => onGoHistoryWeek(weekId, metric!)}
             />
           ) : (
             <p className="text-[12px] text-[var(--share-muted2)]">
-              {periodLabel}은 아직 1회차예요. 2회차부터 추이가 보입니다.
+              {labels[metric!]} 기록이 두 번 쌓이면 변화가 그래프로 보여요.
             </p>
           )}
         </div>
@@ -280,7 +287,7 @@ function SummaryRow({ label, metric, selected, onClick }: {
         <span className="ml-0.5 text-[12px] text-[var(--share-muted2)]">% · 기간 평균</span>
       </span>
       <span className="text-[11px] font-semibold text-[var(--share-blue)]">{selected ? '선택됨' : '추이 보기'}</span>
-      <span className="flex w-full flex-wrap gap-x-3 gap-y-1 text-[12px] font-semibold tabular-nums">
+      <span className="flex w-full flex-wrap gap-x-3 gap-y-1 text-[12px] font-semibold tabular-nums empty:hidden">
         {metric.delta !== null && <span style={{ color: deltaColor(metric.delta) }}>직전 회차 대비 {fmtDelta(metric.delta)}</span>}
         {metric.classDiff !== null && <span style={{ color: deltaColor(metric.classDiff) }}>기간 비교 · {fmtClassDiff(metric.classDiff)}</span>}
       </span>

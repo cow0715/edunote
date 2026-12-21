@@ -1,4 +1,5 @@
 'use client'
+import {directPortalEnabled} from '@/lib/direct-portal'
 
 import hoverStyles from '@/components/ui/backoffice-interactions.module.css'
 
@@ -247,7 +248,7 @@ function StudentSheet({
                 {[student.grade, student.school].filter(Boolean).join(' · ')}
               </p>
             </div>
-            <a
+            {!directPortalEnabled && <a
               href={`/share/${student.share_token}`}
               target="_blank"
               rel="noopener noreferrer"
@@ -255,7 +256,7 @@ function StudentSheet({
             >
               <Link2 className="h-3.5 w-3.5" />
               공유 링크
-            </a>
+            </a>}
           </div>
 
           <div className="mt-3 flex flex-col gap-1.5">

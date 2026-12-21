@@ -13,9 +13,12 @@ export type WeekScore = {
   vocab_retake_correct: number | null
 }
 export type ConceptTag = { id: string; name: string; category_id: string | null; category_name: string | null }
+/** Only server-validated concepts are included in a shared report. */
+export type ConceptReview = { concept_id: string; label: string; review_steps: readonly string[] }
 export type StudentAnswer = {
   id: string; week_score_id: string; is_correct: boolean
   student_answer: number | null; student_answer_text: string | null; ai_feedback: string | null
+  needs_review?: boolean | null
   /** ox(T/F) 문항의 학생 선택 — 이 유형은 답이 student_answer_text 가 아니라 여기 들어온다 */
   ox_selection?: string | null
   exam_question: QuestionPresentation & {
@@ -26,6 +29,7 @@ export type StudentAnswer = {
     question_stem?: string | null; passage?: string | null; choices?: string[] | null
     needs_source_image?: boolean | null; source_image_reason?: string | null
     source_page?: number | null; source_image_path?: string | null
+    concept_review?: ConceptReview | null
     exam_question_tag: { concept_tag: ConceptTag | null }[]
   } | null
 }
@@ -75,7 +79,7 @@ export type ShareData = {
 }
 
 export const CIRCLE_NUM = ['①', '②', '③', '④', '⑤']
-export type TabId = 'home' | 'score' | 'analysis' | 'vocab' | 'wrongnote'
+export type TabId = 'lessons' | 'attendance' | 'home' | 'score' | 'analysis' | 'vocab' | 'wrongnote'
 
 // ── 차트 입력 타입 ──────────────────────────────────────────────────────────
 // 화면과 /dev 차트에서 같은 입력 형태를 사용한다.

@@ -1,0 +1,41 @@
+.sheet { color-scheme:light; color:#2a1a10; background:white; padding:clamp(12px,4vw,22px); border-radius:16px; min-width:0; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; }
+.sheet [data-block]+[data-block] { margin-top:.55rem }
+.sheet [data-type=heading] { padding:.4rem 0; line-height:1.35 }
+.sheet [data-type=heading]>span + span { margin-inline-start:.3em }
+.sheet [data-type=section] { margin-top:1rem; padding:.4rem 0 }
+.sheet h3 { font-size:1.05rem; font-weight:700; margin-bottom:.3rem }
+.sheet h4,.sheet [data-type=stem] { font-weight:700 }
+.sheet [data-type=box],.sheet [data-type=section][style*="border-left"] { padding:.6em }
+.sheet [data-type=footnote] { text-align:right }
+.sheet [data-role=passage] { text-align:justify }
+.sheet table { border-collapse:collapse; width:100% }
+.sheet td { vertical-align:baseline; padding:0 .35em .15em 0 }
+.sheet .fx,.sheet .verdict { display:grid; grid-template-columns:auto minmax(0,1fr); gap:.45em; padding:.2em 0 }
+.sheet .verdict>div:only-child { grid-column:1/-1 }
+.sheet .verdict[data-correct]>b { color:#9e4410 }
+.sheet [data-type=chips] .items,.items[data-layout=inline] { display:flex; flex-wrap:wrap; gap:.3em }
+.sheet [data-type=chips] .items>div { padding:.12em .42em }
+.items[data-layout=grid2] { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.15em .5em }
+
+/* Size the commentary to the student's reading column, including in a split view. */
+.sheet { container-type: inline-size; }
+@container (max-width: 32rem) {
+  .sheet [data-type=paragraph], .sheet .verdict, .sheet [data-type=solution] {
+    line-height: 1.75;
+    text-align: start;
+    word-break: keep-all;
+  }
+  .sheet [data-type=section] + [data-block],
+  .sheet [data-block] + [data-type=section] { margin-top: 1.15rem; }
+  .sheet [data-role=vocabulary] table { table-layout: fixed; }
+  .sheet [data-role=vocabulary] td { padding-block: .3rem; vertical-align: top; }
+  .sheet [data-role=vocabulary] td:first-child { width: 43%; }
+  .sheet .items[data-layout=grid2] { grid-template-columns: minmax(0, 1fr); }
+  .sheet .verdict + .verdict { margin-top: .6rem; }
+}
+
+.sheet .verdict[data-picked] { border-inline-start:2px solid #bf3343; padding-inline-start:.5rem; }
+.sheet .verdict[data-correct] { border-inline-start:2px solid #17529d; padding-inline-start:.5rem; }
+.verdictLabel { display:block; font-size:.8rem; font-weight:800; }
+.verdict[data-picked] .verdictLabel { color:#9e2938; }
+.verdict[data-correct] .verdictLabel { color:#17529d; }

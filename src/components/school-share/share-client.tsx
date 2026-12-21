@@ -1,0 +1,499 @@
+'use client'
+
+// 학생·학부모 공유 리포트의 셸.
+// 데이터 로딩 · 공통 상태 · 헤더/탭바/기간 시트만 담당하고, 화면은 tabs/* 가 그린다.
+// 파생 데이터 계산은 use-share-model.ts 로 빠져 있다.
+//
+// 디자인 원본: 학습 리포트 디자인 벤치마킹/design_handoff_share_report/README.md
+// 색상은 공통 라이트/다크 토큰을 따른다.
+
+import { use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import dynamic from 'next/dynamic'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { useQuery } from '@tanstack/react-query'
+import { BookOpen, History, Home, Languages, PieChart } from 'lucide-react'
+import { ThemeToggle } from '@/components/layout/theme-toggle'
+import { shareErrorMessage } from './share-feedback'
+import { ShareData, TabId } from './share-types'
+import { INITIAL_VOCAB_FILTER, VocabFilterState, VocabStudyMode } from './share-utils'
+import { PRESS, T } from './share-tokens'
+import { useShareModel, type ShareModel } from './use-share-model'
+import { DrawerTag, TagDrawer } from './tag-drawer'
+import { HomeTab } from './tabs/home-tab'
+import { ScoreTab } from './tabs/score-tab'
+import { VocabTab } from './tabs/vocab-tab'
+import { WrongNoteSubTab, WrongNoteTab } from './tabs/wrongnote-tab'
+
+// Load the chart library when the analysis tab is opened.
+const AnalysisTab = dynamic(() => import('./tabs/analysis-tab').then((module) => module.AnalysisTab), {
+  ssr: false,
+  loading: () => <p role="status" className="px-1.5 py-5 text-[13px] text-[var(--share-muted)]">분석을 준비하고 있어요.</p>,
+})
+
+const TABS = [
+  { id: 'home' as TabId, label: '홈', Icon: Home },
+  { id: 'score' as TabId, label: '기록', Icon: History },
+  { id: 'analysis' as TabId, label: '분석', Icon: PieChart },
+  { id: 'wrongnote' as TabId, label: '오답', Icon: BookOpen },
+  { id: 'vocab' as TabId, label: '단어', Icon: Languages },
+]
+
+/** 상태 코드를 살려둬야 "만료된 링크"와 "없는 링크"를 다르게 안내할 수 있다 */
+class ShareError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message)
+  }
+}
+
+export function useShareData(token: string, periodId: string | null) {
+  return useQuery<ShareData, ShareError>({
+    queryKey: ['share', token, periodId],
+    queryFn: async () => {
+      const query = periodId ? `?periodId=${encodeURIComponent(periodId)}` : ''
+      const res = await fetch(`/api/share/${token}${query}`)
+      if (!res.ok) {
+        const body = await res.json().catch(() => null)
+        throw new ShareError(res.status, body?.error ?? '데이터를 불러올 수 없습니다')
+      }
+      return res.json()
+    },
+    retry: false,
+    placeholderData: (previous) => previous,
+  })
+}
+
+/** Set 토글 — 주차 아코디언용 */
+function toggleInSet(set: Set<string>, id: string) {
+  const next = new Set(set)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  return next
+}
+
+/** "06.28 ~ 진행 중" */
+function fmtPeriodRange(start: string, end: string | null) {
+  const dot = (d: string) => d.slice(5).replace('-', '.')
+  return `${dot(start)} ~ ${end ? dot(end) : '진행 중'}`
+}
+
+export default function ShareClient({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = use(params)
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const selectedPeriodId = searchParams.get('periodId')
+  const { data, isLoading, error, refetch, isFetching, isPlaceholderData } = useShareData(token, selectedPeriodId)
+  const [activeTab, setActiveTab] = useState<TabId>('home')
+
+  if (isLoading || error || !data) return (
+    <ShareLoadState loading={isLoading} status={error?.status} retry={() => void refetch()} retrying={isFetching} />
+  )
+  return (
+    <ShareReport
+      data={data}
+      loading={isPlaceholderData}
+      token={token}
+      selectedPeriodId={selectedPeriodId}
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      onSelectPeriod={(id) => router.push(id ? `/share/${token}?periodId=${id}` : `/share/${token}`)}
+      onStartRetake={(weekId) => router.push(`/share/${token}/retake/${weekId}`)}
+    />
+  )
+}
+
+/** 실제 공유 화면과 개발자 디자인 이력이 함께 쓰는 리포트. */
+export type ShareAnalysisRenderProps = {
+  model: ShareModel
+  periodLabel: string
+  onTagClick: (id: string, name: string) => void
+  onOpenWrongNote: () => void
+}
+
+export function ShareLoadState({ loading, status, retry, retrying }: {
+  loading: boolean
+  status?: number
+  retry: () => void
+  retrying: boolean
+}) {
+  if (loading) return (
+    <div role="status" aria-label="리포트 불러오는 중" className="flex min-h-screen items-center justify-center bg-[var(--share-canvas)]">
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--share-blue)] border-t-transparent" />
+    </div>
+  )
+  const { title, hint, retryable } = shareErrorMessage(status)
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[var(--share-canvas)] px-8">
+      <div className="max-w-xs text-center">
+        <p className="text-[16px] font-extrabold text-[var(--share-ink)]">{title}</p>
+        <p className="mt-2 text-[13px] leading-relaxed text-[var(--share-muted2)]">{hint}</p>
+        {retryable && (
+          <button type="button" onClick={retry} disabled={retrying}
+            className={`${PRESS} mt-4 min-h-11 rounded-full bg-[var(--share-box)] px-5 text-[13px] font-bold text-[var(--share-blue)]`}>
+            {retrying ? '불러오는 중…' : '다시 시도'}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onStartRetake, initialTab = 'home', activeTab: controlledTab, onTabChange, renderAnalysis, historyAllData, loading = false }: {
+  data: ShareData
+  token: string
+  selectedPeriodId: string | null
+  onSelectPeriod: (id: string | null) => void
+  onStartRetake: (weekId: string) => void
+  initialTab?: TabId
+  activeTab?: TabId
+  onTabChange?: (tab: TabId) => void
+  renderAnalysis?: (props: ShareAnalysisRenderProps) => ReactNode
+  historyAllData?: ShareData
+  /** 조회 중에는 이전 모델로 셸 상태만 유지하고 수치는 표시하지 않는다. */
+  loading?: boolean
+}) {
+  const [localTab, setLocalTab] = useState<TabId>(initialTab)
+  const activeTab = controlledTab ?? localTab
+  const setActiveTab = onTabChange ?? setLocalTab
+  const [periodSheetOpen, setPeriodSheetOpen] = useState(false)
+  const [drawerTag, setDrawerTag] = useState<DrawerTag | null>(null)
+  const periodTriggerRef = useRef<HTMLButtonElement>(null)
+  const periodDialogRef = useRef<HTMLDivElement>(null)
+  const pendingWrongScroll = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!periodSheetOpen) return
+
+    const dialog = periodDialogRef.current
+    const trigger = periodTriggerRef.current
+    const getFocusable = () => Array.from(dialog?.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+    ) ?? [])
+    getFocusable()[0]?.focus()
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setPeriodSheetOpen(false)
+        return
+      }
+      if (event.key !== 'Tab' || !dialog) return
+
+      const focusable = getFocusable()
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (!first || !last) {
+        event.preventDefault()
+        dialog.focus()
+      } else if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      trigger?.focus()
+    }
+  }, [periodSheetOpen])
+
+  const [wrongNoteTab, setWrongNoteTab] = useState<WrongNoteSubTab>('reading')
+  const [expandedWrongWeekIds, setExpandedWrongWeekIds] = useState<Set<string>>(new Set())
+  const [expandedVocabWeekIds, setExpandedVocabWeekIds] = useState<Set<string>>(new Set())
+  const [vocabFilter, setVocabFilter] = useState<VocabFilterState>(INITIAL_VOCAB_FILTER)
+
+  const model = useShareModel(data)
+  const { wrongNoteGroups, vocabWrongGroups, studentAnswers, weekNumberByWeekId, weekLabelByWeekId, periodOptions } = model
+
+  // ── 오답노트 최신 주차 자동 펼침 ──────────────────────────────────────────
+  // 탭에 들어오자마자 주차 헤더만 보이던 문제. sentinel 로 두고 렌더 중 조정한다
+  // (기간을 바꾸면 최신 주차가 달라지므로 그때 한 번 더 펼쳐진다).
+  const firstReadingWeekId = wrongNoteGroups[0]?.week.id ?? null
+  const [autoExpandedReading, setAutoExpandedReading] = useState<string | null>(null)
+  if (firstReadingWeekId && autoExpandedReading !== firstReadingWeekId) {
+    setAutoExpandedReading(firstReadingWeekId)
+    setExpandedWrongWeekIds((prev) => new Set([...prev, firstReadingWeekId]))
+  }
+  const firstVocabWeekId = vocabWrongGroups[0]?.week.id ?? null
+  const [autoExpandedVocab, setAutoExpandedVocab] = useState<string | null>(null)
+  if (firstVocabWeekId && autoExpandedVocab !== firstVocabWeekId) {
+    setAutoExpandedVocab(firstVocabWeekId)
+    setExpandedVocabWeekIds((prev) => new Set([...prev, firstVocabWeekId]))
+  }
+
+  const scrollTo = useCallback((id: string, delay = 0) => {
+    const go = () => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (delay > 0) setTimeout(go, delay)
+    else go()
+  }, [])
+
+  const openWrongNote = useCallback((kind: WrongNoteSubTab, weekId?: string) => {
+    setActiveTab('wrongnote')
+    setWrongNoteTab(kind)
+    const targetId = weekId ?? (kind === 'reading' ? firstReadingWeekId : firstVocabWeekId)
+    if (!targetId) return
+    const setExpanded = kind === 'reading' ? setExpandedWrongWeekIds : setExpandedVocabWeekIds
+    setExpanded((prev) => new Set([...prev, targetId]))
+    scrollTo(`wrongnote-${kind}-${targetId}`, 150)
+  }, [firstReadingWeekId, firstVocabWeekId, scrollTo, setActiveTab])
+
+  useEffect(() => {
+    if (loading || !pendingWrongScroll.current) return
+    const target = document.getElementById(pendingWrongScroll.current)
+    if (!target) return
+    scrollTo(pendingWrongScroll.current)
+    pendingWrongScroll.current = null
+  }, [data, loading, scrollTo])
+
+  const openHistoryWrongNote = (kind: WrongNoteSubTab, weekId: string, periodId?: string | null) => {
+    if (!model.weeks.some((week) => week.id === weekId) && periodId) {
+      pendingWrongScroll.current = `wrongnote-${kind}-${weekId}`
+      onSelectPeriod(periodId)
+    }
+    openWrongNote(kind, weekId)
+  }
+
+  /** 오답노트 → 단어장. 목록 탐색은 단어 탭이 전담한다 */
+  const openVocabList = useCallback((weekId: string | null, studyMode: VocabStudyMode) => {
+    setVocabFilter({ ...INITIAL_VOCAB_FILTER, studyMode, week: weekId ?? 'all', lookupOpen: true })
+    setActiveTab('vocab')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [setActiveTab])
+
+  const patchVocabFilter = useCallback((patch: Partial<VocabFilterState>) => {
+    setVocabFilter((prev) => ({ ...prev, ...patch }))
+  }, [])
+
+  const resetVocabFilters = useCallback(() => {
+    setVocabFilter((prev) => ({ ...INITIAL_VOCAB_FILTER, viewMode: prev.viewMode, lookupOpen: prev.lookupOpen }))
+  }, [])
+
+  const openDrawerTag = useCallback((id: string, name: string) => {
+    setDrawerTag({ id, name, weekId: null })
+  }, [])
+
+  /** 홈 그래프 점 → 기록 탭 해당 회차 */
+  const openHistoryWeek = useCallback((weekId: string) => {
+    setActiveTab('score')
+    scrollTo(`history-${weekId}`, 150)
+  }, [scrollTo, setActiveTab])
+
+  const drawerAnswers = useMemo(() => drawerTag
+    ? studentAnswers
+      .filter((a) =>
+        !a.is_correct &&
+        a.exam_question?.exam_question_tag.some((t) => t.concept_tag?.id === drawerTag.id) &&
+        (drawerTag.weekId ? a.exam_question?.week_id === drawerTag.weekId : true)
+      )
+      .sort((a, b) => {
+        const wa = weekNumberByWeekId.get(a.exam_question?.week_id ?? '') ?? 0
+        const wb = weekNumberByWeekId.get(b.exam_question?.week_id ?? '') ?? 0
+        return wb - wa
+      })
+    : [], [drawerTag, studentAnswers, weekNumberByWeekId])
+
+  if (loading) return <ShareLoadState loading retry={() => {}} retrying={false} />
+
+  const { student, currentPeriod } = data
+  const selectedPeriod = selectedPeriodId ? periodOptions.find((p) => p.id === selectedPeriodId) : null
+  const periodLabel = selectedPeriod?.label ?? currentPeriod?.label ?? '전체'
+  const className = selectedPeriod?.class_name ?? model.classes[0]?.name ?? ''
+  const headerLine = [student.grade, student.school, className].filter(Boolean).join(' · ')
+  const activeIndex = TABS.findIndex((t) => t.id === activeTab)
+
+  const selectPeriod = (id: string | null) => {
+    onSelectPeriod(id)
+    setPeriodSheetOpen(false)
+    // 기간이 바뀌면 펼침 상태·스크롤을 초기화한다 — 회차 목록 자체가 달라지기 때문
+    setExpandedWrongWeekIds(new Set())
+    setExpandedVocabWeekIds(new Set())
+    setAutoExpandedReading(null)
+    setAutoExpandedVocab(null)
+    setVocabFilter(INITIAL_VOCAB_FILTER)
+    setDrawerTag(null)
+    window.scrollTo({ top: 0 })
+  }
+
+  return (
+    <div className="[&_strong]:font-extrabold [&_strong]:text-[var(--share-ink)] relative mx-auto min-h-screen max-w-[430px] bg-[var(--share-canvas)] pb-[92px] text-[var(--share-ink)]">
+
+      {/* ── 헤더 ──────────────────────────────────────────────────── */}
+      <header className="flex items-center justify-between gap-3 px-5 pt-[18px] pb-2">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate text-[12px] font-medium text-[var(--share-muted2)]">{headerLine || '학습 리포트'}</span>
+          <span className="text-[20px] font-extrabold tracking-[-0.01em]">{student.name}</span>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          {periodOptions.length > 0 && (
+            <button
+              type="button"
+              ref={periodTriggerRef}
+              aria-label={`기간 선택: ${periodLabel}`}
+              onClick={() => setPeriodSheetOpen(true)}
+              className={`${PRESS} flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--share-box)] py-2 pr-3 pl-3.5 text-[13px] font-extrabold`}
+            >
+              <span className="max-w-[110px] truncate">{periodLabel}</span>
+              <span className="text-[10px] text-[var(--share-muted2)]">▾</span>
+            </button>
+          )}
+          <ThemeToggle compact />
+        </div>
+      </header>
+
+      {/* ── 탭 콘텐츠 ─────────────────────────────────────────────── */}
+      <main className="flex flex-col gap-3 px-4 pt-2">
+        {activeTab === 'home' && (
+          <HomeTab
+            model={model}
+            periodLabel={periodLabel}
+            onOpenWrongNote={(kind) => openWrongNote(kind)}
+            onGoHistoryWeek={openHistoryWeek}
+            onGoHistory={() => { setActiveTab('score'); window.scrollTo({ top: 0 }) }}
+          />
+        )}
+
+        {activeTab === 'score' && (
+          <ScoreTab
+            token={token}
+            model={model}
+            periodLabel={periodLabel}
+            selectedPeriodId={selectedPeriodId}
+            hasOtherPeriods={periodOptions.length > 1}
+            onOpenWrongNoteWeek={openHistoryWrongNote}
+            allData={historyAllData}
+          />
+        )}
+
+        {activeTab === 'analysis' && (
+          renderAnalysis
+            ? renderAnalysis({ model, periodLabel, onTagClick: openDrawerTag, onOpenWrongNote: () => openWrongNote('reading') })
+            : <AnalysisTab model={model} periodLabel={periodLabel} onTagClick={openDrawerTag} onOpenWrongNote={() => openWrongNote('reading')} />
+        )}
+
+        {activeTab === 'wrongnote' && (
+          <WrongNoteTab
+            token={token}
+            model={model}
+            subTab={wrongNoteTab}
+            onSubTabChange={setWrongNoteTab}
+            expandedReadingWeekIds={expandedWrongWeekIds}
+            onToggleReadingWeek={(id) => setExpandedWrongWeekIds((prev) => toggleInSet(prev, id))}
+            expandedVocabWeekIds={expandedVocabWeekIds}
+            onToggleVocabWeek={(id) => setExpandedVocabWeekIds((prev) => toggleInSet(prev, id))}
+            onOpenVocabList={openVocabList}
+            onStartRetake={onStartRetake}
+          />
+        )}
+
+        {activeTab === 'vocab' && (
+          <VocabTab
+            model={model}
+            filter={vocabFilter}
+            onFilterChange={patchVocabFilter}
+            onResetFilters={resetVocabFilters}
+          />
+        )}
+      </main>
+
+      {/* ── 하단 탭바 ─────────────────────────────────────────────── */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[430px] border-t border-[var(--share-line)] bg-[var(--share-canvas)]">
+        {/* 인디케이터 하나가 탭 사이를 미끄러진다 */}
+        <span
+          aria-hidden
+          className="absolute top-0 h-[3px] w-[22px] rounded-full bg-[var(--share-blue)] transition-[left] duration-[280ms] ease-[cubic-bezier(.2,.8,.2,1)]"
+          style={{ left: `calc(${activeIndex * 20}% + 10% - 11px)` }}
+        />
+        <div className="flex pb-safe">
+          {TABS.map(({ id, label, Icon }) => {
+            const active = activeTab === id
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-current={active ? 'page' : undefined}
+                onClick={() => { setActiveTab(id); window.scrollTo({ top: 0 }) }}
+                className="flex flex-1 flex-col items-center gap-1 pt-3 pb-2.5 transition-transform duration-[120ms] active:scale-[0.92]"
+                style={{ color: active ? T.blue : T.muted2 }}
+              >
+                <Icon className="h-5 w-5" />
+                <span className={`text-[10px] ${active ? 'font-extrabold' : 'font-medium'}`}>{label}</span>
+              </button>
+            )
+          })}
+        </div>
+      </nav>
+
+      {/* ── 기간 선택 바텀시트 ─────────────────────────────────────── */}
+      {periodSheetOpen && (
+        <div
+          role="presentation"
+          onClick={() => setPeriodSheetOpen(false)}
+          className="fixed inset-0 z-40 flex items-end justify-center bg-[rgba(25,31,40,0.5)]"
+          style={{ animation: 'share-fade-in .2s ease both' }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="기간 선택"
+            ref={periodDialogRef}
+            tabIndex={-1}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[80vh] w-full max-w-[430px] overflow-y-auto rounded-t-[20px] bg-[var(--share-card)] px-4 pt-3.5 pb-7"
+            style={{ animation: 'share-sheet-up .42s cubic-bezier(.22,.9,.3,1) both' }}
+          >
+            <div className="mx-auto mb-4 h-1 w-9 rounded-full bg-[var(--share-line-strong)]" />
+            <span className="block px-1.5 pb-3 text-[16px] font-extrabold">기간 선택</span>
+            <div className="flex flex-col gap-1.5">
+              {periodOptions.map((period) => {
+                const active = selectedPeriodId ? selectedPeriodId === period.id : period.id === currentPeriod?.id
+                // 회차가 없는 기간은 열어봐야 빈 화면이라 고를 수 없게 둔다
+                const empty = (period.week_count ?? 0) === 0
+                return (
+                  <button
+                    key={period.id}
+                    type="button"
+                    disabled={empty}
+                    onClick={() => selectPeriod(period.id)}
+                    className={`${PRESS} flex items-center gap-3 rounded-[18px] px-4 py-3.5 text-left disabled:cursor-default`}
+                    style={{ background: active ? T.blueBg : T.canvas }}
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="flex items-center gap-2">
+                        <span
+                          className="truncate text-[15px] font-extrabold"
+                          style={{ color: empty ? T.disabled : active ? T.blue : T.ink }}
+                        >
+                          {period.class_name ? `${period.class_name} · ${period.label}` : period.label}
+                        </span>
+                        {period.is_current && (
+                          <span className="shrink-0 rounded-full bg-[var(--share-blue-bg)] px-[7px] py-0.5 text-[10px] font-bold text-[var(--share-blue)]">
+                            현재
+                          </span>
+                        )}
+                      </span>
+                      <span className="text-[12px] text-[var(--share-muted2)]">
+                        {fmtPeriodRange(period.start_date, period.end_date)} · {period.week_count ?? 0}회차
+                      </span>
+                    </span>
+                    {active && <span className="text-[14px] text-[var(--share-blue)]">✓</span>}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <TagDrawer
+        tag={drawerTag}
+        answers={drawerAnswers}
+        token={token}
+        weekLabelByWeekId={weekLabelByWeekId}
+        onClose={() => setDrawerTag(null)}
+      />
+    </div>
+  )
+}

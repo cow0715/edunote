@@ -115,12 +115,13 @@ export type ShareAccess = {
 
 /** 학생의 등록 이력을 읽고 접근 가능 여부까지 판정한다 */
 export async function loadShareAccess(supabase: ServiceClient, studentId: string): Promise<ShareAccess> {
-  const { data: rows } = await supabase
+  const { data: rows, error } = await supabase
     .from('class_student')
     .select('class_id, joined_at, left_at')
     .eq('student_id', studentId)
 
-  const enrollments = (rows ?? []) as ShareEnrollment[]
+  if (error) throw error
+  const enrollments = (rows ?? []).map(({class_id, joined_at, left_at})=>({class_id, joined_at, left_at})) as ShareEnrollment[]
   const activeClassIds = [...new Set(
     enrollments.filter((e) => e.left_at === null).map((e) => e.class_id).filter(Boolean)
   )]

@@ -1,0 +1,44 @@
+import {autoLink} from './talk-destinations'
+import {validOrigin} from './notice-planning'
+import {listItems,talkSample,type TalkKey} from './talk-presets'
+import type {Version} from './talk-review'
+
+const reasons={
+  invite:'수강 등록을 마친 학생에게 본인 수업에 접근할 수 있는 개인별 연결 방법을 안내합니다.',
+  guardian:'수강 등록 시 보호자로 등록된 분에게 자녀의 학습 기록을 확인할 수 있는 연결 방법을 안내합니다.',
+  homework:'숙제지 확인 후 미완료 항목이 있는 수강생에게만 발송합니다. 확인 단계는 최초 확인, 재확인, 재재확인 중 하나입니다.',
+  mock:'모의고사 채점 후 남은 오답이 있는 수강생에게 해당 회차 재시험을 안내합니다.',
+  vocab:'단어시험 결과 재시험 대상인 수강생에게만 안내합니다.',
+}
+const paths={
+  invite:'join?invite=EXAMPLE_STUDENT_INVITE',
+  guardian:'join?role=parent&share=00000000-0000-0000-0000-000000000000&guardian=mother',
+  homework:'course?notice=homework~00000000-0000-0000-0000-000000000000',
+  mock:'course?notice=mock~00000000-0000-0000-0000-000000000000',
+  vocab:'course?notice=vocab~00000000-0000-0000-0000-000000000000',
+}
+export function templateOrigin(key:TalkKey,env:{common?:string;student?:string;parent?:string}){
+  const parent=key==='guardian'||key==='weekly'
+  const value=(parent?env.parent:env.student)||env.common||''
+  if(!validOrigin(value))return ''
+  const host=new URL(value).hostname
+  if(host.startsWith('admin.')||host.startsWith(parent?'student.':'parent.'))return ''
+  return value
+}
+export function inspectionIssues(key:TalkKey,copy:Version['copy']){
+  if(key==='check'||key==='again')return ['재확인과 재재확인은 숙제 미완료 템플릿의 확인 단계로 구분해요. 숙제 미완료에서 검수를 요청하세요.']
+  if(!Object.hasOwn(reasons,key))return []
+  if(!copy.button||copy.url!==autoLink)return ['개인별 화면으로 연결하려면 버튼 설정에서 자동 연결을 선택하세요.']
+  return []
+}
+export function inspectionComment(key:TalkKey,copy:Version['copy']){
+  if(!Object.hasOwn(reasons,key))return undefined
+  const id=key as keyof typeof reasons
+  const items=copy.format==='list'?listItems(key,copy.listLabels).map(([,v])=>v):[]
+  const fields=[copy.content,copy.title,...items,copy.url].join(' ').match(/#\{[^{}]+\}/g)??[]
+  const examples=Array.from(new Set(fields),field=>{
+    const value=field===autoLink?paths[id]:id==='vocab'&&field==='#{시험명}'?'3주차 · Day 11~15':talkSample(field)
+    return field+' = '+value
+  })
+  return [reasons[id],'가상 데이터 예시',...examples].join('\n')
+}

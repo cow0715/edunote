@@ -61,9 +61,11 @@ type AttendanceCalendarRecord = AttendanceRecord | ClinicAttendanceRecord
 export function AttendanceCalendar({
   attendance,
   variant = 'regular',
+  externalMonth = false,
 }: {
   attendance: AttendanceCalendarRecord[]
   variant?: 'regular' | 'clinic'
+  externalMonth?: boolean
 }) {
   const months = [...new Set(attendance.map((a) => a.date.substring(0, 7)))].sort()
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null)
@@ -95,13 +97,13 @@ export function AttendanceCalendar({
   return (
     <div>
       {/* 월 네비게이션 — 스코프 밖 월은 눌러도 갈 곳이 없어 흐리게 둔다 */}
-      <div className="mb-3 flex items-center justify-between">
+      {!externalMonth && <div className="mb-3 flex items-center justify-between">
         <button
           type="button"
           aria-label="이전 달"
           onClick={() => setSelectedMonth(months[idx - 1])}
           disabled={idx <= 0}
-          className={`${PRESS} flex h-7 w-7 items-center justify-center rounded-full disabled:opacity-30`}
+          className={`${PRESS} flex h-11 w-11 items-center justify-center rounded-full disabled:opacity-30`}
         >
           <ChevronLeft className="h-4 w-4 text-[var(--share-body2)]" />
         </button>
@@ -111,13 +113,13 @@ export function AttendanceCalendar({
           aria-label="다음 달"
           onClick={() => setSelectedMonth(months[idx + 1])}
           disabled={idx >= months.length - 1}
-          className={`${PRESS} flex h-7 w-7 items-center justify-center rounded-full disabled:opacity-30`}
+          className={`${PRESS} flex h-11 w-11 items-center justify-center rounded-full disabled:opacity-30`}
         >
           <ChevronRight className="h-4 w-4 text-[var(--share-body2)]" />
         </button>
-      </div>
+      </div>}
 
-      <div className="grid grid-cols-7 gap-y-1 text-center">
+      <div role="group" aria-label={(variant==='clinic'?'클리닉':'수업')+' 출결 달력 · '+year+'년 '+month+'월'} className="grid grid-cols-7 gap-y-1 text-center">
         {DOW.map((d) => (
           <div key={d} className="pb-1 text-[10px] font-bold text-[var(--share-muted2)]">{d}</div>
         ))}

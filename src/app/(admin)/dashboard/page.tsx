@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import Link from 'next/link'
-import { Plus, BookOpen, Calendar, Pencil, Trash2, Archive, ArchiveRestore, MoreHorizontal, Search } from 'lucide-react'
+import { Plus, BookOpen, Calendar, Pencil, Trash2, Archive, ArchiveRestore, MoreHorizontal, Search, X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -20,6 +20,7 @@ function formatDate(dateStr: string) {
 export default function DashboardPage() {
   const [filter, setFilter] = useState<'active' | 'archived' | 'all'>('active')
   const [search, setSearch] = useState('')
+  const searchField = useRef<HTMLInputElement>(null)
   const [archiveTarget, setArchiveTarget] = useState<Class | null>(null)
   const { data: allClasses, isLoading, isError, refetch } = useClasses(true)
   const query = search.trim().toLocaleLowerCase('ko')
@@ -32,6 +33,11 @@ export default function DashboardPage() {
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<Class | undefined>()
+
+  function clearSearch() {
+    setSearch('')
+    searchField.current?.focus()
+  }
 
   function handleEdit(cls: Class) {
     setEditTarget(cls)
@@ -50,14 +56,14 @@ export default function DashboardPage() {
   }
 
   return (
-    <div>
+    <div className="course-workspace">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-[23px] leading-[1.32] font-bold tracking-[-0.025em] text-foreground">수업 목록</h1>
-          <p className="mt-1 text-sm text-gray-500">수업을 선택하면 상세 내용을 확인할 수 있습니다</p>
+          <p className="mt-1 text-sm text-muted-foreground">수업을 선택하면 상세 내용을 확인할 수 있습니다</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button onClick={handleCreate}>
+          <Button className="min-h-11" onClick={handleCreate}>
             <Plus className="mr-2 h-4 w-4" />
             수업 생성
           </Button>
@@ -66,18 +72,32 @@ export default function DashboardPage() {
 
       <div className="relative mt-5 w-full sm:max-w-xs">
         <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input aria-label="수업 검색" placeholder="수업 이름·설명 검색" value={search} onChange={event => setSearch(event.target.value)} className="pl-9" />
+        <Input
+          ref={searchField}
+          aria-label="수업 검색"
+          name="class-search"
+          placeholder="수업 이름·설명 검색"
+          value={search}
+          onChange={event => setSearch(event.target.value)}
+          className="min-h-11 pr-12 pl-9 text-base sm:text-sm"
+        />
+        {search && (
+          <Button variant="ghost" size="icon" className="absolute top-0 right-0 size-11" aria-label="검색어 지우기" onClick={clearSearch}>
+            <X aria-hidden="true" />
+          </Button>
+        )}
       </div>
-      <div className={`mt-3 flex w-fit gap-1 rounded-2xl p-1 ${styles.statusFilter}`} role="group" aria-label="수업 상태">
+      <div className={`mt-3 flex w-fit max-w-full flex-wrap gap-1 rounded-2xl p-1 ${styles.statusFilter}`} role="group" aria-label="수업 상태">
         {([['active', '운영 중'], ['archived', '보관된 반'], ['all', '전체']] as const).map(([value, label]) => (
-          <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className={`inline-flex h-11 items-center justify-center rounded-xl px-4 text-sm font-medium ${styles.statusButton}`}>{label}</button>
+          <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className={`inline-flex h-11 items-center justify-center rounded-xl px-3 text-sm font-medium sm:px-4 ${styles.statusButton}`}>{label}</button>
         ))}
       </div>
-      {filter === 'archived' && <p className="mt-3 text-sm text-gray-500">보관한 수업의 기록을 확인하거나 운영 중으로 복원할 수 있어요.</p>}
+      {filter === 'archived' && <p className="mt-3 text-sm text-muted-foreground">보관한 수업의 기록을 확인하거나 운영 중으로 복원할 수 있어요.</p>}
 
+      <p className="sr-only" role="status">{!isError && !isLoading && `수업 ${classes?.length ?? 0}개`}</p>
       <div className="mt-6">
         {isError ? (
-          <div className="rounded-2xl bg-gray-50 p-8 text-center"><p className="text-sm">수업을 불러오지 못했어요.</p><Button className="mt-3" variant="outline" onClick={() => void refetch()}>다시 시도</Button></div>
+          <div className="rounded-2xl bg-[var(--share-card)] p-8 text-center"><p className="text-sm">수업을 불러오지 못했어요.</p><Button className="mt-3 min-h-11" variant="outline" onClick={() => void refetch()}>다시 시도</Button></div>
         ) : isLoading ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {[...Array(3)].map((_, i) => (
@@ -86,9 +106,9 @@ export default function DashboardPage() {
           </div>
         ) : classes?.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-[20px] bg-card py-12 text-center">
-            <BookOpen className="mb-3 h-10 w-10 text-gray-300" />
-            <p className="text-sm text-gray-500">{query ? '검색 결과가 없어요' : filter === 'archived' ? '보관된 반이 없어요' : '아직 운영 중인 수업이 없어요'}</p>
-            <Button variant="outline" className="mt-4" onClick={query ? () => setSearch('') : handleCreate} hidden={!query && filter === 'archived'}>
+            <BookOpen className="mb-3 h-10 w-10 text-[var(--share-muted2)]" />
+            <p className="text-sm text-muted-foreground">{query ? '검색 결과가 없어요' : filter === 'archived' ? '보관된 반이 없어요' : '아직 운영 중인 수업이 없어요'}</p>
+            <Button variant="outline" className="mt-4 min-h-11" onClick={query ? clearSearch : handleCreate} hidden={!query && filter === 'archived'}>
               {query ? '검색 초기화' : '첫 수업 만들기'}
             </Button>
           </div>
@@ -98,21 +118,21 @@ export default function DashboardPage() {
               <Card key={cls.id} className={`relative rounded-[20px] border-0 shadow-none ${styles.classCard}`}>
                 <Link href={`/dashboard/${cls.id}`} className="absolute inset-0 z-0 cursor-pointer rounded-[20px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-accent" aria-label={`${cls.name} 수업 열기`} />
                 <CardHeader className="pointer-events-none pb-2">
-                  <CardTitle className="flex items-center gap-2 text-base">
-                    {cls.name}
+                  <CardTitle className="flex flex-wrap items-center gap-2 text-base leading-snug">
+                    <span className="min-w-0 wrap-anywhere">{cls.name}</span>
                     {cls.class_type === 'special' && (
-                      <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-600">
+                      <span className="rounded-full bg-[var(--share-box)] px-2 py-0.5 text-[10px] font-medium text-[var(--share-body2)]">
                         특강
                       </span>
                     )}
                     {cls.archived_at && (
-                      <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-500">
+                      <span className="rounded-full bg-[var(--share-box)] px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
                         보관됨
                       </span>
                     )}
                   </CardTitle>
                   {cls.description && (
-                    <p className="text-xs text-gray-500 line-clamp-1">{cls.description}</p>
+                    <p className="line-clamp-1 text-xs wrap-anywhere text-muted-foreground">{cls.description}</p>
                   )}
                 </CardHeader>
                 <CardContent className="pointer-events-none">
@@ -126,7 +146,7 @@ export default function DashboardPage() {
                       <DropdownMenuContent align="end" className="shadow-none">
                         <DropdownMenuItem className="min-h-11" onSelect={() => handleEdit(cls)}><Pencil className="h-4 w-4" />수업 수정</DropdownMenuItem>
                         <DropdownMenuItem className="min-h-11" disabled={archiveClass.isPending} onSelect={() => setArchiveTarget(cls)}>{cls.archived_at ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}{cls.archived_at ? '운영 중으로 복원' : '수업 보관'}</DropdownMenuItem>
-                        <DropdownMenuItem className="min-h-11 text-red-500" disabled={deleteClass.isPending} onSelect={() => handleDelete(cls.id)}><Trash2 className="h-4 w-4" />수업 삭제</DropdownMenuItem>
+                        <DropdownMenuItem className="min-h-11 text-[var(--share-red-deep)]" disabled={deleteClass.isPending} onSelect={() => handleDelete(cls.id)}><Trash2 className="h-4 w-4" />수업 삭제</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
@@ -137,13 +157,13 @@ export default function DashboardPage() {
         )}
       </div>
 
-      <Dialog open={!!archiveTarget} onOpenChange={open => { if (!open) setArchiveTarget(null) }}>
-        <DialogContent className="sm:max-w-sm shadow-none">
+      <Dialog open={!!archiveTarget} onOpenChange={open => { if (!open && !archiveClass.isPending) setArchiveTarget(null) }}>
+        <DialogContent className="shadow-none sm:max-w-sm [&_button]:min-h-11" showCloseButton={false}>
           <DialogHeader>
             <DialogTitle>{archiveTarget?.archived_at ? '운영 중인 수업으로 복원할까요?' : '수업을 보관할까요?'}</DialogTitle>
             <DialogDescription className="pt-2 leading-6">{archiveTarget?.name}<br />{archiveTarget?.archived_at ? '수업 목록과 학생·학부모 공유 화면에서 다시 볼 수 있어요.' : '기록은 그대로 남아요. 학생·학부모 공유 화면과 단어 재시험에서는 이 반이 제외돼요.'}</DialogDescription>
           </DialogHeader>
-          <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setArchiveTarget(null)}>취소</Button><Button disabled={archiveClass.isPending} onClick={() => {
+          <div className="flex justify-end gap-2"><Button variant="outline" disabled={archiveClass.isPending} onClick={() => setArchiveTarget(null)}>취소</Button><Button disabled={archiveClass.isPending} onClick={() => {
             if (archiveTarget) archiveClass.mutate({ id: archiveTarget.id, archive: !archiveTarget.archived_at }, { onSuccess: () => setArchiveTarget(null) })
           }}>{archiveClass.isPending ? '변경 중…' : archiveTarget?.archived_at ? '복원하기' : '보관하기'}</Button></div>
         </DialogContent>

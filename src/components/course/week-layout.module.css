@@ -1,0 +1,67 @@
+.roster, .results {
+  width: 100%;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.roster { text-align: center }
+.results { text-align: left }
+.roster thead th, .results thead th { font-size: 12px; font-weight: 600; color: var(--muted-foreground) }
+.roster td button:hover, .roster td a:hover { color: var(--share-blue-deep) }
+@media (width < 48rem) {
+  .roster, .roster tbody, .results, .results tbody { display: block }
+  .roster thead, .results thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .roster tbody tr {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr .9fr;
+    grid-template-areas: "name retry attendance" "mock word homework";
+    align-items: center;
+    padding-block: 0 6px;
+  }
+  .roster tbody th { grid-area: name; font-size: 15px }
+  .roster td { min-width: 0; overflow-wrap: anywhere; font-size: 13px }
+  .roster td[data-label="재시험"] { grid-area: retry; font-size: 12px; font-weight: 600 }
+  .roster td[data-label="출결"] { grid-area: attendance; text-align: right }
+  .roster td[data-label="모의고사"] { grid-area: mock }
+  .roster td[data-label="단어 시험"] { grid-area: word }
+  .roster td[data-label="숙제"] { grid-area: homework }
+  .roster td:is([data-label="모의고사"],[data-label="단어 시험"],[data-label="숙제"]) {
+    display: grid;
+    align-self: stretch;
+    align-content: center;
+    background: var(--card);
+    border-radius: 12px;
+    min-height: 44px;
+    margin-inline: 2px;
+    padding-block: 3px;
+    position: relative;
+  }
+  .roster td:is([data-label="모의고사"],[data-label="단어 시험"],[data-label="숙제"])::before {
+    content: attr(data-label);
+    color: var(--muted-foreground);
+    font-size: 11px;
+  }
+  .roster tbody td button, .roster tbody td a { min-height: 0 }
+  .roster td button::after, .roster td a::after { content: ""; position: absolute; inset: 0 }
+  .roster td[data-label="출결"] button { position: relative; min-height: 44px; text-align: right }
+  .roster tbody th a { min-height: 44px }
+  .roster td button > span > span:not(:has(strong)):not(.sr-only) { display: block; font-size: 11px }
+  .roster td:has(button:focus-visible), .roster td:has(a:focus-visible) { outline: 2px solid var(--ring); outline-offset: -2px }
+  .results tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    align-items: center;
+    padding: 10px 12px;
+    gap: 4px 12px;
+  }
+  .results tbody tr > :is(th,td) { padding: 0; font-size: 13px }
+  .results tbody tr th { font-size: 15px }
+  .results td:nth-child(even) { text-align: right }
+  .results td:nth-child(3), .results td:nth-child(4) { font-size: 12px; color: var(--muted-foreground) }
+  .results td:nth-child(n+5)::before { content: attr(data-label) " "; color: var(--muted-foreground); font-size: 11px }
+}

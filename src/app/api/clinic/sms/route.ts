@@ -75,8 +75,20 @@ export async function GET(request: Request) {
 
   if (error) return err(error.message, 500)
 
+  // 관리 화면과 동일하게 현재 재원 여부를 확인한다. 종료되지 않은 과거
+  // 클리닉 배정이 남아 있어도 퇴원/보관된 반의 학생에게 문자를 보내지 않는다.
+  const { data: activeEnrollments, error: activeEnrollmentError } = await supabase
+    .from('class_student')
+    .select('student_id, class:class_id!inner(teacher_id, archived_at)')
+    .eq('class.teacher_id', teacherId)
+    .is('class.archived_at', null)
+    .is('left_at', null)
+
+  if (activeEnrollmentError) return err(activeEnrollmentError.message, 500)
+  const activeStudentIds = new Set((activeEnrollments ?? []).map((row) => row.student_id))
+
   const messages = ((data ?? []) as EnrollmentRow[])
-    .filter((enrollment) => enrollment.end_date !== enrollment.start_date)
+    .filter((enrollment) => enrollment.end_date !== enrollment.start_date && activeStudentIds.has(enrollment.student_id))
     .flatMap((enrollment) => {
       const student = one(enrollment.student)
       if (!student) return []

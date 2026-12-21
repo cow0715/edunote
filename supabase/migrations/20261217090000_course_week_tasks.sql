@@ -1,0 +1,1 @@
+alter table public.week add column if not exists course_tasks text[];

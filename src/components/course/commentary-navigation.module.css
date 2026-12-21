@@ -1,0 +1,15 @@
+.navigation { min-width: 0; }
+.links { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.links button, .return button {
+  padding: 0 11px; min-height: 44px; border-radius: 10px; border: 1px solid var(--share-line);
+  background: var(--share-card); color: var(--share-ink); font-size: 13px; font-weight: 700;
+}
+.return { position: sticky; top: 0; z-index: 1; padding: 4px 0; pointer-events: none; }
+.return button { pointer-events: auto; }
+.navigation [data-commentary-target]:focus { outline: 2px solid var(--share-blue-deep); outline-offset: 2px; }
+.navigation [data-commentary-target] { scroll-margin-top: 58px; }
+.navigation button[data-sentence] {
+  display: inline; color: #17529d; text-decoration: underline; text-underline-offset: .16em; font-weight: 800;
+  padding: 0 .12em; background: none;
+}
+.navigation button[data-sentence="legacy"] { color: var(--share-blue-deep); }

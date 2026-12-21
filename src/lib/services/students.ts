@@ -3,7 +3,9 @@ import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { SaveError } from '@/lib/db/errors'
-import { parseInput } from '@/lib/db/input'
+import { checkRoster } from '@/lib/student-batch'
+import { koreanKakaoMobile } from '@/lib/course-kakao-phone'
+import { dateInput,parseInput } from '@/lib/db/input'
 import { executeStatements, insertRows, updateRows, deleteRows } from '@/lib/db/statements'
 import { lockClass, type TeacherTransaction } from '@/lib/db/transaction'
 
@@ -18,12 +20,24 @@ export async function lockStudent({ tx, teacherId }: TeacherTransaction, student
   return result.rows[0]
 }
 
+async function lockedRoster({tx,teacherId}:TeacherTransaction){
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('student-roster'),hashtext(${teacherId}::text))`)
+  const result=await tx.execute(sql`select id,name,phone from public.student where teacher_id=${teacherId}::uuid`)
+  return result.rows.map(row=>({id:String(row.id),name:String(row.name),phone:row.phone?String(row.phone):null}))
+}
+async function checkPhone(context:TeacherTransaction,phone:string|null|undefined,except?:string){
+  const mobile=koreanKakaoMobile(phone)
+  if(mobile&&(await lockedRoster(context)).some(r=>r.id!==except&&koreanKakaoMobile(r.phone)===mobile))
+    throw new SaveError('이미 등록된 학생 번호입니다. 명부에서 기존 학생을 확인하세요.',409)
+}
+
 export async function registerStudent(context: TeacherTransaction, input: unknown) {
   const { class_id, joined_at, ...values } = parseInput(studentInput.extend({
     class_id: z.string().uuid().nullish(), joined_at: moment.nullish(),
   }), input)
   // All class membership paths acquire class before student (same as grading).
   if (class_id) await lockClass(context, class_id)
+  await checkPhone(context,values.phone)
   const id = randomUUID()
   await executeStatements(context.tx, insertRows('student', [{ id, teacher_id: context.teacherId, ...values }]))
   if (class_id) await executeStatements(context.tx, insertRows('class_student', [{ class_id, student_id: id,
@@ -71,6 +85,7 @@ export async function changeEnrollment(context: TeacherTransaction, studentId: s
 
 export async function editStudent(context: TeacherTransaction, studentId: string, input: unknown) {
   const values = parseInput(studentInput, input)
+  await checkPhone(context,values.phone,studentId)
   await lockStudent(context, studentId)
   await executeStatements(context.tx, [updateRows('student', values, sql`id=${studentId}::uuid`, true)])
   return (await context.tx.execute(sql`select * from public.student where id=${studentId}::uuid`)).rows[0]
@@ -82,4 +97,41 @@ export async function removeStudent(context: TeacherTransaction, studentId: stri
   await lockStudent(context, studentId)
   await executeStatements(context.tx, [deleteRows('student', sql`id=${studentId}::uuid` )])
   return { ok: true }
+}
+
+const textField=z.string().trim().max(200)
+const batchSchema=z.discriminatedUnion('mode',[
+  z.object({mode:z.literal('create'),classId:z.string().uuid().nullable(),date:dateInput,confirmed:z.boolean(),
+    rows:z.array(z.object({name:textField.min(1),phone:textField,mother_phone:textField,father_phone:textField,school:textField,grade:textField}).strict()).min(1).max(100)}).strict(),
+  z.object({mode:z.literal('assign'),classId:z.string().uuid(),date:dateInput,ids:z.array(z.string().uuid()).min(1).max(100)}).strict()
+])
+export async function saveRosterBatch(context:TeacherTransaction,input:unknown){
+  const data=parseInput(batchSchema,input)
+  const {tx,teacherId}=context
+  const classId=data.classId
+  if(classId&&(await lockClass(context,classId)).archived_at)throw new SaveError('종료된 수업입니다.',409)
+  let ids:string[]=[]
+  let skipped=0
+  if(data.mode==='create'){
+    const result=checkRoster(data.rows,await lockedRoster(context))
+    if(result.errors.length)throw new SaveError(result.errors[0],409)
+    if(result.warnings.length&&!data.confirmed)throw new SaveError('동명이인 또는 번호 없는 학생이 있습니다. 명부를 다시 확인하세요.',409)
+    const rows=data.rows.map(row=>({...row,id:randomUUID(),teacher_id:teacherId}))
+    ids=rows.map(r=>r.id)
+    await executeStatements(tx,insertRows('student',rows))
+  }else{
+    const unique=[...new Set(data.ids)].sort()
+    const requested=sql.join(unique.map(id=>sql`${id}::uuid`),sql`, `)
+    const found=await tx.execute(sql`select id from public.student where teacher_id=${teacherId}::uuid and id in (${requested}) order by id for update`)
+    if(found.rows.length!==unique.length)throw new SaveError('담당 학생을 다시 확인하세요.',403)
+    const existing=await tx.execute(sql`select student_id,left_at from public.class_student where class_id=${classId}::uuid and student_id in (${requested})`)
+    if(existing.rows.some(r=>r.left_at))throw new SaveError('퇴원 이력이 있는 학생은 상세 화면에서 개별 재등록하세요.',409)
+    const active=new Set(existing.rows.map(r=>String(r.student_id)))
+    ids=unique.filter(id=>!active.has(id))
+    skipped=active.size
+  }
+  if(classId&&ids.length)await executeStatements(tx,insertRows('class_student',ids.map(student_id=>({
+    student_id,class_id:classId,joined_at:data.date+'T00:00:00+09:00',left_at:null
+  }))))
+  return {created:data.mode==='create'?ids.length:0,assigned:classId?ids.length:0,skipped}
 }

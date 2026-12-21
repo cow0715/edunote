@@ -1,7 +1,10 @@
 'use client'
 
 import { FileUpload } from '@/components/ui/file-upload'
+import { OnlinePanel } from '@/app/course/online/panel'
+import { family } from '@/app/course/online/model'
 
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronDown, ChevronUp, Dice5, Loader2, Lock, Printer, RotateCcw, Save, Search, SlidersHorizontal, Upload, X } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -338,6 +341,7 @@ function buildRandomVocabSelection(words: Array<VocabEntry & { id: string }>, co
   const prompts: Record<string, SelectedPrompt> = {}
   const usedIds = new Set<string>()
   const usedPromptKeys = new Set<string>()
+  const usedFamilies = new Set<string>()
   const targets = allocatePromptTargets(count, ratio)
 
   function addWords(
@@ -346,15 +350,20 @@ function buildRandomVocabSelection(words: Array<VocabEntry & { id: string }>, co
     candidates: Array<VocabEntry & { id: string }>,
     getPromptOption: (word: VocabEntry & { id: string }) => PromptOption | null
   ) {
-    for (const word of shuffle(candidates)) {
+    const pool=shuffle(candidates)
+    // Keep the existing ratio and section order. Reuse a root only when no alternatives remain.
+    for (const allowRelated of [false,true]) for (const word of pool) {
       if (selected.length >= count || target <= 0) break
       if (usedIds.has(word.id)) continue
       const option = getPromptOption(word)
       if (!option) continue
+      const root=family(source.startsWith('example')?word.english_word:option.prompt_text)
+      if (!allowRelated && usedFamilies.has(root)) continue
       const promptKey = normalizePromptDuplicateKey(option.prompt_text)
       if (promptKey && usedPromptKeys.has(promptKey)) continue
       selected.push(word)
       usedIds.add(word.id)
+      usedFamilies.add(root)
       if (promptKey) usedPromptKeys.add(promptKey)
       prompts[word.id] = option.prompt_source === 'example_choice'
         ? randomizedChoicePrompt(word, option)
@@ -388,6 +397,8 @@ function makeClinicPrintStamp(weekId: string) {
 // memo: 미리보기는 선택 단어 수(30~50)만큼 <select>(옵션 7개)를 그려 한 번 렌더에 120ms 를 먹었다.
 // prompt 는 selectedPrompts 의 항목 참조 그대로 내려 바뀐 행만 리렌더되게 한다.
 type PreviewRowProps = {
+  canUp: boolean
+  canDown: boolean
   word: VocabEntry & { id: string }
   index: number
   prompt: SelectedPrompt | undefined
@@ -397,14 +408,14 @@ type PreviewRowProps = {
   onToggle: (wordId: string) => void
 }
 
-const PreviewRow = memo(function PreviewRow({ word, index, prompt: selected, testLocked, onUpdatePrompt, onMove, onToggle }: PreviewRowProps) {
+const PreviewRow = memo(function PreviewRow({ word, index, canUp, canDown, prompt: selected, testLocked, onUpdatePrompt, onMove, onToggle }: PreviewRowProps) {
   const prompt = selected ?? { prompt_source: 'word' as const, prompt_text: word.english_word, variant_id: null }
   const promptOptions = getPromptOptions(word)
   const selectedPromptIndex = Math.max(0, promptOptions.findIndex((option) =>
     option.prompt_source === prompt.prompt_source && option.prompt_text === prompt.prompt_text
   ))
   return (
-    <div className="flex items-start gap-2 px-3 py-2.5">
+    <div className="flex flex-wrap items-start gap-2 px-3 py-2.5">
       <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white">
         {index + 1}
       </span>
@@ -416,9 +427,9 @@ const PreviewRow = memo(function PreviewRow({ word, index, prompt: selected, tes
         </p>
         {promptOptions.length > 1 && !testLocked && (
           <select
-            value={selectedPromptIndex}
+            aria-label={word.english_word+' 출제 유형'} value={selectedPromptIndex}
             onChange={(e) => onUpdatePrompt(word, Number(e.target.value))}
-            className="h-7 w-full rounded-md border border-gray-200 bg-white px-2 text-[11px] text-gray-600 outline-none focus:border-blue-300"
+            className="min-h-11 w-full rounded-lg border bg-background px-2 text-sm text-foreground outline-none focus:border-blue-300"
           >
             {promptOptions.map((option, optionIndex) => (
               <option key={`${option.prompt_source}-${option.prompt_text}-${optionIndex}`} value={optionIndex}>
@@ -429,14 +440,14 @@ const PreviewRow = memo(function PreviewRow({ word, index, prompt: selected, tes
         )}
       </div>
       {!testLocked && (
-        <div className="flex shrink-0 flex-col">
-          <button type="button" aria-label="위로 이동" onClick={() => onMove(word.id, -1)} className="rounded p-0.5 text-gray-300 hover:bg-white hover:text-gray-700">
-            <ArrowUp className="h-3.5 w-3.5" />
+        <div className="flex shrink-0 items-center gap-1 max-sm:w-full max-sm:justify-end [&_button]:grid [&_button]:size-11 [&_button]:place-items-center [&_button]:rounded-xl [&_button]:bg-muted [&_button]:text-foreground [&_button:disabled]:opacity-30">
+          <button type="button" disabled={!canUp} aria-label={word.english_word+' 위로 이동'} onClick={() => onMove(word.id, -1)} className="rounded p-0.5 text-gray-300 hover:bg-white hover:text-gray-700">
+            <ArrowUp className="h-4 w-4" />
           </button>
-          <button type="button" aria-label="아래로 이동" onClick={() => onMove(word.id, 1)} className="rounded p-0.5 text-gray-300 hover:bg-white hover:text-gray-700">
+          <button type="button" disabled={!canDown} aria-label={word.english_word+" 아래로 이동"} onClick={() => onMove(word.id, 1)} className="rounded p-0.5 text-gray-300 hover:bg-white hover:text-gray-700">
             <ArrowDown className="h-3.5 w-3.5" />
           </button>
-          <button type="button" aria-label="선택 해제" onClick={() => onToggle(word.id)} className="rounded p-0.5 text-gray-300 hover:bg-white hover:text-rose-500">
+          <button type="button" aria-label={word.english_word+" 선택 해제"} onClick={() => onToggle(word.id)} className="rounded p-0.5 text-gray-300 hover:bg-white hover:text-rose-500">
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
@@ -544,12 +555,26 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
   const [activeTest, setActiveTest] = useState<VocabTest | null>(null)
   // 채점된 답안 수. 0보다 크면 시험지 변경(저장·랜덤)을 잠근다 — 정답 역산이 어긋나는 걸 원천 차단
   const [gradedCount, setGradedCount] = useState(0)
-  const testLocked = gradedCount > 0
+  const [published,setPublished]=useState(false)
+  const testLocked = gradedCount > 0 || published
   const [selectedWordIds, setSelectedWordIds] = useState<string[]>([])
   const [selectedPrompts, setSelectedPrompts] = useState<Record<string, SelectedPrompt>>({})
   const [testSearch, setTestSearch] = useState('')
   const [testPassageFilter, setTestPassageFilter] = useState('all')
   const [randomPickCount, setRandomPickCount] = useState(50)
+  const [confirmPick, setConfirmPick] = useState(false)
+  const [reviewing, setReviewing] = useState(false)
+  const review = useRef<HTMLElement>(null)
+  const stepBar = useRef<HTMLDivElement>(null)
+  const saveBar = useRef<HTMLDivElement>(null)
+  function step(next:boolean){
+    setReviewing(next)
+    requestAnimationFrame(()=>{
+      if(stepBar.current?.offsetWidth) stepBar.current.scrollIntoView({block:'start'})
+      else if(next) review.current?.focus()
+    })
+  }
+
   const [sourceRatio, setSourceRatio] = useState<VocabSourceRatio>(DEFAULT_SOURCE_RATIO)
   const [testSaving, setTestSaving] = useState(false)
   const [testSaveError, setTestSaveError] = useState('')
@@ -610,7 +635,8 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
   const loadActiveTest = useCallback(async () => {
     const res = await fetch(`/api/weeks/${weekId}/vocab-tests`)
     if (!res.ok) return
-    const data = await res.json() as { activeTest: VocabTest | null; gradedCount?: number }
+    const data = await res.json() as { activeTest: VocabTest | null; gradedCount?: number; onlinePublished?: boolean }
+    setPublished(!!data.onlinePublished)
     const test = data.activeTest ?? null
     const sortedItems = (test?.items ?? []).slice().sort((a, b) => a.sort_order - b.sort_order)
     setActiveTest(test)
@@ -1179,7 +1205,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
       <div className="rounded-xl bg-muted px-4 py-3">
         <p className="text-sm font-bold text-foreground">단어장 등록</p>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          단어장을 올린 뒤 시험에 낼 단어와 유형을 고르세요. 등록한 단어는 학생·학부모 화면의 단어장에도 표시됩니다.
+          단어장을 올린 뒤 시험에 낼 단어와 유형을 고르세요. 공개된 단어장은 학생·학부모 화면에 표시됩니다.
         </p>
       </div>
 
@@ -1266,12 +1292,12 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
       {(meaningError || exampleError) && <p role="alert" className="px-1 text-xs text-destructive">{meaningError || exampleError} 완료된 결과는 유지됩니다. 위 버튼에서 남은 항목만 재시도하세요.</p>}
       <div className="space-y-4">
       {/* 시험지 카드 */}
-      <div className="overflow-hidden rounded-2xl border border-gray-100 bg-card">
+      <div className="overflow-clip rounded-2xl border border-gray-100 bg-card">
         {testLocked && (
           <div className="flex items-start gap-2.5 border-b border-amber-100 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
             <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
             <p>
-              <span className="font-bold">시험지 잠김</span> — 채점된 답안이 {gradedCount}개 있어 문항 구성을 바꿀 수 없습니다.
+              <span className="font-bold">시험지 잠김</span> · {published?'온라인으로 공개된 시험입니다.':'채점된 답안이 '+gradedCount+'개 있어 문항 구성을 바꿀 수 없습니다.'}
               <span className="text-amber-700"> 인쇄는 그대로 가능합니다.</span>
             </p>
           </div>
@@ -1283,14 +1309,25 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
               단어 시험 구성
               {activeTest && <span className="ml-1.5 text-xs font-semibold text-blue-600">{activeTest.item_count}문항 저장됨</span>}
             </p>
-            <p className="mt-0.5 text-xs text-gray-400">단어 선택 → 구성 확인 → 저장·인쇄</p>
+            <p className="mt-1 text-sm text-muted-foreground">{published?'온라인 시험에서 제출 현황과 알림톡 내역을 확인하세요.':testLocked?'채점이 시작되어 인쇄만 가능합니다.':testDirty?'구성을 저장하면 온라인 시험을 만들 수 있어요.':activeTest?'저장한 구성으로 온라인 시험을 만들거나 인쇄하세요.':'직접 선택하거나 자동 출제한 뒤 온라인 시험을 만들 수 있어요.'}</p>
           </div>
 
+          <div className="flex flex-wrap gap-2">
+            {activeTest?.is_active&&!testDirty&&!testSaving&&(!gradedCount||published)&&<OnlinePanel key={activeTest.id} id={activeTest.id} onPublished={()=>setPublished(true)}/>}
+            <Button variant="outline" className="hidden min-h-11 lg:inline-flex" onClick={()=>step(true)}>구성 확인 · {selectedWordIds.length}문항</Button>
+            {activeTest&&!testDirty&&<Button className="min-h-11" variant="action" disabled={testSaving} onClick={()=>void printVocabTest()}><Printer className="size-4"/>바로 인쇄</Button>}
+          </div>
         </div>
 
+        <div ref={stepBar} className="h-px lg:hidden" aria-hidden="true"/>
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-1 border-y bg-card p-2 lg:hidden">
+          <Button variant={reviewing?'ghost':'secondary'} aria-pressed={!reviewing} className="min-h-11 px-1" onClick={()=>step(false)}>단어 선택</Button>
+          <Button variant={reviewing?'secondary':'ghost'} aria-pressed={reviewing} className="min-h-11 px-1" onClick={()=>step(true)}>구성 확인 · {selectedWordIds.length}</Button>
+          <Button className="min-h-11 px-2" variant="outline" onClick={()=>saveBar.current?.scrollIntoView({block:"center"})}>저장·인쇄</Button>
+        </div>
         <div className={`grid border-t border-gray-100 lg:grid-cols-[minmax(0,1fr)_400px] ${testLocked ? 'opacity-70' : ''}`}>
-          <div className="border-b border-gray-100 lg:border-b-0 lg:border-r">
-            <div className="flex items-center justify-between gap-3 px-4 pt-3"><h3 className="text-sm font-bold">1. 단어 선택</h3><span className="text-xs text-muted-foreground">체크하면 시험에 추가됩니다</span></div>
+          <div className={'border-b border-gray-100 lg:border-b-0 lg:border-r '+(reviewing?'max-lg:hidden':'')}>
+            <div className="flex items-center justify-between gap-3 px-4 pt-3"><h3 className="text-sm font-bold">1. 단어 선택</h3><span className="text-xs text-muted-foreground">직접 선택</span></div>
             {/* 도구 줄: 검색 · 지문 · 랜덤 */}
             <div className="flex flex-wrap items-center gap-2 px-4 py-2.5">
               <div className="relative min-w-[200px] flex-1">
@@ -1300,45 +1337,56 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
                   onChange={(e) => setTestSearch(e.target.value)}
                   aria-label="시험에 낼 단어 검색"
                   placeholder="단어·뜻 검색"
-                  className="h-8 border-gray-200 pl-8 text-xs shadow-none"
+                  className="h-11 border-gray-200 pl-8 text-base shadow-none md:text-sm"
                 />
               </div>
               <select
                 aria-label="지문 선택"
                 value={testPassageFilter}
                 onChange={(e) => setTestPassageFilter(e.target.value)}
-                className="h-8 rounded-md border border-gray-200 bg-white px-2 text-xs text-gray-600"
+                className="h-11 rounded-xl border bg-background px-2 text-sm"
               >
                 <option value="all">전체 지문</option>
                 {passageOptions.map((passage) => (
                   <option key={passage} value={passage}>지문 {passage}</option>
                 ))}
               </select>
-              <div className={`flex h-8 shrink-0 items-center gap-0.5 rounded-md border border-gray-200 bg-white pl-1 pr-0.5 ${testLocked ? 'pointer-events-none' : ''}`} title={lockTitle}>
+              <div className={`flex min-h-11 flex-wrap items-center gap-1 rounded-xl border bg-background px-1 ${testLocked ? 'pointer-events-none' : ''}`} title={lockTitle}>
                 <span className="px-2 text-xs text-muted-foreground">문항 수</span>
                 <Input
                   type="number"
                   min={1}
                   max={Math.max(1, filteredTestWords.length)}
                   aria-label="자동 출제 문항 수"
-                  value={randomPickCount}
+                  value={Math.min(randomPickCount,filteredTestWords.length)}
                   disabled={testLocked}
                   onChange={(e) => {
                     const parsed = Number(e.target.value)
                     setRandomPickCount(Number.isFinite(parsed) ? parsed : 1)
                   }}
-                  className="h-6 w-11 border-0 px-0 text-center text-xs shadow-none focus-visible:ring-0"
+                  className="h-10 w-14 px-1 text-center text-base shadow-none"
                 />
                 <Button
                   type="button"
                   size="sm"
-                  className="h-6 rounded px-2 text-[11px]"
-                  onClick={selectRandomTestWords}
-                  disabled={meaningLoading || testLocked}
+                  className="min-h-10 rounded-lg px-3 text-sm"
+                  onClick={()=>setConfirmPick(true)}
+                  disabled={meaningLoading || testLocked || testSaving || wordSaving || regenLoading || !filteredTestWords.length || randomPickCount<1 || !Number.isInteger(randomPickCount)}
                 >
                   {meaningLoading ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Dice5 className="mr-1 h-3 w-3" />}
-                  자동 출제·저장
+                  자동 출제
                 </Button>
+                <Dialog open={confirmPick} onOpenChange={setConfirmPick}>
+                  <DialogContent aria-describedby={undefined}>
+                    <DialogHeader><DialogTitle>자동 출제 후 저장할까요?</DialogTitle></DialogHeader>
+                    <p className="text-sm">현재 목록 {filteredTestWords.length}개에서 {Math.min(randomPickCount,filteredTestWords.length)}문항을 무작위로 뽑습니다. {activeTest||selectedWordIds.length?'기존 시험 구성을 새 문항으로 교체합니다.':'새 시험 구성을 저장합니다.'}</p>
+                    <p className="text-sm text-muted-foreground">학생에게 단어장이나 시험지를 발송하지 않습니다.</p>
+                    <div className="flex justify-end gap-2">
+                      <Button variant="outline" onClick={()=>setConfirmPick(false)}>취소</Button>
+                      <Button variant="action" onClick={()=>{setConfirmPick(false);step(true);void selectRandomTestWords()}}>자동 출제·저장</Button>
+                    </div>
+                  </DialogContent>
+                </Dialog>
               </div>
             </div>
 
@@ -1385,7 +1433,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
             </div>
 
             {/* 단어 목록 — 한 줄에 번호·단어·뜻·배지, 그 아래 고를 수 있는 유형 칩만 */}
-            <div className="max-h-[min(420px,46dvh)] divide-y divide-gray-100 overflow-y-auto">
+            <div className="divide-y divide-border lg:max-h-[min(480px,55dvh)] lg:overflow-y-auto">
               {filteredTestWords.length === 0 ? (
                 <p className="px-4 py-8 text-center text-xs text-gray-400">조건에 맞는 단어가 없습니다.</p>
               ) : filteredTestWords.map((word) => (
@@ -1404,11 +1452,11 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
           </div>
 
           {/* 미리보기 — 실제 시험지 순서·문장 그대로 */}
-          <aside className="bg-gray-50/70">
+          <aside ref={review} tabIndex={-1} aria-label="선택 문항 확인" className={'min-w-0 scroll-mt-4 bg-muted/40 focus-visible:ring-2 focus-visible:ring-primary '+(!reviewing?'max-lg:hidden':'')}>
             <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-4 py-2.5">
               <div className="min-w-0">
                 <p className="text-xs font-bold text-gray-700">
-                  2. 시험 구성 <span className="font-semibold text-gray-400">{selectedWords.length}문항</span>
+                  2. 선택한 문항 <span className="font-semibold text-gray-400">{selectedWords.length}문항</span>
                 </p>
                 {nonZeroCounts.length > 0 && (
                   <p className="mt-0.5 truncate text-[10px] text-gray-400">
@@ -1423,17 +1471,19 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
                     setSelectedWordIds([])
                     setSelectedPrompts({})
                   }}
-                  className="shrink-0 text-[11px] font-semibold text-gray-400 hover:text-gray-600"
+                  className="min-h-10 shrink-0 px-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
                 >
-                  선택 해제
+                  전체 해제
                 </button>
               )}
             </div>
-            <div className="max-h-[min(420px,46dvh)] divide-y divide-gray-100 overflow-y-auto">
+            <div className="divide-y divide-border lg:max-h-[min(480px,55dvh)] lg:overflow-y-auto">
               {selectedWords.length === 0 ? (
                 <p className="px-4 py-10 text-center text-xs text-gray-400">단어를 체크하면 이곳에 출제 순서대로 표시됩니다.</p>
               ) : selectedWords.map((word, index) => (
                 <PreviewRow
+                  canUp={index>0&&SECTION_RANK[selectedPrompts[word.id]?.prompt_source??'word']===SECTION_RANK[selectedPrompts[selectedWords[index-1].id]?.prompt_source??'word']}
+                  canDown={index+1<selectedWords.length&&SECTION_RANK[selectedPrompts[word.id]?.prompt_source??'word']===SECTION_RANK[selectedPrompts[selectedWords[index+1].id]?.prompt_source??'word']}
                   key={word.id}
                   word={word}
                   index={index}
@@ -1448,7 +1498,10 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
           </aside>
         </div>
       </div>
-        <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t bg-background px-4 py-3" aria-label="시험 저장과 인쇄">
+        <div className="flex items-center justify-between border-t px-4 lg:hidden">
+          <Button variant="ghost" className="min-h-11" onClick={()=>step(!reviewing)}>{reviewing?'단어 선택으로 돌아가기':'선택한 문항 확인'}</Button>
+        </div>
+        <div className="lg:sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t bg-background px-4 py-3" ref={saveBar} aria-label="시험 저장과 인쇄">
           <div className="min-w-0">
             <p className="text-sm font-bold">3. 저장하고 인쇄</p>
             {testSaveError && <p role="alert" className="mt-1 text-xs text-destructive">{testSaveError} · 선택은 유지됩니다. 다시 저장해 주세요.</p>}
@@ -1461,14 +1514,14 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
                 잠김
               </span>
             ) : (
-              <Button variant="action" size="sm" className="ml-1 h-8" onClick={saveVocabTest} disabled={testSaving || selectedWordIds.length === 0}>
+              <Button variant="action" size="sm" className="min-h-11" onClick={saveVocabTest} disabled={testSaving || selectedWordIds.length === 0}>
                 {testSaving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />}
                 시험 구성 저장 · {selectedWordIds.length}문항
               </Button>
             )}            <Button
               variant="outline"
               size="sm"
-              className="h-9"
+              className="min-h-11"
               disabled={selectedWordIds.length === 0 || testSaving}
               title={!activeTest || testDirty ? '구성을 저장한 뒤 새 시험지를 인쇄합니다' : '저장된 시험지를 인쇄합니다'}
               onClick={() => void printVocabTest()}

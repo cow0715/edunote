@@ -1,7 +1,8 @@
+import { studentAccount } from '@/lib/course-access'
 import { captureSharedRetake, saveSharedRetake } from '@/lib/services/shared-retake'
 import { saveErrorResponse } from '@/lib/db/errors'
 import { createServiceClient } from '@/lib/supabase/server'
-import { SHARE_CLOSED_ERROR, SHARE_EXPIRED_ERROR, SHARE_NOT_FOUND_ERROR, canViewShareByStudentId, resolveShareToken } from '@/lib/share-access'
+import { SHARE_CLOSED_ERROR, SHARE_EXPIRED_ERROR, SHARE_NOT_FOUND_ERROR, loadShareAccess, resolveShareToken } from '@/lib/share-access'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { gradeVocabItems } from '@/lib/anthropic'
@@ -83,7 +84,9 @@ export async function GET(_: Request, { params }: { params: Promise<Params> }) {
   if (found.status === 'expired') return NextResponse.json({ error: SHARE_EXPIRED_ERROR }, { status: 410 })
   if (found.status !== 'ok') return NextResponse.json({ error: SHARE_NOT_FOUND_ERROR }, { status: 404 })
   const student = found.student
-  if (!await canViewShareByStudentId(supabase, student.id)) {
+  const access = await loadShareAccess(supabase,student.id)
+  if (await studentAccount() !== student.id) return NextResponse.json({error:'학생 본인의 카카오 로그인이 필요합니다.'},{status:403})
+  if (!access.canView) {
     return NextResponse.json({ error: SHARE_CLOSED_ERROR }, { status: 403 })
   }
 
@@ -197,7 +200,9 @@ async function submitRetake(request: Request, { params }: { params: Promise<Para
   if (found.status === 'expired') return NextResponse.json({ error: SHARE_EXPIRED_ERROR }, { status: 410 })
   if (found.status !== 'ok') return NextResponse.json({ error: SHARE_NOT_FOUND_ERROR }, { status: 404 })
   const student = found.student
-  if (!await canViewShareByStudentId(supabase, student.id)) {
+  const access = await loadShareAccess(supabase,student.id)
+  if (await studentAccount() !== student.id) return NextResponse.json({error:'학생 본인의 카카오 로그인이 필요합니다.'},{status:403})
+  if (!access.canView) {
     return NextResponse.json({ error: SHARE_CLOSED_ERROR }, { status: 403 })
   }
 

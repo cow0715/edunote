@@ -7,13 +7,25 @@
 // 디자인 원본: 학습 리포트 디자인 벤치마킹/design_handoff_share_report/README.md
 // 색상은 공통 라이트/다크 토큰을 따른다.
 
-import { use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { LearningLink as Link } from '@/components/course/learning-link'
+import { ReportPicker } from '@/components/course/report-picker'
+import { PortalTrendCard } from './tabs/portal-trend-card'
+import { portalReport, reportDestination } from './portal-report'
+import { pathTab,tabPath } from '@/lib/portal-urls'
+import { CourseRecordTarget } from '@/components/course/course-records'
+import { ChevronDown, ChevronLeft, BookOpenCheck, CalendarCheck, MessageCircle, ClipboardList } from 'lucide-react'
+import { CourseNoteContext } from '@/components/course/course-wrong-note'
+import { CourseBoard } from '@/components/course/course-board'
+import { ParentMetrics, PortalAttendance } from './portal-cards'
+import { PortalHomeTab, type PortalHomeData } from './tabs/portal-home-tab'
 import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { BookOpen, History, Home, Languages, PieChart } from 'lucide-react'
 import { ThemeToggle } from '@/components/layout/theme-toggle'
 import { shareErrorMessage } from './share-feedback'
+import {noticeTab} from '@/lib/notice-links'
 import { ShareData, TabId } from './share-types'
 import { INITIAL_VOCAB_FILTER, VocabFilterState, VocabStudyMode } from './share-utils'
 import { PRESS, T } from './share-tokens'
@@ -45,8 +57,9 @@ class ShareError extends Error {
   }
 }
 
-export function useShareData(token: string, periodId: string | null) {
+export function useShareData(token: string, periodId: string | null, enabled=true) {
   return useQuery<ShareData, ShareError>({
+    enabled,
     queryKey: ['share', token, periodId],
     queryFn: async () => {
       const query = periodId ? `?periodId=${encodeURIComponent(periodId)}` : ''
@@ -76,27 +89,88 @@ function fmtPeriodRange(start: string, end: string | null) {
   return `${dot(start)} ~ ${end ? dot(end) : '진행 중'}`
 }
 
-export default function ShareClient({ params }: { params: Promise<{ token: string }> }) {
+type PortalProps={
+  portalHome?:PortalHomeData
+  onResources?:()=>void
+  audience?:'student'|'parent';rates?:{homework:number|null;vocab:number|null}}
+export default function ShareClient({ report,audience,rates,portalHome,params, coursePanels, courseVocab, courseExam, canSubmit = false }: PortalProps & { report?:ShareData; params: Promise<{ token: string }>; courseVocab?:{count:number;panel:ReactNode;reviewByWord?:Record<string,boolean>}; coursePanels?:Partial<Record<TabId, ReactNode>>; courseExam?:{wrong:number;weekIds:string[]}; canSubmit?:boolean }) {
   const { token } = use(params)
   const router = useRouter()
   const searchParams = useSearchParams()
   const selectedPeriodId = searchParams.get('periodId')
-  const { data, isLoading, error, refetch, isFetching, isPlaceholderData } = useShareData(token, selectedPeriodId)
-  const [activeTab, setActiveTab] = useState<TabId>('home')
+  const query = useShareData(token, selectedPeriodId, !report)
+  const data = report ?? query.data
+  const {isLoading,error,refetch,isFetching,isPlaceholderData}=query
+  const [activeTab, setActiveTab] = useState<TabId>(()=>{
+    const tab=portalHome?.startTab??searchParams.get('tab')
+    if(portalHome?.cleanUrls&&audience&&!searchParams.get('notice')&&tab&&Object.hasOwn({home:1,score:1,analysis:1,attendance:1,lessons:1,vocab:1,wrongnote:1},tab)&&tabPath(audience,tab as TabId))return tab as TabId
+    if(audience==='student'&&!searchParams.get('notice')&&(tab==='lessons'||tab==='score'||tab==='analysis'))return tab
+    return noticeTab(searchParams.get('notice'),audience==='parent')
+  })
+  const clean=portalHome?.cleanUrls&&audience
+  const base = (clean&&tabPath(clean,activeTab))||(audience==='student'?'/course':'/share/'+token)
+  const navigate=useCallback((tab:TabId)=>{
+    const path=clean&&tabPath(clean,tab)
+    if(path&&location.pathname!==path){
+      const next=new URL(location.href)
+      next.pathname=path
+      for(const key of ['notice','login','tab','returnTo'])next.searchParams.delete(key)
+      next.hash=''
+      history.pushState({},'',next)
+    }
+    setActiveTab(tab)
+  },[clean])
+  useEffect(()=>{
+    if(!clean)return
+    function back(){
+      if(!clean)return
+      const tab=pathTab(clean,location.pathname)
+      if(tab)setActiveTab(tab)
+    }
+    window.addEventListener('popstate',back)
+    return ()=>window.removeEventListener('popstate',back)
+  },[clean])
 
-  if (isLoading || error || !data) return (
+  if ((!report && (isLoading || error)) || !data) return (
     <ShareLoadState loading={isLoading} status={error?.status} retry={() => void refetch()} retrying={isFetching} />
   )
+  const guardianToken=audience==='parent'?token:undefined
+  if (portalHome && searchParams.get('board')==='resources') {
+    return <CourseBoard resources readerKey={portalHome.readerKey} guardianToken={guardianToken}
+      onBack={()=>{
+        if (window.history.state?.courseResources) window.history.back()
+        else {
+          const url=new URL(window.location.href)
+          url.searchParams.delete('board')
+          window.history.replaceState(null,'',url)
+          window.scrollTo(0,0)
+        }
+      }}/>
+  }
   return (
-    <ShareReport
+    <ShareReport audience={audience} rates={rates} portalHome={portalHome}
+      onResources={()=>{
+        const url=new URL(window.location.href)
+        url.searchParams.set('board','resources')
+        window.history.pushState({courseResources:true},'',url)
+        window.scrollTo(0,0)
+      }}
       data={data}
+      courseVocab={courseVocab} coursePanels={coursePanels} courseExam={courseExam}
       loading={isPlaceholderData}
       token={token}
       selectedPeriodId={selectedPeriodId}
       activeTab={activeTab}
-      onTabChange={setActiveTab}
-      onSelectPeriod={(id) => router.push(id ? `/share/${token}?periodId=${id}` : `/share/${token}`)}
-      onStartRetake={(weekId) => router.push(`/share/${token}/retake/${weekId}`)}
+      onTabChange={navigate}
+      onSelectPeriod={id=>{
+        const next=new URLSearchParams()
+        if(id)next.set('periodId',id)
+        const child=clean==='parent'?searchParams.get('child'):null
+        if(child)next.set('child',child)
+        if(process.env.NODE_ENV==='development'&&searchParams.get('preview')==='own')next.set('preview','own')
+        router.push(base+(next.size?'?'+next:''))
+      }}
+      onStartRetake={canSubmit ? (weekId) => router.push(`/share/${token}/retake/${weekId}`) : undefined}
     />
   )
 }
@@ -105,7 +179,7 @@ export default function ShareClient({ params }: { params: Promise<{ token: strin
 export type ShareAnalysisRenderProps = {
   model: ShareModel
   periodLabel: string
-  onTagClick: (id: string, name: string) => void
+  onTagClick: (id: string, name: string, weekId?: string) => void
   onOpenWrongNote: () => void
 }
 
@@ -137,12 +211,15 @@ export function ShareLoadState({ loading, status, retry, retrying }: {
   )
 }
 
-export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onStartRetake, initialTab = 'home', activeTab: controlledTab, onTabChange, renderAnalysis, historyAllData, loading = false }: {
+export function ShareReport({ audience,rates,portalHome,onResources,data, token, selectedPeriodId, onSelectPeriod, onStartRetake, initialTab = 'home', activeTab: controlledTab, onTabChange, renderAnalysis, historyAllData, loading = false, coursePanels, courseVocab, courseExam }: PortalProps & {
   data: ShareData
   token: string
   selectedPeriodId: string | null
   onSelectPeriod: (id: string | null) => void
-  onStartRetake: (weekId: string) => void
+  onStartRetake?: (weekId: string) => void
+  courseExam?: {wrong:number;weekIds:string[]}
+  courseVocab?: {count:number;panel:ReactNode;reviewByWord?:Record<string,boolean>}
+  coursePanels?: Partial<Record<TabId, ReactNode>>
   initialTab?: TabId
   activeTab?: TabId
   onTabChange?: (tab: TabId) => void
@@ -159,6 +236,31 @@ export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onS
   const periodTriggerRef = useRef<HTMLButtonElement>(null)
   const periodDialogRef = useRef<HTMLDivElement>(null)
   const pendingWrongScroll = useRef<string | null>(null)
+  const pendingRecord = useRef<string | null>(null)
+  const [selectedWeek,setWeek]=useState(portalHome?.focusWeek)
+  const [recordTarget, setRecordTarget] = useState<string | null>(null)
+
+  // A server-rendered record can arrive after its tab has mounted.
+  useEffect(() => {
+    const id = pendingRecord.current
+    if (!id || loading) return
+    const reveal = () => {
+      const card = document.getElementById(id)
+      if (!card) return false
+      pendingRecord.current = null
+      if (!card.hasAttribute('tabindex')) card.tabIndex = -1
+      card.focus({preventScroll: true})
+      card.scrollIntoView({block: 'start'})
+      card.dataset.shareArrival = ''
+      return true
+    }
+    if (reveal()) return
+    const observer = new MutationObserver(() => { if (reveal()) observer.disconnect() })
+    observer.observe(document.body, {childList: true, subtree: true})
+    const stop = () => { pendingRecord.current = null; observer.disconnect() }
+    const timeout = window.setTimeout(stop, 5000)
+    return () => { window.clearTimeout(timeout); stop() }
+  }, [activeTab, loading])
 
   useEffect(() => {
     if (!periodSheetOpen) return
@@ -205,7 +307,16 @@ export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onS
   const [expandedVocabWeekIds, setExpandedVocabWeekIds] = useState<Set<string>>(new Set())
   const [vocabFilter, setVocabFilter] = useState<VocabFilterState>(INITIAL_VOCAB_FILTER)
 
-  const model = useShareModel(data)
+  const reportData = useMemo(() => {
+    if (!courseExam?.weekIds.length) return data
+    const replaced = new Set(courseExam.weekIds)
+    return {...data,
+      weeks:data.weeks.map(w=>replaced.has(w.id)?{...w,reading_total:0}:w),
+      weekScores:data.weekScores.map(s=>replaced.has(s.week_id)?{...s,reading_correct:0}:s),
+      studentAnswers:data.studentAnswers.filter(a=>!(a.exam_question?.exam_type==='reading' && replaced.has(a.exam_question.week_id))),
+    }
+  },[data,courseExam])
+  const model = useShareModel(reportData)
   const { wrongNoteGroups, vocabWrongGroups, studentAnswers, weekNumberByWeekId, weekLabelByWeekId, periodOptions } = model
 
   // ── 오답노트 최신 주차 자동 펼침 ──────────────────────────────────────────
@@ -225,7 +336,9 @@ export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onS
   }
 
   const scrollTo = useCallback((id: string, delay = 0) => {
-    const go = () => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    const go = () => document.getElementById(id)?.scrollIntoView({
+      behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start',
+    })
     if (delay > 0) setTimeout(go, delay)
     else go()
   }, [])
@@ -271,9 +384,86 @@ export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onS
     setVocabFilter((prev) => ({ ...INITIAL_VOCAB_FILTER, viewMode: prev.viewMode, lookupOpen: prev.lookupOpen }))
   }, [])
 
-  const openDrawerTag = useCallback((id: string, name: string) => {
-    setDrawerTag({ id, name, weekId: null })
+  const openDrawerTag = useCallback((id: string, name: string, weekId?: string) => {
+    setDrawerTag({ id, name, weekId: weekId ?? null })
   }, [])
+
+  const [noteType, setNoteType] = useState<string | null>(null)
+  const [origin, setOrigin] = useState<TabId | null>(null)
+  const returnPoint = useRef<{top: number; trigger: HTMLElement | null} | null>(null)
+  const returning = useRef(false)
+  const [noteToVocab, setNoteToVocab] = useState(false)
+  const studentSection = audience === 'student' && (activeTab === 'wrongnote' || activeTab === 'vocab' || activeTab === 'attendance')
+  const originName = origin === 'home' ? '홈' : origin === 'score' ? '시험' : origin === 'lessons' ? '수업' : '분석'
+
+  const restore = useCallback(() => {
+    if (noteToVocab) {
+      setNoteToVocab(false)
+      setActiveTab('wrongnote')
+      window.scrollTo(0,0)
+      return
+    }
+    returning.current = true
+    setActiveTab(origin ?? (activeTab === 'wrongnote' ? 'analysis' : 'lessons'))
+    setOrigin(null)
+    setNoteType(null)
+  }, [origin, activeTab, setActiveTab, noteToVocab])
+
+  useLayoutEffect(() => {
+    if (!returning.current || studentSection) return
+    returning.current = false
+    const point = returnPoint.current
+    returnPoint.current = null
+    if (point?.trigger?.isConnected) point.trigger.focus({preventScroll:true})
+    window.scrollTo({top:point?.top ?? 0, behavior:'instant'})
+  }, [activeTab, studentSection])
+
+  // Native Back (including the Android back gesture) should leave the drill-down first.
+  useEffect(() => {
+    if (audience !== 'student') return
+    const onPop = (event: PopStateEvent) => {
+      if (location.pathname !== '/course') return
+      if (location.hash === '#course-study') {
+        const panel = event.state?.studyPanel
+        if (!studentSection && (panel === 'wrongnote' || panel === 'vocab' || panel === 'attendance')) {
+          setOrigin(activeTab)
+          setActiveTab(panel)
+        }
+      } else if (studentSection && origin) {
+        restore()
+      }
+    }
+    window.addEventListener('popstate',onPop)
+    return () => window.removeEventListener('popstate',onPop)
+  }, [audience, studentSection, activeTab, origin, restore, setActiveTab])
+
+  const openStudy = (target: 'vocab' | 'wrongnote' | 'attendance', type: string | null = null) => {
+    setNoteType(type)
+    setOrigin(activeTab)
+    returnPoint.current = {top:window.scrollY, trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null}
+    if (!portalHome?.cleanUrls && audience === 'student' && location.pathname === '/course') {
+      window.history.pushState({studyPanel:target}, '', '#course-study')
+    }
+    if (target === 'wrongnote') {
+      const onlyVocab = !type && courseExam?.wrong === 0 && (!!courseVocab?.count || model.wrongNoteSummary.vocabCount > 0)
+      if (courseExam) {
+        const pickedVocab = activeTab === 'score' && recordTarget?.startsWith('vocab-') && !!courseVocab?.count
+        setWrongNoteTab(onlyVocab || pickedVocab ? 'vocab' : 'reading')
+        setActiveTab('wrongnote')
+      } else openWrongNote('reading')
+    } else setActiveTab(target)
+    window.scrollTo(0, 0)
+  }
+
+  const resetStudy = () => {
+    setNoteToVocab(false)
+    returnPoint.current = null
+    setNoteType(null)
+    setOrigin(null)
+    if (location.pathname === '/course' && location.hash === '#course-study') {
+      window.history.replaceState(null, '', location.pathname + location.search)
+    }
+  }
 
   /** 홈 그래프 점 → 기록 탭 해당 회차 */
   const openHistoryWeek = useCallback((weekId: string) => {
@@ -299,14 +489,50 @@ export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onS
 
   const { student, currentPeriod } = data
   const selectedPeriod = selectedPeriodId ? periodOptions.find((p) => p.id === selectedPeriodId) : null
+  const activePeriodId = selectedPeriod?.id ?? currentPeriod?.id
+  const canSwitchPeriod = periodOptions.length > 1 && periodOptions.some(
+    period => period.id !== activePeriodId && (period.week_count ?? 0) > 0,
+  )
   const periodLabel = selectedPeriod?.label ?? currentPeriod?.label ?? '전체'
   const className = selectedPeriod?.class_name ?? model.classes[0]?.name ?? ''
   const headerLine = [student.grade, student.school, className].filter(Boolean).join(' · ')
-  const activeIndex = TABS.findIndex((t) => t.id === activeTab)
+  const parent=audience==='parent'
+  const studentMode=audience==='student'
+  const courseAnalysis = activeTab === 'analysis' && !!courseExam
+  // Keep the source report mounted while a student checks a mistake, including its selected exam.
+  const weeks=portalHome?.weeks??[]
+  const week=weeks.find(w=>w.value===selectedWeek)??weeks[0]
+  const sourceTab = studentSection ? origin : activeTab
+  const weekly=!!week && ((parent&&activeTab==='score')||(studentMode&&(activeTab==='lessons'||sourceTab==='score')))
+  function selectRecord(id:string){
+    setRecordTarget(id)
+    const row=portalHome?.metrics?.find(r=>id==='mock-'+r.mock?.recordId||id==='vocab-'+r.vocab?.recordId)
+    if(row)setWeek(row.weekId)
+    else if(id.startsWith('homework-'))setWeek(id.slice(9))
+  }
+  const reportTab = studentMode && (sourceTab === 'score' || (sourceTab === 'analysis' && courseExam)) ? sourceTab : null
+  const tabs:typeof TABS=parent ? [
+    TABS[0],{...TABS[1],label:'주간기록'},{...TABS[2],label:'성적분석'},{id:'attendance',label:'출결',Icon:CalendarCheck}
+  ]:studentMode?[
+    TABS[0],{id:'lessons',label:'수업',Icon:BookOpen},{id:'score',label:'시험',Icon:ClipboardList},TABS[2],
+  ]:TABS
+  const noteTarget = origin === 'score' && recordTarget
+    ? recordTarget.replace(/^mock-/, 'note-').replace(/^vocab-/, 'words-') : null
+  const section = studentSection && origin ? origin : activeTab === 'wrongnote' ? 'analysis'
+    : activeTab === 'vocab' || (studentMode && activeTab === 'attendance') ? 'lessons' : activeTab
+  const pageTitle = !audience || activeTab==='home' ? null :
+    activeTab==='wrongnote'?'오답노트':activeTab==='vocab'?'단어장':activeTab==='attendance'?'출결':
+    tabs.find(tab=>tab.id===activeTab)?.label
+  const tabIndex = tabs.findIndex(tab => tab.id === (audience ? section : activeTab))
+  const tabWidth=100/(tabs.length+(studentMode?1:0))
 
   const selectPeriod = (id: string | null) => {
+    setRecordTarget(null)
+    setWeek(undefined)
+    returnPoint.current = null
     onSelectPeriod(id)
     setPeriodSheetOpen(false)
+    setNoteType(null)
     // 기간이 바뀌면 펼침 상태·스크롤을 초기화한다 — 회차 목록 자체가 달라지기 때문
     setExpandedWrongWeekIds(new Set())
     setExpandedVocabWeekIds(new Set())
@@ -318,35 +544,96 @@ export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onS
   }
 
   return (
-    <div className="[&_strong]:font-extrabold [&_strong]:text-[var(--share-ink)] relative mx-auto min-h-screen max-w-[430px] bg-[var(--share-canvas)] pb-[92px] text-[var(--share-ink)]">
+    <div className={'[&_strong]:font-extrabold [&_strong]:text-[var(--share-ink)] relative mx-auto min-h-screen max-w-[430px] bg-[var(--share-canvas)] pb-[calc(92px+env(safe-area-inset-bottom))] text-[var(--share-ink)]'+(audience?(activeTab==='home'||courseAnalysis?' md:max-w-[980px]':' md:max-w-[720px]'):'')}>
 
       {/* ── 헤더 ──────────────────────────────────────────────────── */}
-      <header className="flex items-center justify-between gap-3 px-5 pt-[18px] pb-2">
+      <header className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-4 pt-[max(18px,env(safe-area-inset-top))] pb-2">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-[12px] font-medium text-[var(--share-muted2)]">{headerLine || '학습 리포트'}</span>
-          <span className="text-[20px] font-extrabold tracking-[-0.01em]">{student.name}</span>
+          <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-[var(--share-muted)]">
+            <span className="shrink-0">{parent?'학부모 리포트':studentMode?'내 수업':headerLine || '학습 리포트'}</span>
+            {pageTitle && <><span aria-hidden>·</span><span className="truncate">{student.name}</span></>}
+          </div>
+          <h1 className="text-[23px] font-bold leading-[1.32] tracking-[-0.025em] [overflow-wrap:anywhere]">{pageTitle??student.name}</h1>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {periodOptions.length > 0 && (
+        <div className="flex items-center gap-1">
+          {studentMode&&!pageTitle&&<Link href={portalHome?.cleanUrls?"/account":"/course/account"} className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-[var(--share-blue-deep)]">내 계정</Link>}
+          {canSwitchPeriod && (
             <button
               type="button"
               ref={periodTriggerRef}
               aria-label={`기간 선택: ${periodLabel}`}
               onClick={() => setPeriodSheetOpen(true)}
-              className={`${PRESS} flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--share-box)] py-2 pr-3 pl-3.5 text-[13px] font-extrabold`}
+              className={`${PRESS} flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-[var(--share-box)] py-2 pr-3 pl-3.5 text-[13px] font-extrabold`}
             >
-              <span className="max-w-[110px] truncate">{periodLabel}</span>
-              <span className="text-[10px] text-[var(--share-muted2)]">▾</span>
+              <span className="max-w-[min(32vw,165px)] truncate">{periodLabel}</span>
+              <ChevronDown size={15} aria-hidden/>
             </button>
           )}
           <ThemeToggle compact />
         </div>
+        {audience && !pageTitle && headerLine && <p className="col-span-full text-[13px] leading-snug text-[var(--share-muted)] [overflow-wrap:anywhere]">{headerLine}</p>}
       </header>
 
       {/* ── 탭 콘텐츠 ─────────────────────────────────────────────── */}
-      <main className="flex flex-col gap-3 px-4 pt-2">
-        {activeTab === 'home' && (
+      <CourseNoteContext.Provider value={studentMode && courseExam ? {
+        type: noteType, open: type => openStudy('wrongnote', type), clear: () => setNoteType(null),
+      } : null}>
+      <main className="report-content flex min-w-0 flex-col gap-3 px-4 pt-2">
+        {studentSection && <button type="button" onClick={() => {
+          if (!noteToVocab && location.hash === '#course-study' && history.state?.studyPanel) history.back()
+          else restore()
+        }} className={`${PRESS} -my-1 inline-flex min-h-11 items-center gap-1 self-start rounded-xl px-1 text-sm font-bold text-[var(--share-body2)]`}>
+          <ChevronLeft size={18} aria-hidden="true"/>{noteToVocab ? '오답노트로' : origin === 'home' ? '홈으로' : (origin ? originName : activeTab === 'wrongnote' ? '분석' : '수업')+'으로'} 돌아가기
+        </button>}
+        {activeTab==='attendance'&&<PortalAttendance data={data}/>}
+        {studentMode&&activeTab==='score'&&portalHome?.pendingExams}
+        {weekly&&!studentSection&&<section className="grid gap-2">
+          <ReportPicker title="조회 주차 선택" value={week.value} options={weeks} className="w-full border border-[var(--share-line)]" onPick={id=>{setWeek(id);setRecordTarget(null)}}/>
+          {studentMode&&activeTab==='score'?null:<div className="flex justify-between px-2 text-sm font-semibold"><span>수업 출결</span><span>{week.status==='present'?'출석':week.status==='absent'?'결석':week.status==='late'?'지각':'기록 없음'}</span></div>}
+        </section>}
+        {studentMode&&!courseAnalysis&&['analysis','lessons'].includes(activeTab)&&<div className="flex gap-2 [&>button]:inline-flex [&>button]:items-center [&>button]:justify-center [&>button]:gap-2 [&>button]:motion-safe:transition-transform [&>button]:motion-safe:active:scale-[0.98]">
+          {activeTab==='lessons'&&<button className="min-h-11 flex-1 rounded-xl bg-[var(--share-blue-bg)] text-sm font-bold text-[var(--share-blue-deep)]" onClick={()=>{setVocabFilter({...INITIAL_VOCAB_FILTER,week:week?.value??'all'});openStudy('vocab')}}><BookOpen size={17} aria-hidden/>단어장</button>}
+          {activeTab==='lessons'&&(data.attendance.length>0||data.clinicAttendance?.length>0)&&<button className="min-h-11 flex-1 rounded-xl bg-[var(--share-box)] text-sm font-bold" onClick={()=>openStudy('attendance')}><CalendarCheck size={17} aria-hidden/>출결 보기</button>}
+          {['analysis','score'].includes(activeTab)&&<button className="min-h-11 flex-1 rounded-xl bg-[var(--share-box)] text-sm font-bold" onClick={()=>openStudy('wrongnote')}><BookOpenCheck size={17} aria-hidden/>오답노트</button>}
+        </div>}
+        {audience && !loading && activeTab === 'home' && <PortalHomeTab
+          key={selectedPeriodId ?? 'current'}
+          model={model} periodLabel={periodLabel} home={portalHome}
+          tasks={coursePanels?.home} guardianToken={parent ? token : undefined} allowAuto={!periodSheetOpen}
+          onResources={onResources}
+          onVocab={() => {setVocabFilter(INITIAL_VOCAB_FILTER);openStudy('vocab')}}
+          onWrongNote={() => openStudy('wrongnote')}
+          onAttendance={() => { if (studentMode) openStudy('attendance'); else { setActiveTab('attendance'); window.scrollTo(0,0) } }}
+          onRecord={(id, lesson) => {
+            pendingRecord.current = id
+            selectRecord(id)
+            setActiveTab(lesson ? 'lessons' : 'score')
+          }}
+        />}
+        <CourseRecordTarget.Provider value={{id:recordTarget, weekId:weekly?week.value:undefined, hasResources:week?.resources, onPick:selectRecord}}>
+          {reportTab && <div key={reportTab} hidden={activeTab !== reportTab} className={activeTab === reportTab ? 'contents' : 'hidden'}>
+            {coursePanels?.[reportTab]}
+          </div>}
+          {activeTab !== reportTab && (!audience||activeTab!=='home') && (activeTab!=='home' || !courseExam) && !(courseExam && activeTab==='wrongnote') && coursePanels?.[activeTab]}
+        </CourseRecordTarget.Provider>
+        {studentMode&&activeTab==='score'&&<button className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--share-card)] text-sm font-bold text-[var(--share-blue-deep)]" onClick={()=>openStudy('wrongnote')}><BookOpenCheck size={17}/>오답노트</button>}
+        {studentMode&&activeTab==='analysis'&&!!weeks.length&&!!portalHome?.metrics?.length&&<PortalTrendCard summary={portalReport(model,portalHome.metrics).summary} onSelect={(weekId,field)=>{
+          const row=portalHome.metrics?.find(r=>r.weekId===weekId)
+          const id=reportDestination(row,field,weekId)
+          pendingRecord.current=id
+          selectRecord(id)
+          setWeek(weekId)
+          setActiveTab(field==='homework'&&row?.homework?'lessons':'score')
+        }}/>}
+        {parent && !courseExam && activeTab==='analysis' && (data.attendance.length > 0 || rates?.homework != null || rates?.vocab != null) &&
+          <ParentMetrics data={data} rates={rates} onOpen={() => { setActiveTab('attendance'); window.scrollTo(0,0) }}/> }
+        {studentMode && courseAnalysis && (courseExam.wrong > 0 || !!courseVocab?.count) && <button type="button" onClick={() => openStudy('wrongnote')}
+          className={`${PRESS} flex min-h-11 items-center justify-center gap-2 self-center rounded-xl px-4 text-sm font-bold text-[var(--share-blue-deep)]`}>
+          <BookOpen size={16} aria-hidden="true"/>오답노트
+        </button>}
+        {activeTab === 'home' && !audience && (
           <HomeTab
+            courseHome={!loading && courseExam ? coursePanels?.home : undefined}
             model={model}
             periodLabel={periodLabel}
             onOpenWrongNote={(kind) => openWrongNote(kind)}
@@ -357,24 +644,28 @@ export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onS
 
         {activeTab === 'score' && (
           <ScoreTab
+            showAttendance={!audience}
+            hasCourseRecords={!!courseExam || rates?.vocab != null || (parent && rates?.homework != null)}
             token={token}
             model={model}
             periodLabel={periodLabel}
             selectedPeriodId={selectedPeriodId}
-            hasOtherPeriods={periodOptions.length > 1}
+            hasOtherPeriods={canSwitchPeriod}
             onOpenWrongNoteWeek={openHistoryWrongNote}
             allData={historyAllData}
           />
         )}
 
-        {activeTab === 'analysis' && (
+        {activeTab === 'analysis' && !courseExam && (
           renderAnalysis
             ? renderAnalysis({ model, periodLabel, onTagClick: openDrawerTag, onOpenWrongNote: () => openWrongNote('reading') })
             : <AnalysisTab model={model} periodLabel={periodLabel} onTagClick={openDrawerTag} onOpenWrongNote={() => openWrongNote('reading')} />
         )}
 
-        {activeTab === 'wrongnote' && (
-          <WrongNoteTab
+        {activeTab === 'wrongnote' && studentMode && courseExam && noteType && coursePanels?.wrongnote}
+        {activeTab === 'wrongnote' && !(studentMode && courseExam && noteType) && (
+          <CourseRecordTarget.Provider value={{id:noteTarget}}>
+          <WrongNoteTab courseVocab={loading ? undefined : courseVocab} courseReading={courseExam && {count:courseExam.wrong,panel:!loading && coursePanels?.wrongnote}}
             token={token}
             model={model}
             subTab={wrongNoteTab}
@@ -383,13 +674,16 @@ export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onS
             onToggleReadingWeek={(id) => setExpandedWrongWeekIds((prev) => toggleInSet(prev, id))}
             expandedVocabWeekIds={expandedVocabWeekIds}
             onToggleVocabWeek={(id) => setExpandedVocabWeekIds((prev) => toggleInSet(prev, id))}
-            onOpenVocabList={openVocabList}
+            onOpenVocabList={(week, mode) => { setNoteToVocab(studentMode); openVocabList(week, mode) }}
             onStartRetake={onStartRetake}
           />
+          </CourseRecordTarget.Provider>
         )}
 
         {activeTab === 'vocab' && (
           <VocabTab
+            showHeading={!pageTitle}
+            reviewByWord={studentMode ? courseVocab?.reviewByWord : undefined}
             model={model}
             filter={vocabFilter}
             onFilterChange={patchVocabFilter}
@@ -397,32 +691,43 @@ export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onS
           />
         )}
       </main>
+      </CourseNoteContext.Provider>
 
       {/* ── 하단 탭바 ─────────────────────────────────────────────── */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[430px] border-t border-[var(--share-line)] bg-[var(--share-canvas)]">
+      <nav aria-label={audience ? "주요 메뉴" : undefined} className={'fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[430px] border-t border-[var(--share-line)] bg-[var(--share-canvas)]'+(audience?' md:max-w-[980px]':'')}>
         {/* 인디케이터 하나가 탭 사이를 미끄러진다 */}
         <span
           aria-hidden
-          className="absolute top-0 h-[3px] w-[22px] rounded-full bg-[var(--share-blue)] transition-[left] duration-[280ms] ease-[cubic-bezier(.2,.8,.2,1)]"
-          style={{ left: `calc(${activeIndex * 20}% + 10% - 11px)` }}
+          className="absolute top-0 h-[3px] w-[22px] rounded-full bg-[var(--share-blue)] motion-safe:transition-[left] duration-[280ms] ease-[cubic-bezier(.2,.8,.2,1)]"
+          style={{ left: `calc(${(tabIndex+0.5)*tabWidth}% - 11px)` }}
         />
         <div className="flex pb-safe">
-          {TABS.map(({ id, label, Icon }) => {
-            const active = activeTab === id
+          {tabs.map(({ id, label, Icon },index) => {
+            const active = tabIndex === index
             return (
               <button
                 key={id}
                 type="button"
                 aria-current={active ? 'page' : undefined}
-                onClick={() => { setActiveTab(id); window.scrollTo({ top: 0 }) }}
-                className="flex flex-1 flex-col items-center gap-1 pt-3 pb-2.5 transition-transform duration-[120ms] active:scale-[0.92]"
-                style={{ color: active ? T.blue : T.muted2 }}
+                onClick={() => {
+                  if (studentSection && !noteToVocab && origin === id) {
+                    if (location.hash === '#course-study' && history.state?.studyPanel) history.back()
+                    else restore()
+                    return
+                  }
+                  resetStudy()
+                  setActiveTab(id)
+                  window.scrollTo({ top: 0 })
+                }}
+                className="flex flex-1 flex-col items-center gap-1 pt-3 pb-2.5 motion-safe:transition-transform duration-[120ms] motion-safe:active:scale-[0.92]"
+                style={{ color: active ? T.blueDeep : T.muted }}
               >
                 <Icon className="h-5 w-5" />
-                <span className={`text-[10px] ${active ? 'font-extrabold' : 'font-medium'}`}>{label}</span>
+                <span className={`text-[12px] ${active ? 'font-extrabold' : 'font-medium'}`}>{label}</span>
               </button>
             )
           })}
+          {studentMode&&<Link href={portalHome?.cleanUrls?"/questions":"/course/questions"} className="motion-safe:transition-transform active:scale-95 active:opacity-60 flex flex-1 flex-col items-center gap-1 pt-3 pb-2.5 text-[var(--share-muted)]"><MessageCircle aria-hidden className="size-5"/><span className="text-[12px] font-medium">질문</span></Link>}
         </div>
       </nav>
 

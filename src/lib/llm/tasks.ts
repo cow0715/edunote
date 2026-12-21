@@ -3,6 +3,8 @@ import { MODEL_IDS } from './models'
 
 /** Change an individual task's model here; business prompts and limits stay at their call sites. */
 const TASK_DEFINITIONS = {
+  'week.conceptCandidate': { label: '문항 개념 분석', model: MODEL_IDS.sonnet, promptVersion: 'concept-candidate-v1', schemaVersion: 'concept-v1' },
+  'week.conceptVerify': { label: '문항 개념 독립 검증', model: MODEL_IDS.opus, promptVersion: 'concept-verify-v1', schemaVersion: 'concept-v1' },
   'book.mapSource': { label: '교재 원문 연결', model: MODEL_IDS.haiku55, promptVersion: 'book-map-v1', schemaVersion: 'book-map-v1' },
   'book.auditSource': { label: '교재 이미지 검증과 복구', model: MODEL_IDS.sonnet55, promptVersion: 'book-audit-v2', schemaVersion: 'book-audit-v1' },
   'book.enrichMaterial': { label: '검증된 교재 풀이와 어휘 보완', model: MODEL_IDS.haiku55, promptVersion: 'book-enrich-v1', schemaVersion: 'book-enrich-v1' },

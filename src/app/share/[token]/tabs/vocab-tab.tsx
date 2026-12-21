@@ -8,6 +8,7 @@
 //     그래서 칩으로 오답/재시험/미작성을 좁히고, 주차·지문·품사·예문 같은 세부 조건은
 //     "상세 조건" 뒤로 접어 둔다 (README 가 말한 "필터 로직 재사용").
 
+import { ReportPicker } from '@/components/course/report-picker'
 import { useDeferredValue, useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
 import { Card, EmptyNote } from '../share-components'
@@ -27,7 +28,7 @@ import {
   normalizeVocabText,
 } from '../share-utils'
 
-const SELECT_CLASS = 'h-9 w-full rounded-[12px] bg-[var(--share-box-on-card)] px-3 text-[12px] font-bold text-[var(--share-body2)] outline-none'
+
 const SELECT_LABEL_CLASS = 'text-[10px] font-bold text-[var(--share-muted2)]'
 
 const MODE_CHIPS: { id: VocabStudyMode; label: string }[] = [
@@ -38,18 +39,22 @@ const MODE_CHIPS: { id: VocabStudyMode; label: string }[] = [
 ]
 
 export function VocabTab({
+  showHeading = true,
+  reviewByWord,
   model,
   filter,
   onFilterChange,
   onResetFilters,
 }: {
+  showHeading?: boolean
+  reviewByWord?: Record<string,boolean>
   model: ShareModel
   filter: VocabFilterState
   onFilterChange: (patch: Partial<VocabFilterState>) => void
   onResetFilters: () => void
 }) {
   const { vocabStudyGroups, vocabStudyItems, vocabWeekOptions, vocabPassageOptions, vocabPosOptions } = model
-  const [expandedWeekIds, setExpandedWeekIds] = useState<Set<string>>(new Set())
+  const [expandedWeekIds, setExpandedWeekIds] = useState<Set<string>>(()=>new Set(filter.week==='all'?[]:[filter.week]))
 
   // 검색어 입력은 즉시 반영하고, 1600개 단어 필터링만 지연시킨다
   const deferredSearch = useDeferredValue(filter.search)
@@ -57,12 +62,13 @@ export function VocabTab({
   const filteredVocabItems = useMemo(() => {
     const query = normalizeVocabText(deferredSearch)
     return vocabStudyItems.filter((item) => {
-      const wrong = item.wrongAnswer
+      const completed = reviewByWord?.[item.word.id]
+      const wrong = item.wrongAnswer || completed !== undefined
       const hasExample = !!item.word.example_sentence
       if (filter.studyMode === 'wrong_only' && !wrong) return false
-      if (filter.studyMode === 'retake_pending' && (!wrong || wrong.retake_is_correct === true)) return false
+      if (filter.studyMode === 'retake_pending' && (!wrong || (completed ?? item.wrongAnswer?.retake_is_correct) === true)) return false
       // 미작성 = 오답 중에서도 답을 아예 안 쓴 것. "몰라서 못 쓴 단어" 만 모아 보는 자리다
-      if (filter.studyMode === 'unanswered' && (!wrong || !!wrong.student_answer?.trim())) return false
+      if (filter.studyMode === 'unanswered' && (!item.wrongAnswer || !!item.wrongAnswer.student_answer?.trim())) return false
       if (filter.week !== 'all' && item.week.id !== filter.week) return false
       if (filter.passage !== 'all' && (item.word.passage_label ?? '') !== filter.passage) return false
       if (filter.pos !== 'all' && (item.word.part_of_speech ?? '') !== filter.pos) return false
@@ -72,7 +78,7 @@ export function VocabTab({
       if (filter.example === 'without' && hasExample) return false
       return matchesVocabSearch(item.word, query)
     })
-  }, [vocabStudyItems, deferredSearch, filter.studyMode, filter.week, filter.passage, filter.pos, filter.wrong, filter.example])
+  }, [reviewByWord, vocabStudyItems, deferredSearch, filter.studyMode, filter.week, filter.passage, filter.pos, filter.wrong, filter.example])
 
   const filteredByWeek = useMemo(() => {
     const map = new Map<string, VocabStudyItem[]>()
@@ -109,8 +115,8 @@ export function VocabTab({
   return (
     <>
       <div className="px-1.5 pt-1">
-        <h1 className="text-[22px] font-extrabold tracking-[-0.02em]">단어장</h1>
-        <p className="mt-0.5 text-[13px] text-[var(--share-muted2)] tabular-nums">
+        {showHeading && <h1 className="text-[22px] font-extrabold tracking-[-0.02em]">단어장</h1>}
+        <p className="mt-0.5 text-[13px] text-[var(--share-muted)] tabular-nums">
           {filteredVocabItems.length}/{vocabStudyItems.length}개 표시
         </p>
       </div>
@@ -122,13 +128,13 @@ export function VocabTab({
           <input
             value={filter.search}
             onChange={(e) => onFilterChange({ search: e.target.value })}
-            placeholder="단어, 뜻, 유의어, 반의어 검색"
-            className="h-11 w-full rounded-[18px] bg-[var(--share-box)] pr-3 pl-10 text-[14px] font-medium text-[var(--share-ink)] outline-none placeholder:text-[var(--share-disabled)]"
+            aria-label="단어장 검색" placeholder="단어, 뜻, 유의어, 반의어 검색"
+            className="h-11 w-full rounded-[18px] bg-[var(--share-box)] pr-3 pl-10 text-base font-medium text-[var(--share-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--share-blue)] placeholder:text-[var(--share-muted)]"
           />
         </div>
 
         <div className="flex flex-wrap gap-1.5">
-          {MODE_CHIPS.map((mode) => {
+          {MODE_CHIPS.filter(mode => !reviewByWord || mode.id !== 'unanswered' || vocabStudyItems.some(i=>i.wrongAnswer)).map((mode) => {
             const active = filter.studyMode === mode.id
             return (
               <button
@@ -136,7 +142,7 @@ export function VocabTab({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onFilterChange({ studyMode: mode.id })}
-                className={`${PRESS} rounded-full px-3 py-1.5 text-[12px] font-bold transition-colors`}
+                className={`${PRESS} min-h-11 rounded-full px-3 py-1.5 text-[12px] font-bold transition-colors`}
                 style={active ? { background: T.selected, color: T.onSelected } : { background: T.box, color: T.body2 }}
               >
                 {mode.label}
@@ -165,51 +171,32 @@ export function VocabTab({
 
         {filter.lookupOpen && (
           <div className="grid grid-cols-2 gap-2 border-t border-[var(--share-line)] px-[18px] py-4">
-            <label className="space-y-1">
+            <div className="min-w-0 space-y-1">
               <span className={SELECT_LABEL_CLASS}>주차</span>
-              <select value={filter.week} onChange={(e) => onFilterChange({ week: e.target.value })} className={SELECT_CLASS}>
-                <option value="all">전체</option>
-                {vocabWeekOptions.map((option) => (
-                  <option key={option.id} value={option.id}>{option.label}</option>
-                ))}
-              </select>
-            </label>
-            <label className="space-y-1">
+              <ReportPicker title="주차" value={filter.week} onPick={value => onFilterChange({ week: value })}
+                options={[{ value: 'all', label: '전체' }, ...vocabWeekOptions.map(o => ({ value: o.id, label: o.label }))]} />
+            </div>
+            <div className="min-w-0 space-y-1">
               <span className={SELECT_LABEL_CLASS}>지문</span>
-              <select value={filter.passage} onChange={(e) => onFilterChange({ passage: e.target.value })} className={SELECT_CLASS}>
-                <option value="all">전체</option>
-                {vocabPassageOptions.map((passage) => (
-                  <option key={passage} value={passage}>지문 {passage}</option>
-                ))}
-              </select>
-            </label>
-            <label className="space-y-1">
+              <ReportPicker title="지문" value={filter.passage} onPick={value => onFilterChange({ passage: value })}
+                options={[{ value: 'all', label: '전체' }, ...vocabPassageOptions.map(p => ({ value: String(p), label: '지문 ' + p }))]} />
+            </div>
+            <div className="min-w-0 space-y-1">
               <span className={SELECT_LABEL_CLASS}>품사</span>
-              <select value={filter.pos} onChange={(e) => onFilterChange({ pos: e.target.value })} className={SELECT_CLASS}>
-                <option value="all">전체</option>
-                {vocabPosOptions.map((pos) => (
-                  <option key={pos} value={pos}>{pos}</option>
-                ))}
-              </select>
-            </label>
-            <label className="space-y-1">
+              <ReportPicker title="품사" value={filter.pos} onPick={value => onFilterChange({ pos: value })}
+                options={[{ value: 'all', label: '전체' }, ...vocabPosOptions.map(value => ({ value, label: value }))]} />
+            </div>
+            <div className="min-w-0 space-y-1">
               <span className={SELECT_LABEL_CLASS}>예문</span>
-              <select
-                value={filter.example}
-                onChange={(e) => onFilterChange({ example: e.target.value as VocabExampleFilter })}
-                className={SELECT_CLASS}
-              >
-                <option value="all">전체</option>
-                <option value="with">예문 있음</option>
-                <option value="without">예문 없음</option>
-              </select>
-            </label>
+              <ReportPicker title="예문" value={filter.example} onPick={value => onFilterChange({ example: value as VocabExampleFilter })}
+                options={[{ value: 'all', label: '전체' }, { value: 'with', label: '예문 있음' }, { value: 'without', label: '예문 없음' }]} />
+            </div>
             <div className="col-span-2">
               <button
                 type="button"
                 onClick={onResetFilters}
                 disabled={countVocabFilters(filter) === 0}
-                className={`${PRESS} h-9 w-full rounded-[12px] text-[12px] font-bold text-white disabled:bg-[var(--share-disabled2)]`}
+                className={`${PRESS} min-h-11 w-full rounded-[12px] text-[12px] font-bold text-white disabled:bg-[var(--share-disabled2)]`}
                 style={countVocabFilters(filter) === 0 ? undefined : { background: T.panel }}
               >
                 초기화
@@ -221,7 +208,7 @@ export function VocabTab({
 
       {filteredVocabItems.length === 0 ? (
         <EmptyNote
-          title={filter.studyMode === 'wrong_only' && !vocabStudyItems.some((item) => item.wrongAnswer)
+          title={filter.studyMode === 'wrong_only' && !vocabStudyItems.some((item) => item.wrongAnswer || reviewByWord?.[item.word.id] !== undefined)
             ? '이 기간엔 틀린 단어가 없어요'
             : '조건에 맞는 단어가 없어요'}
           hint="검색어나 필터를 바꿔 보세요."
@@ -229,7 +216,7 @@ export function VocabTab({
       ) : (
         groups.map(({ week, className, totalCount, items }) => {
           const isOpen = expandedWeekIds.has(week.id)
-          const wrongCount = items.filter((item) => !!item.wrongAnswer).length
+          const wrongCount = items.filter((item) => !!item.wrongAnswer || reviewByWord?.[item.word.id] !== undefined).length
           const preview = items.slice(0, 3).map((item) => item.word.english_word).join(', ')
 
           return (
@@ -267,7 +254,7 @@ export function VocabTab({
               {isOpen && (
                 <div className="divide-y divide-[var(--share-line)] border-t border-[var(--share-line)]">
                   {items.map((item) => (
-                    <VocabStudyWordCard key={item.word.id} item={item} />
+                    <VocabStudyWordCard key={item.word.id} item={item} completed={reviewByWord?.[item.word.id]} />
                   ))}
                 </div>
               )}

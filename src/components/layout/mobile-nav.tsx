@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
+  Bell,
+  MessageSquare,
   BookOpen,
   CalendarCheck,
   ClipboardCheck,
@@ -12,13 +14,13 @@ import {
   LibraryBig,
   LogOut,
   Menu,
-  MessageSquare,
   ScanText,
   Send,
   Globe,
   Tag,
   TrendingUp,
   Users,
+  UserRoundCog,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -34,10 +36,12 @@ const navSections = [
       { href: '/dashboard', label: '수업 목록', icon: BookOpen },
       { href: '/clinic', label: '클리닉 관리', icon: CalendarCheck },
       { href: '/students', label: '학생 관리', icon: Users },
+      { href: '/assistants', label: '조교 관리', icon: UserRoundCog },
+      { href: '/messages', label: '메시지', icon: MessageSquare },
+      { href: '/notifications', label: '알림 관리', icon: Bell },
       { href: '/analysis', label: '학생 현황', icon: TrendingUp },
       { href: '/mock-exams', label: '모의고사', icon: ClipboardCheck },
       { href: '/report-dispatch', label: '성적표 발송', icon: Send },
-      { href: '/messages', label: '메시지', icon: MessageSquare },
     ],
   },
   {

@@ -87,7 +87,7 @@ export function ClassFormDialog({ open, onClose, editTarget }: Props) {
     if (isEdit && editTarget) {
       await updateClass.mutateAsync({ id: editTarget.id, ...values, schedule_days: scheduleDays, class_type: classType })
     } else {
-      await createClass.mutateAsync({ ...values, schedule_days: scheduleDays, class_type: classType, period_label: '1학기 중간' })
+      await createClass.mutateAsync({ ...values, schedule_days: scheduleDays, class_type: classType, learning_mode: 'csat', period_label: '수능 과정' })
     }
     onClose()
   }

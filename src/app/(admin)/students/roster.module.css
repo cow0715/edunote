@@ -1,0 +1,55 @@
+.roster { container-type: inline-size; overflow: hidden; }
+.roster table, .roster thead, .roster tbody { display: block; }
+.roster thead tr { display: flex; flex-wrap: wrap; align-items: center; padding: .25rem .75rem; }
+.roster thead tr::before { content: "정렬"; color: var(--muted-foreground); font-size: .75rem; margin-right: .5rem; }
+.roster th:not([aria-sort]) { display: none; }
+.roster th { padding: 0; }
+.roster th button { padding: .6rem .45rem; }
+.roster th[aria-sort]:not([aria-sort="none"]) { color: var(--primary); }
+.roster tbody tr {
+  display:grid; grid-template-columns:minmax(0,1fr) auto auto;
+  grid-template-areas: "name status actions" "classes school actions" "student student student" "father father father" "mother mother mother" "joined left left";
+  align-items:center; padding:.875rem 1rem; column-gap:.65rem;
+}
+.roster tbody tr[data-expanded="false"] { grid-template-areas:"name status actions" "classes school actions"; }
+.roster tr[data-expanded="false"] :is(td:nth-child(4),td:nth-child(5),td:nth-child(6),td:nth-child(8),td:nth-child(9)),
+.roster td:nth-child(3) { display:none; }
+.roster td:nth-child(11)>div { max-width: 19rem; justify-content:flex-end; }
+.roster td:nth-child(11)>div>div button:last-child { color:var(--destructive); }
+.roster td:nth-child(2),.roster td:nth-child(7) { font-size:.8rem; color:var(--muted-foreground); }
+.roster td:nth-child(1) a { margin-block:.2rem; }
+.roster td:nth-child(2) { max-width:8rem; }
+.roster tr[data-expanded="true"] { row-gap:.5rem; background:var(--muted); }
+.roster td { min-width: 0; max-width: none; padding: 0; white-space: normal; overflow-wrap: anywhere; }
+.roster td:nth-child(1) { grid-area: name; font-size: 1rem; }
+.roster td:nth-child(2) { grid-area: school; }
+.roster td:nth-child(3) { grid-area: grade; }
+.roster td:nth-child(4) { grid-area: student; }
+.roster td:nth-child(5) { grid-area: father; }
+.roster td:nth-child(6) { grid-area: mother; }
+.roster td:nth-child(7) { grid-area: classes; }
+.roster td:nth-child(8) { grid-area: joined; }
+.roster td:nth-child(9) { grid-area: left; }
+.roster td:nth-child(10) { grid-area: status; }
+.roster td:nth-child(11) { grid-area: actions; }
+.roster td:nth-child(4)::before { content:"학생 "; }
+.roster td:nth-child(5)::before { content:"아버지 "; }
+.roster td:nth-child(6)::before { content:"어머니 "; }
+.roster td:nth-child(7)::before { content:"수강반 "; }
+.roster td:nth-child(8)::before { content:"등록 "; }
+.roster td:nth-child(9)::before { content:"퇴원 "; }
+.roster td::before, .roster td:nth-child(8), .roster td:nth-child(9) { font-size:.75rem; color:var(--muted-foreground); }
+
+.roster td:nth-child(5) span,.roster td:nth-child(6) span {display:inline; margin-left:.5rem;}
+@container (min-width: 58rem) {
+  .roster td:nth-child(11)>div {max-width:19rem;}
+  .roster td:nth-child(1) a {display:inline; margin-left:.75rem;}
+}
+@container (max-width: 39rem) {
+  .roster tbody tr[data-expanded] {
+    grid-template-columns: minmax(0,1fr) auto;
+    grid-template-areas:"name status" "classes school" "actions actions" "student student" "father father" "mother mother" "joined left";
+  }
+  .roster td:nth-child(11)>div>div {justify-content:flex-start;}
+  .roster td:nth-child(11)>div {max-width:none; justify-content:flex-start; margin-top:.5rem;}
+}

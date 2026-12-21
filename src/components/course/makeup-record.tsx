@@ -1,0 +1,46 @@
+'use client'
+
+import { useSearchParams } from 'next/navigation'
+import { ActionForm } from './action-form'
+
+type Student = { id: string; name: string }
+
+export function RecordStudentSelect({ students }: { students: Student[] }) {
+  return <label className="flex min-w-0 flex-wrap items-center gap-2">학생
+    <select className="h-11 min-w-0 max-w-full text-base sm:text-sm" name="studentId" required defaultValue="">
+      <option value="" disabled>학생 선택</option>
+      {students.map(student => <option key={student.id} value={student.id}>{student.name}</option>)}
+    </select>
+  </label>
+}
+
+export function MakeupRecord({ fields, students, weekLabel }: {
+  fields: { classId: string; weekId: string; role: string }
+  students: Student[]
+  weekLabel: string
+}) {
+  const search = useSearchParams()
+  const targets = fields.role === 'assistant' ? [] : search?.getAll('makeup') ?? []
+  // A deep link may only select a student in the server-provided roster for this week.
+  const recipient = targets.length === 1 && targets[0] ? students.find(s => s.id === targets[0]) : undefined
+  const targeted = targets.length > 0
+  const key = [fields.classId, fields.weekId, recipient?.id ?? (targeted ? 'invalid' : 'generic')].join('/')
+  return <details key={key} name="record-kind" open={targeted} className="min-w-0 rounded-xl border px-3">
+    <summary className="min-h-11 content-center font-semibold">유튜브 보강 링크 · {recipient?.name ?? '학생 한 명'}</summary>
+    {!students.length ? <p role="status" className="pb-3 text-sm">이번 주에 보강을 안내할 학생이 없습니다.</p> :
+      <ActionForm fields={{
+        ...fields, op: 'activity', kind: 'makeup', title: weekLabel + ' 보강 영상',
+        ...(recipient ? { studentId: recipient.id } : {}),
+      }} label={recipient ? recipient.name + ' 학생 화면에 링크 공유' : '학생 화면에 링크 공유'}>
+        {targeted && !recipient && <p role="alert" className="text-sm text-destructive">
+          이번 주 명단에서 대상을 확인할 수 없습니다. 학생을 다시 선택하세요.
+        </p>}
+        {!recipient && <RecordStudentSelect students={students}/>}
+        <label className="min-w-0">유튜브 링크
+          <input className="mt-1 block h-11 w-full min-w-0 text-base sm:text-sm" type="url" inputMode="url"
+            name="url" required autoComplete="off" spellCheck={false} placeholder="https://youtu.be/…"/>
+        </label>
+        <p className="text-xs text-muted-foreground">학생의 수업 화면에 링크만 표시합니다. 문자는 따로 발송하지 않습니다.</p>
+      </ActionForm>}
+  </details>
+}
