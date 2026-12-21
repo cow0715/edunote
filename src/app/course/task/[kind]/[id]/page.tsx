@@ -34,7 +34,7 @@ export default async function StudentTaskPage({params}:{params:Promise<{kind:str
       .eq('course_homework_sheet.student_id',studentId).maybeSingle()
     if(error) throw error
     const since=week?(await enrollmentStarts(studentId)).get(week.class_id):undefined
-    if(week?.class?.learning_mode!=='csat'||!week.course_tasks?.length||!since||week.start_date<since) notFound()
+    if(!week||(week.class as unknown as {learning_mode:string}|undefined)?.learning_mode!=='csat'||!week.course_tasks?.length||!since||week.start_date<since) notFound()
     const tasks: string[]=week.course_tasks
     const sheet=week.course_homework_sheet[0]
     return <TaskScreen title="이번 주 과제" week={week.week_number} kind="과제 체크">
