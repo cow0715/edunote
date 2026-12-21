@@ -10,7 +10,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import s from './ask.module.css'
 
 const api = '/api/homepage/questions'
-const board = process.env.NODE_ENV === 'development' ? '/teacher#questions' : 'https://chujihye.pages.dev/qna'
+const board = process.env.NODE_ENV === 'development' ? '/teacher#questions' : 'https://chujihye.com/qna'
 type Privacy = { contact: string; url: string }
 type Question = {
   id: string; category: string; title: string; body: string; answer: string | null

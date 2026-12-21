@@ -6,7 +6,7 @@ import { dirname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const dir = 'tmp/teacher-pages/dist'
-const site = 'https://chujihye.pages.dev/'
+const site = 'https://chujihye.com/'
 const origin = 'https://rjaawwrcgegfjtiztsou.supabase.co'
 const app = 'https://edunote-psi.vercel.app'
 const askStatusUrl = app + '/teacher/ask-status'

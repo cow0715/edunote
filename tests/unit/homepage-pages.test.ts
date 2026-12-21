@@ -3,7 +3,7 @@ import { onlyPages } from '../../scripts/ignore-homepage-build.mjs'
 import { beforeAll, expect, it } from 'vitest'
 import { buildTeacherPages, launchFiles, prelaunchFiles } from '../../scripts/build-teacher-pages.mjs'
 
-const canonical = 'https://chujihye.pages.dev/'
+const canonical = 'https://chujihye.com/'
 const fixture = 'sb_publishable_offline_fixture'
 let pages: ReturnType<typeof buildTeacherPages>
 

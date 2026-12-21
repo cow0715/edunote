@@ -8,7 +8,7 @@ export const metadata = { title: '개인정보 처리 안내 | 추지혜 영어'
 export default async function QuestionPrivacy() {
   await connection()
   const {contact,url}=askPrivacy()
-  const board=process.env.NODE_ENV==='development'?'/teacher#questions':'https://chujihye.pages.dev/qna'
+  const board=process.env.NODE_ENV==='development'?'/teacher#questions':'https://chujihye.com/qna'
   return <main className={s.page}>
     <div className={s.wrap}>
       <header><a href={board}><ArrowLeft size={18}/>Q&A</a></header>
@@ -28,7 +28,7 @@ export default async function QuestionPrivacy() {
         <p>질문 게시판에서 로그아웃해도 ‘내 수업’ 로그인은 유지됩니다. 카카오 앱 연결을 해제하면 질문 세션과 공개를 중단하고 게시글을 삭제 대상으로 처리합니다.</p>
         <h2 className="font-bold text-lg">문의와 권리 행사</h2>
         {contact?<p>열람, 정정, 삭제, 처리 정지와 동의 철회 문의<br/>{contact}</p>:
-          <a className="underline" href={process.env.NODE_ENV==='development'?'/teacher#contact':'https://chujihye.pages.dev/consult'}>문의처 설정 전 · 홈페이지 수강 문의 보기</a>}
+          <a className="underline" href={process.env.NODE_ENV==='development'?'/teacher#contact':'https://chujihye.com/consult'}>문의처 설정 전 · 홈페이지 수강 문의 보기</a>}
         <p>게시판에서 직접 삭제하기 어렵다면 문의처로 요청해 주세요. 본인 확인에 필요한 범위에서 질문을 확인합니다. 비밀번호나 인증번호는 보내지 마세요.</p>
       </article>
     </div>
