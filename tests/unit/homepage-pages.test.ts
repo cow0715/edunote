@@ -110,12 +110,13 @@ it('keeps the prelaunch site offline and the draft frame independent', () => {
 })
 
 it('publishes searchable standalone enrollment pages and leaves drafts out of search', () => {
-  const html = '<html lang="ko"><head><title>시안</title><meta name="robots" content="noindex"></head>' +
+  const html = '<html lang="ko"><head><title>시안</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/site.css"></head>' +
     '<body><div id="root"></div></body></html>'
   const files = launchFiles(pages, { 'index.html':html, 'teacher.html':html, 'site.js':'offline' })
   expect(files['index.html']).toContain('<h1><span>수능 영어</span><em>출제자의 시선</em></h1>')
   expect(files['index.html']).toContain('<meta name="naver-site-verification" content="e3db5a33472f4acca05cf7469d34bbe199e9c1b1">')
   expect(files['academies.html']).not.toContain('naver-site-verification')
+  expect(files['consult.html']).toMatch(/href="\/site\.css\?v=[a-f0-9]{12}"/)
   expect(files['consult.html']).toContain('href="https://pf.kakao.com/_LxcdDX/chat"')
   for (const phone of ['0232731144','0220618500','029296833']) {
     expect(files['consult.html']).toContain('href="tel:'+phone+'"')

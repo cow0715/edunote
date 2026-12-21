@@ -330,6 +330,7 @@ export function launchFiles(live, review, options) {
     + '/privacy\n  X-Robots-Tag: noindex\n/teacher*\n  X-Robots-Tag: noindex\n'
   files['404.html'] = live['404.html']
   const version = createHash('sha256').update(files['site.js']).digest('hex').slice(0,12)
+  const styleVersion = createHash('sha256').update(files['site.css']).digest('hex').slice(0,12)
   const brandHead = `
 <meta property="og:site_name" content="${brand}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -345,6 +346,7 @@ export function launchFiles(live, review, options) {
     files[file] = files[file].toString()
       .replace(/<link rel="icon"[^>]*>|<meta name="theme-color"[^>]*>/g, '')
       .replace(/<meta property="og:site_name"[^>]*>/g, '')
+      .replace('href="/site.css"', 'href="/site.css?v=' + styleVersion + '"')
       .replace('src="/site.js"', 'src="/site.js?v=' + version + '"')
       .replace('</head>', brandHead + '</head>')
   }
