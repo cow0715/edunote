@@ -207,6 +207,7 @@ export function SeasonSite({pathname, search = '', boardData, boardShell = false
     </section>}
     {pathname===routes.consult&&<section id="contact" className="wrap"><small>마포 · 목동 · 성북</small>
       <h2><Phone size={23}/> 추지혜 영어 <a href="tel:01025246501" aria-label="추지혜 영어 010-2524-6501 전화 걸기"><span>010-2524-6501</span><Phone className="callMobile" size={18} aria-hidden="true"/></a></h2>
+      <a className="channelConsult" href="https://pf.kakao.com/_LxcdDX/chat" aria-label="추지혜영어 카카오톡 상담" />
       {places.map(([,name,tel,address])=><div className="place" key={name}><b>{name}</b><span>{address}</span><a href={'tel:'+tel.replaceAll('-','')} aria-label={name+' '+tel+' 전화 걸기'}><span>{tel}</span><Phone className="callMobile" size={18} aria-hidden="true"/></a></div>)}
     </section>}
     </main>}
