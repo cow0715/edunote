@@ -1,6 +1,7 @@
+import { execFileSync, spawnSync } from 'node:child_process'
 import { buildSync } from 'esbuild'
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { dirname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const dir = 'tmp/teacher-pages/dist'
@@ -122,18 +123,124 @@ export function buildTeacherPages(key) {
   return files
 }
 
+// Temporary prelaunch release. This is the exact static tree shared with the
+// instructor. Restore the live feed by removing the overlay at the CLI below.
+const reviewCommit = '046374e19ef7cabf2377f17c4d2b60ac98dd6fe1'
+function reviewFiles() {
+  const git = (...args) => execFileSync('git', args, { maxBuffer: 8 * 1024 * 1024 })
+  // GitHub Actions checks out only the main commit. Never resolve a moving tag.
+  if (spawnSync('git', ['cat-file', '-e', reviewCommit]).status !== 0) {
+    git('fetch', '--no-tags', '--depth=1', 'https://github.com/cow0715/edunote.git', reviewCommit)
+  }
+  const tree = reviewCommit + ':teacher-feedback'
+  const names = git('ls-tree', '--full-tree', '-r', '--name-only', tree).toString().trim().split('\n')
+  return Object.fromEntries(names.map(name => [name, git('cat-file', 'blob', tree + '/' + name)]))
+}
+
+const courseDescription = '전국연합학력평가 고3 출제위원 출신 추지혜의 수능 영어. 마포·목동·성북 수능 정규반, 시즌1 추세전환부터 시즌4 필승지혜까지 1년 커리큘럼.'
+const shareDescription = '마포·목동·성북 고3 수능 영어 정규반 · 연간 커리큘럼과 학원별 시간표'
+
+const privacySections = [
+  ['운영자와 적용 범위', '<p>추에이펙스(대표 추지혜, 사업자등록번호 <span class="keep-together">749-16-02797</span>)는 추지혜영어 공식 홈페이지와 에듀노트(EduNote) 학습관리 서비스를 운영합니다. 이 문서는 홈페이지 질문 게시판, 학생용 내 수업, 학부모 리포트에 적용하는 통합 처리방침 초안입니다.</p>'],
+  ['카카오 로그인과 계정 연결', '<p>학생·학부모 계정 연결 기능은 카카오계정 식별값을 사용하도록 개발했습니다. 최초 가입 또는 재연결 시 이용자가 카카오계정 전화번호 제공에 동의하고 카카오에서 번호를 반환하면, 해당 번호를 학생·보호자 명부의 연락처와 대조하여 계정을 연결합니다. 카카오에서 받은 번호는 이 목적에만 사용하며 가입 세션 또는 계정 연결 확인 기록에 저장될 수 있습니다. 일반 재로그인에서는 번호를 다시 요청하거나 저장된 번호를 자동으로 갱신하지 않습니다. 연결을 완료하면 학생 본인 또는 확인된 자녀의 기록에 접근할 수 있습니다. 이 절차는 운영에 적용하기 전 검증 중입니다.</p><p>동의하지 않거나 번호가 명부와 일치하지 않으면 자동 연결을 완료할 수 없습니다. 두 번호가 다를 때 이용자가 추가 인증을 요청하면, 운영에서 해당 기능을 활성화한 경우 명부에 등록된 번호로 인증번호를 문자(SMS)로 보냅니다. 진행할 수 없는 경우 담당 강사에게 문의할 수 있습니다. 홈페이지 질문 로그인에는 전화번호를 요청하지 않습니다.</p>'],
+  ['수업 운영과 학습 기록', '<p>수업 운영에 필요한 학생 이름, 소속 수업 및 명부 연락처와, 해당하는 경우 보호자 연락처 및 학생과의 연결 정보를 처리합니다. 출결, 숙제, 시험 답안과 성적, 오답 및 학습 기록을 관리하여 수업을 운영하고 학생과 연결된 보호자에게 학습 현황을 제공합니다.</p>'],
+  ['홈페이지 질문과 답변', '<p>질문 작성자를 구분하기 위해 카카오 계정에서 변환한 식별값을 사용합니다. 질문 로그인 쿠키는 최대 24시간 유지됩니다. 답변을 위해 질문 분류, 제목, 내용, 선택한 사진, 답변과 공개 동의 기록을 처리합니다.</p><p>질문은 기본 비공개입니다. 작성자가 공개에 동의하고 운영자가 승인하면 제목, 내용과 답변을 공개할 수 있습니다. 질문 사진은 공개하지 않습니다. 내 질문에서 공개 동의를 철회하거나 삭제를 요청할 수 있습니다.</p>'],
+  ['가입 안내와 수업 알림톡', '<p>최초 가입 링크를 학생·보호자 명부에 등록된 연락처로 알림톡을 통해 안내하는 기능은 도입 예정입니다. 가입 안내용 알림톡 템플릿 승인과 발송 설정이 완료된 뒤 적용할 예정입니다.</p><p>학생 숙제·단어 재시험·모의고사 재시험 알림톡은 발송 시점에 수업 명부에 등록된 학생 연락처를 사용합니다. 명부 번호가 없거나 유효하지 않으면 해당 알림톡을 발송하지 않습니다. 발송 시 수신 전화번호, 안내 내용과 발송 결과를 처리합니다. 이 발송 기준은 개발환경에서 검증했으며 운영 적용 예정입니다. 발송 이력의 보유기간과 수탁자 정보는 운영 기준과 계약 확인 후 확정합니다.</p>'],
+  ['보유기간과 파기', '<p>질문 자동 파기는 운영 적용 예정입니다. 예정 기준은 질문·답변은 등록 후 1년, 사진은 최초 답변 후 30일과 등록 후 90일 중 먼저 도래하는 날까지입니다. 적용 후에는 기한이 지나거나 삭제 요청이 접수된 기록의 열람을 제한하고 정기 작업으로 파기할 예정입니다.</p><p>카카오 앱 연결 해제가 확인되면 계정 연결·세션·추가 확인 기록을 정리하고, 명부·학습 기록·발송 이력은 별도로 관리하도록 구현했습니다. 해당 처리의 운영 적용은 예정되어 있으며, 명부·연락처·학습 기록·발송 이력의 보유기간은 확인 중입니다. 보유 근거가 사라진 전자기록은 복구하기 어려운 방식으로 파기하고, 법령상 보존 의무가 있는 기록은 해당 기간 동안 분리하여 보관합니다.</p>'],
+  ['처리위탁과 국외 이전', '<p>운영 Supabase 프로젝트는 싱가포르 리전 <span class="keep-together">(ap-southeast-1)</span>에 설정되어 있으며, 운영 데이터베이스·인증·저장소 데이터는 해당 리전에 보관됩니다. 호스팅·저장소, 메시지 발송, 채점·문서 처리와 관련한 계약상 수탁자와 상세 처리 범위는 확인 중입니다. 이전 근거, 항목, 국가, 시기와 방법, 받는 자와 연락처, 목적과 보유기간, 거부 방법과 그 영향을 확인해 공개합니다.</p>'],
+  ['권리 행사와 문의', '<p>이용자와 법정대리인은 개인정보 열람, 정정·삭제, 처리정지 또는 동의 철회를 요청할 수 있습니다. 질문 게시판의 공개 동의 철회와 삭제는 내 질문에서도 요청할 수 있습니다. 문의 시 비밀번호나 인증번호는 보내지 마세요.</p><p>현재 공개 문의 전화 <a href="tel:01025246501">010-2524-6501</a>. 개인정보 보호책임자 지정 및 전용 문의처는 확인 중입니다.</p>'],
+  ['미성년자', '<p>만 14세 미만 아동의 개인정보 처리에 동의가 필요한 경우 법정대리인의 동의를 받고 동의 여부를 확인합니다. 홈페이지 질문은 만 14세 미만인 경우 보호자가 본인 계정으로 문의해 주세요. 질문과 사진에는 자녀의 이름이나 연락처 등 개인정보를 적지 마세요.</p>'],
+  ['시행일', '<p>시행일은 미정입니다. 운영 기준과 계약을 확인한 뒤 시행일을 공지합니다.</p>'],
+]
+
+export function studentDestination(value) {
+  try {
+    const url = new URL(value)
+    return url.origin === 'https://student.chujihye.com' &&
+      url.pathname === '/' && !url.username && !url.password && !url.search && !url.hash
+      ? url.origin : ''
+  } catch {
+    return ''
+  }
+}
+
+const privacyCss = `
+@font-face{font-family:JHE;src:url(/homepage-view/PretendardVariable.woff2);font-display:swap}
+body.policy{margin:0;background:#fff9f1;color:#361f13;font:16px/1.75 JHE,system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+.policy main{width:min(704px,calc(100% - 36px));margin:auto;padding:28px 0 56px}
+.policy h1{font-size:clamp(30px,6vw,48px);line-height:1.2;margin:24px 0 16px;letter-spacing:-.04em}
+.policy h2{font-size:21px;line-height:1.4;margin:0 0 10px}
+.policy section{border-top:1px solid #dfd5c9;padding:24px 0}
+.policy p{margin:0 0 10px}
+.policy .keep-together{white-space:nowrap}
+.policy .draft ul{margin:6px 0 0;padding-inline-start:20px}
+.policy .draft{padding:14px 16px;border-left:3px solid #b7470a;background:#f8ebdc;margin-bottom:28px}
+.policy a,.policy-links a{color:inherit;text-underline-offset:4px}
+.policy-links{font:14px/1.5 JHE,system-ui,sans-serif;background:#361f13;color:#fff9f1;padding:6px max(5%,calc((100% - 1120px)/2)) 22px;display:flex;flex-wrap:wrap;gap:8px 24px}
+.policy-links a{display:inline-flex;align-items:center;min-height:44px}
+`
+
+function privacyPage() {
+  return `<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>개인정보 처리방침 | 추지혜영어</title>
+<link rel="stylesheet" href="/privacy.css"></head>
+<body class="policy"><main><header><a href="/">추지혜영어 홈</a><h1>개인정보 처리방침</h1>
+<aside class="draft" aria-label="검토용 초안과 미정 항목"><strong>검토용 초안 · 심사 제출 전 확인 필요</strong><ul><li>개인정보 보유·파기 기간</li><li>처리위탁 계약 및 국외 이전 상세 정보</li><li>개인정보 보호책임자 및 공식 문의처</li><li>시행일</li></ul></aside></header>
+${privacySections.map(([title, content]) => `<section><h2>${title}</h2>${content}</section>`).join('\n')}
+</main></body></html>`
+}
+
+
+export function prelaunchFiles(live, review, { studentUrl = '' } = {}) {
+  const destination = studentDestination(studentUrl)
+  const links = '<nav class="policy-links" aria-label="홈페이지 하단 링크"><a href="/privacy">개인정보 처리방침</a>' +
+    (destination ? '<a href="' + destination + '">내 수업</a>' : '') + '</nav>'
+  const files = { ...review, 'privacy.html': privacyPage(), 'privacy.css': privacyCss }
+  for (const name of ['index.html', 'teacher.html']) {
+    files[name] = review[name].toString()
+      .replaceAll('https://feedback-2027.chujihye.pages.dev/', site)
+      .replace(/<title>[^<]*<\/title>/, '<title>추지혜 영어 | 출제자의 시선</title>')
+      .replace(/<meta (?:name="description"|property="og:description")[^>]*>/g, '')
+      .replace('</head>', '<meta name="description" content="' + courseDescription + '">' +
+        '<meta property="og:description" content="' + shareDescription + '"><link rel="stylesheet" href="/privacy.css"></head>')
+      .replace('</body>', links + '</body>')
+  }
+  if (!files['site.js']?.length || /supabase|sb_secret_|homepage_editor|indexedDB|localhost|\/api\//i.test(files['site.js'].toString())) {
+    throw Error('Expected the standalone instructor preview')
+  }
+  // Keep the cross-origin draft renderer separate, including its own CSS.
+  for (const name of ['preview.js', 'site.css', 'sitemap.xml', ...Object.keys(assets)]) {
+    if (!name.startsWith('sample-')) files[name === 'site.css' ? 'preview.css' : name] = live[name]
+  }
+  files['preview.html'] = live['preview.html'].toString().replace('/site.css', '/preview.css')
+  files['_headers'] = live._headers.toString()
+    .replace('Cache-Control: no-cache', 'Cache-Control: no-store\n  X-Robots-Tag: noindex, nofollow, noarchive')
+    .replace('default-src \'self\';', "default-src 'self'; style-src 'self' 'unsafe-inline';")
+    .replace(/connect-src [^;]+;/, "connect-src 'none';")
+    .replace('/sample-*', '/teacher*')
+  return files
+}
+
 // Never deploy extra files left in the output folder by an earlier build.
 function writeTeacherPages(files) {
   mkdirSync(dir, { recursive: true })
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (!entry.isFile() || !Object.hasOwn(files, entry.name)) throw Error('Unexpected Pages output: ' + entry.name)
+  for (const entry of readdirSync(dir, { withFileTypes: true, recursive: true })) {
+    if (entry.isDirectory()) continue
+    const path = relative(dir, resolve(entry.parentPath, entry.name)).split(sep).join('/')
+    if (!entry.isFile() || !Object.hasOwn(files, path)) throw Error('Unexpected Pages output: ' + path)
   }
-  for (const [name, body] of Object.entries(files)) writeFileSync(dir + '/' + name, body)
+  for (const [name, body] of Object.entries(files)) {
+    if (!/^[a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)*$/.test(name) || name.split('/').some(part => part.startsWith('.'))) throw Error('Invalid asset path')
+    mkdirSync(dirname(dir + '/' + name), { recursive: true })
+    writeFileSync(dir + '/' + name, body)
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const check = process.argv[2] === '--check'
-  const files = buildTeacherPages(check ? 'sb_publishable_local_fixture' : process.env.HOMEPAGE_PUBLISHABLE_KEY)
+  const live = buildTeacherPages(check ? 'sb_publishable_local_fixture' : process.env.HOMEPAGE_PUBLISHABLE_KEY)
+  const files = check ? live : prelaunchFiles(live, reviewFiles(), { studentUrl: process.env.HOMEPAGE_STUDENT_URL })
   if (!check) writeTeacherPages(files)
   console.log(check ? 'Pages offline check passed in memory.' : 'Pages build complete.', Object.keys(files).length, 'files')
 }

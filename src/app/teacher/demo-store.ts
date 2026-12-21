@@ -1,3 +1,4 @@
+import { seasonDocument } from './season-feed'
 import { isBoard, isPost, siteOnly, validateTargets, websiteBlocks } from '@/components/homepage/studio/audience'
 import { ready, validate, type Item } from '@/components/homepage/studio/catalog'
 import { isFile, reconcilePosts, toPublic, type Images, type Snapshot } from '@/components/homepage/studio/model'
@@ -8,7 +9,7 @@ import collection from '@/components/homepage/collection.webp'
 import { sample, sampleQuestions, sampleClasses } from './sample'
 
 export const artwork: Images = {
-  portrait: portrait.src, lesson: lesson.src,
+  profile: '/teacher/season/profile.webp', portrait: portrait.src, lesson: lesson.src,
   'book-syntax': collection.src, 'book-reading': collection.src, 'book-final': collection.src,
 }
 
@@ -28,7 +29,15 @@ export const initial: Workspace = {
   history: [{ published_at: date, body: toPublic(ready(sample)) }],
   images: {}, questions: sampleQuestions, questionRevision: null,
 }
-export const updates = 'teacher-sample-v1'
+// Keep the earlier fixture workspace intact when opening the instructor's local draft.
+export const seasonInitial: Workspace = {
+  ...initial,
+  draft: { ...initial.draft, doc: seasonDocument },
+  history: [{ published_at: date, body: toPublic(ready(seasonDocument)) }],
+  posted: seasonDocument.blocks.filter(isPost),
+  questions: [],
+}
+export const updates = 'teacher-season-2027-v1'
 const conflict = '다른 창에서 시안이 변경됐습니다. 작성한 내용을 복사하고 새로고침해 주세요.'
 
 // All sample files and edits live together, independently of EduNote sessions.
@@ -61,7 +70,7 @@ function read<T>(store: IDBObjectStore, key: string) {
 }
 
 async function current(store: IDBObjectStore) {
-  return migrateDemo((await read<Workspace>(store, 'workspace')) ?? initial)
+  return migrateDemo((await read<Workspace>(store, 'workspace')) ?? seasonInitial)
 }
 
 export const loadDemo = () => transaction('readonly', current)
@@ -192,7 +201,7 @@ export function controls(data: Workspace, set: (data: Workspace) => void, reset:
     },
     async reset() {
       await transaction('readwrite', async store => { store.clear() })
-      set(initial)
+      set(seasonInitial)
       reset()
       announce()
     },

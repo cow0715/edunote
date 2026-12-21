@@ -1,3 +1,5 @@
+import { headers } from 'next/headers'
+import { SeasonSite } from './season'
 import { createClient } from '@supabase/supabase-js'
 import { readPublic } from '@/components/homepage/studio/model'
 import { getAskStatus } from './ask-status/policy'
@@ -9,6 +11,11 @@ export const dynamic = 'force-dynamic'
 export default async function TeacherHome({ searchParams }: { searchParams: Promise<{ source?: string }> }) {
   const askStatus = getAskStatus()
   if (process.env.NODE_ENV === 'development' && (await searchParams).source !== 'published') {
+    if ((await searchParams).source !== 'demo') {
+      const host = (await headers()).get('host') ?? ''
+      const port = /^edunote[.]localhost(:[0-9]+)?$/.exec(host)?.[1]
+      return <SeasonSite liveLinks studentUrl={'http://student.edunote.localhost' + (port ?? ':3087')} />
+    }
     return <DemoSite askStatus={askStatus} />
   }
   if (process.env.HOMEPAGE_ENABLED === 'true') {

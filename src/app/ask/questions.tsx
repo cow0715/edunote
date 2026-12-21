@@ -37,7 +37,7 @@ function PrivacyNote({ privacy }: { privacy: Privacy }) {
   </details>
 }
 
-function SignIn({ write, retry }: { write: boolean; retry: boolean }) {
+function SignIn({ write, retry, canonicalLogin }: { write: boolean; retry: boolean; canonicalLogin: boolean }) {
   const [eligible, setEligible] = useState(false)
   const login = <Image src="/homepage-view/kakao-login.png" alt="카카오 로그인" width={366} height={90} unoptimized />
   return <section className={s.signIn} aria-label="로그인">
@@ -46,16 +46,16 @@ function SignIn({ write, retry }: { write: boolean; retry: boolean }) {
       <Check size={15} aria-hidden strokeWidth={3} />만 14세 이상입니다.
     </label>
     {eligible
-      ? <a className={s.kakaoLogin} href={'/api/auth/course/login?intent=ask&view=' + (write ? 'write' : 'mine')}>{login}</a>
+      ? <a className={s.kakaoLogin} href={(canonicalLogin ? '/api/auth/kakao/login' : '/api/auth/course/login') + '?intent=ask&view=' + (write ? 'write' : 'mine')}>{login}</a>
       : <button type="button" className={s.kakaoLogin} disabled>{login}</button>}
     <p>만 14세 미만은 보호자가 대신 질문해 주세요.</p>
   </section>
 }
 
-function IntakePaused() {
+function IntakePaused({ mine }: { mine: string }) {
   return <div className={s.notice}>
     <h2>지금은 새 질문을 받지 않습니다.</h2>
-    <Link className={s.action} href="/ask?view=mine">내 질문<ArrowRight size={17} /></Link>
+    <Link className={s.action} href={mine}>내 질문<ArrowRight size={17} /></Link>
   </div>
 }
 
@@ -167,10 +167,12 @@ function questionData(form: HTMLFormElement) {
   return data
 }
 
-export function Questions({ privacy = { contact: '', url: '' } }: { privacy?: Privacy }) {
+export function Questions({ privacy = { contact: '', url: '' }, initialView, canonical = false, canonicalLogin = false }: { privacy?: Privacy; initialView?: 'write' | 'mine'; canonical?: boolean; canonicalLogin?: boolean }) {
   const params = useSearchParams()
   const router = useRouter()
-  const write = params.get('view') === 'write'
+  const write = (initialView ?? params.get('view')) === 'write'
+  const mine = canonical ? '/ask/mine' : '/ask?view=mine'
+  const compose = canonical ? '/ask/write' : '/ask?view=write'
   const [access, setAccess] = useState<Access>()
   const [checking, setChecking] = useState(true)
   const [failed, setFailed] = useState(false)
@@ -287,7 +289,7 @@ export function Questions({ privacy = { contact: '', url: '' } }: { privacy?: Pr
       } else if (action.kind === 'create') {
         action.form.reset()
         setMessage('질문을 등록했습니다.')
-        router.replace('/ask?view=mine')
+        router.replace(mine)
         refresh({ cursors: [] })
       } else {
         setMessage(action.kind === 'withdraw' ? '공개 동의를 철회했습니다.' : '질문 삭제를 접수했습니다.')
@@ -313,7 +315,7 @@ export function Questions({ privacy = { contact: '', url: '' } }: { privacy?: Pr
       <h1 ref={title}>질문과 답변</h1>
       <nav aria-label="내 질문 메뉴">
         <Link href="/ask?view=mine" aria-current={!write ? 'page' : undefined} onClick={() => setMessage('')}>내 질문</Link>
-        <Link href="/ask?view=write" aria-current={write ? 'page' : undefined} onClick={() => setMessage('')}>질문하기</Link>
+        <Link href={compose} aria-current={write ? 'page' : undefined} onClick={() => setMessage('')}>질문하기</Link>
       </nav>
       {message && <p role="status" className={s.status}>{message}</p>}
       {checking && <p className={s.status} role="status">로그인 확인 중…</p>}
@@ -323,8 +325,8 @@ export function Questions({ privacy = { contact: '', url: '' } }: { privacy?: Pr
       </section>}
       <div hidden={checking || failed}>
         {guest && (guest.login ?
-          write && guest.canSubmit === false ? <IntakePaused /> :
-            <SignIn write={write} retry={params.get('login') === 'retry'} />
+          write && guest.canSubmit === false ? <IntakePaused mine={mine} /> :
+            <SignIn canonicalLogin={canonicalLogin} write={write} retry={params.get('login') === 'retry'} />
           : <section className={s.notice}>
             {write ? <PencilLine size={28} /> : <MessageCircle size={28} />}
             <h2>{write ? '지금은 새 질문을 받지 않습니다.' : '지금은 내 질문을 확인할 수 없습니다.'}</h2>
@@ -334,7 +336,7 @@ export function Questions({ privacy = { contact: '', url: '' } }: { privacy?: Pr
           <section hidden={write}>
             {!session.rows.length && <div className={s.notice}>
               <h2>작성한 질문이 없습니다.</h2>
-              {session.canSubmit !== false && <Link className={s.action} href="/ask?view=write">질문하기<ArrowRight size={17} /></Link>}
+              {session.canSubmit !== false && <Link className={s.action} href={compose}>질문하기<ArrowRight size={17} /></Link>}
             </div>}
             {session.rows.map(q => <MyQuestion key={q.id} q={q} busy={busy}
               onAction={kind => submit({ kind, id: q.id })} />)}
@@ -347,7 +349,7 @@ export function Questions({ privacy = { contact: '', url: '' } }: { privacy?: Pr
             </div>}
           </section>
           <section hidden={!write}>
-            {session.canSubmit === false ? <IntakePaused /> :
+            {session.canSubmit === false ? <IntakePaused mine={mine} /> :
               <QuestionForm busy={busy} onCreate={form => void submit({kind:'create', form})} />}
           </section>
         </div>}

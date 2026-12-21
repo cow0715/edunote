@@ -82,3 +82,20 @@ it.each([
   expect(res.headers.get('x-middleware-next')==='1').toBe(allowed)
   expect(getUser).toHaveBeenCalledTimes(allowed?0:1)
 })
+
+it('rewrites the homepage development host without changing legacy root routing', async () => {
+  vi.stubEnv('NODE_ENV', 'development')
+  try {
+    const origin = 'http://edunote.localhost:3087'
+    const host = { host: 'edunote.localhost:3087' }
+    const response = await proxy(new NextRequest(origin, { headers: host }))
+    expect(response.headers.get('x-middleware-rewrite')).toBe(origin + '/teacher')
+    const legacy = await proxy(new NextRequest('http://localhost:3087/', { headers: { host: 'localhost:3087' } }))
+    expect(legacy.headers.get('x-middleware-rewrite')).toBeNull()
+  } finally { vi.unstubAllEnvs() }
+})
+
+it.each(['/ask/write', '/ask/mine'])('allows the public question view %s', async path => {
+  const response = await proxy(new NextRequest('http://localhost' + path))
+  expect(response.headers.get('x-middleware-next')).toBe('1')
+})

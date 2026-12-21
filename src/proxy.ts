@@ -3,10 +3,18 @@ import { NextResponse, type NextRequest } from 'next/server'
 
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname
+  if (process.env.NODE_ENV === 'development' && /^edunote[.]localhost(?::[0-9]+)?$/.test(request.headers.get('host') ?? '')) {
+    const target = pathname === '/' ? '/teacher' : pathname === '/login' ? '/ask/mine' : null
+    if (target) {
+      const url = request.nextUrl.clone()
+      url.pathname = target
+      return NextResponse.rewrite(url)
+    }
+  }
   const question = /^\/api\/homepage\/questions\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(\/withdraw)?$/.exec(pathname)
   // These endpoints validate their own question session, independently of staff auth.
   if (
-    ((pathname === '/ask' || pathname === '/ask/privacy') && ['GET', 'HEAD'].includes(request.method)) ||
+    ((/^\/ask(?:\/(?:privacy|write|mine))?$/.test(pathname)) && ['GET', 'HEAD'].includes(request.method)) ||
     (pathname === '/api/homepage/questions' && ['GET', 'POST'].includes(request.method)) ||
     (question && request.method === (question[1] ? 'POST' : 'DELETE')) ||
     (pathname === '/api/homepage/maintenance' && request.method === 'GET') ||
