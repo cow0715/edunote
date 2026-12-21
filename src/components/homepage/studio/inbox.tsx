@@ -208,7 +208,7 @@ function Reply({q, demo, drafts, onChange}: {
             }}>초안 버리기</button>}
           </div>
           <AutoTextarea id={fieldId} rows={4} required maxLength={4000} value={answer} readOnly={!!stale}
-            onChange={e => drafts.edit(q, e.target.value, publish)} placeholder="답변 입력"/>
+            onChange={e => drafts.edit(q, e.target.value, publish)}/>
         </div>
         {stale ? <button type="button" onClick={() => drafts.edit(q,
           answer === (draft.source.answer ?? '') ? (q.answer ?? '') : answer, false
@@ -217,9 +217,9 @@ function Reply({q, demo, drafts, onChange}: {
             ? <label className={styles.approval}>
               <input type="checkbox" checked={publish} onChange={e => drafts.edit(q, answer, e.target.checked)}/>
               질문과 답변 공개 승인
-              <span>작성자 동의 완료 · 첨부 사진 비공개</span>
+              <span>작성자 동의 · 사진 비공개</span>
             </label>
-            : <span className={styles.private}><LockKeyhole size={15}/>공개 미동의 · 비공개 답변만 가능</span>}
+            : <span className={styles.private}><LockKeyhole size={15}/>비공개 답변</span>}
           <div className={styles.actions}>
             <button type="button" className={styles.remove} onClick={() => {
               ask({
@@ -230,7 +230,7 @@ function Reply({q, demo, drafts, onChange}: {
             }}><Trash2 size={15}/>질문 삭제</button>
             {q.answer && <button type="button" onClick={() => {
               ask({
-                title: '답변을 회수할까요?', detail: '답변이 사라지고 미답변 상태로 돌아갑니다.',
+                title: '답변을 회수할까요?', detail: '미답변으로 바뀝니다.',
                 action: '회수', destructive: true, onConfirm: () => void onChange({answer: null, published: false}),
               })
             }}>답변 회수</button>}
