@@ -18,6 +18,23 @@ export async function HomeworkSheets({students,fields,questions,tasks}:{tasks?:s
     if(['PGRST205','42P01'].includes(error.code)) return <section><h2>등원 숙제지 접수</h2><p>숙제지 DB 설정 후 사용할 수 있습니다.</p></section>
     throw error
   }
+  if(tasks?.length){
+    const review=<section className="grid gap-3">
+      <h2 className="font-bold">학생 과제 제출</h2>
+      {students.map(student=>{
+        const sheet=data.find(row=>row.student_id===student.id)
+        return <div key={student.id} className="rounded-xl border bg-card p-3">
+          <p className="font-semibold">{student.name} · {sheet?.submitted?'제출 완료':'미제출'}</p>
+          {sheet?.submitted&&<ul className="mt-2 divide-y">
+            {[...sheet.completed,...sheet.remaining].map(item=><li key={item} className="flex justify-between gap-3 py-2">
+              <span>{item}</span><span className="shrink-0 text-muted-foreground">{sheet.completed.includes(item)?'완료':'미완료'}</span>
+            </li>)}
+          </ul>}
+        </div>
+      })}
+    </section>
+    return fields.role==='assistant'?<AssistantSheetPanel>{review}</AssistantSheetPanel>:review
+  }
   const content = <section className="min-w-0">
     <StudentList key={fields.weekId} rows={[...students].sort((a,b)=>a.name.localeCompare(b.name,'ko')||a.id.localeCompare(b.id)).map(student=>{
       const sheet=data.find(row=>row.student_id===student.id)

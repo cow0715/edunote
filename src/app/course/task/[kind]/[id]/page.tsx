@@ -9,23 +9,50 @@ import { PackageReview } from '@/components/course/package-review'
 import { pendingMock } from '@/lib/mock-retries'
 import { notFound, redirect } from 'next/navigation'
 import { TaskScreen, MockRetryFields } from '@/components/course/task-screen'
-import { activeClasses, canStartExam, studentAccount } from '@/lib/course-access'
+import { activeClasses, canStartExam, enrollmentStarts, studentAccount } from '@/lib/course-access'
 import { createServiceClient } from '@/lib/supabase/service'
 import type { QuizRound, SelfMark } from '@/lib/course-vocab-quiz'
 import { VocabPaper } from '@/components/course/vocab-paper'
+import { ActionForm } from '@/components/course/action-form'
 import { StudentOmr } from '@/components/course/student-omr'
 import { StudentVocabQuiz } from '@/components/course/vocab-quiz'
 
 export const maxDuration=300
 export default async function StudentTaskPage({params}:{params:Promise<{kind:string;id:string}>}) {
   const {kind,id}=await params
-  if (!['omr','vocab'].includes(kind) || !/^[0-9a-f-]{36}$/i.test(id)) notFound()
+  if (!['omr','vocab','homework'].includes(kind) || !/^[0-9a-f-]{36}$/i.test(id)) notFound()
   const studentId=await studentAccount()
   if (!studentId) redirect(kind==='vocab'?'/course?notice=vocab~'+id:'/course')
   const classes=await activeClasses(studentId)
   if (!classes.length) notFound()
   const db=createServiceClient()
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
+  if(kind==='homework'){
+    const {data:week,error}=await db.from('week')
+      .select('id,class_id,week_number,start_date,course_tasks,course_homework_sheet(id,submitted,completed,remaining)')
+      .eq('id',id).in('class_id',classes).lte('start_date',today)
+      .eq('course_homework_sheet.student_id',studentId).maybeSingle()
+    if(error) throw error
+    const since=week?(await enrollmentStarts(studentId)).get(week.class_id):undefined
+    if(!week?.course_tasks?.length||!since||week.start_date<since) notFound()
+    const tasks: string[]=week.course_tasks
+    const sheet=week.course_homework_sheet[0]
+    return <TaskScreen title="이번 주 과제" week={week.week_number} kind="과제 체크">
+      {sheet ? <>
+        <p role="status">{sheet.submitted?'과제 체크리스트를 제출했어요.':'선생님이 과제 기록을 확인하고 있어요.'}</p>
+        <ul className="my-3 divide-y rounded-xl border px-4">
+          {[...sheet.completed,...sheet.remaining].map(item=><li key={item} className="flex min-h-11 items-center justify-between gap-3 py-2">
+            <span>{item}</span><span className="shrink-0 text-sm text-muted-foreground">{sheet.completed.includes(item)?'완료':'미완료'}</span>
+          </li>)}
+        </ul>
+      </> : <ActionForm fields={{op:'studentHomework',classId:week.class_id,weekId:week.id,taskVersion:JSON.stringify(week.course_tasks)}} label="과제 체크 제출">
+        <p className="text-sm text-muted-foreground">완료한 과제에 체크해 주세요. 체크하지 않은 항목은 미완료로 기록돼요.</p>
+        {tasks.map(task=><label key={task} className="flex min-h-12 items-center gap-3 rounded-xl border px-4 py-2">
+          <input name="doneTask" value={task} type="checkbox" className="size-5 shrink-0 accent-primary"/><span>{task}</span>
+        </label>)}
+      </ActionForm>}
+    </TaskScreen>
+  }
   // Filter joined rows on the server. No other student's answers leave the database.
   if (kind==='omr') {
     const {data:exam,error}=await db.from('course_exam')

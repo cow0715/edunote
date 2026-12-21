@@ -54,7 +54,7 @@ export function AssistantTabs({records,children,hasWeek,questions}:{
       <TabsContent value="work" forceMount className="data-[state=inactive]:hidden">
         <Tabs value={exam?(record||'attendance'):current} onValueChange={change}>
         <TabsList aria-label="수업 기록" className="grid h-auto w-full grid-cols-2 gap-1 group-data-[orientation=horizontal]/tabs:h-auto sm:grid-cols-5 [&_button]:min-h-11">
-        {hasWeek&&<><TabsTrigger value="attendance">출결</TabsTrigger><TabsTrigger value="sheets">숙제지 받기</TabsTrigger></>}
+        {hasWeek&&<><TabsTrigger value="attendance">출결</TabsTrigger><TabsTrigger value="sheets">과제 확인</TabsTrigger></>}
         <TabsTrigger value="questions">질문 답변 {questions}</TabsTrigger>
         <TabsTrigger value="add">자료·보강</TabsTrigger>
         <TabsTrigger value="history">등록 내역</TabsTrigger>

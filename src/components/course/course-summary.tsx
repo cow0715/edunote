@@ -32,7 +32,7 @@ const loadWeeks = cache(async (studentId: string, periodId?: string, parent=fals
   if(!classes.length)return null
   const db=createServiceClient()
   const [weekRows, periods, classRows] = await Promise.all([
-    db.from('week').select('id,class_id,week_number,start_date,course_policy,vocab_list_public').in('class_id',classes).order('start_date',{ascending:false}),
+    db.from('week').select('id,class_id,week_number,start_date,course_policy,vocab_list_public,course_tasks').in('class_id',classes).order('start_date',{ascending:false}),
     db.from('class_period').select('*').in('class_id',classes),
     db.from('class').select('id,class_type,teacher_id').in('id',classes),
   ])
@@ -177,7 +177,7 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
   const studentHome = own && !all && !!sheets
   const guardianHome = !own && !!overview?.familySheets
   const activeSheets = studentHome ? sheets : guardianHome ? overview?.familySheets : undefined
-  if (!availableTests.length && !course.courseWeeks.length && !activeSheets?.length) return null
+  if (!availableTests.length && !course.courseWeeks.length && !activeSheets?.length && !(studentHome&&started.some(week=>course.examWeeks.has(week.id)&&week.course_tasks?.length))) return null
   const tasks = started.flatMap(week => {
     const mocks = exams.filter(e=>e.week_id===week.id&&(!own||allowed(week.course_policy,'mock')||attempts.some(a=>a.exam_id===e.id))).slice(0,all?undefined:1).map((exam):WorkRow => {
       const attempt=attempts.find(a=>a.exam_id===exam.id)
@@ -223,7 +223,14 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
     })
     const sheet=activeSheets?.find(s=>s.week_id===week.id)
     const rows=[...mocks,...vocab]
-    if (sheet && (sheet.submitted || current.has(week.id) || guardianHome)) {
+    if(studentHome&&course.examWeeks.has(week.id)&&week.course_tasks?.length){
+      const submitted=!!sheet?.submitted
+      rows.push({id:'sheet-'+week.id,week:week.id,name:'과제',pending:!submitted,status:submitted?'done':'input',body:<>
+        <TaskLine name="과제" note={submitted?'제출 완료':'체크리스트 제출 전'} indicator={submitted}
+          value={submitted?sheet.completed.length+' / '+(sheet.completed.length+sheet.remaining.length)+' 완료':undefined}/>
+        <TaskLink href={'/course/task/homework/'+week.id}>{submitted?'과제 확인':'과제 체크하기'}</TaskLink>
+      </>})
+    }else if (sheet && (sheet.submitted || current.has(week.id) || guardianHome)) {
       const {done,total,complete,status}=summary(sheet)
       const remaining=sheet.remaining.length
       const showItems = sheet.submitted && remaining>0

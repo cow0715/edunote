@@ -10,7 +10,7 @@ import { nextMockRound, pendingMock } from '@/lib/mock-retries'
 import { dispatchMockNotice, dispatchHomeworkNotice } from '@/lib/course-retry-delivery'
 import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
-import { activeClasses, canStartExam, courseIdentity, hashToken, sessionCookie, staffClasses, studentAccount } from '@/lib/course-access'
+import { activeClasses, canStartExam, courseIdentity, enrollmentStarts, hashToken, sessionCookie, staffClasses, studentAccount } from '@/lib/course-access'
 import { courseItemTag, parseCourseItems, validCourseAnswers, type CourseItem } from '@/lib/course-exam'
 import { loadClassTags } from '@/lib/course-taxonomy-server'
 import { createServiceClient } from '@/lib/supabase/service'
@@ -40,7 +40,7 @@ async function mutate(f:FormData) {
   }
   if(op==='claim'||op==='invite')throw new Error('가입은 최신 초대 알림톡에서 진행해 주세요.')
   const classId=required(f,'classId',40)
-  const studentOps=['attempt','mockRetry','ask','vocabCheck','vocabStart','vocabSubmit','vocabRetry']
+  const studentOps=['attempt','mockRetry','ask','vocabCheck','vocabStart','vocabSubmit','vocabRetry','studentHomework']
   const beforeSession=performance.now()
   const ownStudent=studentOps.includes(op)?await studentAccount():null
   let teacher=false
@@ -53,7 +53,7 @@ async function mutate(f:FormData) {
     // Read only this account's answers in parallel. Validate enrollment and week before grading.
     const [classes,weekResult,quiz]=await Promise.all([
       activeClasses(ownStudent),
-      db.from('week').select('id,start_date,course_policy').eq('id',weekId).eq('class_id',classId).maybeSingle(),
+      db.from('week').select('id,start_date,course_policy,course_tasks').eq('id',weekId).eq('class_id',classId).maybeSingle(),
       quizOp?readQuiz(required(f,'testId',40),ownStudent,weekId):undefined,
     ])
     if(!classes.includes(classId)) throw new Error('수강 권한이 필요합니다.')
@@ -73,6 +73,25 @@ async function mutate(f:FormData) {
         console.info('[course] session '+Math.round(beforeChecks-beforeSession)+'ms, quiz checks '+Math.round(performance.now()-beforeChecks)+'ms')
       }
       return changeVocabQuiz(f,ownStudent,weekId,op,quiz)
+    }
+    if(op==='studentHomework'){
+      const week=weekResult.data
+      const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
+      if(!week.start_date || week.start_date>today) throw new Error('수업이 시작된 뒤 제출할 수 있어요.')
+      const since=(await enrollmentStarts(ownStudent)).get(classId)
+      if(!since||week.start_date<since) throw new Error('수강 시작일 이전 과제는 제출할 수 없어요.')
+      const tasks: string[]=week.course_tasks??[]
+      const marked=new Set(f.getAll('doneTask'))
+      if(!tasks.length||field(f,'taskVersion')!==JSON.stringify(tasks)||[...marked].some(item=>typeof item!=='string'||!tasks.includes(item))){
+        throw new Error('과제 항목이 바뀌었어요. 화면을 새로 열어 주세요.')
+      }
+      const saved=await db.from('course_homework_sheet').insert({
+        week_id:week.id,student_id:ownStudent,submitted:true,
+        completed:tasks.filter(task=>marked.has(task)),remaining:tasks.filter(task=>!marked.has(task)),
+      })
+      if(saved.error?.code==='23505') throw new Error('이미 제출된 과제예요.')
+      checked(saved.error)
+      return '과제 체크리스트를 제출했어요.'
     }
     authorizedWeek=weekResult.data
   }else if(op==='homeworkSheet' && field(f,'role')==='assistant'){
@@ -102,6 +121,7 @@ async function mutate(f:FormData) {
     checked(lookup.error)
     const week=lookup.data
     if(!week) throw new Error('주차를 확인해 주세요.')
+    if(week.course_tasks?.length) throw new Error('이 주차 과제는 학생이 직접 제출합니다.')
     const previous=week.course_homework_sheet[0]??null
     const loaded=performance.now()
     let custom:string[]=[]
@@ -398,7 +418,7 @@ export async function courseAction(_: {ok:boolean;message:string},f:FormData) {
     revalidatePath('/dashboard/[classId]/weeks/[weekId]/operations','page')
     revalidatePath('/course/questions')
     revalidatePath('/course/task/[kind]/[id]','page')
-    if (['exam','examTypes','publish','attempt','vocabCheck','vocabStart','vocabSubmit','vocabRetry','vocabReview'].includes(String(f.get('op')))) {
+    if (['exam','examTypes','publish','attempt','vocabCheck','vocabStart','vocabSubmit','vocabRetry','vocabReview','studentHomework'].includes(String(f.get('op')))) {
       revalidatePath('/dashboard/'+f.get('classId')+'/weeks/'+f.get('weekId'))
     }
     revalidatePath('/share/[token]','page')

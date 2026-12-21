@@ -24,7 +24,7 @@ export function ActionForm({fields,children,label,disabled=false,hideSubmit=fals
   const refresh=usePanelRefresh()
   const id=useId()
   const form=useRef<HTMLFormElement>(null)
-  const record=['activity','review','attendance'].includes(fields.op)
+  const record=['activity','review','attendance','studentHomework'].includes(fields.op)
   const lockFields=record||['attempt','vocabCheck','weekPolicy','weekTasks','exam','examTypes','correctKey'].includes(fields.op)
   const [dirty,setDirty]=useState(false)
   const [result,action,pending]=useActionState(async (previous: {ok:boolean;message:string},data:FormData)=>{
