@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { buildSync } from 'esbuild'
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -327,6 +328,7 @@ export function launchFiles(live, review, options) {
   files['_headers'] = files['_headers'].toString().replace("connect-src 'none';", 'connect-src ' + origin + ' ' + askStatusUrl + ';').replace('  X-Robots-Tag: noindex, nofollow, noarchive\n', '')
     + '/privacy\n  X-Robots-Tag: noindex\n/teacher*\n  X-Robots-Tag: noindex\n'
   files['404.html'] = live['404.html']
+  const version = createHash('sha256').update(files['site.js']).digest('hex').slice(0,12)
   const brandHead = `
 <meta property="og:site_name" content="${brand}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -342,6 +344,7 @@ export function launchFiles(live, review, options) {
     files[file] = files[file].toString()
       .replace(/<link rel="icon"[^>]*>|<meta name="theme-color"[^>]*>/g, '')
       .replace(/<meta property="og:site_name"[^>]*>/g, '')
+      .replace('src="/site.js"', 'src="/site.js?v=' + version + '"')
       .replace('</head>', brandHead + '</head>')
   }
   files['_headers'] = files['_headers'].replace('  Cache-Control: no-store\n', '')

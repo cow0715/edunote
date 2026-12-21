@@ -1,12 +1,10 @@
 import { publicItems } from '../studio/catalog'
 import { hydrate, imageBucket, isAsset, isFile, toPublic, type Document } from '../studio/model'
-import { readAskStatus } from '../studio/ask-status'
 import type { Answer } from '../studio/site'
 import type { WebsiteBoard } from './season-board'
 import type { BoardKind } from './routes'
 
 const endpoint = process.env.HOMEPAGE_REST_URL!
-const askStatusUrl = process.env.HOMEPAGE_ASK_STATUS_URL!
 const options = { headers: { apikey: process.env.HOMEPAGE_PUBLISHABLE_KEY! },
   credentials: 'omit', cache: 'no-store' } as const
 
@@ -29,13 +27,14 @@ async function download(key:string,name:string) {
 }
 
 export async function loadWebsiteBoard(kind:BoardKind):Promise<WebsiteBoard> {
-  const data:WebsiteBoard={items:[],answers:[],askStatus:'offline',askOrigin:new URL(askStatusUrl).origin,download}
+  const data:WebsiteBoard={items:[],answers:[],download}
   if(kind==='replay') return data
   if(kind==='questions'){
-    const [answers,status]=await Promise.allSettled([read<Answer[]>('/rpc/homepage_answers'),readAskStatus(askStatusUrl)])
-    if(answers.status==='fulfilled'&&Array.isArray(answers.value))data.answers=answers.value
-    else data.error=true
-    if(status.status==='fulfilled')data.askStatus=status.value
+    try {
+      const answers=await read<Answer[]>('/rpc/homepage_answers')
+      if(Array.isArray(answers))data.answers=answers
+      else data.error=true
+    }catch{data.error=true}
     return data
   }
   try {

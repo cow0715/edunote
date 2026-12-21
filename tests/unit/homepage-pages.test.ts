@@ -127,6 +127,8 @@ it('publishes searchable standalone enrollment pages and leaves drafts out of se
   }
   expect(files['site.js']).toContain('/homepage_document?kind=eq.public')
   expect(files['site.js']).toContain('/rpc/homepage_answers')
+  for (const view of ['write','mine']) expect(files['site.js']).toContain('https://chujihye.com/ask/'+view)
+  expect(files['site.js']).not.toContain('/teacher/ask-status')
   expect(files['site.js']).not.toMatch(/시안용 예시|example-0|save_homepage|sb_secret_/)
   expect(files['_headers']).toContain('connect-src https://')
   expect(files['greeting.html']).toContain('추지혜입니다.</span>')

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { ArrowLeft, ArrowRight, ChevronRight, Download, LockKeyhole, PenLine, Search } from 'lucide-react'
 import type { Item } from '@/components/homepage/studio/catalog'
 import { boards, routes, type BoardKind } from './routes'
-import type { Answer, AskStatus } from '@/components/homepage/studio/site'
+import type { Answer } from '@/components/homepage/studio/site'
 
 const tabs = {
   replay: [],
@@ -22,8 +22,6 @@ const locked = {
 export type WebsiteBoard = {
   items: Item[]
   answers: Answer[]
-  askStatus: AskStatus
-  askOrigin: string
   error?: boolean
   image?: string
   download: (key: string, name: string) => Promise<void>
@@ -92,10 +90,8 @@ export function SeasonBoard({kind,params,notices,data}:{
         <button aria-label="검색"><Search size={20}/></button>
       </form>
       {questions&&<div className="boardTitle">
-        {data?.askStatus==='ready'?<>
-          <a href={data.askOrigin+'/ask/mine'}>내 질문<ChevronRight size={16} aria-hidden/></a>
-          <a className="askWrite" href={data.askOrigin+'/ask/write'}><PenLine size={16} aria-hidden/>질문하기</a>
-        </>:<p role="status">{data?'온라인 질문 접수 준비 중':'불러오는 중…'}</p>}
+        <a href="https://chujihye.com/ask/mine">내 질문<ChevronRight size={16} aria-hidden/></a>
+        <a className="askWrite" href="https://chujihye.com/ask/write"><PenLine size={16} aria-hidden/>질문하기</a>
       </div>}
       <div className="boardList">
         {visible.map(r=><a key={r.id} href={href({id:r.id})}><div className="boardRow">{r.category&&<small>{r.category}</small>}{r.id.startsWith('locked-')&&<LockKeyhole className="rowLock" size={16} aria-label="잠금"/>}<strong>{r.title}</strong><ArrowRight className="rowArrow" size={18}/></div>{r.date&&<time>{r.date}</time>}</a>)}
