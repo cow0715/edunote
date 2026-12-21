@@ -206,8 +206,13 @@ export function SeasonSite({pathname, search = '', boardData, boardShell = false
       {reviewLimit<reviews.length&&<button className="contact" onClick={()=>setReviewLimit(reviewLimit+8)}>더 보기</button>}
     </section>}
     {pathname===routes.consult&&<section id="contact" className="wrap"><small>마포 · 목동 · 성북</small>
-      <h2><Phone size={23}/> 추지혜 영어 <a href="tel:01025246501" aria-label="추지혜 영어 010-2524-6501 전화 걸기"><span>010-2524-6501</span><Phone className="callMobile" size={18} aria-hidden="true"/></a></h2>
-      <a className="channelConsult" href="https://pf.kakao.com/_LxcdDX/chat" aria-label="추지혜영어 카카오톡 상담" />
+      <h2>추지혜 영어</h2>
+      <div className="instructorContact">
+        <a href="tel:01025246501" aria-label="추지혜 영어 010-2524-6501 전화 걸기">
+          <Phone size={18} aria-hidden="true" /> 010-2524-6501
+        </a>
+        <a className="channelConsult" href="https://pf.kakao.com/_LxcdDX/chat">카카오톡 문의</a>
+      </div>
       {places.map(([,name,tel,address])=><div className="place" key={name}><b>{name}</b><span>{address}</span><a href={'tel:'+tel.replaceAll('-','')} aria-label={name+' '+tel+' 전화 걸기'}><span>{tel}</span><Phone className="callMobile" size={18} aria-hidden="true"/></a></div>)}
     </section>}
     </main>}
