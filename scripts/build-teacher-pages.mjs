@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url'
 const dir = 'tmp/teacher-pages/dist'
 const site = 'https://chujihye.com/'
 const origin = 'https://rjaawwrcgegfjtiztsou.supabase.co'
-const app = 'https://edunote-psi.vercel.app'
-const askStatusUrl = app + '/teacher/ask-status'
+const app = 'https://admin.chujihye.com'
+const askStatusUrl = site + 'teacher/ask-status'
 const brand = '추지혜 영어'
 const title = brand + ' | 수능 영어 강의 안내'
 const description = '지역별 시간표 · 연간 커리큘럼 · 교재 · 수강 문의'
@@ -346,6 +346,9 @@ export function launchFiles(live, review, options) {
   }
   files['_headers'] = files['_headers'].replace('  Cache-Control: no-store\n', '')
   files['_headers'] += '/homepage-view/Pretendard-*.woff2\n  Cache-Control: public, max-age=31536000, immutable\n/revision/KyoboHandwriting2020pdy.woff2\n  Cache-Control: public, max-age=31536000, immutable\n'
+  files['homepage-view/kakao-login.png'] = readFileSync('public/homepage-view/kakao-login.png')
+  files['_worker.js'] = readFileSync('scripts/homepage-ask-worker.mjs')
+  files['_routes.json'] = JSON.stringify({version:1,include:['/ask','/ask/*','/api/auth/ask/*','/api/homepage/questions*','/api/homepage/logout','/teacher/ask-status','/_next/static/*'],exclude:[]})
   delete files['teacher/season/icon.png']
   return files
 }

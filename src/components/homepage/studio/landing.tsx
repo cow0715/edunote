@@ -13,7 +13,7 @@ import './studio.css'
 // independent of the dashboard. No draft content goes into HTML strings.
 const frame = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}</style><link rel="stylesheet" href="/homepage-view/site.css"></head><body></body></html>'
 
-const pages = 'https://chujihye.pages.dev'
+const pages = 'https://chujihye.com'
 
 function CloudPreview({ doc, images, mobile, download, askStatus, fallback }: {
   doc: Document; images: Images; mobile?: boolean; download?: DemoControls['download']
@@ -59,7 +59,7 @@ function CloudPreview({ doc, images, mobile, download, askStatus, fallback }: {
 export function Landing({ doc, images, mobile, demo, download }: {
   doc: Document; images: Images; mobile?: boolean; demo?: DemoControls; download?: DemoControls['download']
 }) {
-  const [remote, setRemote] = useState(() => typeof window !== 'undefined' && window.location.origin === 'https://edunote-psi.vercel.app')
+  const [remote, setRemote] = useState(() => typeof window !== 'undefined' && window.location.origin === 'https://admin.chujihye.com')
   const [host, setHost] = useState<HTMLElement | null>(null)
   const [askStatus, setAskStatus] = useState<AskStatus>('offline')
   useEffect(() => {

@@ -163,3 +163,20 @@ it.each(['invalid-id','expired','network','storage'])('keeps the saved write des
   expect(ctx.rpc).not.toHaveBeenCalled()
   expect(Object.fromEntries(ctx.jar)).toEqual(existing)
 })
+
+it('keeps production question login on the homepage for both views', async () => {
+  vi.stubEnv('NODE_ENV','production')
+  vi.stubEnv('HOMEPAGE_PRIVACY_CONTACT','test')
+  vi.stubEnv('HOMEPAGE_PRIVACY_URL','https://chujihye.com/privacy')
+  const visitServer=(step:string, query:string)=>GET(new NextRequest('https://admin.chujihye.com/api/auth/ask/'+step+'?'+query,
+    {headers:{host:'admin.chujihye.com'}}),{params:Promise.resolve({step})})
+  for (const view of ['mine','write']) {
+    const login=await visitServer('login','intent=ask&view='+view)
+    const url=new URL(login.headers.get('location')!)
+    expect(url.searchParams.get('redirect_uri')).toBe('https://chujihye.com/api/auth/ask/callback')
+    success()
+    const done=await visitServer('callback','code=ok&state='+url.searchParams.get('state'))
+    expect(done.headers.get('location')).toBe('https://chujihye.com/ask/'+view)
+  }
+  expect((await visit('login','intent=ask')).status).toBe(503)
+})

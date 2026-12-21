@@ -251,7 +251,7 @@ export async function persist(db: SupabaseClient, snapshot: Snapshot, images: Im
 }
 
 export function homepageUrl(environment?: string, configured?: string) {
-  return safeLink(configured ?? (environment === 'production' ? 'https://chujihye.pages.dev' : ''))
+  return safeLink(configured ?? (environment === 'production' ? 'https://chujihye.com' : ''))
 }
 
 export function sampleWarning(doc: Document) {

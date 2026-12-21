@@ -8,7 +8,7 @@ export type AskStatus = 'ready' | 'paused' | 'offline'
 export type Answer = {id:string;title:string;body:string;category:string;answer:string}
 const shortDate=(date:string)=>date.replace(/^\d{4}-(\d{2})-(\d{2})$/,(_,m,d)=>Number(m)+'월 '+Number(d)+'일')
 const bookKeys=['book-syntax','book-reading','book-final']
-const app='https://edunote-psi.vercel.app'
+const app='https://chujihye.com'
 const phone=(s:string)=>s.replace(/[^0-9]/g,'')
 function NumberLink({value}:{value:string}){
   return /^0[0-9 -]{8,15}$/.test(value)?<a href={'tel:'+phone(value)}>{value}</a>:<span>{value}</span>
@@ -448,8 +448,8 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
           <h2>질문과 답변</h2>
           {askStatus!=='offline'&&
             <div className="qa-actions">
-              <a className="outline" href={askBase+'/ask?view=mine'}><MessageSquareText size={17} aria-hidden/> 내 질문</a>
-              {askStatus==='ready'?<a className="cta" href={askBase+'/ask?view=write'}><PenLine size={17} aria-hidden/> 질문하기</a>:
+              <a className="outline" href={askBase+'/ask/mine'}><MessageSquareText size={17} aria-hidden/> 내 질문</a>
+              {askStatus==='ready'?<a className="cta" href={askBase+'/ask/write'}><PenLine size={17} aria-hidden/> 질문하기</a>:
                 <span className="qa-pending">지금은 새 질문을 받지 않습니다.</span>}
             </div>}
         </div>
@@ -499,7 +499,7 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
       </div>
     </div>}
     <footer className="wrap"><b>© {doc.brand}</b>
-      {courseReady?<a className="course-link" href={app+'/course'}>내 수업 <ArrowUpRight aria-hidden size={15}/></a>
+      {courseReady?<a className="course-link" href={'https://student.chujihye.com/'}>내 수업 <ArrowUpRight aria-hidden size={15}/></a>
         :<button type="button" className="course-link" aria-haspopup="dialog" onClick={()=>open('내 수업')}>내 수업</button>}
       <button onClick={()=>open('이용약관')}>이용약관</button>
       <button className="privacy-link" onClick={()=>open('개인정보 처리방침')}>개인정보 처리방침</button>

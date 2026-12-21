@@ -16,7 +16,7 @@ export function isAskEnabled() {
     if (!contact || !url) return false
   }
   return process.env.HOMEPAGE_ASK_ENABLED === 'true' &&
-    !!process.env.COURSE_KAKAO_REST_KEY && !!process.env.HOMEPAGE_ASK_REDIRECT_URI &&
+    !!process.env.COURSE_KAKAO_REST_KEY && (process.env.NODE_ENV === 'production' || !!process.env.HOMEPAGE_ASK_REDIRECT_URI) &&
     !!process.env.NEXT_PUBLIC_SUPABASE_URL && !!process.env.SUPABASE_SERVICE_ROLE_KEY
 }
 
@@ -81,5 +81,6 @@ export async function readAskSession(req: NextRequest) {
 }
 
 export function isAskRequest(req: NextRequest) {
-  return req.headers.get('origin') === req.nextUrl.origin && req.headers.get('x-homepage') === 'ask'
+  const origin = process.env.NODE_ENV === 'production' ? 'https://chujihye.com' : req.nextUrl.origin
+  return req.headers.get('origin') === origin && req.headers.get('x-homepage') === 'ask'
 }

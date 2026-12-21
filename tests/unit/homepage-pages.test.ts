@@ -60,7 +60,7 @@ it('excludes demo posts, management, private boards and their credentials from P
   expect(js).toContain(fixture)
   expect(js).toContain('/homepage_document?kind=eq.public')
   expect(js).not.toMatch(/2026\.12\.10|schedule\.csv|resource-monday|sample-syntax|\/teacher\/manage|\/api\/share\/|homepage_course_post|sb_secret_|save_homepage/)
-  expect(pages._headers).toMatch(/connect-src https:\/\/[a-z]+\.supabase\.co https:\/\/edunote-psi\.vercel\.app\/teacher\/ask-status;/)
+  expect(pages._headers).toMatch(/connect-src https:\/\/[a-z]+\.supabase\.co https:\/\/chujihye\.com\/teacher\/ask-status;/)
   expect(pages._headers).toContain("frame-ancestors 'none'")
 })
 
@@ -85,7 +85,7 @@ it('keeps Git history available for the Vercel build decision', () => {
 it('limits the draft frame to the dashboard and ships no database key in it', () => {
   expect(pages['preview.html']).toContain('noindex')
   expect(pages['preview.js'].toString()).not.toContain(fixture)
-  expect(pages._headers).toContain("/preview\n  Content-Security-Policy: frame-ancestors https://edunote-psi.vercel.app; connect-src 'none'")
+  expect(pages._headers).toContain("/preview\n  Content-Security-Policy: frame-ancestors https://admin.chujihye.com; connect-src 'none'")
   expect(pages._headers).toContain("/\n  Content-Security-Policy: frame-ancestors 'none'")
 })
 
@@ -105,7 +105,7 @@ it('keeps the prelaunch site offline and the draft frame independent', () => {
   expect(files['preview.css']).toEqual(pages['site.css'])
   expect(files._headers).toContain("connect-src 'none'")
   expect(files._headers).toContain('X-Robots-Tag: noindex')
-  expect(files._headers).toContain('frame-ancestors https://edunote-psi.vercel.app')
+  expect(files._headers).toContain('frame-ancestors https://admin.chujihye.com')
   expect(() => prelaunchFiles(pages,{...review,'site.js':'supabase'})).toThrow()
 })
 

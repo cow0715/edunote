@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client'
 import { Site, type AskStatus } from './site'
 import type { Document, Images } from './model'
 
-const admin = 'https://edunote-psi.vercel.app'
+const admin = 'https://admin.chujihye.com'
 const root = createRoot(document.getElementById('homepage-root')!)
 const pending = new Map<number, (ok: boolean) => void>()
 let sequence = 0

@@ -342,7 +342,7 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
       <div>
         <div className="hm-title-row">
           <h1>홈페이지·게시판 관리{demo && <span>시안</span>}</h1>
-          <a className="hm-live-link" href="https://chujihye.pages.dev/" target="_blank" rel="noopener noreferrer"
+          <a className="hm-live-link" href="https://chujihye.com/" target="_blank" rel="noopener noreferrer"
             aria-label="홈페이지 열기 (새 탭)" title="홈페이지 열기 (새 탭)">
             <span>홈페이지</span><ArrowUpRight size={18} aria-hidden />
           </a>

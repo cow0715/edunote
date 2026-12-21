@@ -20,7 +20,7 @@ function configured(req:NextRequest,callback:string) {
   if (!isAskEnabled() || req.method!=='GET' || !URL.canParse(callback)) return false
   const cb = new URL(callback)
   return cb.pathname==='/api/auth/ask/callback' && !cb.search && !cb.hash &&
-    !cb.username && !cb.password && cb.host===(req.headers.get('host')??req.nextUrl.host) &&
+    !cb.username && !cb.password && (process.env.NODE_ENV==='production' ? req.headers.get('host')==='admin.chujihye.com' : cb.host===(req.headers.get('host')??req.nextUrl.host)) &&
     (cb.protocol==='https:' || (process.env.NODE_ENV!=='production' && cb.protocol==='http:' && ['localhost','127.0.0.1'].includes(cb.hostname)))
 }
 
