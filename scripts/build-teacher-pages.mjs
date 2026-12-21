@@ -303,7 +303,8 @@ export function launchFiles(live, review, options) {
       ? '<link rel="preload" href="/revision/KyoboHandwriting2020pdy.woff2" as="font" type="font/woff2" crossorigin>'
       : ''
     const verification = path === '/'
-      ? '<meta name="google-site-verification" content="QdVdd8tOC1Rm7BXTdJzxN9WW4wsCx_KiM1sQ4YIiLY4">'
+      ? '<meta name="google-site-verification" content="QdVdd8tOC1Rm7BXTdJzxN9WW4wsCx_KiM1sQ4YIiLY4">' +
+        '<meta name="naver-site-verification" content="e3db5a33472f4acca05cf7469d34bbe199e9c1b1">'
       : ''
     return shell
       .replace(/<meta name="robots"[^>]*>/, indexable ? '' : '<meta name="robots" content="noindex">')

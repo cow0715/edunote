@@ -114,6 +114,8 @@ it('publishes searchable standalone enrollment pages and leaves drafts out of se
     '<body><div id="root"></div></body></html>'
   const files = launchFiles(pages, { 'index.html':html, 'teacher.html':html, 'site.js':'offline' })
   expect(files['index.html']).toContain('<h1><span>수능 영어</span><em>출제자의 시선</em></h1>')
+  expect(files['index.html']).toContain('<meta name="naver-site-verification" content="e3db5a33472f4acca05cf7469d34bbe199e9c1b1">')
+  expect(files['academies.html']).not.toContain('naver-site-verification')
   const scheduleHtml = files['academies.html'].toString().replaceAll('<!-- -->', '')
   expect(scheduleHtml).toContain('12월 26일 개강')
   expect(scheduleHtml).toContain('1월 1일 개강')
