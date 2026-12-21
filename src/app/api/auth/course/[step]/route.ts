@@ -28,6 +28,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ step
   const query=req.nextUrl.searchParams
   const loginRetry=site?'/login?login=retry':'/course?login=retry'
   const reject=()=>new NextResponse('로그인 주소와 계정 종류를 확인해 주세요.',{status:400})
+  const allowPhoneLink = process.env.VERCEL_ENV !== 'production' || process.env.COURSE_KAKAO_PHONE_RELEASE === 'approved'
+  const phoneLinkUnavailable = () => new NextResponse('카카오 계정 연결은 준비 중입니다. 이미 연결한 계정은 로그인할 수 있어요.', {status:503, headers:{'Cache-Control':'no-store'}})
   if(step==='login'&&(query.has('intent')||query.has('view')))return acceptsRole(site,'ask')?startAsk(req,key,callback):reject()
   if(step==='callback'){
     if(query.getAll('state').some(value=>value.startsWith('ask.')))return acceptsRole(site,'ask')?finishAsk(req,key,callback):reject()
@@ -57,12 +59,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ step
     const guardian=who==='mother'||who==='father'?who:query.get('connect')==='1'?'parent':'resume'
     const destination=role==='assistant'?'':readNotice(req.nextUrl.searchParams.get('notice'))?.value
     const directLink=direct&&query.get('connect')==='1'
+    const requestPhone = Boolean(assistantLink || (direct ? directLink : (parent && guardian !== 'resume') || join))
+    if (requestPhone && !allowPhoneLink) return phoneLinkUnavailable()
     // Only the digest is held in the HTTP-only state cookie. Kakao receives a random state.
     const stateValue=assistantLink?'assistant.'+state+'.'+hashToken(assistantLink)+'.invite':direct?role+'.'+state+'..'+(directLink?'direct-link':'direct'):role + '.' + state+(parent?'.'+share+'.'+guardian:join?'.'+invite:'')
     jar.set('course_oauth_state',stateValue+(destination?'|'+destination:returnPath?'||'+returnPath:''),{ ...cookieOptions,maxAge:600 })
     const url = new URL('https://kauth.kakao.com/oauth/authorize')
     url.search = new URLSearchParams({client_id:key,redirect_uri:callback,response_type:'code',state}).toString()
-    if (assistantLink || (direct?directLink:((parent && guardian!=='resume') || join))) url.searchParams.set('scope', 'phone_number')
+    if (requestPhone) url.searchParams.set('scope', 'phone_number')
     if (req.nextUrl.searchParams.get('switch') === '1') url.searchParams.set('prompt', 'login')
     const response=NextResponse.redirect(url)
     if(assistantLink)response.headers.set('Referrer-Policy','no-referrer')
@@ -103,11 +107,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ step
   }
   const code = req.nextUrl.searchParams.get('code')
   if (!code) return NextResponse.redirect(new URL(resume(retry),callback))
+  const linking=accepting || (direct?guardian==='direct-link':(role==='parent'&&guardian!=='resume')||(role==='student'&&/^[a-zA-Z0-9_-]{32}$/.test(share??'')))
+  if (linking && !allowPhoneLink) return phoneLinkUnavailable()
   const secret = process.env.COURSE_KAKAO_CLIENT_SECRET
   const result = await fetch('https://kauth.kakao.com/oauth/token',{method:'POST',cache:'no-store',body:new URLSearchParams({grant_type:'authorization_code',client_id:key,redirect_uri:callback,code,...(secret?{client_secret:secret}:{})})})
   if (!result.ok) return NextResponse.redirect(new URL(resume(retry),callback))
   const token = await result.json()
-  const linking=accepting || (direct?guardian==='direct-link':(role==='parent'&&guardian!=='resume')||(role==='student'&&/^[a-zA-Z0-9_-]{32}$/.test(share??'')))
   const me = await fetch(linking?'https://kapi.kakao.com/v2/user/me':'https://kapi.kakao.com/v1/user/access_token_info',{cache:'no-store',headers:{Authorization:'Bearer '+token.access_token}})
   if (!me.ok) return NextResponse.redirect(new URL(resume(retry),callback))
   const { id, kakao_account } = await me.json()
