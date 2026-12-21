@@ -46,9 +46,12 @@ export function createLlmExecution(overrides: Partial<Record<LlmTask, string>> =
   }
   // A worker restart must not be invalidated by an unrelated SMS or OCR model.
   // Keep the exact v1 configuration for unversioned Anthropic work.
+  const legacyTasks = (route ? pdfCompatibleCatalog() : getTaskCatalog()).filter(task =>
+    task.id !== 'week.conceptCandidate' && task.id !== 'week.conceptVerify')
+  const legacyBindings = Object.fromEntries(legacyTasks.map(task => [task.id, taskBindings[task.id]]))
   const scope = route?.provider === 'openai'
     ? { version: 'responses-v1', bindings: TASK_IDS.filter(task => route.bindings[task]).map(task => [task, taskBindings[task]]) }
-    : { taskBindings, tasks: route ? pdfCompatibleCatalog() : getTaskCatalog(), models: getModelCatalog().filter(model => model.provider === 'anthropic') }
+    : { taskBindings: legacyBindings, tasks: legacyTasks, models: getModelCatalog().filter(model => model.provider === 'anthropic') }
   const fingerprint = createHash('sha256').update(JSON.stringify(scope)).digest('hex').slice(0, 12)
   return Object.freeze({ id: randomUUID(), configVersion: `${LLM_CONFIG_VERSION}:${fingerprint}`, taskBindings: Object.freeze(taskBindings), calls: [] })
 }
