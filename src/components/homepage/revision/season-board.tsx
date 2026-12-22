@@ -27,8 +27,8 @@ export type WebsiteBoard = {
   download: (key: string, name: string) => Promise<void>
 }
 
-export function SeasonBoard({kind,params,notices,data}:{
-  kind:BoardKind; params:URLSearchParams; notices:Item[]; data?:WebsiteBoard
+export function SeasonBoard({kind,params,notices,data,band}:{
+  kind:BoardKind; params:URLSearchParams; notices:Item[]; data?:WebsiteBoard; band:React.ReactNode
 }){
   const [downloadState,setDownloadState]=useState<'idle'|'loading'|'error'>('idle')
   const category=params.get('category')||''
@@ -60,7 +60,7 @@ export function SeasonBoard({kind,params,notices,data}:{
     [r.title,r.body,r.answer].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
   const back=href({})
   return <main className="boardPage">
-    <div className="pageBand"><h1 tabIndex={-1}>{boards[kind].title}</h1></div>
+    {band}
     <div className="seasonBoard wrap">
     {(id || kind==='replay')&&<a className="return" href={id?back:'/'}><ArrowLeft size={18}/>{id?boards[kind].title:'홈'}</a>}
     {id?<article>

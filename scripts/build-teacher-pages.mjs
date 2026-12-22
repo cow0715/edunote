@@ -293,7 +293,7 @@ export function launchFiles(live, review, options) {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
     name: brand,
-    alternateName: '추지혜 영어 | 출제자의 시선',
+    alternateName: ['추지혜영어', '추지혜 영어 | 출제자의 시선'],
     url: site,
     sameAs: ['https://www.youtube.com/@chuapex_eng', 'https://www.instagram.com/chuapex_eng'],
   })

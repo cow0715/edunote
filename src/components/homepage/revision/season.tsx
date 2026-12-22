@@ -16,6 +16,35 @@ const pageTitles: Record<string,string> = {
   [routes.greeting]:'인사말 · 약력',[routes.method]:'f(x) 독해',[routes.curriculum]:'커리큘럼',
   [routes.books]:'콘텐츠',[routes.care]:'학습 관리',[routes.consult]:'수강 문의',[routes.academies]:'출강 학원',[routes.reviews]:'수강 후기',
 }
+function PageBand({path,title}:{path:string;title:string}) {
+  const group=groups.find(item=>item.links.some(([,href])=>href===path))
+  const tabs=useRef<HTMLElement>(null)
+  useEffect(()=>{
+    const nav=tabs.current
+    const active=nav?.querySelector<HTMLElement>('[aria-current="page"]')
+    if(nav&&active&&nav.scrollWidth>nav.clientWidth) {
+      nav.scrollLeft+=(active.getBoundingClientRect().left-nav.getBoundingClientRect().left)-(nav.clientWidth-active.offsetWidth)/2
+    }
+  },[path])
+  if(!group)return <div className="pageBand"><h1>{title}</h1></div>
+  return <div className="pageBand groupedBand">
+    <h1 className="pageHeading" tabIndex={-1}>{title}</h1>
+    <div className="groupTitle">{group.label}</div>
+    <nav ref={tabs} className="siblingTabs" aria-label={group.label}>
+      {group.links.map(([label,href])=><a key={href} href={href} aria-current={href===path?'page':undefined}>{label}</a>)}
+    </nav>
+  </div>
+}
+
+function NextPage({path}:{path:string}) {
+  const group=groups.find(item=>item.links.some(([,href])=>href===path))
+  if(!group&&path!==routes.greeting)return null
+  const next=path===routes.greeting?groups[0].links[0]:
+    group?.links[group.links.findIndex(([,href])=>href===path)+1]
+  const [label,href]=next??['수강 문의',routes.consult]
+  return <div className="wrap nextPage"><a href={href}>다음 <span aria-hidden="true">→</span> {label}</a></div>
+}
+
 const places = [
   [regions[0],'미래탐구 마포','02-3273-1144','서울 마포구 백범로 123(염리동) 5층'],
   [regions[1],'미래탐구 목동','02-2061-8500','서울 양천구 신목로2길 68, 2층(오목빌딩)'],
@@ -99,8 +128,8 @@ export function SeasonSite({pathname, search = '', boardData, boardShell = false
       <button ref={menuButton} className="hamb" aria-expanded={mobile} aria-label={mobile?'메뉴 닫기':'메뉴 열기'} onClick={()=>{setMobile(!mobile);setMenu(-1)}}>{mobile?<X/>:<Menu/>}</button>
     </div></header>
     {mobile&&<button className="shade" aria-label="메뉴 닫기" onClick={()=>close()}/>}
-    {boardShell?<main className="boardPage" aria-busy="true">{board&&<div className="pageBand"><h1>{boards[board].title}</h1></div>}</main>:board?<SeasonBoard kind={board} params={params} notices={notices} data={boardData}/>:<main>
-    {pageTitles[pathname]&&<div className="pageBand"><h1>{pageTitles[pathname]}</h1></div>}
+    {boardShell?<main className="boardPage" aria-busy="true">{board&&<PageBand path={boards[board].path} title={boards[board].title}/>}</main>:board?<SeasonBoard kind={board} params={params} notices={notices} data={boardData} band={<PageBand path={boards[board].path} title={boards[board].title}/>}/>:<main>
+    {pageTitles[pathname]&&<PageBand path={pathname} title={pageTitles[pathname]}/>}
     {home&&<><div className="hero wrap">
       <div className="headline"><p>{banner?.text}</p>
         <h1><span>수능 영어</span><em>출제자의 시선</em></h1>
@@ -144,7 +173,6 @@ export function SeasonSite({pathname, search = '', boardData, boardShell = false
       <h4>본질</h4><p>수능 지문 하나에는 하나의 주제가 있습니다.<br/>저자의 의도를 f(x) 한 문장으로 잡고 세 가지 물음에 답하며 읽어갑니다.</p>
       <h4>실전</h4><p>문제가 아니었던 지문을 문제로 만들어 낸 출제자의 의도를 읽습니다.<br/>유형별 출제 의도와 선지 판단 기준을 바탕으로 시간 내에 풀어냅니다.</p></div>
       <div className="reading">
-        <h3><span>예시 문항</span> 2026 6월 평가원 24번 제목 <span>일관된 독해 도구와 선지 판단</span></h3>
         <div className="steps">
           <div>
             <small>STEP 1 · 본질 · 저자의 의도를 읽는다</small>
@@ -152,11 +180,11 @@ export function SeasonSite({pathname, search = '', boardData, boardShell = false
             <strong>f(x) = ax + b</strong>
             <dl>
               {[
-                ['x','소재','무엇에 대한 글인가?', '관광 산업'],
-                ['a','방향','그래서 x가 어떻다는 것인가?', '개별 사업에서 통합된 활동으로 바뀌었다'],
-                ['b','핵심 세부','ax가 왜(어떻게) 그렇다는 것인가?', '여행 기획사가 성장해서, 고객이 여러 서비스를 원해서'],
-              ].map(([key,label,question,answer])=><div key={key}>
-                <dt><b>{key}</b>{label} : {question}</dt><dd>→ {answer}</dd>
+                ['x','소재','무엇에 대한 글인가?'],
+                ['a','방향','그래서 x가 어떻다는 것인가?'],
+                ['b','핵심 세부','ax가 왜(어떻게) 그렇다는 것인가?'],
+              ].map(([key,label,question])=><div key={key}>
+                <dt><b>{key}</b>{label} : {question}</dt>
               </div>)}
             </dl>
             <p>지문은 달라도 일관된 방법으로 읽습니다.</p>
@@ -164,14 +192,11 @@ export function SeasonSite({pathname, search = '', boardData, boardShell = false
           <div>
             <small>STEP 2 · 실전 · 문항의 의도를 읽는다</small>
             <h4>선지를 x·a·b로 판단한다</h4>
-            <p>24. 다음 글의 제목으로 가장 적절한 것은? <span className="translation">(한글 번역)</span></p>
-            <ol>{[
-              ['무너지는 관광 자원의 명과 암','오답 ∵ x·a 틀림'],
-              ['분리에서 결합으로: 관광 사업의 변화','정답 ∵ x·a 맞음\nx(관광 사업), a(개별 → 통합) 모두 포함'],
-              ['관광 산업에서 줄어든 여행 기획사의 역할','오답 ∵ a·b 틀림'],
-              ['통합의 실패: 고객의 다양한 요구를 채우지 못하다','오답 ∵ x 없음, a·b 틀림'],
-              ['현대 관광에서 서비스 제공자가 마주한 새로운 도전','오답 ∵ a 틀림'],
-            ].map(([choice,reason],i)=><li key={choice} className={i===1?'correct':undefined}><b>{'①②③④⑤'[i]} {choice}</b><p>{reason}</p></li>)}</ol>
+            <p className="judgementIntro">유형마다 출제자가 묻는 지점이 정해져 있습니다.</p>
+            <dl className="judgement">
+              <div><dt>정답</dt><dd>x와 a를 모두 담은 선지</dd></div>
+              <div><dt>오답</dt><dd>x가 없거나 · a가 다르거나 · b만 남은 선지</dd></div>
+            </dl>
             <p>감이 아닌, 일관된 도구와 근거로 정답을 선택합니다.</p>
           </div>
         </div>
@@ -216,6 +241,16 @@ export function SeasonSite({pathname, search = '', boardData, boardShell = false
       {places.map(([,name,tel,address])=><div className="place" key={name}><b>{name}</b><span>{address}</span><a href={'tel:'+tel.replaceAll('-','')} aria-label={name+' '+tel+' 전화 걸기'}><span>{tel}</span><Phone className="callMobile" size={18} aria-hidden="true"/></a></div>)}
     </section>}
     </main>}
-    <footer><div className="wrap"><a href="#top" aria-label="맨 위로"><ArrowUp/></a><strong>추지혜 영어</strong><a className="footCall" href="/consult">수강 문의 <ArrowUpRight size={16}/></a><p>상호명 추에이펙스　대표자 추지혜<br/><span>사업자등록번호 749-16-02797</span>　<span>브랜드명 추지혜영어</span></p></div></footer>
+    <NextPage path={board?boards[board].path:pathname}/>
+    <footer><div className="wrap">
+      <div className="footerLinks">
+        <div className="footerBrand"><strong>추지혜 영어</strong><a className="footCall" href="/consult">수강 문의 <ArrowUpRight size={16}/></a></div>
+        <nav className="footerSocial" aria-label="공식 채널">
+          <a className="footCall" href="https://www.youtube.com/@chuapex_eng" target="_blank" rel="noopener" aria-label="유튜브 채널(새 창)">유튜브 <ArrowUpRight size={16}/></a>
+          <a className="footCall" href="https://www.instagram.com/chuapex_eng/" target="_blank" rel="noopener" aria-label="인스타그램(새 창)">인스타그램 <ArrowUpRight size={16}/></a>
+        </nav>
+        <a className="footerTop" href="#top" aria-label="맨 위로"><ArrowUp/></a>
+      </div>
+      <p>상호명 추에이펙스　대표자 추지혜<br/><span>사업자등록번호 749-16-02797</span>　<span>브랜드명 추지혜영어</span></p></div></footer>
   </div>
 }

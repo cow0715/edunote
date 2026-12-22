@@ -126,10 +126,10 @@ it('publishes searchable standalone enrollment pages and leaves drafts out of se
   expect(scheduleHtml).toContain('1월 1일 개강')
   expect(files['index.html']).not.toMatch(/개강일은 예시|지문에서 x|noindex/)
   expect(files['books.html']).toContain('book_s4_practice.png')
-  expect(files['method.html']).toContain('<h1>f(x) 독해</h1>')
+  expect(files['method.html']).toContain('tabindex="-1">f(x) 독해</h1>')
   expect(files['index.html']).not.toContain('id="schedule"')
   for (const [path,title] of [['notices','공지사항'],['replay','복습 영상'],['resources','자료실'],['qna','Q&A']]) {
-    expect(files[path+'.html']).toContain('<h1>'+title.replaceAll('&','&amp;')+'</h1>')
+    expect(files[path+'.html']).toContain('tabindex="-1">'+title.replaceAll('&','&amp;')+'</h1>')
     expect(files[path+'.html']).toContain('noindex')
   }
   expect(files['site.js']).toContain('/homepage_document?kind=eq.public')
@@ -142,6 +142,8 @@ it('publishes searchable standalone enrollment pages and leaves drafts out of se
   expect(files['greeting.html']).toContain('2027년 11월 18일')
   expect(files['greeting.html']).toContain('평가문제집 집필\u00a0등')
   expect(files['method.html']).toContain('지문에서 x')
+  expect(files['method.html']).not.toContain('관광 산업')
+  expect(files['method.html']).toContain('aria-label="유튜브 채널(새 창)"')
   expect(files['privacy.html']).not.toContain('검토용 초안')
   for (const term of ['최종 수강 종료 후 최대 30일', '발송 후 최대 90일', '추지혜 대표가 매일', '직접 운영하는 개인정보처리자', '사진만 삭제', '솔라피 주식회사', 'CLOVA OCR', 'Claude API', '싱가포르', '국외 이전']) {
     expect(files['privacy.html']).toContain(term)
