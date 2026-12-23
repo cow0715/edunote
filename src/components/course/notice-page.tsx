@@ -34,6 +34,12 @@ export async function NoticePage({requested,showHistory}:{requested?:string;show
   const mockStatus=new Map<string,string|null>(attempts.data.map(n=>[[n.student_id,n.exam_id,n.retry_count].join(':'),n.retry_notice] as const))
   const history:Held[]=logs.data.map(r=>{
     const entry:Held={classId:r.class_id,id:r.id,name:name(r.student_id),kind:r.kind,detail:r.detail,date:r.created_at,status:'승인 대기'}
+    if(r.kind==='invite'&&r.event_key.startsWith('signup-v1:')){
+      const [result,detail]=r.detail.split('|')
+      entry.status=result
+      entry.detail=detail
+      entry.studentId=r.student_id
+    }
     const status=['homework','check','again'].includes(r.kind)?homeworkStatus.get(r.event_key)
       :r.kind==='mock'?mockStatus.get(r.student_id+':'+r.event_key):null
     if(status&&status!=='pending'){
