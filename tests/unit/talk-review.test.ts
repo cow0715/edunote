@@ -11,6 +11,17 @@ it('keeps parent and student invitations separate',()=>{
   expect(copyFor(config,'guardian').content).toBe(config.parentInvite)
   expect(copyFor(config,'invite').content).not.toBe(config.parentInvite)
 })
+it('keeps each signup button with its own role and validates the saved addresses',()=>{
+  const signupButtons={
+    invite:{label:'내 수업 로그인',url:'https://student.chujihye.com/login'},
+    guardian:{label:'리포트 로그인',url:'https://parent.chujihye.com/login'},
+  }
+  const draft={...config,signupButtons}
+  expect(validConfig(draft)).toBe(true)
+  expect(copyFor(draft,'invite')).toMatchObject({button:signupButtons.invite.label,url:signupButtons.invite.url})
+  expect(copyFor(draft,'guardian')).toMatchObject({button:signupButtons.guardian.label,url:signupButtons.guardian.url})
+  expect(validConfig({...draft,signupButtons:{invite:{label:'내 수업',url:'http://student.chujihye.com/login'}}})).toBe(false)
+})
 it('builds list and web links, requires ATA images',()=>{
   const v={...latest,copy:{...copy,format:'list' as const,button:'보기',url:'#{이동경로}'}}
   const data=registration('mock',v,'CH1','https://school.test')

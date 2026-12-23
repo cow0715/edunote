@@ -4,7 +4,7 @@ import sharp from 'sharp'
 import {revalidatePath} from 'next/cache'
 import {isDeepStrictEqual} from 'node:util'
 import {noticeOwner} from './notice-data'
-import {defaults,validConfig,type Config} from '@/lib/notice-center'
+import {defaults,validConfig,validSignupButton,type Config} from '@/lib/notice-center'
 import {presets,type TalkKey} from '@/lib/talk-presets'
 import {inspectionComment,inspectionIssues,templateOrigin} from '@/lib/talk-inspection'
 import {preflight} from '@/lib/notice-planning'
@@ -18,12 +18,12 @@ function originFor(key:TalkKey){
   })
 }
 
-export async function reviewTalk(key:TalkKey,action:'submit'|'refresh'|'retry',n:number,shown:ReturnType<typeof copyFor>,category:string,image:string){
+export async function reviewTalk(key:TalkKey,action:'submit'|'refresh'|'retry'|'import',n:number,shown:ReturnType<typeof copyFor>,category:string,image:string,templateId?:string){
   const {teacher,db}=await noticeOwner()
   const {SOLAPI_API_KEY:apiKey,SOLAPI_API_SECRET:secret,SOLAPI_KAKAO_PF_ID:channel}=process.env
   const origin=originFor(key)
-  if((action!=='refresh'&&process.env.COURSE_ALIMTALK_REVIEW_RELEASE!=='approved')||teacher!==process.env.COURSE_REVIEW_TEACHER_ID||
-    !apiKey||!secret||!channel||!Object.hasOwn(presets,key)||!['submit','refresh','retry'].includes(action))return '검수 연동이 잠겨 있습니다.'
+  if(((action==='submit'||action==='retry')&&process.env.COURSE_ALIMTALK_REVIEW_RELEASE!=='approved')||teacher!==process.env.COURSE_REVIEW_TEACHER_ID||
+    !apiKey||!secret||!channel||!Object.hasOwn(presets,key)||!['submit','refresh','retry','import'].includes(action))return '검수 연동이 잠겨 있습니다.'
   const match={teacher_id:teacher,scope:'review:'+key}
   const row=await db.from('course_notice_settings').select('config,updated_at').match(match).maybeSingle()
   if(row.error)throw row.error
@@ -40,7 +40,7 @@ export async function reviewTalk(key:TalkKey,action:'submit'|'refresh'|'retry',n
     stamp=res.data.updated_at
     revalidatePath('/notifications')
   }
-  async function api(method:string,path:string,body?:unknown):Promise<Remote>{
+  async function api<T=Remote>(method:string,path:string,body?:unknown):Promise<T>{
     const date=new Date().toISOString(),salt=randomBytes(16).toString('hex')
     const signature=createHmac('sha256',secret!).update(date+salt).digest('hex')
     const res=await fetch('https://api.solapi.com/kakao/v2/templates'+path,{method,headers:{'Content-Type':'application/json',
@@ -48,6 +48,30 @@ export async function reviewTalk(key:TalkKey,action:'submit'|'refresh'|'retry',n
       body:JSON.stringify(body),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)})
     if(!res.ok)throw Error('SOLAPI')
     return res.json()
+  }
+  if(action==='import'){
+    if(state||!origin||(key!=='invite'&&key!=='guardian')||!templateId||!/^[\w-]{1,100}$/.test(templateId))return '가입 템플릿 코드와 기존 검수 이력을 확인하세요.'
+    try{
+      const params=new URLSearchParams({channelId:channel,limit:'20'})
+      let remote:Remote|undefined
+      for(let page=0;page<5&&!remote;page++){
+        const result=await api<{templateList:Remote[];nextKey?:string}>('GET','/?'+params)
+        remote=result.templateList.find(template=>!template.isDeleted&&(template.code===templateId||template.templateId===templateId))
+        if(!result.nextKey)break
+        params.set('startKey',result.nextKey)
+      }
+      if(!remote)return '이 채널에서 해당 템플릿 코드를 찾지 못했어요.'
+      const button=remote.buttons?.[0]
+      const url=button?.linkMo??''
+      const label=button?.buttonName??''
+      if(remote.channelId!==channel||remote.messageType!=='BA'||remote.emphasizeType!=='NONE'||!remote.content?.trim()||remote.content.length>1000||
+        !/^\d{6}$/.test(remote.categoryCode??'')||remote.buttons?.length!==1||button?.buttonType!=='WL'||
+        !validSignupButton({label,url})||new URL(url).origin!==origin||(button.linkPc&&button.linkPc!==url))return '이 채널의 해당 역할 로그인 버튼이 있는 가입 템플릿을 선택하세요.'
+      const copy={content:remote.content,format:'plain' as const,title:'',button:label,url}
+      const next=reconcile({latest:{n:1,id:remote.templateId,copy,category:remote.categoryCode!,image:'',origin,channel,status:'creating'}},remote,channel)
+      await save(next)
+      return ''
+    }catch{return 'SOLAPI 템플릿을 연결하지 못했어요. 코드와 API 권한을 확인하세요.'}
   }
   if(action==='submit'){
     const ready=await reviewOptions(key)
@@ -57,7 +81,7 @@ export async function reviewTalk(key:TalkKey,action:'submit'|'refresh'|'retry',n
     if(base.error)throw base.error
     const copy=copyFor(base.data?.config??defaults(),key)
     const problems=preflight(key,copy,category,!!ready.asset?.id,!!origin)
-    problems.push(...inspectionIssues(key,copy))
+    problems.push(...inspectionIssues(key,copy,origin))
     if(problems.length)return problems.join(' ')
     if(!isDeepStrictEqual(copy,shown))return '먼저 최신 문구를 저장해 주세요.'
     if(state?.latest.status==='APPROVED'&&isDeepStrictEqual(copy,state.latest.copy)&&category===state.latest.category&&image===state.latest.image&&state.latest.origin===origin&&state.latest.channel===channel)return '이미 승인된 버전입니다.'
@@ -74,7 +98,7 @@ export async function reviewTalk(key:TalkKey,action:'submit'|'refresh'|'retry',n
   if(!state?.latest.id||!['INSPECTING','PENDING'].includes(state.latest.status))return stale
   if(action==='retry'){
     if(state.latest.channel!==channel||state.latest.origin!==origin)return '등록 당시의 채널과 연결 주소를 SOLAPI에서 확인하세요.'
-    const issues=[...preflight(key,state.latest.copy,state.latest.category,!!state.latest.image,!!origin),...inspectionIssues(key,state.latest.copy)]
+    const issues=[...preflight(key,state.latest.copy,state.latest.category,!!state.latest.image,!!origin),...inspectionIssues(key,state.latest.copy,origin)]
     if(issues.length)return issues.join(' ')
   }
   const path='/'+encodeURIComponent(state.latest.id)

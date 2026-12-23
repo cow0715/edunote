@@ -4,6 +4,7 @@ import {useRouter} from 'next/navigation'
 import {toast} from 'sonner'
 
 import {Button} from '@/components/ui/button'
+import {Input} from '@/components/ui/input'
 import {inspectionIssues} from '@/lib/talk-inspection'
 import {preflight} from '@/lib/notice-planning'
 import {states,type Reviews,type Review,type Version} from '@/lib/talk-review'
@@ -58,13 +59,14 @@ export function ReviewPanel({id,selected,onSelect,onAsset,readable,review,enable
   const image=options?.asset?.id??''
   const list=options?.categories.length?options.categories:options?.online?[]:examples
   const [pending,start]=useTransition()
+  const [templateId,setTemplateId]=useState('')
   const router=useRouter()
   const dirty=JSON.stringify(saved)!==JSON.stringify(copy)
   const same=latest&&latest.origin===options?.origin&&latest.channel===options?.channel&&Object.entries(copy).every(([k,v])=>JSON.stringify(latest.copy[k as keyof typeof copy])===JSON.stringify(v))&&Object.keys(copy).length===Object.keys(latest.copy).length
   const active=latest&&['PENDING','INSPECTING','creating'].includes(latest.status)
   const asset=copy.format==='image'?image:''
   const problems=preflight(id,copy,category,!!options?.asset?.src,!!options?.hasOrigin)
-  problems.push(...inspectionIssues(id,copy))
+  problems.push(...inspectionIssues(id,copy,options?.origin))
   if(options?.categories.length&&category&&!options.categories.some(c=>c.code===category))problems.push('카테고리를 다시 선택하세요.')
   if(dirty)problems.push('변경한 문구를 저장하세요.')
   function run(action:'submit'|'refresh'|'retry'){
@@ -97,6 +99,19 @@ export function ReviewPanel({id,selected,onSelect,onAsset,readable,review,enable
     {latest?.reason&&<p role="status" className="break-words text-destructive">{latest.reason}</p>}
     {dirty?<p>변경한 문구를 먼저 저장하세요.</p>:latest&&!same&&<p>수정한 문구는 새 초안입니다.</p>}
     {active&&latest.id&&<p className="text-xs text-muted-foreground">{readable?'이 화면이 열려 있으면 1분마다 자동 조회합니다.':'자동 조회를 위해 SOLAPI 연결이 필요합니다.'}</p>}
+    {!latest&&readable&&(id==='invite'||id==='guardian')&&<form className="flex flex-wrap items-end gap-2" onSubmit={event=>{
+      event.preventDefault()
+      start(async()=>{
+        try{
+          const error=await reviewTalk(id,'import',0,copy,'','',templateId.trim())
+          if(error)toast.error(error)
+          else {setTemplateId('');router.refresh()}
+        }catch{toast.error('등록된 템플릿을 연결하지 못했어요.')}
+      })
+    }}>
+      <label className="grid gap-1">SOLAPI 템플릿 코드<Input value={templateId} maxLength={100} onChange={event=>setTemplateId(event.target.value)}/></label>
+      <Button type="submit" variant="outline" disabled={pending||!templateId.trim()}>기존 검수본 연결</Button>
+    </form>}
     {active?<div className="flex flex-wrap gap-2">
       {latest.id&&<Button variant="outline" disabled={!readable||pending} onClick={()=>run('refresh')}>상태 조회</Button>}
       {latest.status==='PENDING'&&<Button disabled={!enabled||pending} onClick={()=>run('retry')}>등록본 검수 요청</Button>}

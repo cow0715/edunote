@@ -25,9 +25,13 @@ export function templateOrigin(key:TalkKey,env:{common?:string;student?:string;p
   if(host.startsWith('admin.')||host.startsWith(parent?'student.':'parent.'))return ''
   return value
 }
-export function inspectionIssues(key:TalkKey,copy:Version['copy']){
+export function inspectionIssues(key:TalkKey,copy:Version['copy'],origin?:string){
   if(key==='check'||key==='again')return ['재확인과 재재확인은 숙제 미완료 템플릿의 확인 단계로 구분해요. 숙제 미완료에서 검수를 요청하세요.']
   if(!Object.hasOwn(reasons,key))return []
+  if((key==='invite'||key==='guardian')&&copy.button&&copy.url!==autoLink){
+    try{if(origin&&new URL(copy.url).origin===origin)return []}catch{/* report below */}
+    return ['가입 버튼은 해당 학생용 또는 학부모용 서비스의 HTTPS 주소를 사용하세요.']
+  }
   if(!copy.button||copy.url!==autoLink)return ['개인별 화면으로 연결하려면 버튼 설정에서 자동 연결을 선택하세요.']
   return []
 }
@@ -40,5 +44,8 @@ export function inspectionComment(key:TalkKey,copy:Version['copy']){
     const value=field===autoLink?paths[id]:id==='vocab'&&field==='#{시험명}'?'3주차 · Day 11~15':talkSample(field)
     return field+' = '+value
   })
-  return [reasons[id],'가상 데이터 예시',...examples].join('\n')
+  const reason=(id==='invite'||id==='guardian')&&copy.url!==autoLink
+    ? (id==='invite'?'수강 명부에 등록된 학생에게 학생용 카카오 로그인을 안내합니다.':'수강 명부에 등록된 보호자에게 학부모용 카카오 로그인을 안내합니다.')
+    : reasons[id]
+  return [reason,...(examples.length?['가상 데이터 예시',...examples]:[])].join('\n')
 }

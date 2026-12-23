@@ -19,7 +19,12 @@ export const events={
 export type Kind=keyof typeof events
 export const kinds=Object.keys(events) as Kind[]
 export type Rule={listLabels?:string[];retryDays?:number;retryTime?:string;format?:'image'|'title'|'list'|'plain';headline?:string;buttonLabel?:string;buttonUrl?:string;student:boolean;parent:boolean;time:string;text:string;template:string}
-export type Config={categories?:Partial<Record<Kind|'guardian',string>>;sms?:SignupText;parentInvite:string;parentTemplate:string;quiet:boolean;fallback:boolean;weekday:number;rules:Record<Kind,Rule>}
+export type SignupButton={label:string;url:string}
+export type Config={signupButtons?:Partial<Record<'invite'|'guardian',SignupButton>>;categories?:Partial<Record<Kind|'guardian',string>>;sms?:SignupText;parentInvite:string;parentTemplate:string;quiet:boolean;fallback:boolean;weekday:number;rules:Record<Kind,Rule>}
+export function validSignupButton(button:SignupButton){
+  return !!button&&typeof button.label==='string'&&button.label.trim().length>0&&button.label.length<=14&&
+    !/[{}]/.test(button.label)&&typeof button.url==='string'&&button.url.length<=300&&!!directLink(button.url)
+}
 export function defaults():Config{
   const rules={} as Config['rules']
   for(const k of kinds)rules[k]={student:k!=='weekly',parent:['invite','homework','again','absent','weekly','overdue'].includes(k),time:k==='weekly'?'18:00':'',template:'',
@@ -32,7 +37,7 @@ export function defaults():Config{
   return {parentInvite:presets.guardian.body,parentTemplate:'',quiet:true,fallback:false,weekday:0,rules}
 }
 export function validConfig(x:Config){
-  return !!x&&(!x.categories||Object.entries(x.categories).every(([k,v])=>(k==='guardian'||Object.hasOwn(events,k))&&typeof v==='string'&&/^(?:\d{6})?$/.test(v)))&&(!x.sms||[x.sms.student,x.sms.parent].every(t=>typeof t==='string'&&!!t.trim()&&t.length<=200))&&typeof x.parentInvite==='string'&&!!x.parentInvite.trim()&&x.parentInvite.length<=1000&&typeof x.parentTemplate==='string'&&/^[a-zA-Z0-9_-]{0,80}$/.test(x.parentTemplate)&&typeof x.quiet==='boolean'&&typeof x.fallback==='boolean'&&Number.isInteger(x.weekday)&&x.weekday>=0&&x.weekday<=6&&kinds.every(k=>{
+  return !!x&&(!x.signupButtons||Object.entries(x.signupButtons).every(([key,button])=>(key==='invite'||key==='guardian')&&validSignupButton(button)))&&(!x.categories||Object.entries(x.categories).every(([k,v])=>(k==='guardian'||Object.hasOwn(events,k))&&typeof v==='string'&&/^(?:\d{6})?$/.test(v)))&&(!x.sms||[x.sms.student,x.sms.parent].every(t=>typeof t==='string'&&!!t.trim()&&t.length<=200))&&typeof x.parentInvite==='string'&&!!x.parentInvite.trim()&&x.parentInvite.length<=1000&&typeof x.parentTemplate==='string'&&/^[a-zA-Z0-9_-]{0,80}$/.test(x.parentTemplate)&&typeof x.quiet==='boolean'&&typeof x.fallback==='boolean'&&Number.isInteger(x.weekday)&&x.weekday>=0&&x.weekday<=6&&kinds.every(k=>{
     const r=x.rules?.[k]
     if(!r||r.listLabels!==undefined&&!listItems(k,r.listLabels).length)return false
     if(r.retryDays!==undefined&&(!Number.isInteger(r.retryDays)||r.retryDays<0||r.retryDays>30))return false

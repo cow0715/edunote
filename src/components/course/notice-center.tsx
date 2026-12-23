@@ -11,6 +11,7 @@ import {InvitePreview} from './invite-preview'
 import {LinkPreview,TalkExample} from './talk-preview'
 import {talkSample,presets,formats,type TalkKey} from '@/lib/talk-presets'
 import {defaults} from '@/lib/notice-center'
+import {directPortalEnabled} from '@/lib/direct-portal'
 import {useRef,useState,useTransition} from 'react'
 import Link from 'next/link'
 import {useRouter} from 'next/navigation'
@@ -110,6 +111,8 @@ export function NoticeCenter({showHistory,smsError,canRead=false,reviews={},revi
   const initial=defaults()
   const unedited=kind!=='invite'&&rule.text===initial.rules[kind].text&&!rule.format&&!rule.headline&&!rule.buttonLabel&&!rule.template
   const activeReview=reviews[designKey]
+  const signupRole=editingParent?'guardian':'invite'
+  const signupCopy=copyFor(draft,signupRole)
   const reviewStatus=(key:TalkKey)=>scope==='all'&&reviews[key]?states[reviews[key].latest.status]:'초안'
   const editing=!!before
   const banner=scope!=='all'?undefined:editing&&imageDraft!==undefined?imageDraft?.src:banners[designKey]
@@ -257,7 +260,7 @@ export function NoticeCenter({showHistory,smsError,canRead=false,reviews={},revi
               {scope==='all'&&<Button variant="outline" aria-expanded={checking} onClick={()=>setChecking(!checking)}>{checking?'검수 설정 닫기':'검수 관리'}</Button>}
             </div>}
           </div>
-          {kind==='invite'&&<p className={muted}>학생 관리에서 가입을 안내할 때 사용해요. 검수된 알림톡의 버튼으로 개인별 가입 링크를 안내해요.</p>}
+          {kind==='invite'&&<p className={muted}>학생 관리에서 가입을 안내할 때 사용해요. {directPortalEnabled?'버튼은 학생 또는 학부모 로그인 화면을 열어요.':'버튼은 개인별 가입 링크를 열어요.'}</p>}
           {editing&&<div className="sticky top-0 z-10 mb-3 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 xl:hidden">
             <Button variant={previewOnly?'ghost':'secondary'} aria-pressed={!previewOnly} onClick={()=>setPreviewOnly(false)}>편집</Button>
             <Button variant={previewOnly?'secondary':'ghost'} aria-pressed={previewOnly} onClick={()=>setPreviewOnly(true)}>미리보기</Button>
@@ -266,6 +269,11 @@ export function NoticeCenter({showHistory,smsError,canRead=false,reviews={},revi
             {editing&&<div className={'min-w-0 gap-3 '+(previewOnly?'hidden xl:grid':'grid')}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <b className="text-sm">메시지 내용</b><Button variant="outline" size="sm" onClick={applyPreset}>추천 시안 복원</Button>
+                {kind==='invite'&&directPortalEnabled&&activeReview?.latest.copy.url.startsWith('https://')&&<Button variant="outline" size="sm" onClick={()=>{
+                  const copy=activeReview.latest.copy
+                  setDraft({...draft,...(editingParent?{parentInvite:copy.content}:{rules:{...draft.rules,invite:{...draft.rules.invite,text:copy.content}}}),
+                    signupButtons:{...draft.signupButtons,[signupRole]:{label:copy.button,url:copy.url}}})
+                }}>검수본으로 초안 채우기</Button>}
               </div>
               {kind!=='invite'&&<label className="grid gap-2 text-sm font-semibold">템플릿 유형
                 <select className={select+' w-full'} disabled={pending} value={rule.format??(rule.headline?'title':'plain')} onChange={e=>{
@@ -293,7 +301,10 @@ export function NoticeCenter({showHistory,smsError,canRead=false,reviews={},revi
       </>}
       <section className="grid min-w-0 gap-2 border-t pt-4 text-sm">
         <h3 className="font-semibold">{kind==='invite'?'가입 링크':'버튼 설정'}</h3>
-        {kind==='invite'?<p className={muted}>{preset.button} · 개인별 인증 화면으로 자동 연결돼요.</p>:<>
+        {kind==='invite'?directPortalEnabled?<div className="grid gap-2">
+          <label>버튼 이름<Input maxLength={14} value={signupCopy.button} onChange={e=>setDraft({...draft,signupButtons:{...draft.signupButtons,[signupRole]:{label:e.target.value,url:signupCopy.url}}})}/></label>
+          <label>버튼 연결 주소<Input type="url" maxLength={300} value={signupCopy.url} onChange={e=>setDraft({...draft,signupButtons:{...draft.signupButtons,[signupRole]:{label:signupCopy.button,url:e.target.value.trim()}}})}/></label>
+        </div>:<p className={muted}>{preset.button} · 개인별 인증 화면으로 자동 연결돼요.</p>:<>
           <label className="grid gap-1">연결 화면
             <select className={select+' w-full'} value={rule.buttonUrl===autoLink?'auto':rule.buttonUrl===videoTemplate?'video':rule.buttonUrl||rule.buttonLabel?'url':'none'}
               onChange={e=>editTemplate(e.target.value==='none'?{buttonLabel:'',buttonUrl:''}:{buttonLabel:rule.buttonLabel||preset.button,buttonUrl:e.target.value==='auto'?autoLink:e.target.value==='video'?videoTemplate:''})}>
@@ -341,7 +352,7 @@ export function NoticeCenter({showHistory,smsError,canRead=false,reviews={},revi
             </div>
             <div className={'mx-auto w-full min-w-0 max-w-[370px] xl:sticky xl:top-20 '+(editing&&!previewOnly?'hidden xl:block':'')}>
               <p className={muted}>{unedited?'추천 시안 · '+formats[preset.format]:editing?'실시간 미리보기':'저장한 문구'} · 예시 데이터</p>
-              {kind==='invite'?<InvitePreview parent={editingParent} name="김민수" invitation={{student:rule.text,parent:rule.text}}/>:<TalkExample scope={scope} key={designKey} id={designKey} banner={banner} rule={unedited?undefined:rule} students={reportStudents}/>}
+              {kind==='invite'?<InvitePreview parent={editingParent} name="김민수" invitation={{student:rule.text,parent:rule.text}} button={directPortalEnabled?signupCopy.button:undefined}/>:<TalkExample scope={scope} key={designKey} id={designKey} banner={banner} rule={unedited?undefined:rule} students={reportStudents}/>}
               {rule.format==='image'&&<p className={muted}>{banner?'첨부 이미지 미리보기':'예시 이미지 · 실제 검수에는 이미지 첨부가 필요합니다.'}</p>}
               {!checking&&activeReview?.latest.reason&&scope==='all'&&<p className="text-sm text-destructive">{activeReview.latest.reason}</p>}
             </div>
@@ -379,7 +390,7 @@ export function NoticeCenter({showHistory,smsError,canRead=false,reviews={},revi
       <DialogTitle>알림톡 · {events[kind][0]} 미리보기</DialogTitle>
       <DialogDescription>실제 발송은 보류 중입니다. 알림톡과 문자가 전송되지 않습니다.</DialogDescription>
         {unedited&&<p className={muted}>추천 시안 · 저장 전 예시</p>}
-        {kind==='invite'?<InvitePreview parent={editingParent} name="김민수" invitation={{student:rule.text,parent:rule.text}}/>:<TalkExample scope={scope} id={designKey} banner={unedited?undefined:banners[designKey]} rule={unedited?undefined:rule} students={reportStudents}/>}
+        {kind==='invite'?<InvitePreview parent={editingParent} name="김민수" invitation={{student:rule.text,parent:rule.text}} button={directPortalEnabled?signupCopy.button:undefined}/>:<TalkExample scope={scope} id={designKey} banner={unedited?undefined:banners[designKey]} rule={unedited?undefined:rule} students={reportStudents}/>}
         <p className={muted}>예시 화면 · {rule.student||rule.parent?[rule.student?'학생':'',rule.parent?'보호자':''].filter(Boolean).join(' + ')+' · '+plannedTime(draft,kind,clock)+' 기준 예시':'사용 안 함'}</p>
         <Button onClick={()=>{setDialog(null);setTab(1);begin()}}>알림 문구 수정</Button>
     </DialogContent></Dialog>
