@@ -28,7 +28,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ step
   const query=req.nextUrl.searchParams
   const loginRetry=site?'/login?login=retry':'/course?login=retry'
   const reject=()=>new NextResponse('로그인 주소와 계정 종류를 확인해 주세요.',{status:400})
-  const allowPhoneLink = process.env.VERCEL_ENV !== 'production' || process.env.COURSE_KAKAO_PHONE_RELEASE === 'approved'
+  // Kakao approved phone access for roster-based signup on the two learning portals.
+  const approvedSignup = directPortalEnabled && canonical &&
+    ((site === 'student' && origin === 'https://student.chujihye.com') ||
+     (site === 'parent' && origin === 'https://parent.chujihye.com'))
+  const allowPhoneLink = process.env.VERCEL_ENV !== 'production' || process.env.COURSE_KAKAO_PHONE_RELEASE === 'approved' ||
+    (approvedSignup && process.env.COURSE_KAKAO_PHONE_PAUSED !== '1')
   const phoneLinkUnavailable = () => new NextResponse('카카오 계정 연결은 준비 중입니다. 이미 연결한 계정은 로그인할 수 있어요.', {status:503, headers:{'Cache-Control':'no-store'}})
   if(step==='login'&&(query.has('intent')||query.has('view')))return acceptsRole(site,'ask')?startAsk(req,key,callback):reject()
   if(step==='callback'){
