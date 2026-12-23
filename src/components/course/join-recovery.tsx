@@ -18,7 +18,9 @@ export function JoinRecovery({ parent = false, reason, retry }: {
     invalid: '이 링크로는 가입할 수 없어요',
   }[reason]
   const description = {
-    connect: '처음 연결할 때는 카카오계정 전화번호가 필요해요.',
+    connect: parent
+      ? '카카오계정 전화번호를 수업 명부의 보호자 번호와 대조해 자녀 리포트를 연결해요.'
+      : '카카오계정 전화번호를 수업 명부의 학생 번호와 대조해 내 수업을 연결해요.',
     phone: canRetry
       ? '카카오 동의 화면에서 전화번호 제공에 동의해 주세요.'
       : '처음 받은 알림톡에서 가입 링크를 다시 열고 전화번호 제공에 동의해 주세요.',
@@ -35,9 +37,12 @@ export function JoinRecovery({ parent = false, reason, retry }: {
         <p className="mb-3 text-sm font-semibold text-muted-foreground">{parent ? '학부모 리포트' : '내 수업'}</p>
         <h1 className="text-[22px] font-bold tracking-tight">{title}</h1>
         <p className="mt-2 text-[15px] leading-6 text-muted-foreground">{description}</p>
-        {connect && <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          제공에 동의한 전화번호를 수업 명부와 대조해요. 번호를 제공하지 않거나 명부와 다르면 담당 선생님께 문의해 주세요.
-        </p>}
+        {connect && <div className="mt-3 space-y-2 text-sm leading-6 text-muted-foreground">
+          <p><strong className="text-foreground">필수 제공 항목</strong> · 카카오계정 전화번호</p>
+          <p>선생님이 가입 전에 명부에 번호를 등록해요. 전화번호를 직접 입력할 필요는 없어요.</p>
+          <p>처음 연결하거나 다시 연결할 때만 받아요. 연결한 뒤 로그인할 때는 다시 요청하지 않아요.</p>
+          <p>번호를 제공하지 않거나 명부와 다르면 연결할 수 없어요. 담당 선생님께 문의해 주세요.</p>
+        </div>}
         {canRetry && (
           <a
             href={retry}

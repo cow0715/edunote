@@ -31,8 +31,10 @@ it('offers one account switch and no homepage detour from class management',asyn
 it.each([false,true])('makes phone consent explicit before the first connection for guardian=%s', parent=>{
   render(<JoinRecovery parent={parent} reason="connect" retry="/api/auth/kakao/login?connect=1"/>)
   expect(screen.getByRole('heading',{name:parent?'자녀 리포트 연결':'내 수업 연결'})).toBeTruthy()
-  expect(screen.getByText(/처음 연결할 때는 카카오계정 전화번호/)).toBeTruthy()
-  expect(screen.getByText(/수업 명부와 대조/)).toBeTruthy()
+  expect(screen.getByText('필수 제공 항목')).toBeTruthy()
+  expect(screen.getByText(/가입 전에 명부에 번호를 등록해요.*직접 입력할 필요는 없어요/)).toBeTruthy()
+  expect(screen.getByText(/처음 연결하거나 다시 연결할 때만 받아요/)).toBeTruthy()
+  expect(screen.getByText(parent ? /수업 명부의 보호자 번호와 대조/ : /수업 명부의 학생 번호와 대조/)).toBeTruthy()
   expect(screen.getByRole('link',{name:'카카오 전화번호 확인'}).getAttribute('href')).toContain('connect=1')
   expect(screen.getByRole('link',{name:'개인정보 처리방침'}).getAttribute('href')).toBe('https://chujihye.com/privacy')
 })

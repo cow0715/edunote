@@ -21,6 +21,11 @@ export function JoinScreen({ parent, action, alternateHref }: JoinScreenProps) {
           ? '카카오계정 전화번호를 등록된 보호자 번호와 대조해 자녀의 리포트를 연결해요.'
           : '카카오계정 전화번호를 등록된 학생 번호와 대조해 내 수업을 연결해요.'}
       </p>
+      <p className="mt-3 text-sm leading-6 text-[var(--share-body2)]">
+        <strong>필수 제공 항목</strong> · 카카오계정 전화번호<br/>
+        선생님이 가입 전에 명부에 번호를 등록해요. 전화번호를 직접 입력할 필요는 없어요.<br/>
+        처음 연결하거나 다시 연결할 때만 받아요. 연결한 뒤 로그인할 때는 다시 요청하지 않아요.
+      </p>
     </header>
     {typeof action === 'function' ? action(button) : action
       ? <a href={action} referrerPolicy="no-referrer" className={button.className}>{button.children}</a>
