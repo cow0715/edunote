@@ -10,7 +10,7 @@ import { nextMockRound, pendingMock } from '@/lib/mock-retries'
 import { dispatchMockNotice, dispatchHomeworkNotice } from '@/lib/course-retry-delivery'
 import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
-import { activeClasses, canStartExam, courseIdentity, enrollmentStarts, hashToken, sessionCookie, staffClasses, studentAccount } from '@/lib/course-access'
+import { activeClasses, canStartExam, enrollmentStarts, hashToken, sessionCookie, staffClasses, studentAccount } from '@/lib/course-access'
 import { courseItemTag, parseCourseItems, validCourseAnswers, type CourseItem } from '@/lib/course-exam'
 import { loadClassTags } from '@/lib/course-taxonomy-server'
 import { createServiceClient } from '@/lib/supabase/service'
@@ -95,13 +95,6 @@ async function mutate(f:FormData) {
       return '과제 체크리스트를 제출했어요.'
     }
     authorizedWeek=weekResult.data
-  }else if(op==='homeworkSheet' && field(f,'role')==='assistant'){
-    const account=await courseIdentity()
-    if(!account) throw new Error('담당 반 권한이 필요합니다.')
-    const assignment=await db.from('course_membership').select('class_id,class!inner(archived_at)')
-      .eq('kakao_id',account).eq('class_id',classId).is('class.archived_at',null).maybeSingle()
-    checked(assignment.error)
-    if(!assignment.data) throw new Error('담당 반 권한이 필요합니다.')
   }else{
     const staff=await staffClasses(field(f,'role')==='assistant')
     if(!staff.classes.some(c=>c.id===classId)) throw new Error('담당 반 권한이 필요합니다.')

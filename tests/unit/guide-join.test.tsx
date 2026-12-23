@@ -11,13 +11,13 @@ it.each([false, true])('renders the real invitation without authentication for p
   vi.stubGlobal('fetch', network)
   const view = render(<JoinScreen parent={parent} action="/local-test-only"/>)
   const expected = screen.getByRole('main').textContent
-  const style = screen.getByRole('link',{name:'카카오로 연결하기'}).className
+  const style = screen.getByRole('link',{name:'카카오로 회원가입'}).className
   view.rerender(<GuideJoin parent={parent} standalone/>)
   const main = screen.getByRole('main')
   expect(main.textContent).toBe(expected)
   expect(screen.queryByRole('navigation')).toBeNull()
   expect(within(main).getAllByRole('link').map(a=>a.getAttribute('href'))).toEqual(['https://chujihye.com/privacy'])
-  const button = screen.getByRole('button',{name:'카카오로 연결하기'})
+  const button = screen.getByRole('button',{name:'카카오로 회원가입'})
   expect(button.className).toBe(style)
   fireEvent.click(button)
   const dialog = screen.getByRole('dialog')

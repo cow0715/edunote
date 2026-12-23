@@ -145,6 +145,7 @@ it('publishes searchable standalone enrollment pages and leaves drafts out of se
   expect(files['method.html']).not.toContain('관광 산업')
   expect(files['method.html']).toContain('aria-label="유튜브 채널(새 창)"')
   expect(files['privacy.html']).not.toContain('검토용 초안')
+  for(const term of ['학생·학부모 회원가입','카카오계정 전화번호(필수)','조교 계정 관리','강사·조교 로그인에서는 카카오계정 전화번호를 요청하지 않습니다'])expect(files['privacy.html']).toContain(term)
   for (const term of ['최종 수강 종료 후 최대 30일', '발송 후 최대 90일', '추지혜 대표가 매일', '직접 운영하는 개인정보처리자', '사진만 삭제', '솔라피 주식회사', 'CLOVA OCR', 'Claude API', '싱가포르', '국외 이전']) {
     expect(files['privacy.html']).toContain(term)
   }

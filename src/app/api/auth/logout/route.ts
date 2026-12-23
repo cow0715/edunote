@@ -10,7 +10,7 @@ import { NextRequest,NextResponse } from 'next/server'
 export async function POST(req:NextRequest) {
   const site=siteFor(requestOrigin(req))
   if(site==='homepage')return endAsk(req)
-  if(site==='student'||site==='parent'||(site==='admin'&&req.nextUrl.searchParams.get('role')==='assistant')){
+  if(site==='student'||site==='parent'){
     if(req.headers.get('origin')!==requestOrigin(req))return new NextResponse(null,{status:403})
     const jar=await cookies()
     const guardian=site==='parent'

@@ -2,7 +2,7 @@ import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { createClient } from '@/lib/supabase/server'
-import { cookieOptions, sessionCookie, courseToken, hashToken } from '@/lib/course-access'
+import { sessionCookie, hashToken } from '@/lib/course-access'
 
 export async function finishStaff(mode:string,state:string,id:string,callback:string){
   const db=createServiceClient()
@@ -24,18 +24,7 @@ export async function finishStaff(mode:string,state:string,id:string,callback:st
     if(link.error)return retry()
     uid=link.data?.auth_id
   }
-  if(!uid){
-    if(mode==='link')return deny()
-    const member=await db.from('course_membership').select('class_id,class!inner(id)').eq('kakao_id',id)
-      .not('class_id','is',null).is('class.archived_at',null).limit(1)
-    if(member.error)return retry()
-    if(!member.data?.length)return deny()
-    const value=courseToken()
-    const saved=await db.rpc('save_course_kakao_login',{p_token_hash:hashToken(value),p_kakao_id:id,p_student_login:false,p_phone:null})
-    if(saved.error)return retry()
-    jar.set(sessionCookie,value,{...cookieOptions,maxAge:604800})
-    return go('/course/manage?role=assistant')
-  }
+  if(!uid)return deny()
   const teacher=await db.from('teacher').select('id').eq('auth_id',uid).eq('approval_status','approved').single()
   if(!teacher.data||teacher.error)return deny()
   const account=await db.auth.admin.getUserById(uid)

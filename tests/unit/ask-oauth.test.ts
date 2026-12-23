@@ -110,7 +110,7 @@ it('refuses to send the browser to a different callback host',async()=>{
   expect(ctx.from).not.toHaveBeenCalled()
 })
 it('keeps a course login and two question tabs independent, including cancellation and replay',async()=>{
-  await start('role=assistant')
+  await start('role=student')
   const saved=ctx.jar.get('course_oauth_state')
   const write=await begin('write')
   const mine=await begin('mine')

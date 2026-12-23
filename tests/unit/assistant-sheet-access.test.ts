@@ -1,10 +1,10 @@
 import { expect, it, vi } from 'vitest'
 import { courseAction } from '@/app/course/actions'
 
-const mocks=vi.hoisted(()=>({db:vi.fn(),active:vi.fn()}))
+const mocks=vi.hoisted(()=>({db:vi.fn(),active:vi.fn(),staff:vi.fn()}))
 vi.mock('server-only',()=>({}))
 vi.mock('@/lib/supabase/service',()=>({createServiceClient:mocks.db}))
-vi.mock('@/lib/course-access',()=>({courseIdentity:async()=>'assistant',activeClasses:mocks.active}))
+vi.mock('@/lib/course-access',()=>({staffClasses:mocks.staff,activeClasses:mocks.active}))
 
 async function submit(assigned:boolean,enrolled:boolean,learning_mode='legacy'){
   const rpc=vi.fn().mockResolvedValue({error:null,data:null})
@@ -17,6 +17,7 @@ async function submit(assigned:boolean,enrolled:boolean,learning_mode='legacy'){
       :{class:{learning_mode},course_tasks:['reading'],course_homework_sheet:[]}})
   }))
   mocks.db.mockReturnValue({from,rpc})
+  mocks.staff.mockResolvedValue({teacher:false,classes:assigned?[{id:"c"}]:[]})
   mocks.active.mockResolvedValue(enrolled?['c']:[])
   const form=new FormData()
   for(const [key,value] of Object.entries({role:'assistant',op:'homeworkSheet',classId:'c',
@@ -27,12 +28,10 @@ async function submit(assigned:boolean,enrolled:boolean,learning_mode='legacy'){
 }
 
 it('requires an active assigned class before reading the week',async()=>{
-  const {result,rpc,from,eq,is}=await submit(false,true)
+  const {result,rpc,from}=await submit(false,true)
   expect(result.ok).toBe(false)
   expect(from).not.toHaveBeenCalledWith('week')
-  expect(eq).toHaveBeenCalledWith('kakao_id','assistant')
-  expect(eq).toHaveBeenCalledWith('class_id','c')
-  expect(is).toHaveBeenCalledWith('class.archived_at',null)
+  expect(mocks.staff).toHaveBeenCalledWith(true)
   expect(rpc).not.toHaveBeenCalled()
 })
 it('blocks unenrolled students even when the week exists',async()=>{

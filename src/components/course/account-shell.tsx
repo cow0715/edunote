@@ -25,9 +25,8 @@ export function AccountShell({ title, description, children }: {
   )
 }
 
-export function KakaoLogin({site, assistant, switching, children, back, notice}: {
+export function KakaoLogin({site, switching, children, back, notice}: {
   site: Site | null | undefined
-  assistant: boolean
   switching?: boolean
   children?: ReactNode
   back?: string
@@ -35,10 +34,9 @@ export function KakaoLogin({site, assistant, switching, children, back, notice}:
 }) {
   return (
     <form action={site ? kakaoLogin : '/api/auth/course/login'}>
-      {assistant && <input type="hidden" name="role" value="assistant"/>}
       {switching && <input type="hidden" name="switch" value="1"/>}
-      {!assistant && back && <input type="hidden" name="returnTo" value={back}/>}
-      {!assistant && notice && <input type="hidden" name="notice" value={notice}/>}
+      {back && <input type="hidden" name="returnTo" value={back}/>}
+      {notice && <input type="hidden" name="notice" value={notice}/>}
       {switching ? <button type="submit" className="flex min-h-14 w-full items-center gap-3 text-left font-medium hover:underline">{children}</button> :
         <button type="submit" className="flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl bg-[#fee500] px-3 py-3 text-[15px] font-semibold text-black transition-colors hover:bg-[#f5dc00]">
           <MessageCircle aria-hidden className="size-[18px] shrink-0" fill="currentColor" />

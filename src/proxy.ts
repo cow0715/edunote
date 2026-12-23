@@ -158,8 +158,12 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
+  if(user?.app_metadata?.assistant && !isPublic && !pathname.startsWith('/api/')){
+    return NextResponse.redirect(new URL('/course/manage?role=assistant',requestOrigin(request)))
+  }
   if (user && (pathname === '/login' || pathname === '/signup')) {
     const url = request.nextUrl.clone()
+    if(user.app_metadata?.assistant)return NextResponse.redirect(new URL('/course/manage?role=assistant',requestOrigin(request)))
     url.pathname = '/dashboard'
     return NextResponse.redirect(url)
   }

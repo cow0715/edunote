@@ -20,7 +20,7 @@ export async function CourseManagement({params,embedded=false}:{params:CourseMan
   const assistantOnly=params.role==='assistant'
   const {classes,teacher}=await staffClasses(assistantOnly)
   if (embedded && (!teacher || !classes.some(c => c.id === params.classId))) throw new Error('수업 접근 권한이 없습니다.')
-  if(!classes.length&&!teacher)redirect('/course?connect=1&role=assistant')
+  if(!classes.length&&!teacher)redirect('/course/account?role=assistant')
   if(teacher && !embedded) {
     const target=classes.find(c=>c.id===params.classId)
     if(!target) redirect('/dashboard')

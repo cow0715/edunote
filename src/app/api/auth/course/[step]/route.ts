@@ -47,9 +47,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ step
     if(parent&&!direct&&!/^[a-f0-9-]{36}$/i.test(share)) return new NextResponse('잘못된 공유 링크입니다.',{status:400})
     const role = parent?'parent':req.nextUrl.searchParams.get('role') === 'assistant' ? 'assistant' : 'student'
     if(!acceptsRole(site,role)||query.getAll('role').length>1)return reject()
-    const assistantLink=query.get('assistantInvite')
-    if(query.has('assistantInvite')&&(role!=='assistant'||query.getAll('assistantInvite').length!==1||
-      !/^[a-zA-Z0-9_-]{32}$/.test(assistantLink??'')))return reject()
+    if(role==='assistant'||query.has('assistantInvite'))return reject()
     const returnPath=allowedReturn(site,query.get('returnTo'))
     const retryJoin=role==='student'&&query.get('retryJoin')==='1'
     const invite=retryJoin?jar.get('course_join_retry')?.value??'':query.get('invite')??''
@@ -57,19 +55,18 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ step
     const join=role==='student'&&/^[a-zA-Z0-9_-]{32}$/.test(invite)
     const who=req.nextUrl.searchParams.get('guardian')
     const guardian=who==='mother'||who==='father'?who:query.get('connect')==='1'?'parent':'resume'
-    const destination=role==='assistant'?'':readNotice(req.nextUrl.searchParams.get('notice'))?.value
+    const destination=readNotice(req.nextUrl.searchParams.get('notice'))?.value
     const directLink=direct&&query.get('connect')==='1'
-    const requestPhone = Boolean(assistantLink || (direct ? directLink : (parent && guardian !== 'resume') || join))
+    const requestPhone = Boolean((direct ? directLink : (parent && guardian !== 'resume') || join))
     if (requestPhone && !allowPhoneLink) return phoneLinkUnavailable()
     // Only the digest is held in the HTTP-only state cookie. Kakao receives a random state.
-    const stateValue=assistantLink?'assistant.'+state+'.'+hashToken(assistantLink)+'.invite':direct?role+'.'+state+'..'+(directLink?'direct-link':'direct'):role + '.' + state+(parent?'.'+share+'.'+guardian:join?'.'+invite:'')
+    const stateValue=direct?role+'.'+state+'..'+(directLink?'direct-link':'direct'):role + '.' + state+(parent?'.'+share+'.'+guardian:join?'.'+invite:'')
     jar.set('course_oauth_state',stateValue+(destination?'|'+destination:returnPath?'||'+returnPath:''),{ ...cookieOptions,maxAge:600 })
     const url = new URL('https://kauth.kakao.com/oauth/authorize')
     url.search = new URLSearchParams({client_id:key,redirect_uri:callback,response_type:'code',state}).toString()
     if (requestPhone) url.searchParams.set('scope', 'phone_number')
     if (req.nextUrl.searchParams.get('switch') === '1') url.searchParams.set('prompt', 'login')
     const response=NextResponse.redirect(url)
-    if(assistantLink)response.headers.set('Referrer-Policy','no-referrer')
     return response
   }
   if (step !== 'callback') return new NextResponse(null,{status:404})
@@ -80,7 +77,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ step
   if(role&&!staff&&!acceptsRole(site,role))return reject()
   const backPath=allowedReturn(site,requested)??'/'
   const resume=(path:string)=>withNotice(path,destination)
-  if (!state || state !== query.get('state') || (!staff&&!['student','parent','assistant'].includes(role))) {
+  if (!state || state !== query.get('state') || (!staff&&!['student','parent'].includes(role))) {
     return NextResponse.redirect(new URL(loginRetry,callback))
   }
   jar.delete('course_oauth_state')
@@ -95,10 +92,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ step
     return NextResponse.redirect(new URL(resume('/course?login=scope'), callback))
   }
   const parent=role==='parent'&&/^[a-f0-9-]{36}$/i.test(share??'')
-  const accepting=role==='assistant'&&guardian==='invite'&&/^[0-9a-f]{64}$/.test(share??'')
-  const assistantResult=(reason:string)=>NextResponse.redirect(new URL('/course/assistant-invite?result='+reason,callback))
-  if(accepting&&query.has('error'))return assistantResult('phone')
-  const retry=accepting?'/course/assistant-invite?result=retry':staff?'/login?staff=retry':parent?'/share/'+share+'?login=retry':loginRetry+(backPath!=='/'?'&returnTo='+encodeURIComponent(backPath):'')
+  const retry=staff?'/login?staff=retry':parent?'/share/'+share+'?login=retry':loginRetry+(backPath!=='/'?'&returnTo='+encodeURIComponent(backPath):'')
   const joining=role==='student'&&/^[a-zA-Z0-9_-]{32}$/.test(share??'')
   const relation=guardian==='mother'||guardian==='father'?'&guardian='+guardian:''
   if(joining)jar.set('course_join_retry',share,{...cookieOptions,maxAge:600})
@@ -107,7 +101,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ step
   }
   const code = req.nextUrl.searchParams.get('code')
   if (!code) return NextResponse.redirect(new URL(resume(retry),callback))
-  const linking=accepting || (direct?guardian==='direct-link':(role==='parent'&&guardian!=='resume')||(role==='student'&&/^[a-zA-Z0-9_-]{32}$/.test(share??'')))
+  const linking=(direct?guardian==='direct-link':(role==='parent'&&guardian!=='resume')||(role==='student'&&/^[a-zA-Z0-9_-]{32}$/.test(share??'')))
   if (linking && !allowPhoneLink) return phoneLinkUnavailable()
   const secret = process.env.COURSE_KAKAO_CLIENT_SECRET
   const result = await fetch('https://kauth.kakao.com/oauth/token',{method:'POST',cache:'no-store',body:new URLSearchParams({grant_type:'authorization_code',client_id:key,redirect_uri:callback,code,...(secret?{client_secret:secret}:{})})})
@@ -117,19 +111,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ step
   if (!me.ok) return NextResponse.redirect(new URL(resume(retry),callback))
   const { id, kakao_account } = await me.json()
   if (!Number.isSafeInteger(id) || id <= 0) return new NextResponse('카카오 계정 확인 실패',{status:403})
-  if(accepting){
-    const phone=koreanKakaoMobile(kakao_account?.phone_number)
-    if(!phone)return assistantResult('phone')
-    const session=courseToken()
-    const {data:assigned,error}=await createServiceClient().rpc('accept_assistant_invitation',{
-      p_hash:share,p_kakao:String(id),p_phone:phone,p_session:hashToken(session),
-    })
-    if(error||typeof assigned!=='string')return assistantResult('retry')
-    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(assigned))
-      return assistantResult(['duplicate','mismatch','expired'].includes(assigned)?assigned:'retry')
-    jar.set(sessionCookie,session,{...cookieOptions,maxAge:7*86400})
-    return NextResponse.redirect(new URL('/course/manage?role=assistant&classId='+assigned,callback))
-  }
   if(direct&&(role==='student'||role==='parent'))return finishDirectPortal(role,id,linking,kakao_account?.phone_number,callback,backPath,destination)
   if(staff)return finishStaff(role,state,String(id),callback)
   if(role==='parent'){

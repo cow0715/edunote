@@ -39,12 +39,10 @@ it('requests phone consent at student signup and uses only the verified Kakao pr
     p_token_hash:'hash-random',p_kakao_id:'123',p_student_login:true,p_phone:'01012345678',
   })
 })
-it('keeps assistant access independent of phone consent and ignores a profile phone on that path', async () => {
-  const start = new URL((await visit('login','?role=assistant')).headers.get('location')!)
-  expect(start.searchParams.has('scope')).toBe(false)
-  kakaoUser('01012345678')
-  await visit('callback','?state=random&code=code&role=student')
-  expect(auth.rpc).toHaveBeenCalledWith('save_course_kakao_login',expect.objectContaining({p_student_login:false,p_phone:null}))
+it.each(['?role=assistant','?role=assistant&assistantInvite='+'a'.repeat(32),'?assistantInvite=x'])('rejects retired assistant login %s',async q=>{
+  expect((await visit('login',q)).status).toBe(400)
+  expect(auth.fetch).not.toHaveBeenCalled()
+  expect(auth.rpc).not.toHaveBeenCalled()
 })
 it('blocks enrollment when the phone is unavailable and rejects a mismatched state', async () => {
   await visit('login','?invite='+'a'.repeat(32))
@@ -149,7 +147,7 @@ it.each([
   ['student','?returnTo=/exams','/exams'],
   ['student','?returnTo=https://other.example/test','/'],
   ['student','?returnTo=//other.example','/'],
-  ['admin','?role=assistant','/course/manage?role=assistant'],
+
   ['parent','?role=parent&connect=1&share=11111111-1111-1111-1111-111111111111&returnTo=/weekly','/weekly'],
 ])('uses the registered host on both exchanges and a trusted return for %s %s',async(role,q,path)=>{
   vi.stubEnv('EDUNOTE_DOMAIN','chujihye.com')

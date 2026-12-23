@@ -12,7 +12,7 @@ vi.mock('next/headers',()=>({cookies:async()=>({get:(n:string)=>({value:jar.get(
 import {POST} from '@/app/api/auth/staff/route'
 import {GET} from '@/app/api/auth/course/[step]/route'
 import {POST as emailLogin} from '@/app/api/auth/login/route'
-import {staffClasses,courseToken,hashToken,sessionCookie} from '@/lib/course-access'
+import {staffClasses} from '@/lib/course-access'
 it.skipIf(process.env.EDUNOTE_STAFF_DEV_TEST!=='1')('checks the staff login flow against disposable dev records',async()=>{
   for(const [key,value] of Object.entries(parseEnv(readFileSync('.env.local','utf8'))))vi.stubEnv(key,value)
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL!
@@ -25,9 +25,9 @@ it.skipIf(process.env.EDUNOTE_STAFF_DEV_TEST!=='1')('checks the staff login flow
   const req=(mode:string)=>new NextRequest(origin+'/api/auth/staff',{method:'POST',headers:{origin,'Content-Type':'application/json'},body:JSON.stringify({mode,email,password})})
   const id=Date.now()*1000
   let kakao=id
-  let invitePhone:string|undefined
+  let assistantUid=''
   const real=global.fetch
-  vi.stubGlobal('fetch',(input:RequestInfo|URL,opts?:RequestInit)=>String(input).startsWith('https://kauth.kakao.com/')?Promise.resolve(Response.json({access_token:'test'})):String(input).startsWith('https://kapi.kakao.com/')?Promise.resolve(Response.json({id:kakao,kakao_account:{phone_number:invitePhone}})):real(input,opts))
+  vi.stubGlobal('fetch',(input:RequestInfo|URL,opts?:RequestInit)=>String(input).startsWith('https://kauth.kakao.com/')?Promise.resolve(Response.json({access_token:'test'})):String(input).startsWith('https://kapi.kakao.com/')?Promise.resolve(Response.json({id:kakao,kakao_account:{phone_number:undefined}})):real(input,opts))
   const login=async(mode:string)=>{
     const r=await POST(req(mode))
     const data=await r.json()
@@ -100,31 +100,19 @@ it.skipIf(process.env.EDUNOTE_STAFF_DEV_TEST!=='1')('checks the staff login flow
     const previous=(await db.from('week').select('course_policy').eq('id',weekId).single().throwOnError()).data.course_policy
     const policy={mock:'open',vocab:'open',parent:'after'}
     await expectSuccess(act('weekPolicy',{...policy,previousPolicy:JSON.stringify(previous)}))
+    const {manageAssistant}=await import('@/app/(admin)/assistants/actions')
+    const form=new FormData()
+    const assistantEmail='assistant-'+email
+    form.set('name','QA 조교')
+    form.set('classId',cid)
+    form.set('email',assistantEmail)
+    const issued=await manageAssistant({ok:false,message:''},form)
+    expect(issued.ok).toBe(true)
+    assistantUid=(await db.from('assistant_account').select('auth_id').eq('teacher_id',tid).single().throwOnError()).data.auth_id
     jar.clear()
-    const invitation=courseToken()
-    const assistantPhone='01000007831'
-    await db.from('course_membership').insert({
-      class_id:cid,assistant_name:'QA 조교',assistant_phone:assistantPhone,
-      assistant_link_hash:hashToken(invitation),invite_expires:new Date(Date.now()+600000).toISOString(),
-    }).throwOnError()
-    const accept=async()=>{
-      const start=await GET(new NextRequest(origin+'/api/auth/kakao/login?role=assistant&assistantInvite='+invitation),{params:Promise.resolve({step:'login'})})
-      const authorize=new URL(start.headers.get('location')!)
-      expect(authorize.searchParams.get('scope')).toBe('phone_number')
-      expect(authorize.href).not.toContain(invitation)
-      const out=await GET(new NextRequest(origin+'/api/auth/kakao/callback?code=test&state='+authorize.searchParams.get('state')),{params:Promise.resolve({step:'callback'})})
-      return out.headers.get('location')?.replace(origin,'')
-    }
-    expect(await accept()).toBe('/course/assistant-invite?result=phone')
-    invitePhone='01000007832'
-    expect(await accept()).toBe('/course/assistant-invite?result=mismatch')
-    invitePhone=assistantPhone
-    expect(await accept()).toBe('/course/manage?role=assistant&classId='+cid)
-    expect(await accept()).toBe('/course/assistant-invite?result=expired')
-    invitePhone=undefined
-    jar.clear()
-    expect(await login('staff')).toBe('/course/manage?role=assistant')
-    expect([...jar.keys()].some(k=>k.includes('auth-token'))).toBe(false)
+    expect(await login('staff')).toBe('/login?staff=denied')
+    const result=await emailLogin(new NextRequest(origin+'/api/auth/login',{method:'POST',body:JSON.stringify({email:assistantEmail,password:issued.password})}))
+    expect(await result.json()).toMatchObject({success:true,assistant:true})
     const access=await staffClasses(true)
     expect(access.teacher).toBe(false)
     expect(access.classes.map(c=>c.id)).toEqual([cid])
@@ -148,7 +136,6 @@ it.skipIf(process.env.EDUNOTE_STAFF_DEV_TEST!=='1')('checks the staff login flow
     const q=(await db.from('course_activity').select('id,updated_at').eq('week_id',weekId).eq('kind','question').single().throwOnError()).data
     await expectSuccess(act('review',{role:'assistant',activity:q.id,version:q.updated_at,state:'confirmed',staff_note:'QA answer'}))
     expect((await db.from('attendance').select('status').eq('class_id',cid).eq('student_id',studentId).single().throwOnError()).data.status).toBe('late')
-    await db.from('course_session').delete().eq('token_hash',hashToken(jar.get(sessionCookie)!))
     jar.clear()
     expect((await emailLogin(req('email'))).ok).toBe(true)
     await expectSuccess(act('weekPolicy',{mock:'ended',vocab:'ended',parent:'after',previousPolicy:JSON.stringify(policy)}))
@@ -162,7 +149,7 @@ it.skipIf(process.env.EDUNOTE_STAFF_DEV_TEST!=='1')('checks the staff login flow
     kakao=id
     expect(await login('staff')).toBe('/login?staff=denied')
   }finally{
-    await db.from('course_session').delete().eq('kakao_id',String(id+1))
+    if(assistantUid)await db.auth.admin.deleteUser(assistantUid)
     if(cid)await db.from('class').delete().eq('id',cid).throwOnError()
     if(tid)await db.from('teacher').delete().eq('id',tid).throwOnError()
     const gone=await db.auth.admin.deleteUser(uid)

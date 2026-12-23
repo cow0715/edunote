@@ -41,7 +41,7 @@ export async function DirectParent({query}: {query:Query}) {
   if (!children.length) {
     return <AccountShell title="학부모 리포트 로그인" description="보호자 본인의 카카오계정으로 로그인해 주세요.">
       {query.login==='retry'&&<p role="status">로그인을 완료하지 못했어요. 다시 시도해 주세요.</p>}
-      <KakaoLogin site="parent" assistant={false} notice={notice}/>
+      <KakaoLogin site="parent" notice={notice}/>
     </AccountShell>
   }
   const selected = query.child ? children.find(child=>child.student_id===query.child) : children.length===1 ? children[0] : undefined

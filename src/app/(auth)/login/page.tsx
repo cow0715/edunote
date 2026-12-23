@@ -14,7 +14,7 @@ function Notice({message}:{message:string}){
   const params=useSearchParams()
   const status=params.get('staff')
   const detail=message||(status==='duplicate'?'이미 연결된 계정이에요. 기존 로그인으로 접속해 주세요.':
-    status==='denied'?'연결된 강사 계정이나 담당 반이 없어요. 최초 연결 또는 조교 등록을 확인해 주세요.':
+    status==='denied'?'연결된 강사 계정이 없어요. 조교는 이메일로 로그인해 주세요.':
     status||params.get('login')==='retry'?'로그인을 완료하지 못했어요. 다시 시도해 주세요.':'')
   return detail?<p role="alert" className="mb-4 text-sm text-red-700">{detail}</p>:null
 }
@@ -56,7 +56,7 @@ export default function LoginPage() {
         return
       }
 
-      router.push('/dashboard')
+      router.push(data.assistant?'/course/manage?role=assistant':'/dashboard')
       router.refresh()
       // 기존엔 catch 가 없어 네트워크 오류가 조용히 unhandled rejection 으로 흘렀다 — 이제 toast 로 알린다
     }, () => toast.error('로그인 중 오류가 발생했습니다'))
@@ -71,8 +71,8 @@ export default function LoginPage() {
         </CardHeader>
         <CardContent>
           {!link&&<>
-            <Button type="button" disabled={loading} className="w-full min-h-12 bg-[#FEE500] text-black hover:bg-[#f4dc00]" onClick={()=>kakao(false)}>카카오로 로그인</Button>
-            <div className="my-5 text-center text-sm text-[var(--legacy-muted)]">또는 이메일로 로그인</div>
+            <Button type="button" disabled={loading} className="w-full min-h-12 bg-[#FEE500] text-black hover:bg-[#f4dc00]" onClick={()=>kakao(false)}>강사 카카오 로그인</Button>
+            <div className="my-5 text-center text-sm text-[var(--legacy-muted)]">강사·조교 이메일 로그인</div>
           </>}
           <LoginNotice message={message}/>
           <form onSubmit={handleSubmit} className="space-y-4">

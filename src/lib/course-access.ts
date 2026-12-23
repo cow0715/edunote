@@ -47,19 +47,19 @@ export const canStartExam = cache(async (studentId:string,classId:string,day:str
 })
 
 export async function staffClasses(assistantOnly = false) {
-  const auth = assistantOnly ? null : await getAuth()
-  const teacher = auth?.user && await getTeacherId(auth.supabase,auth.user.id)
+  const auth = await getAuth()
+  const teacher = !assistantOnly && auth?.user && !auth.user.app_metadata?.assistant && await getTeacherId(auth.supabase,auth.user.id)
   const db = createServiceClient()
   let classes = db.from('class').select('id,name,learning_mode').is('archived_at',null).order('name')
   if (teacher) classes = classes.eq('teacher_id',teacher)
   else {
-    const account = await courseIdentity()
-    if (!account) return { teacher: false, classes: [] }
-    const { data, error } = await db.from('course_membership').select('class_id').eq('kakao_id',account).not('class_id','is',null)
-    if (error) throw error
-    classes = classes.in('id',(data ?? []).map(r => r.class_id))
+    if (!auth.user?.app_metadata?.assistant) return { teacher: false, classes: [] }
+    const {data,error}=await db.from('assistant_account').select('teacher_id,class_ids').eq('auth_id',auth.user.id).maybeSingle()
+    if(error)throw error
+    if(!data?.class_ids.length)return {teacher:false, classes:[]}
+    classes=classes.eq('teacher_id',data.teacher_id).in('id',data.class_ids)
   }
   const { data, error } = await classes
   if (error) throw error
-  return { teacher: !!teacher, classes: data ?? [] }
+  return { teacher: !!teacher, ownerId:teacher||null, classes: data ?? [] }
 }

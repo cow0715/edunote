@@ -52,8 +52,8 @@ export default async function CourseLogin({searchParams}:{searchParams:Promise<{
     return <JoinRecovery reason={needsPhone?'phone':'mismatch'} retry={url}/>
   }
   const assistant = site === 'admin' || (!site && query.role === 'assistant')
-  if(account&&!(assistant&&query.connect)&&!needsPhone&&!scopeError){
-    if(site==='admin')redirect('/course/manage?role=assistant')
+  if(assistant)redirect('/login')
+  if(account&&!needsPhone&&!scopeError){
     const db=createServiceClient()
     // The dev and production databases receive the migration separately.
     const member = await db.from('course_membership').select('*')
@@ -97,19 +97,10 @@ export default async function CourseLogin({searchParams}:{searchParams:Promise<{
         <LearningPortal cleanUrls={site==='student'} startTab={tab} notice={destination?.value} id={id} token={data.share_token} audience="student" periodId={query.periodId}/>
       </>
     }
-    const {data,error}=await db.from('course_membership').select('id').eq('kakao_id',account).not('class_id','is',null).limit(1)
-    if(error)throw error
-    if(site!=='student'&&data?.length&&!needsPhone)redirect('/course/manage?role=assistant')
   }
-  if(account&&assistant&&query.connect&&!scopeError)return (
-    <AccountShell title="담당 반 연결" description="강사가 보낸 가장 최근 조교 초대 알림톡에서 ‘담당 반 연결하기’를 눌러 주세요. 다른 반을 추가할 때도 해당 반의 초대가 필요해요.">
-      <Link className="flex min-h-12 items-center justify-center rounded-xl border font-semibold" href="/course/account?role=assistant">내 계정으로</Link>
-      <div className={quietLogout}><ActionForm fields={{op:'logout'}} label="로그아웃"/></div>
-    </AccountShell>
-  )
-  if(account&&!assistant&&!scopeError&&!(directPortalEnabled&&site==='student'))return (
+  if(account&&!scopeError&&!(directPortalEnabled&&site==='student'))return (
     <AccountShell title="연결된 수업이 없어요" description="처음 가입하신다면 알림톡에서 개인 가입 링크를 열어 주세요. 이미 가입했다면 수업에 연결한 카카오계정을 확인해 주세요.">
-      <KakaoLogin site={site} assistant={false} switching>다른 카카오계정으로 전환</KakaoLogin>
+      <KakaoLogin site={site} switching>다른 카카오계정으로 전환</KakaoLogin>
       <div className={quietLogout}><ActionForm fields={{op:'logout'}} label="로그아웃"/></div>
     </AccountShell>
   )
@@ -117,7 +108,7 @@ export default async function CourseLogin({searchParams}:{searchParams:Promise<{
     description={scopeError?undefined:directPortalEnabled&&site==='student'?'학생 본인의 카카오계정으로 로그인해 주세요.':'수업에 연결한 카카오계정으로 로그인해 주세요.'}>
     {query.login==='retry'&&<p className="rounded-xl bg-muted p-3 leading-5" role="status">카카오 로그인을 완료하지 못했습니다. 다시 시도해 주세요.</p>}
     {scopeError ? <p role="alert">카카오 전화번호 인증을 진행할 수 없습니다. 담당 선생님께 문의해 주세요.</p> : <>
-      <KakaoLogin site={site} assistant={assistant} back={back??undefined} notice={destination?.value}/>
+      <KakaoLogin site={site} back={back??undefined} notice={destination?.value}/>
       {!site&&<Link className="inline-flex min-h-12 items-center justify-center gap-1 font-medium text-muted-foreground hover:text-foreground" href={admin+'/login'}>강사 로그인<ChevronRight aria-hidden size={15}/></Link>}
     </>}
   </AccountShell>
