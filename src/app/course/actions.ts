@@ -3,8 +3,8 @@
 import { allowed,readPolicy } from '@/lib/week-policy'
 import { paper as onlinePaper } from './online/service'
 import { dayLabel, missingPaper, validateSheet } from '@/lib/homework-sheet'
-import { paperResult, sourceWords, type SelfMark, type SourceItem } from '@/lib/course-vocab-quiz'
-import { changeVocabQuiz, readQuiz, notifyVocabRetry } from './vocab-quiz'
+import { confirmationRound, sourceWords, type SelfMark, type SourceItem } from '@/lib/course-vocab-quiz'
+import { changeVocabQuiz, readQuiz } from './vocab-quiz'
 import { after } from 'next/server'
 import { nextMockRound, pendingMock } from '@/lib/mock-retries'
 import { dispatchMockNotice, dispatchHomeworkNotice } from '@/lib/course-retry-delivery'
@@ -92,6 +92,16 @@ async function mutate(f:FormData) {
       })
       if(saved.error?.code==='23505') throw new Error('이미 제출된 과제예요.')
       checked(saved.error)
+      const remaining=tasks.filter(task=>!marked.has(task))
+      if(remaining.length) after(async()=>{
+        const sheet=await db.from('course_homework_sheet').select('id,revision').match({week_id:week.id,student_id:ownStudent}).single()
+        if(!sheet.data)return
+        const queued=await db.from('course_homework_notice').insert({
+          sheet_id:sheet.data.id,revision:sheet.data.revision,stage:0,items:remaining,
+        }).select('id').single()
+        if(queued.data) await dispatchHomeworkNotice(queued.data.id,ownStudent)
+        else console.error('[course] 과제 알림 등록 실패')
+      })
       return '과제 체크리스트를 제출했어요.'
     }
     authorizedWeek=weekResult.data
@@ -255,7 +265,7 @@ async function mutate(f:FormData) {
       throw new Error('단어시험 구성이 변경되었습니다. 새로고침해 주세요.')
     }
     const marked = items.map(item => ({ id: item.id, number: item.test_number, missed: missed.has(item.id) }))
-    const row = {test_id:testId, student_id:ownStudent, marked_items:marked, online_rounds:[paperResult(sourceWords(items as unknown as SourceItem[]),marked)], updated_at:new Date().toISOString()}
+    const row = {test_id:testId, student_id:ownStudent, marked_items:marked, online_rounds:[confirmationRound(sourceWords(items as unknown as SourceItem[]),marked)], updated_at:new Date().toISOString()}
     const revision = field(f,'revision')
     const saved = revision === ''
       ? await db.from('course_vocab_check').insert(row)
@@ -274,8 +284,7 @@ async function mutate(f:FormData) {
       throw new Error('이미 제출한 시험이에요. 이번 입력은 반영되지 않고 최초 결과가 유지돼요.')
     }
     checked(saved.error)
-    if(missed.size&&ownStudent) notifyVocabRetry(testId,ownStudent)
-    return missed.size?'오답 '+missed.size+'개를 다시 풀어 주세요.':'단어시험을 통과했어요.'
+    return '첫 시험 결과를 저장했어요. 온라인 확인시험을 풀어 주세요.'
   }
   if(op==='exam'){
     if(!teacher) throw new Error('강사 권한이 필요합니다.')

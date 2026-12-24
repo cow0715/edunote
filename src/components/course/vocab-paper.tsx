@@ -38,7 +38,7 @@ export function VocabPaper({fields,items,initial}:{
         <b className="text-xl">정답 {items.length-numbers.length} / {items.length}개</b>
         <p className="mt-2 text-sm">{numbers.length?'틀린 번호 · '+numbers.join(', ')+'번':'모두 정답으로 기록돼요.'}</p>
       </div>
-      <p className="text-sm text-muted-foreground">저장하면 최초 결과는 수정할 수 없어요.</p>
+      <p className="text-sm text-muted-foreground">저장하면 최초 결과는 수정할 수 없어요. 이어서 오답과 맞힌 단어 일부로 확인시험을 봐요.</p>
       <button className="min-h-11 font-semibold" type="button" onClick={()=>setConfirm(false)}>번호 다시 선택</button>
     </>}
   </ActionForm>

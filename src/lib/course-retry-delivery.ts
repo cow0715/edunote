@@ -1,3 +1,4 @@
+import {pilotPhoneMatches,type Pilot} from './signup-pilot'
 import {courseSmsEnabled} from '@/lib/course-channel-policy'
 import {allowedCourseRecipient} from './course-delivery-guard'
 import {koreanKakaoMobile} from './course-kakao-phone'
@@ -27,8 +28,36 @@ function fallbackSender() {
 }
 
 // No live course delivery until Kakao review and a separate release.
-function deliveryConfig(kind: 'vocab' | 'homework' = 'vocab') {
-  if(process.env.NODE_ENV==='development'||process.env.COURSE_ALIMTALK_RELEASE!=='approved') return null
+type LessonKind='vocab'|'homework'|'mock'
+type LessonPilot=Pilot & {lesson?:Record<LessonKind|'expires',string>}
+export function matchesLesson(p:LessonPilot|undefined,student:string,kind:LessonKind,id:string,phone:string){
+  return !!(p?.enabled===true && p.student===student && p.channel===process.env.SOLAPI_KAKAO_PF_ID &&
+    p.lesson && id && p.lesson[kind]===id && Date.parse(p.lesson.expires)>Date.now() &&
+    p.phones?.student && pilotPhoneMatches(p,'student',phone))
+}
+async function lessonPilot(student:string){
+  if(process.env.VERCEL_ENV!=='production'||process.env.NODE_ENV!=='production'||courseSmsEnabled())return
+  const teacher=process.env.COURSE_REVIEW_TEACHER_ID
+  if(!teacher)return
+  const {data,error}=await createServiceClient().from('course_notice_settings').select('config')
+    .match({teacher_id:teacher,scope:'signup-pilot'}).maybeSingle()
+  if(!error&&data?.config?.student===student)return data.config as LessonPilot
+}
+async function finalStatus(id:string|null,status:ReturnType<typeof solapiDeliveryStatus>,key:string,secret:string){
+  if(!id||status!=='accepted'||process.env.VERCEL_ENV!=='production')return status
+  try{
+    const service=new SolapiMessageService(key,secret)
+    for(const ms of [1800,3000,5000]){
+      await new Promise(resolve=>setTimeout(resolve,ms))
+      const {messageList}=await service.getMessages({messageIds:[id],limit:1})
+      const code=messageList[id]?.statusCode
+      if(code&&['failed','delivered'].includes(solapiDeliveryStatus(code)))return solapiDeliveryStatus(code)
+    }
+  }catch{return status}
+  return status
+}
+function deliveryConfig(kind: 'vocab' | 'homework' = 'vocab',pilot=false) {
+  if(process.env.NODE_ENV==='development'||(!pilot&&process.env.COURSE_ALIMTALK_RELEASE!=='approved')) return null
   const { SOLAPI_API_KEY: key, SOLAPI_API_SECRET: secret, SOLAPI_KAKAO_PF_ID: pfId } = process.env
   const templateId = kind === 'vocab' ? process.env.SOLAPI_VOCAB_RETRY_TEMPLATE_ID : process.env.SOLAPI_HOMEWORK_TEMPLATE_ID
   return key && secret && pfId && (templateId || process.env.COURSE_REVIEW_TEACHER_ID) && (!courseSmsEnabled() || fallbackSender()) ? { key, secret, pfId, templateId } : null
@@ -82,6 +111,8 @@ export async function submitCourseAlimtalk(config: { key:string; secret:string; 
 
 async function sendNotice(key: NoticeKey, config: NonNullable<ReturnType<typeof deliveryConfig>>) {
   const db = createServiceClient()
+  const pilot=await lessonPilot(key.student_id)
+  if(process.env.VERCEL_ENV==='production'&&(!pilot||pilot.lesson?.vocab!==key.test_id||!pilot.enabled||!(Date.parse(pilot.lesson.expires)>Date.now())))return
   const templateId=await courseTemplate('vocab',key.student_id,config.pfId,config.templateId)
   if(!templateId)return
   const claim = await db.rpc('claim_course_retry_notice', { p_test_id: key.test_id, p_student_id: key.student_id })
@@ -92,14 +123,14 @@ async function sendNotice(key: NoticeKey, config: NonNullable<ReturnType<typeof 
   let status: keyof typeof retryDeliveryLabels = 'unknown'
   let messageId: string | null = null
   try {
-    if (!allowedCourseRecipient(phone)) status='skipped'
+    if (!allowedCourseRecipient(phone)||(pilot&&!matchesLesson(pilot,key.student_id,'vocab',key.test_id,phone))) status='skipped'
     else {
       const response = await submitCourseAlimtalk({...config,templateId}, phone, { '#{이동경로}':noticePath('vocab',key.test_id).slice(1), '#{시험명}': title, '#{오답수}': String(mistakes) })
       if (response.ok) {
         const result = await response.json()
         if (typeof result.messageId === 'string' && result.messageId) {
           messageId = result.messageId
-          status = solapiDeliveryStatus(result.statusCode)
+          status = await finalStatus(messageId,solapiDeliveryStatus(result.statusCode),config.key,config.secret)
         }
       } else if (response.status >= 400 && response.status < 500 && response.status !== 408) {
         status = 'failed'
@@ -116,13 +147,14 @@ async function sendNotice(key: NoticeKey, config: NonNullable<ReturnType<typeof 
 }
 
 export async function dispatchCourseRetryNotice(testId: string, studentId: string) {
-  const config = deliveryConfig()
+  const config = deliveryConfig('vocab',process.env.VERCEL_ENV==='production')
   if (config) await sendNotice({ test_id: testId, student_id: studentId }, config)
 }
 
 export async function dispatchHomeworkNotice(id:string, studentId:string) {
   const db=createServiceClient()
-  if(process.env.NODE_ENV==='development'||process.env.COURSE_ALIMTALK_RELEASE!=='approved')return
+  const pilot=await lessonPilot(studentId)
+  if(process.env.VERCEL_ENV==='production'?!pilot:process.env.NODE_ENV==='development'||process.env.COURSE_ALIMTALK_RELEASE!=='approved')return
   const {SOLAPI_API_KEY:key,SOLAPI_API_SECRET:secret,SOLAPI_KAKAO_PF_ID:pfId}=process.env
   const templateId=await courseTemplate('homework',studentId,pfId,process.env.SOLAPI_HOMEWORK_TEMPLATE_ID)
   const member=await db.from('student').select('phone').eq('id',studentId).maybeSingle()
@@ -131,13 +163,14 @@ export async function dispatchHomeworkNotice(id:string, studentId:string) {
   const status=!phone?'no_phone':!allowedCourseRecipient(phone)?'no_config':key&&secret&&pfId&&templateId&&(!courseSmsEnabled()||fallbackSender())?'sending':'no_config'
   // Ignore notices superseded by a later staff check.
   const current=await db.from('course_homework_notice')
-    .select('revision,course_homework_sheet!inner(revision,student_id,week_id)').eq('id',id).maybeSingle()
+    .select('revision,stage,course_homework_sheet!inner(revision,student_id,week_id)').eq('id',id).maybeSingle()
   if(current.error || !current.data) throw new Error('숙제 알림 조회 실패')
   const sheet=current.data.course_homework_sheet as unknown as {revision:number;student_id:string;week_id:string}
   if(sheet.student_id!==studentId || sheet.revision!==current.data.revision) {
     await db.from('course_homework_notice').update({status:'superseded'}).eq('id',id).eq('status','pending')
     return
   }
+  if(pilot&&(current.data.stage!==0||!phone||!matchesLesson(pilot,studentId,'homework',sheet.week_id,phone)))return
   const claim=await db.from('course_homework_notice').update({status}).eq('id',id).eq('status','pending').select('stage,items').maybeSingle()
   if(claim.error) throw new Error('알림 상태 저장 실패')
   if(!claim.data||!phone||status!=='sending'||!key||!secret||!pfId||!templateId) return
@@ -152,7 +185,7 @@ export async function dispatchHomeworkNotice(id:string, studentId:string) {
     if(response.ok){
       const receipt=await response.json()
       messageId=receipt.messageId ?? null
-      result=solapiDeliveryStatus(receipt.statusCode)
+      result=await finalStatus(receipt.messageId,solapiDeliveryStatus(receipt.statusCode),key,secret)
     }else if(response.status>=400&&response.status<500&&response.status!==408) result='failed'
   } catch { result='unknown' }
   const saved=await db.from('course_homework_notice').update({status:result,message_id:messageId}).eq('id',id)
@@ -196,12 +229,14 @@ export async function maintainCourseRetryDelivery() {
 
 export async function dispatchMockNotice(examId:string,studentId:string,title:string,revision:number,count:number){
   const db=createServiceClient()
-  if(process.env.NODE_ENV==='development'||process.env.COURSE_ALIMTALK_RELEASE!=='approved')return
+  const pilot=await lessonPilot(studentId)
+  if(process.env.VERCEL_ENV==='production'?!pilot:process.env.NODE_ENV==='development'||process.env.COURSE_ALIMTALK_RELEASE!=='approved')return
   const {SOLAPI_API_KEY:key,SOLAPI_API_SECRET:secret,SOLAPI_KAKAO_PF_ID:pfId}=process.env
   const templateId=await courseTemplate('mock',studentId,pfId,process.env.SOLAPI_MOCK_RETRY_TEMPLATE_ID)
   const member=await db.from('student').select('phone').eq('id',studentId).maybeSingle()
   if(member.error) throw member.error
   const phone=koreanKakaoMobile(member.data?.phone)
+  if(pilot&&(revision!==0||!phone||!matchesLesson(pilot,studentId,'mock',examId,phone)))return
   const match={exam_id:examId,student_id:studentId,retry_count:revision}
   const status=!phone?'no_phone':!allowedCourseRecipient(phone)?'no_config':key&&secret&&pfId&&templateId&&(!courseSmsEnabled()||fallbackSender())?'sending':'no_config'
   const claim=await db.from('course_attempt').update({retry_notice:status}).match(match)
@@ -216,7 +251,7 @@ export async function dispatchMockNotice(examId:string,studentId:string,title:st
     })
     if(response.ok){
       const receipt=await response.json()
-      result=solapiDeliveryStatus(receipt.statusCode)
+      result=await finalStatus(receipt.messageId,solapiDeliveryStatus(receipt.statusCode),key,secret)
       messageId=receipt.messageId??null
     }else if(response.status>=400&&response.status<500&&response.status!==408) result='failed'
   }catch{result='unknown'}

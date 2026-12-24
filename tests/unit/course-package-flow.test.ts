@@ -403,7 +403,7 @@ it('단어시험을 고정하고 종이시험 오답만 재응시한다', async 
   expect((await act('vocabRetry')).ok).toBe(false)
 })
 
-it('종이시험 만점은 즉시 통과하고 오답이 있을 때만 알림을 요청한다',async()=>{
+it('자가채점 후 오답과 정답 표본을 한 번만 출제하고 확인시험 전에는 알림을 보내지 않는다',async()=>{
   Object.assign(auth,{teacher:false,student:'student',classes:['class']})
   tables.set('week',[startedWeek])
   const words=['read','buy'].map((word,i)=>({id:String(i),test_number:i+1,vocab_word:{english_word:word,correct_answer:['읽다','사다'][i]},vocab_word_variant:null}))
@@ -417,7 +417,9 @@ it('종이시험 만점은 즉시 통과하고 오답이 있을 때만 알림을
     expect((await courseAction({ok:false,message:''},form)).ok).toBe(true)
     const rounds=tables.get('course_vocab_check')![0].online_rounds as QuizRound[]
     expect(rounds).toHaveLength(1)
-    expect(rounds[0].map(item=>item.verdict)).toEqual(['correct',missed?'wrong':'correct'])
+    expect(rounds[0]).toHaveLength(missed?2:1)
+    expect(rounds[0].every(item=>!item.verdict&&!item.paper)).toBe(true)
+    if(missed)expect(rounds[0].map(item=>item.id).sort()).toEqual(['0','1'])
     // A second tab may load the same questions in a different database order.
     const original=structuredClone(tables.get('course_vocab_check'))
     words.reverse()
@@ -426,6 +428,6 @@ it('종이시험 만점은 즉시 통과하고 오답이 있을 때만 알림을
     expect(await courseAction({ok:false,message:''},form)).toMatchObject({ok:false,message:expect.stringContaining('최초')})
     words.reverse()
     expect(tables.get('course_vocab_check')).toEqual(original)
-    expect(notifyRetry).toHaveBeenCalledTimes(missed?1:0)
+    expect(notifyRetry).not.toHaveBeenCalled()
   }
 })

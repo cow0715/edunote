@@ -1,7 +1,24 @@
-import { createHmac } from 'node:crypto'
+import { createHash, createHmac } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { koreanKakaoMobile } from '@/lib/course-kakao-phone'
-import {courseTemplate} from '@/lib/course-retry-delivery'
+import {courseTemplate,matchesLesson} from '@/lib/course-retry-delivery'
+
+it('scopes the lesson pilot to a pinned student, phone, activity, channel and expiry',()=>{
+  vi.stubEnv('SOLAPI_KAKAO_PF_ID','pf')
+  try{
+    const phone='01012345678'
+    const p={enabled:true,student:'s',group:'g',channel:'pf',templates:{invite:'',guardian:''},
+      phones:{student:createHash('sha256').update('s:student:'+phone).digest('hex'),mother:'',father:''},
+      lesson:{mock:'m',vocab:'v',homework:'h',expires:new Date(Date.now()+60000).toISOString()}}
+    expect(matchesLesson(p,'s','mock','m',phone)).toBe(true)
+    expect(matchesLesson(p,'other','mock','m',phone)).toBe(false)
+    expect(matchesLesson(p,'s','mock','m','01012345679')).toBe(false)
+    expect(matchesLesson(p,'s','vocab','m',phone)).toBe(false)
+    expect(matchesLesson({...p,channel:'other'},'s','mock','m',phone)).toBe(false)
+    p.lesson.expires='2000-01-01'
+    expect(matchesLesson(p,'s','homework','h',phone)).toBe(false)
+  }finally{vi.unstubAllEnvs()}
+})
 
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(), getMessages: vi.fn(), rpc: vi.fn(), update: vi.fn(), recordUsage: vi.fn(), from: vi.fn(),

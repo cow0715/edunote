@@ -226,8 +226,9 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
     const rows=[...mocks,...vocab]
     if(studentHome&&course.studentHomeworkClasses.has(week.class_id)&&course.examWeeks.has(week.id)&&week.course_tasks?.length){
       const submitted=!!sheet?.submitted
-      rows.push({id:'sheet-'+week.id,week:week.id,name:'과제',pending:!submitted,status:submitted?'done':'input',body:<>
-        <TaskLine name="과제" note={submitted?'제출 완료':'체크리스트 제출 전'} indicator={submitted}
+      const remaining=submitted?sheet.remaining.length:0
+      rows.push({id:'sheet-'+week.id,week:week.id,name:'과제',remaining,pending:!submitted||remaining>0,status:remaining?'homework':submitted?'done':'input',body:<>
+        <TaskLine name="과제" note={remaining?'제출됨 · 미완료 '+remaining+'개':submitted?'제출 완료':'체크리스트 제출 전'} indicator={submitted&&!remaining}
           value={submitted?sheet.completed.length+' / '+(sheet.completed.length+sheet.remaining.length)+' 완료':undefined}/>
         <TaskLink href={'/course/task/homework/'+week.id}>{submitted?'과제 확인':'과제 체크하기'}</TaskLink>
       </>})
