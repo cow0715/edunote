@@ -61,7 +61,6 @@ export function StudentFormDialog({ actions,removeAction,description,roster=[],o
 
   const { register, handleSubmit, reset, control, setError, watch, formState: { errors, isDirty:modified } } = useForm<FormValues>()
   const [closing,setClosing]=useState(false)
-  const [inviteAfter,setInviteAfter]=useState(false)
   const classId = watch('class_id')
   const canInvite = classes.some(c=>c.id===classId)
   const hasActiveEnrollment = enrollments.some((e) => !e.left_at)
@@ -91,7 +90,7 @@ export function StudentFormDialog({ actions,removeAction,description,roster=[],o
     }
   }, [open, editTarget, reset])
 
-  async function onSubmit(values: FormValues) {
+  async function onSubmit(values: FormValues,inviteAfter=false) {
     if(isPending||isEdit&&(!modified||changedDate))return
     values.name=values.name.trim()
     const phone=koreanKakaoMobile(values.phone)
@@ -150,7 +149,10 @@ export function StudentFormDialog({ actions,removeAction,description,roster=[],o
         </DialogHeader>
         <div className="min-w-0 space-y-5 overflow-y-auto overscroll-contain p-5">
         {actions&&<div className="space-y-2" inert={dirty||isPending}>{actions}</div>}
-        <form id={formId} onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form id={formId} onSubmit={event=>{
+          const invite=(event.nativeEvent as SubmitEvent).submitter?.getAttribute('value')==='invite'
+          return handleSubmit(values=>onSubmit(values,invite))(event)
+        }} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="name">이름 *</Label>
             <Input id="name" placeholder="홍길동" {...register('name', { validate: value=>!!value?.trim()||'이름을 입력해주세요' })} />
@@ -161,7 +163,7 @@ export function StudentFormDialog({ actions,removeAction,description,roster=[],o
             <div className="space-y-2">
               <Label htmlFor="student-class">수강 반</Label>
               <select id="student-class" className="h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-base sm:text-sm"
-                {...register('class_id',{onChange:()=>setInviteAfter(false)})}>
+                {...register('class_id')}>
                 <option value="">나중에 배정</option>
                 {classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
@@ -368,14 +370,16 @@ export function StudentFormDialog({ actions,removeAction,description,roster=[],o
               <Button variant="outline" className="text-destructive" onClick={onClose}>변경사항 버리기</Button>
             </div>
           </div>:!isEdit?<>
-            {onInvite&&canInvite&&<label className="mb-2 flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-              <input type="checkbox" className="size-4 accent-primary" checked={inviteAfter} disabled={isPending} onChange={e=>setInviteAfter(e.target.checked)}/>
-              등록 후 카카오 가입 안내 열기
-            </label>}
-            <div className="flex gap-2">
+            {onInvite?<div className="space-y-2">
+              <p className="text-xs text-muted-foreground">{canInvite?'다음 화면에서 받는 사람을 확인한 뒤 발송해요.':'수강 반을 선택하면 가입 알림톡을 준비할 수 있어요.'}</p>
+              <div className="grid grid-cols-[auto_1fr] gap-2 max-[340px]:grid-cols-1">
+                <Button form={formId} type="submit" variant="secondary" className="h-12 px-3" disabled={isPending}>학생 등록만</Button>
+                <Button form={formId} type="submit" value="invite" className="h-12 px-2" disabled={isPending||!canInvite}>등록 후 알림톡 보내기</Button>
+              </div>
+            </div>:<div className="flex gap-2">
               <Button variant="secondary" className="flex-1" onClick={close} disabled={isPending}>취소</Button>
-              <Button form={formId} type="submit" className="flex-[2]" disabled={isPending}>{isPending?'등록 중…':inviteAfter&&canInvite?'등록 후 가입 안내':'학생 등록'}</Button>
-            </div>
+              <Button form={formId} type="submit" className="flex-[2]" disabled={isPending}>{isPending?'등록 중…':'학생 등록'}</Button>
+            </div>}
           </>:<>
             {dirty&&<p className="mb-2 text-xs text-muted-foreground">{changedDate?'변경한 입원일은 수강 이력에서 날짜 저장을 눌러 주세요.':'저장 후 가입 안내를 열 수 있어요.'}</p>}
             <div className="flex items-center gap-2">
