@@ -57,7 +57,8 @@ export async function proxy(request: NextRequest) {
   if (pathname === '/guide' && (request.method === 'GET' || request.method === 'HEAD')) {
     return NextResponse.next({request})
   }
-  if(pathname==='/join'&&['GET','HEAD'].includes(request.method)){
+  if((pathname==='/join'&&['GET','HEAD'].includes(request.method)) ||
+    (pathname==='/join/class'&&['GET','HEAD','POST'].includes(request.method))){
     const res=NextResponse.next({request})
     res.headers.set('Referrer-Policy','no-referrer')
     res.headers.set('Cache-Control','private, no-store')

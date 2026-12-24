@@ -185,7 +185,7 @@ it('automatically selects and saves, preserves failed selection and retries the 
 
 it('keeps word save separate from visible example action and retries only unfinished work',async()=>{
  client=new QueryClient({defaultOptions:{queries:{staleTime:Infinity,retry:false},mutations:{retry:false}}})
- let words:VocabEntry[]=['apple','banana','carrot'].map((english_word,index)=>({id:`v${index}`,number:index+1,english_word,correct_answer:'뜻',synonyms:[],antonyms:[],example_sentence:index===0?'Existing apple.':null}))
+ let words:VocabEntry[]=['apple','banana','carrot'].map((english_word,index)=>({id:`v${index}`,number:index+1,english_word,part_of_speech:'n.',correct_answer:'뜻',synonyms:[],antonyms:[],example_sentence:index===0?'Existing apple.':null,example_source:index===0?'teacher_ai_verified':null}))
  useUploadStore.getState().setVocabSaved('w',words,{type:'ready',savedCount:3})
  let generation=0
  const targets:string[][]=[]
@@ -195,9 +195,9 @@ it('keeps word save separate from visible example action and retries only unfini
   if(url.includes('regen-examples')){
    expect(url.endsWith('?batch=1')).toBe(true)
    generation++;targets.push(words.filter(w=>!w.example_sentence).map(w=>w.id!))
-   if(generation===1){await firstBatch;words=words.map(w=>w.id==='v1'?{...w,example_sentence:'New banana.'}:w);return {ok:true,json:async()=>({saved:1,missing:2,remaining:1,incomplete:false})}}
+   if(generation===1){await firstBatch;words=words.map(w=>w.id==='v1'?{...w,example_sentence:'New banana.',example_source:'teacher_ai_verified'}:w);return {ok:true,json:async()=>({saved:1,missing:2,remaining:1,incomplete:false})}}
    if(generation===2)return {ok:false,json:async()=>({error:'연결 실패'})}
-   words=words.map(w=>w.id==='v2'?{...w,example_sentence:'New carrot.'}:w)
+   words=words.map(w=>w.id==='v2'?{...w,example_sentence:'New carrot.',example_source:'teacher_ai_verified'}:w)
    return {ok:true,json:async()=>({saved:1,missing:1,remaining:0,incomplete:false})}
   }
   if(url.endsWith('/vocab-words')){

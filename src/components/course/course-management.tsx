@@ -1,3 +1,5 @@
+import { ClassQrSettings } from './class-qr-settings'
+import { directPortalEnabled } from '@/lib/direct-portal'
 import {rosterAtDate} from '@/lib/week-roster'
 import {AssistantAttendance, AssistantTabs, AssistantHeader} from './assistant-week'
 import {AssistantRoster} from './assistant-roster'
@@ -102,6 +104,7 @@ export async function CourseManagement({params,embedded=false}:{params:CourseMan
   const selector=<RecordStudentSelect students={students}/>
   if (account) return (
     <section className="grid gap-2">
+      {teacher && directPortalEnabled && <ClassQrSettings classId={classId} weeks={weekRows.data.flatMap(w => w.start_date ? [{ ...w, start_date: w.start_date }] : [])}/>}
       <Link className="inline-flex min-h-11 items-center text-sm font-bold text-primary" href={'/students?view=accounts&classId='+classId}>가입 현황 및 초대 관리 →</Link>
       <Link className="inline-flex min-h-12 items-center justify-between rounded-xl border bg-card px-4 font-semibold hover:bg-muted" href={'/assistants?classId='+classId}>
         조교 관리 <span aria-hidden>→</span>

@@ -3,7 +3,7 @@ import { saveExampleBatch, type ExampleInput } from '@/lib/services/vocab-enrich
 import { SaveError, saveErrorResponse, databaseErrorCode } from '@/lib/db/errors'
 import { getAuth, getTeacherId, assertWeekOwner, err, ok } from '@/lib/api'
 import { generateVocabExamples } from '@/lib/anthropic'
-import { chunkVocabExampleBatches, VOCAB_EXAMPLE_BATCH_SIZE } from '@/lib/vocab-examples'
+import { chunkVocabExampleBatches, needsExampleReview, VOCAB_EXAMPLE_BATCH_SIZE } from '@/lib/vocab-examples'
 import { createLlmExecution } from '@/lib/llm/client'
 
 // 배치 병렬 호출이라 보통 1분 안에 끝나지만, LLM 지연·재시도를 감안해 다른 LLM 라우트와 같은 상한을 둔다
@@ -17,18 +17,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!teacherId) return err('강사 정보 없음', 404)
   if (!await assertWeekOwner(supabase, weekId, teacherId)) return err('접근 권한 없음', 403)
 
-  // ⚠️ 반드시 example_sentence 가 null 인 단어만 채운다.
-  // 예문 유형(빈칸/선택) 시험지는 원문 예문과 시험지 문장을 비교해 정답을 역산하므로,
-  // 이미 예문이 있는 단어를 덮어쓰면 채점된 시험지의 정답이 어긋난다.
-  // "덮어쓰기" 옵션을 추가하려면 countGradedVocabAnswers 로 채점 여부를 먼저 확인할 것.
-  const { data: missing, error } = await supabase
+  const { data: words, error } = await supabase
     .from('vocab_word')
-    .select('id, english_word, example_sentence, example_translation, example_distractor, example_source')
+    .select('id, english_word, part_of_speech, correct_answer, example_sentence, example_translation, example_distractor, example_source')
     .eq('week_id', weekId)
-    .is('example_sentence', null)
+    .order('number')
 
   if (error) return err(error.message, 500)
-  if (!missing?.length) return ok({ generated: 0 })
+  const missing = (words ?? []).filter(needsExampleReview)
+  if (!missing.length) return ok({ generated: 0 })
 
   // 배치마다 생성 → 즉시 저장. 한 배치가 실패해도 나머지는 남고, 다시 누르면 빈 단어만 이어서 채운다.
   const bounded = new URL(request.url).searchParams.get('batch') === '1'
@@ -39,7 +36,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     batches.map(async (batch) => {
       const examples = await generateVocabExamples(batch, { execution })
       const saved = await withTeacherTransaction(user.id, context => saveExampleBatch(context, weekId, batch as ExampleInput[], examples))
-      return { generated: examples.length, saved }
+      return { generated: examples.filter(result => result.example).length, saved }
     })
   )
 

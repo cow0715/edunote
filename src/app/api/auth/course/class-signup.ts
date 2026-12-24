@@ -1,0 +1,25 @@
+import { cookies } from 'next/headers'
+import { NextResponse } from 'next/server'
+import { createServiceClient } from '@/lib/supabase/service'
+import { cookieOptions, courseToken, hashToken, sessionCookie } from '@/lib/course-access'
+import { koreanKakaoMobile } from '@/lib/course-kakao-phone'
+import { classSignupCookie, classSignupPath, classSignupToken } from '@/lib/course-class-signup'
+import { notifyGuardianSignup } from '@/lib/course-signup-alimtalk'
+
+export async function finishClassSignup(draft: string, kakaoId: number, rawPhone: unknown, callback: string) {
+  const phone = koreanKakaoMobile(rawPhone)
+  const back = (reason: string) => NextResponse.redirect(new URL(classSignupPath+'?error='+reason, callback))
+  if (!phone) return back('phone')
+  const jar = await cookies()
+  if (!classSignupToken.test(draft) || jar.get(classSignupCookie)?.value !== draft) return back('retry')
+  const value = courseToken()
+  const { data, error } = await createServiceClient().rpc('finish_course_class_qr', {
+    p_draft: hashToken(draft), p_kakao: String(kakaoId), p_phone: phone, p_session: hashToken(value),
+  })
+  if (error) return back('retry')
+  if (data?.status !== 'linked') return back(data?.status === 'guardian' ? 'guardian' : data?.status === 'mismatch' ? 'mismatch' : 'retry')
+  jar.delete(classSignupCookie)
+  jar.set(sessionCookie, value, { ...cookieOptions, maxAge: 7 * 86400 })
+  notifyGuardianSignup({ student: data.student, classId: data.class })
+  return NextResponse.redirect(new URL(classSignupPath+'?done='+encodeURIComponent(data.class), callback))
+}

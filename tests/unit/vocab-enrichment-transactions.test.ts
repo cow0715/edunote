@@ -8,7 +8,7 @@ import { saveExampleBatch,saveVariantBatch,type ExampleInput,type VariantInput }
 vi.mock('server-only',()=>({}))
 const id=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`
 const teacher=id(1),user=id(11),week=id(31),word=id(41),word2=id(42),variant=id(51),variant2=id(52)
-const result=(key=word)=>({id:key,sentence:'A valid sentence.',translation:'예문입니다.',distractor:null})
+const result=(key=word)=>({id:key,example:{sentence:'A valid sentence.',translation:'예문입니다.',distractor:null}})
 const patch=(key=variant)=>({id:key,part_of_speech:'n.',meaning:'보강 뜻',usage_note:null,excluded_meanings:[],needs_review:false,confidence:0.9})
 const migration='supabase/migrations/20261023130734_vocab_enrichment_transactions.sql'
 describe('vocabulary enrichment PostgreSQL persistence under RLS',()=>{
@@ -32,7 +32,7 @@ describe('vocabulary enrichment PostgreSQL persistence under RLS',()=>{
     await tx.execute(sql`select set_config('request.jwt.claims',${JSON.stringify({sub:user})},true)`)
     return work({tx:tx as unknown as TeacherTransaction['tx'],teacherId:teacher})
   })
-  const examples=async()=>(await db.query<ExampleInput>(`select id,english_word,example_sentence,example_translation,example_distractor,example_source from vocab_word order by id`)).rows
+  const examples=async()=>(await db.query<ExampleInput>(`select id,english_word,part_of_speech,correct_answer,example_sentence,example_translation,example_distractor,example_source from vocab_word order by id`)).rows
   const variants=async()=>(await db.query<VariantInput>(`select jsonb_build_object('id',v.id,'vocab_word_id',v.vocab_word_id,'word',v.word,'part_of_speech',v.part_of_speech,'meaning',v.meaning,'relation_type',v.relation_type,'usage_note',v.usage_note,'raw_text',v.raw_text,'needs_review',v.needs_review,'excluded_meanings',v.excluded_meanings,'confidence',v.confidence) as variant,
     jsonb_build_object('id',w.id,'english_word',w.english_word,'correct_answer',w.correct_answer) as source
     from vocab_word_variant v join vocab_word w on w.id=v.vocab_word_id order by v.id`)).rows

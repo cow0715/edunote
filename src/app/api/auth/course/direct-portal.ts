@@ -1,3 +1,4 @@
+import { notifyGuardianSignup } from '@/lib/course-signup-alimtalk'
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { cookieOptions, courseToken, hashToken, sessionCookie } from '@/lib/course-access'
@@ -26,6 +27,7 @@ export async function finishDirectPortal(
   if (error) return back('retry')
   if (data === 'consent' && !linking) return back('connect')
   if (data !== 'linked') return back('mismatch')
+  if (role === 'student' && linking) notifyGuardianSignup({ kakao: String(kakaoId) })
   const ttl = role === 'parent' ? parentLifetime : 7 * 86400
   const jar = await cookies()
   jar.set(role === 'parent' ? parentCookie : sessionCookie, value, { ...cookieOptions, maxAge: ttl })

@@ -24,12 +24,12 @@ function client() {
 }
 beforeEach(()=>{
   vi.clearAllMocks();state.active=false;state.events=[]
-  state.words=[{id:'word',english_word:'act',correct_answer:'행동',example_sentence:null,example_translation:null,example_distractor:null,example_source:null}]
+  state.words=[{id:'word',english_word:'act',part_of_speech:'n.',correct_answer:'행동',example_sentence:null,example_translation:null,example_distractor:null,example_source:null}]
   state.variants=[{id:'variant',vocab_word_id:'word',word:'action',meaning:null,part_of_speech:'n.',relation_type:'derivative',usage_note:null,raw_text:null,needs_review:false,excluded_meanings:[],confidence:null}]
   state.cache=[]
   mocks.auth.mockResolvedValue({supabase:client(),user:{id:'verified-user'}})
   mocks.generate.mockImplementation(async()=>{expect(state.active).toBe(false);state.events.push('ai');return [{id:'variant',word:'action',part_of_speech:'n.',meaning:'행동',usage_note:null,excluded_meanings:[],needs_review:false,confidence:0.9}]})
-  mocks.examples.mockImplementation(async()=>{expect(state.active).toBe(false);state.events.push('ai');return [{id:'word',sentence:'Take action.',translation:'행동하라.',distractor:null}]})
+  mocks.examples.mockImplementation(async()=>{expect(state.active).toBe(false);state.events.push('ai');return [{id:'word',example:{sentence:'An act of kindness.',translation:'친절한 행동.',distractor:null}}]})
   mocks.save.mockImplementation(async()=>{expect(state.active).toBe(true);state.events.push('save')})
   mocks.saveExamples.mockImplementation(async()=>{expect(state.active).toBe(true);state.events.push('save');return 1})
 })
@@ -74,7 +74,7 @@ describe('enrichment model calls stay outside transactions',()=>{
 
 it('bounds automatic example generation to forty missing words per request and reports remaining work',async()=>{
  state.words=Array.from({length:85},(_,i)=>({...state.words[0],id:`word-${i}`,english_word:`term-${i}`}))
- mocks.examples.mockImplementation(async(batch:{id:string}[])=>batch.map(w=>({id:w.id,sentence:'A sentence.',translation:'예문',distractor:null})))
+ mocks.examples.mockImplementation(async(batch:{id:string}[])=>batch.map(w=>({id:w.id,example:{sentence:'A sentence.',translation:'예문',distractor:null}})))
  mocks.saveExamples.mockImplementation(async(_context:unknown,_week:string,_expected:unknown,results:unknown[])=>results.length)
  const response=await regenerate(new Request('https://example.test?batch=1'),{params:Promise.resolve({id:'week'})})
  expect(await response.json()).toMatchObject({saved:40,remaining:45,incomplete:false})

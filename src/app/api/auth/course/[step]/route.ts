@@ -1,4 +1,7 @@
 import {directPortalEnabled} from '@/lib/direct-portal'
+import { notifyGuardianSignup } from '@/lib/course-signup-alimtalk'
+import { finishClassSignup } from '../class-signup'
+import { classSignupCookie, classSignupPath, classSignupToken } from '@/lib/course-class-signup'
 import {finishDirectPortal} from '../direct-portal'
 import {courseSmsEnabled} from '@/lib/course-channel-policy'
 import { requestOrigin, allowsLegacyOAuth, acceptsRole, allowedReturn, kakaoCallback, reportChoice, siteFor } from '@/lib/portal-urls'
@@ -62,10 +65,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ step
     const guardian=who==='mother'||who==='father'?who:query.get('connect')==='1'?'parent':'resume'
     const destination=readNotice(req.nextUrl.searchParams.get('notice'))?.value
     const directLink=direct&&query.get('connect')==='1'
-    const requestPhone = Boolean((direct ? directLink : (parent && guardian !== 'resume') || join))
+    const draft=jar.get(classSignupCookie)?.value??''
+    const classSignup=direct&&canonical&&site==='student'&&query.get('classSignup')==='1'&&classSignupToken.test(draft)
+    if(query.has('classSignup')&&!classSignup)return reject()
+    const requestPhone = classSignup || Boolean((direct ? directLink : (parent && guardian !== 'resume') || join))
     if (requestPhone && !allowPhoneLink) return phoneLinkUnavailable()
-    // Only the digest is held in the HTTP-only state cookie. Kakao receives a random state.
-    const stateValue=direct?role+'.'+state+'..'+(directLink?'direct-link':'direct'):role + '.' + state+(parent?'.'+share+'.'+guardian:join?'.'+invite:'')
+    // The flow and its draft stay in the HTTP-only cookie. Kakao receives a random state.
+    const stateValue=classSignup?role+'.'+state+'.'+draft+'.class-qr':direct?role+'.'+state+'..'+(directLink?'direct-link':'direct'):role + '.' + state+(parent?'.'+share+'.'+guardian:join?'.'+invite:'')
     jar.set('course_oauth_state',stateValue+(destination?'|'+destination:returnPath?'||'+returnPath:''),{ ...cookieOptions,maxAge:600 })
     const url = new URL('https://kauth.kakao.com/oauth/authorize')
     url.search = new URLSearchParams({client_id:key,redirect_uri:callback,response_type:'code',state}).toString()
@@ -86,6 +92,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ step
     return NextResponse.redirect(new URL(loginRetry,callback))
   }
   jar.delete('course_oauth_state')
+  const classSignup=directPortalEnabled&&canonical&&role==='student'&&site==='student'&&guardian==='class-qr'
+  if(classSignup&&query.has('error'))return NextResponse.redirect(new URL(
+    classSignupPath+'?error='+(query.get('error')==='access_denied'?'phone':'retry'),callback,
+  ))
   const direct=directPortalEnabled&&(site==='student'||site==='parent')&&site===role&&(guardian==='direct'||guardian==='direct-link')
   if(direct&&query.get('error')==='access_denied'&&guardian==='direct-link'){
     return NextResponse.redirect(new URL(resume('/login?login=phone'),callback))
@@ -97,8 +107,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ step
     return NextResponse.redirect(new URL(resume('/course?login=scope'), callback))
   }
   const parent=role==='parent'&&/^[a-f0-9-]{36}$/i.test(share??'')
-  const retry=staff?'/login?staff=retry':parent?'/share/'+share+'?login=retry':loginRetry+(backPath!=='/'?'&returnTo='+encodeURIComponent(backPath):'')
-  const joining=role==='student'&&/^[a-zA-Z0-9_-]{32}$/.test(share??'')
+  const retry=classSignup?classSignupPath+'?error=retry':staff?'/login?staff=retry':parent?'/share/'+share+'?login=retry':loginRetry+(backPath!=='/'?'&returnTo='+encodeURIComponent(backPath):'')
+  const joining=!classSignup&&role==='student'&&/^[a-zA-Z0-9_-]{32}$/.test(share??'')
   const relation=guardian==='mother'||guardian==='father'?'&guardian='+guardian:''
   if(joining)jar.set('course_join_retry',share,{...cookieOptions,maxAge:600})
   if(query.get('error')==='access_denied'&&(joining||(parent&&guardian!=='resume'))){
@@ -106,7 +116,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ step
   }
   const code = req.nextUrl.searchParams.get('code')
   if (!code) return NextResponse.redirect(new URL(resume(retry),callback))
-  const linking=(direct?guardian==='direct-link':(role==='parent'&&guardian!=='resume')||(role==='student'&&/^[a-zA-Z0-9_-]{32}$/.test(share??'')))
+  const linking=classSignup||(direct?guardian==='direct-link':(role==='parent'&&guardian!=='resume')||(role==='student'&&/^[a-zA-Z0-9_-]{32}$/.test(share??'')))
   if (linking && !allowPhoneLink) return phoneLinkUnavailable()
   const secret = process.env.COURSE_KAKAO_CLIENT_SECRET
   const result = await fetch('https://kauth.kakao.com/oauth/token',{method:'POST',cache:'no-store',body:new URLSearchParams({grant_type:'authorization_code',client_id:key,redirect_uri:callback,code,...(secret?{client_secret:secret}:{})})})
@@ -116,6 +126,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ step
   if (!me.ok) return NextResponse.redirect(new URL(resume(retry),callback))
   const { id, kakao_account } = await me.json()
   if (!Number.isSafeInteger(id) || id <= 0) return new NextResponse('카카오 계정 확인 실패',{status:403})
+  if(classSignup)return finishClassSignup(share,id,kakao_account?.phone_number,callback)
   if(direct&&(role==='student'||role==='parent'))return finishDirectPortal(role,id,linking,kakao_account?.phone_number,callback,backPath,destination)
   if(staff)return finishStaff(role,state,String(id),callback)
   if(role==='parent'){
@@ -185,6 +196,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ step
     if(result.error)return NextResponse.redirect(new URL(resume('/course?login=retry'),callback))
     if(result.data==='mismatch')return NextResponse.redirect(new URL(resume('/course?login=mismatch'),callback))
     jar.delete('course_join_retry')
+    if(result.data==='linked')notifyGuardianSignup({kakao:String(id)})
     if(result.data!=='linked'){
       // The claim RPC also returns invalid for reused/replaced links and conflicts.
       const {data:member}=await createServiceClient().from('course_membership')

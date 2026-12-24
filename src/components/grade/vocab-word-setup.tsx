@@ -1,5 +1,6 @@
 'use client'
 
+import { canUseExamExample, needsExampleReview } from '@/lib/vocab-examples'
 import { FileUpload } from '@/components/ui/file-upload'
 import { OnlinePanel } from '@/app/course/online/panel'
 import { family } from '@/app/course/online/model'
@@ -222,6 +223,7 @@ function computePromptOptions(word: VocabEntry): PromptOption[] {
     addOption(source, variant.word, variant.id ?? null)
   }
   addOption('word', word.english_word)
+  if (!canUseExamExample(word)) return options
 
   // 예문 옵션 2종: 예문 속 출제 단어(활용형 포함)가 매칭될 때만 제공.
   // 괄호/빈칸 마커가 살아있어야 하므로 makePromptOption 의 정규화를 거치지 않는다.
@@ -728,7 +730,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
     [savedWordsWithIds],
   )
   const missingExampleCount = useMemo(
-    () => savedWordsWithIds.filter((word) => !word.example_sentence?.trim()).length,
+    () => savedWordsWithIds.filter(needsExampleReview).length,
     [savedWordsWithIds],
   )
   const passageOptions = useMemo(
@@ -1274,7 +1276,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
             {meaningLoading ? 'AI 뜻 보완 중…' : `${meaningError ? '뜻 보완 재시도' : '뜻 보완'} · ${missingMeaningVariantIds.length}개`}
             {meaningLoading && <progress aria-label="뜻 보완 진행 중" className="absolute inset-x-0 bottom-0 h-0.5 w-full accent-primary" />}
           </Button> : <span role="status" className="flex items-center gap-1 text-xs text-emerald-600">뜻<CheckCircle2 className="h-3 w-3" /></span>}
-          {missingExampleCount > 0 || regenLoading ? <Button variant="outline" size="sm" className="relative h-8 overflow-hidden rounded-full px-3 text-xs" disabled={isDirty || regenLoading} title="예문 없는 단어만 생성합니다. 기존 예문은 유지됩니다" onClick={() => void handleRegenExamples()}>
+          {missingExampleCount > 0 || regenLoading ? <Button variant="outline" size="sm" className="relative h-8 overflow-hidden rounded-full px-3 text-xs" disabled={isDirty || regenLoading} title="새 예문을 생성하고 기존 예문의 품사와 뜻을 검토합니다" onClick={() => void handleRegenExamples()}>
             {regenLoading && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />}
             {regenLoading ? `AI 예문 생성 중${exampleProgress ? ` · ${exampleProgress.completed}/${exampleProgress.total}` : '…'}` : `${exampleError ? '예문 재시도' : '예문 생성'} · ${missingExampleCount}개`}
             {regenLoading && <progress aria-label="예문 생성 진행률" className="absolute inset-x-0 bottom-0 h-0.5 w-full accent-primary" max={exampleProgress?.total || 1} value={exampleProgress?.completed} />}

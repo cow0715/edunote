@@ -5,18 +5,20 @@ import { SaveError, databaseErrorCode } from '@/lib/db/errors'
 import { parseInput } from '@/lib/db/input'
 import { executeStatements, insertRows, updateRows, type RecordValues } from '@/lib/db/statements'
 import type { TeacherTransaction } from '@/lib/db/transaction'
+import { REJECTED_EXAMPLE, VERIFIED_EXAMPLE } from '@/lib/vocab-examples'
 import { lockWeek } from './week-save'
 
 export type ExampleInput = {
-  id: string; english_word: string; example_sentence: string | null; example_translation: string | null
+  id: string; english_word: string; part_of_speech: string | null; correct_answer: string | null; example_sentence: string | null; example_translation: string | null
   example_distractor: string | null; example_source: string | null
 }
 export type VariantInput = {
   variant: RecordValues & { id: string; vocab_word_id: string; word: string; relation_type: string }
   source: { id: string; english_word: string; correct_answer: string | null }
 }
-const exampleSchema = z.array(z.object({ id:z.string().uuid(), sentence:z.string().trim().min(1),
-  translation:z.string().trim().min(1), distractor:z.string().nullable() })).max(100)
+const exampleSchema = z.array(z.object({ id:z.string().uuid(), example:z.object({
+  sentence:z.string().trim().min(1), translation:z.string().trim(), distractor:z.string().nullable(),
+}).nullable() })).max(100)
 const patchSchema = z.array(z.object({ id:z.string().uuid(), part_of_speech:z.string().nullable(),
   meaning:z.string().nullable(), usage_note:z.string().nullable(), excluded_meanings:z.array(z.string()),
   needs_review:z.boolean(), confidence:z.number().min(0).max(1).nullable() })).max(50)
@@ -31,15 +33,19 @@ export async function saveExampleBatch(context:TeacherTransaction, weekId:string
   const snapshots=new Map(expected.map(row=>[row.id,row]))
   for(const result of results) {
     const before=snapshots.get(result.id)
-    if(!before || before.example_sentence!==null) throw new SaveError('요청하지 않은 예문 결과입니다.')
+    if(!before) throw new SaveError('요청하지 않은 예문 결과입니다.')
     const row=(await context.tx.execute(sql`select id from public.vocab_word w
-      where w.id=${result.id}::uuid and w.week_id=${weekId}::uuid and w.example_sentence is null
+      where w.id=${result.id}::uuid and w.week_id=${weekId}::uuid
         and to_jsonb(w) @> ${JSON.stringify(before)}::jsonb`)).rows[0]
     if(!row) throw stale()
   }
-  await executeStatements(context.tx,results.map(result=>updateRows('vocab_word',{
-    example_sentence:result.sentence,example_translation:result.translation,example_distractor:result.distractor,example_source:'teacher_ai',
-  },sql`id=${result.id}::uuid and week_id=${weekId}::uuid and example_sentence is null`,true)))
+  await executeStatements(context.tx,results.map(({id,example})=>updateRows('vocab_word',{
+    // Existing exam variants derive their answer from this exact sentence.
+    ...(!snapshots.get(id)?.example_sentence && example ? {
+      example_sentence:example.sentence,example_translation:example.translation,example_distractor:example.distractor,
+    } : {}),
+    example_source:example ? VERIFIED_EXAMPLE : REJECTED_EXAMPLE,
+  },sql`id=${id}::uuid and week_id=${weekId}::uuid`,true)))
   await context.tx.execute(sql`update public.week set vocab_examples_generated_at=now() where id=${weekId}::uuid`)
   return results.length
 }

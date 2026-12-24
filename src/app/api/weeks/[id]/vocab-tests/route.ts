@@ -1,3 +1,5 @@
+import { blankExampleSentence, extractChoiceAnswerIndex, parenthesizeExampleSentence } from '@/lib/vocab-example-blank'
+import { canUseExamExample } from '@/lib/vocab-examples'
 import { withTeacherTransaction } from '@/lib/db/transaction'
 import { saveErrorResponse } from '@/lib/db/errors'
 import { replaceVocabTest } from '@/lib/services/vocab-tests'
@@ -34,7 +36,8 @@ type VocabTestItemRow = {
     antonyms: string[] | null
     derivatives: string | null
     example_sentence: string | null
-  } | { id: string; number: number; passage_label: string | null; english_word: string; part_of_speech: string | null; correct_answer: string | null; synonyms: string[] | null; antonyms: string[] | null; derivatives: string | null; example_sentence: string | null }[] | null
+    example_source: string | null
+  } | { id: string; number: number; passage_label: string | null; english_word: string; part_of_speech: string | null; correct_answer: string | null; synonyms: string[] | null; antonyms: string[] | null; derivatives: string | null; example_sentence: string | null; example_source: string | null }[] | null
   vocab_word_variant: {
     id: string
     word: string
@@ -109,7 +112,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { data: items, error: itemError } = testIds.length > 0
     ? await supabase
         .from('vocab_test_item')
-        .select('id, vocab_test_id, vocab_word_id, vocab_word_variant_id, test_number, sort_order, prompt_source, prompt_text, vocab_word(id, number, passage_label, english_word, part_of_speech, correct_answer, synonyms, antonyms, derivatives, example_sentence), vocab_word_variant(id, word, part_of_speech, meaning, relation_type)')
+        .select('id, vocab_test_id, vocab_word_id, vocab_word_variant_id, test_number, sort_order, prompt_source, prompt_text, vocab_word(id, number, passage_label, english_word, part_of_speech, correct_answer, synonyms, antonyms, derivatives, example_sentence, example_source), vocab_word_variant(id, word, part_of_speech, meaning, relation_type)')
         .in('vocab_test_id', testIds)
         .order('sort_order')
     : { data: [], error: null }
@@ -125,6 +128,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   const data = testRows.map((test) => ({
     ...test,
+    uncheckedExamples: (itemsByTestId.get(test.id) ?? []).filter(item =>
+      item.prompt_source?.startsWith('example') && !canUseExamExample(one(item.vocab_word) ?? {})).length,
     items: (itemsByTestId.get(test.id) ?? []).sort((a, b) => a.sort_order - b.sort_order),
   }))
 
@@ -174,13 +179,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const { data: words, error: wordError } = await supabase
     .from('vocab_word')
-    .select('id')
+    .select('id, english_word, part_of_speech, correct_answer, example_sentence, example_source')
     .eq('week_id', weekId)
     .in('id', wordIds)
 
   if (wordError) return err(wordError.message, 500)
-  const allowedIds = new Set((words ?? []).map((word) => word.id))
-  const validWordIds = wordIds.filter((id) => allowedIds.has(id))
+  const wordsById = new Map((words ?? []).map((word) => [word.id, word]))
+  const validWordIds = wordIds.filter((id) => wordsById.has(id))
   if (validWordIds.length === 0) return err('선택한 단어를 찾을 수 없습니다', 422)
   const { data: variants } = await supabase
     .from('vocab_word_variant')
@@ -195,8 +200,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     variantsByWordId.set(variant.vocab_word_id, list)
   }
   const validItems = uniqueRequestedItems
-    .filter((item) => allowedIds.has(item.wordId))
-    .map((item) => {
+    .filter((item) => wordsById.has(item.wordId))
+    .map((requested) => {
+      const word = wordsById.get(requested.wordId)!
+      const exampleRequested = requested.promptSource === 'example' || requested.promptSource === 'example_meaning' || requested.promptSource === 'example_choice'
+      const sentence = word.example_sentence
+      const matches = !exampleRequested || (canUseExamExample(word) && (
+        requested.promptSource === 'example_meaning'
+          ? parenthesizeExampleSentence(sentence, word.english_word).text === requested.promptText
+          : requested.promptSource === 'example'
+            ? blankExampleSentence(sentence, word.english_word).text === requested.promptText
+            : extractChoiceAnswerIndex(sentence, requested.promptText) !== null
+      ))
+      const item = !matches
+        ? { ...requested, promptSource: 'word' as const, promptText: word.english_word }
+        : requested
       const wordVariants = variantsByWordId.get(item.wordId) ?? []
       // 예문 문항(뜻쓰기/빈칸/선택)은 variant 를 쓰지 않는다. promptText 가 가공된 예문 전체.
       if (item.promptSource === 'example' || item.promptSource === 'example_meaning' || item.promptSource === 'example_choice') {

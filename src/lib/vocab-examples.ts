@@ -10,3 +10,25 @@ export function chunkVocabExampleBatches<T>(items: T[], size: number = VOCAB_EXA
   for (let i = 0; i < items.length; i += size) batches.push(items.slice(i, i + size))
   return batches
 }
+
+export const VERIFIED_EXAMPLE = 'teacher_ai_verified'
+export const REJECTED_EXAMPLE = 'teacher_ai_rejected'
+
+type ExampleWord = {
+  part_of_speech?: string | null
+  correct_answer?: string | null
+  example_source?: string | null
+  example_sentence?: string | null
+}
+
+export function hasExampleTarget(word: ExampleWord) {
+  return Boolean(word.part_of_speech?.trim() && word.correct_answer?.trim())
+}
+
+export function needsExampleReview(word: ExampleWord) {
+  return hasExampleTarget(word) && word.example_source !== VERIFIED_EXAMPLE && word.example_source !== REJECTED_EXAMPLE
+}
+
+export function canUseExamExample(word: ExampleWord) {
+  return hasExampleTarget(word) && word.example_source === VERIFIED_EXAMPLE && Boolean(word.example_sentence?.trim())
+}

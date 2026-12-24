@@ -22,6 +22,7 @@ type VocabTest = {
   id: string
   title: string
   item_count: number
+  uncheckedExamples?: number
   items: VocabTestItem[]
 }
 
@@ -64,6 +65,9 @@ export default function VocabTestPrintPage({
 
   return (
     <div className="min-h-screen bg-gray-100 py-6 print:bg-white print:py-0">
+      {!!test.uncheckedExamples && <p role="status" className="mx-auto mb-3 max-w-[210mm] px-2 text-sm text-amber-800 print:hidden">
+        정답과 쓰임이 확인되지 않은 예문 {test.uncheckedExamples}문항이 있어요. 새로 배포할 시험이면 단어장 관리에서 예문을 확인하고 시험지를 다시 저장해 주세요.
+      </p>}
       <div className="mx-auto mb-4 flex w-[210mm] items-center justify-between print:hidden">
         <div>
           <h1 className="text-lg font-bold text-gray-900">{test.title}</h1>

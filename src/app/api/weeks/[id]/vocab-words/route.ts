@@ -40,6 +40,8 @@ type OldWordRow = {
   id: string
   number: number
   english_word: string
+  part_of_speech: string | null
+  correct_answer: string | null
   example_sentence: string | null
   example_distractor?: string | null
   example_translation: string | null
@@ -176,7 +178,7 @@ async function saveWords(
   // ── 1. 기존 vocab_word ID 조회 ────────────────────────────────────────
   const { data: oldWords, error: oldWordsError } = await supabase
     .from('vocab_word')
-    .select('id, number, english_word, example_sentence, example_translation, example_distractor, example_source')
+    .select('id, number, english_word, part_of_speech, correct_answer, example_sentence, example_translation, example_distractor, example_source')
     .eq('week_id', weekId)
 
   if (oldWordsError) throw new SaveError('기존 단어 조회 실패', 503)
@@ -281,7 +283,9 @@ async function saveWords(
           example_sentence: shouldPreserveExistingExamples ? oldWord?.example_sentence ?? null : null,
           example_distractor: shouldPreserveExistingExamples ? oldWord?.example_distractor ?? null : null,
           example_translation: shouldPreserveExistingExamples ? oldWord?.example_translation ?? null : null,
-          example_source: shouldPreserveExistingExamples ? oldWord?.example_source ?? null : null,
+          example_source: shouldPreserveExistingExamples &&
+            oldWord?.part_of_speech === (w.part_of_speech ?? null) &&
+            oldWord?.correct_answer === (w.correct_answer ?? null) ? oldWord?.example_source ?? null : null,
         }
       })
   statements.push(...insertRows('vocab_word', newWords))
