@@ -6,6 +6,7 @@ import { createHmac, randomBytes } from 'node:crypto'
 import { SolapiMessageService } from 'solapi'
 import { createServiceClient } from '@/lib/supabase/service'
 import { recordUsage } from '@/lib/costs/record'
+import type {Review} from './talk-review'
 
 export const retryDeliveryLabels = {
   preview: '미리보기 · 도입 전 기록', no_phone: '발송 실패 · 명부 번호 누락 또는 오류',
@@ -30,7 +31,25 @@ function deliveryConfig(kind: 'vocab' | 'homework' = 'vocab') {
   if(process.env.NODE_ENV==='development'||process.env.COURSE_ALIMTALK_RELEASE!=='approved') return null
   const { SOLAPI_API_KEY: key, SOLAPI_API_SECRET: secret, SOLAPI_KAKAO_PF_ID: pfId } = process.env
   const templateId = kind === 'vocab' ? process.env.SOLAPI_VOCAB_RETRY_TEMPLATE_ID : process.env.SOLAPI_HOMEWORK_TEMPLATE_ID
-  return key && secret && pfId && templateId && (!courseSmsEnabled() || fallbackSender()) ? { key, secret, pfId, templateId } : null
+  return key && secret && pfId && (templateId || process.env.COURSE_REVIEW_TEACHER_ID) && (!courseSmsEnabled() || fallbackSender()) ? { key, secret, pfId, templateId } : null
+}
+
+// A managed channel must never fall back to a retired environment template.
+export async function courseTemplate(kind:'vocab'|'mock'|'homework',student:string,channel:string|undefined,legacy?:string){
+  const teacher=process.env.COURSE_REVIEW_TEACHER_ID
+  if(!teacher)return process.env.VERCEL_ENV==='production'?undefined:legacy
+  if(!channel)return
+  const db=createServiceClient()
+  const [owner,row]=await Promise.all([
+    db.from('student').select('id').match({id:student,teacher_id:teacher}).maybeSingle(),
+    db.from('course_notice_settings').select('config').match({teacher_id:teacher,scope:'review:'+kind}).maybeSingle()
+  ])
+  if(owner.error||row.error)throw Error('알림톡 승인 정보 조회 실패')
+  const review:Review|undefined=row.data?.config
+  const v=review?.latest
+  if(!owner.data||!v?.id||v.n<2||v.status!=='APPROVED'||review?.approved?.id!==v.id||
+    v.channel!==channel||v.origin!=='https://student.chujihye.com'||v.copy.url!=='#{이동경로}')return
+  return v.id
 }
 
 export function pendingNoticeLabel(kind: 'vocab' | 'homework') {
@@ -63,6 +82,8 @@ export async function submitCourseAlimtalk(config: { key:string; secret:string; 
 
 async function sendNotice(key: NoticeKey, config: NonNullable<ReturnType<typeof deliveryConfig>>) {
   const db = createServiceClient()
+  const templateId=await courseTemplate('vocab',key.student_id,config.pfId,config.templateId)
+  if(!templateId)return
   const claim = await db.rpc('claim_course_retry_notice', { p_test_id: key.test_id, p_student_id: key.student_id })
     .returns<Recipient[]>()
   if (claim.error) throw new Error('재시험 알림을 조회하지 못했습니다.')
@@ -73,7 +94,7 @@ async function sendNotice(key: NoticeKey, config: NonNullable<ReturnType<typeof 
   try {
     if (!allowedCourseRecipient(phone)) status='skipped'
     else {
-      const response = await submitCourseAlimtalk(config, phone, { '#{이동경로}':noticePath('vocab',key.test_id).slice(1), '#{시험명}': title, '#{오답수}': String(mistakes) })
+      const response = await submitCourseAlimtalk({...config,templateId}, phone, { '#{이동경로}':noticePath('vocab',key.test_id).slice(1), '#{시험명}': title, '#{오답수}': String(mistakes) })
       if (response.ok) {
         const result = await response.json()
         if (typeof result.messageId === 'string' && result.messageId) {
@@ -102,7 +123,8 @@ export async function dispatchCourseRetryNotice(testId: string, studentId: strin
 export async function dispatchHomeworkNotice(id:string, studentId:string) {
   const db=createServiceClient()
   if(process.env.NODE_ENV==='development'||process.env.COURSE_ALIMTALK_RELEASE!=='approved')return
-  const {SOLAPI_API_KEY:key,SOLAPI_API_SECRET:secret,SOLAPI_KAKAO_PF_ID:pfId,SOLAPI_HOMEWORK_TEMPLATE_ID:templateId}=process.env
+  const {SOLAPI_API_KEY:key,SOLAPI_API_SECRET:secret,SOLAPI_KAKAO_PF_ID:pfId}=process.env
+  const templateId=await courseTemplate('homework',studentId,pfId,process.env.SOLAPI_HOMEWORK_TEMPLATE_ID)
   const member=await db.from('student').select('phone').eq('id',studentId).maybeSingle()
   if(member.error) throw new Error('알림 수신처 조회 실패')
   const phone=koreanKakaoMobile(member.data?.phone)
@@ -175,7 +197,8 @@ export async function maintainCourseRetryDelivery() {
 export async function dispatchMockNotice(examId:string,studentId:string,title:string,revision:number,count:number){
   const db=createServiceClient()
   if(process.env.NODE_ENV==='development'||process.env.COURSE_ALIMTALK_RELEASE!=='approved')return
-  const {SOLAPI_API_KEY:key,SOLAPI_API_SECRET:secret,SOLAPI_KAKAO_PF_ID:pfId,SOLAPI_MOCK_RETRY_TEMPLATE_ID:templateId}=process.env
+  const {SOLAPI_API_KEY:key,SOLAPI_API_SECRET:secret,SOLAPI_KAKAO_PF_ID:pfId}=process.env
+  const templateId=await courseTemplate('mock',studentId,pfId,process.env.SOLAPI_MOCK_RETRY_TEMPLATE_ID)
   const member=await db.from('student').select('phone').eq('id',studentId).maybeSingle()
   if(member.error) throw member.error
   const phone=koreanKakaoMobile(member.data?.phone)

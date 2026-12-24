@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { koreanKakaoMobile } from '@/lib/course-kakao-phone'
+import {courseTemplate} from '@/lib/course-retry-delivery'
 
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(), getMessages: vi.fn(), rpc: vi.fn(), update: vi.fn(), recordUsage: vi.fn(), from: vi.fn(),
@@ -37,6 +38,27 @@ describe('course retry Alimtalk', () => {
     mocks.update.mockReturnValue({ match: () => ({ eq: () => ({ error: null }) }) })
   })
   afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
+  it.each(['homework','mock','vocab'] as const)('selects only the current approved %s revision for the registered teacher',async kind=>{
+    vi.stubEnv('COURSE_REVIEW_TEACHER_ID','teacher')
+    const latest={n:2,id:'new',channel:'channel',origin:'https://student.chujihye.com',copy:{url:'#{이동경로}'},status:'INSPECTING'}
+    const config={latest,approved:{id:'old'}}
+    mocks.from.mockImplementation(table=>({select:()=>({match:(keys:Record<string,string>)=>({
+      maybeSingle:()=>({data:table==='student'?(keys.id==='student'?{id:keys.id}:null):keys.scope==='review:'+kind?{config}:null})
+    })})}))
+    const choose=(student='student',channel='channel')=>courseTemplate(kind,student,channel,'old')
+    expect(await choose()).toBeUndefined()
+    latest.status='APPROVED'
+    expect(await choose()).toBeUndefined()
+    config.approved.id='new'
+    expect(await choose()).toBe('new')
+    expect(await choose('other')).toBeUndefined()
+    expect(await choose('student','other')).toBeUndefined()
+    latest.n=1
+    expect(await choose()).toBeUndefined()
+    latest.status='REJECTED'
+    expect(await choose()).toBeUndefined()
+    expect(mocks.fetch).not.toHaveBeenCalled()
+  })
   it('does not need an SMS sender for Kakao-only delivery',()=>{
     vi.stubEnv('SOLAPI_SENDER','')
     expect(pendingNoticeLabel('vocab')).toBe('발송 대기')
