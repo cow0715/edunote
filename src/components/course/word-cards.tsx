@@ -27,7 +27,7 @@ export function WordCards({words,title,fields,submitAction=courseAction}: Props)
   const current = words[index]
   const last = index === words.length-1
   const answered = words.filter(w=>answers[w.id]?.trim()).length
-  return <form action={action} className="@container grid min-w-0 gap-4 [@media(max-height:680px)]:gap-2 pb-[env(safe-area-inset-bottom)]"
+  return <form action={action} aria-busy={pending} className="@container grid min-w-0 gap-4 [@media(max-height:680px)]:gap-2 pb-[env(safe-area-inset-bottom)]"
     onSubmit={event=>{if(!last){event.preventDefault();setIndex(index+1)}}}>
     {Object.entries(fields).map(([key,value])=><input type="hidden" key={key} name={key} value={value}/>)}
     {words.map(w=><input key={w.id} type="hidden" name={'choice-'+w.id} value={answers[w.id]??''}/>)}

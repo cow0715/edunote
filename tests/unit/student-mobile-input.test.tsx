@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { StudentOmr } from '@/components/course/student-omr'
 import { VocabPaper } from '@/components/course/vocab-paper'
 import { WordCards } from '@/components/course/word-cards'
+import { ActionForm } from '@/components/course/action-form'
 
 const readPhoto=vi.hoisted(()=>vi.fn())
 vi.mock('@/lib/course-omr-reader',()=>({readCourseOmrPhoto:readPhoto}))
@@ -16,6 +17,24 @@ afterEach(()=>{
   sessionStorage.clear()
   save.mockReset()
   readPhoto.mockReset()
+})
+
+it.each([
+  ['ask','질문 등록 중…'],['studentHomework','과제 제출 중…'],['mockRetry','재시험 제출 중…'],
+  ['vocabCheck','시험 결과 저장 중…'],['vocabStart','시험 결과 확인 중…'],['vocabRetry','재시험 준비 중…'],['logout','로그아웃 중…'],
+])('shows progress and prevents duplicate submissions for %s',async(op,text)=>{
+  let finish!:()=>void
+  save.mockImplementationOnce(()=>new Promise(resolve=>{finish=()=>resolve({ok:false,message:'확인 필요'})}))
+  render(<ActionForm fields={{op}} label="보내기"><input name="pick1" defaultValue="3"/></ActionForm>)
+  const button=screen.getByText('보내기')
+  fireEvent.click(button)
+  await screen.findByText(text)
+  expect(button.matches(':disabled')).toBe(true)
+  fireEvent.click(button)
+  expect(save).toHaveBeenCalledTimes(1)
+  finish()
+  await screen.findByRole('alert')
+  expect(button.matches(':disabled')).toBe(false)
 })
 
 const omr={id:'student',classId:'class',weekId:'week',exam:'mock',size:12}

@@ -5,6 +5,7 @@ import {useCallback,useEffect,useRef,useState} from 'react'
 import {useRouter} from 'next/navigation'
 import {ChevronLeft,ChevronRight,Check,LayoutGrid} from 'lucide-react'
 import {Button} from '@/components/ui/button'
+import {WriteStatus} from '@/components/course/write-status'
 import {Input} from '@/components/ui/input'
 import {checkOnline,saveOnline} from './student-actions'
 import type {Attempt,Question} from './model'
@@ -43,10 +44,10 @@ export function OnlineTest({id,title,items,initial}:Props){
   const [answers,setAnswers]=useState<string[]>(()=>initial?.answers??items.map(()=>''))
   const [index,move]=useState(()=>Math.max(0,answers.findIndex(a=>!a.trim())))
   const [review,setReview]=useState(false)
-  const [saving,status]=useState<'saved'|'dirty'|'error'|'conflict'>('saved')
+  const [saving,status]=useState<'saved'|'dirty'|'saving'|'error'|'conflict'>('saved')
   const [sending,setSending]=useState(false)
   const [sent,done]=useState(false)
-  const [visited,setVisited]=useState(false)
+  const [hasSaved,setHasSaved]=useState(Boolean(initial))
   const field=useRef<HTMLInputElement>(null)
   const seq=useRef(initial?.revision??0)
   const queue=useRef(Promise.resolve())
@@ -61,6 +62,7 @@ export function OnlineTest({id,title,items,initial}:Props){
       if(closed.current){setSending(false);return}
       if(!final&&last.current===latest.current){status('saved');return}
       const copy=latest.current
+      if(!final)status('saving')
       try{
         const result=await saveOnline(id,seq.current,copy,final)
         if('conflict' in result){
@@ -70,6 +72,7 @@ export function OnlineTest({id,title,items,initial}:Props){
         }
         seq.current=result.revision
         last.current=copy
+        setHasSaved(true)
         if(result.done){closed.current=true;done(true);router.refresh()}
         else if(latest.current===copy)status('saved')
       }catch{status('error')}
@@ -100,7 +103,6 @@ export function OnlineTest({id,title,items,initial}:Props){
   function go(n:number){
     if(sending)return
     if(saving!=='conflict')persist()
-    setVisited(true)
     if(n>=items.length){field.current?.blur();setReview(true)}
     else{
       move(n);setReview(false)
@@ -122,10 +124,11 @@ export function OnlineTest({id,title,items,initial}:Props){
       <div className="my-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{width:count/items.length*100+'%'}}/></div>
       <div className="flex items-center justify-between gap-2 text-[13px] tabular-nums text-muted-foreground">
         <span>입력 {count} / {items.length}</span>
-        <span role="status">{saving==='dirty'?'저장 중…':saving==='error'?'저장 확인 필요':saving==='conflict'?'답안 변경 감지':visited||initial?'저장 완료':'자동 저장'}</span>
+        {sending?<span>제출 확인 전까지 기다려 주세요</span>:saving==='saving'?<WriteStatus>답안 저장 중…</WriteStatus>:
+          <span role="status">{saving==='dirty'?'저장 대기 중':saving==='error'?'저장 확인 필요':saving==='conflict'?'답안 변경 감지':hasSaved?'저장 완료':'자동 저장'}</span>}
       </div>
     </header>
-    {(saving==='error'||saving==='conflict')&&<div role="alert" className="mb-4 rounded-xl bg-muted p-3 text-sm">
+    {!sending&&(saving==='error'||saving==='conflict')&&<div role="alert" className="mb-4 rounded-xl bg-muted p-3 text-sm">
       {saving==='conflict'?'다른 화면에 저장된 답안이 있어요. 새로 불러오면 이 화면의 미저장 입력은 사라집니다.':'저장 또는 제출 여부를 확인할 수 없어요. 연결과 응시 기간을 확인하세요.'}
       <Button variant="outline" className="mt-2 min-h-12 w-full" onClick={()=>saving==='conflict'?window.location.reload():persist()}>{saving==='conflict'?'저장된 답안 불러오기':'저장 다시 시도'}</Button>
     </div>}
@@ -140,7 +143,7 @@ export function OnlineTest({id,title,items,initial}:Props){
         <Button variant="action" disabled={locked||!count} className="min-h-12" onClick={()=>{
           if(submitLock.current)return
           submitLock.current=true;setSending(true);persist(true)
-        }}>{sending?'제출 중…':remaining.length?'미입력 '+remaining.length+'개 포함해 제출':'최종 제출'}</Button>
+        }}>{sending?<WriteStatus>답안 제출 중…</WriteStatus>:remaining.length?'미입력 '+remaining.length+'개 포함해 제출':'최종 제출'}</Button>
       </div>
     </section>:<section>
       <div className="mb-4 rounded-[20px] bg-muted/60 p-5">
@@ -165,7 +168,7 @@ export function OnlineTest({id,title,items,initial}:Props){
       </div>
       <div className="mt-3 flex items-center justify-between text-sm">
         {saving==='saved'?<Link href="/course" className="inline-flex min-h-12 items-center text-muted-foreground">내 수업</Link>:
-          <Button variant="ghost" className="min-h-12" disabled={locked} onClick={()=>persist()}>답안 저장</Button>}
+          <Button variant="ghost" className="min-h-12" disabled={locked||saving==='saving'} onClick={()=>persist()}>{saving==='saving'?'저장 중…':'답안 저장'}</Button>}
         <Button variant="ghost" className="min-h-12" onClick={()=>go(items.length)}>미입력 {remaining.length}개 · 답안 확인</Button>
       </div>
     </section>}
