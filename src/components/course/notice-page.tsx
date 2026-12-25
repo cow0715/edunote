@@ -1,3 +1,4 @@
+import {lessonDispatchEnabled} from '@/lib/course-retry-delivery'
 import {noticeOwner} from './notice-data'
 import {NoticeCenter} from './notice-center'
 import {defaults,type Held} from '@/lib/notice-center'
@@ -81,7 +82,7 @@ export async function NoticePage({requested,showHistory}:{requested?:string;show
   const reviews=Object.fromEntries(settings.data.filter(r=>r.scope.startsWith('review:')).map(r=>[r.scope.slice(7),r.config]))
   const canRead=teacher===process.env.COURSE_REVIEW_TEACHER_ID
   const reviewEnabled=process.env.COURSE_ALIMTALK_REVIEW_RELEASE==='approved'&&canRead
-  return <NoticeCenter showHistory={showHistory} reviews={reviews} canRead={canRead} reviewEnabled={reviewEnabled} smsError={!!texts.error} classId={classId} classes={classes} overrides={overrides}
+  return <NoticeCenter lessonsEnabled={canRead&&lessonDispatchEnabled()} showHistory={showHistory} reviews={reviews} canRead={canRead} reviewEnabled={reviewEnabled} smsError={!!texts.error} classId={classId} classes={classes} overrides={overrides}
     reportStudents={students.data.map(s=>({id:s.id,name:s.name})).sort((a,b)=>a.name.localeCompare(b.name,'ko'))} base={base} history={history.slice(0,300)}
     connected={!!(process.env.SOLAPI_API_KEY&&process.env.SOLAPI_API_SECRET&&process.env.SOLAPI_KAKAO_PF_ID)}/>
 }

@@ -1,4 +1,3 @@
-import {pilotPhoneMatches,type Pilot} from './signup-pilot'
 import {courseSmsEnabled} from '@/lib/course-channel-policy'
 import {allowedCourseRecipient} from './course-delivery-guard'
 import {koreanKakaoMobile} from './course-kakao-phone'
@@ -27,21 +26,38 @@ function fallbackSender() {
   return from && /^\d{8,11}$/.test(from) ? from : null
 }
 
-// No live course delivery until Kakao review and a separate release.
-type LessonKind='vocab'|'homework'|'mock'
-type LessonPilot=Pilot & {lesson?:Record<LessonKind|'expires',string>}
-export function matchesLesson(p:LessonPilot|undefined,student:string,kind:LessonKind,id:string,phone:string){
-  return !!(p?.enabled===true && p.student===student && p.channel===process.env.SOLAPI_KAKAO_PF_ID &&
-    p.lesson && id && p.lesson[kind]===id && Date.parse(p.lesson.expires)>Date.now() &&
-    p.phones?.student && pilotPhoneMatches(p,'student',phone))
+// Production dispatch is event-driven. Never replay notices left over from the pilot.
+export function lessonDispatchEnabled(){
+  if(!process.env.VERCEL_ENV)return process.env.NODE_ENV==='test'&&process.env.COURSE_ALIMTALK_RELEASE==='approved'
+  return process.env.VERCEL_ENV==='production' && process.env.NODE_ENV==='production' &&
+    !!process.env.COURSE_REVIEW_TEACHER_ID && !courseSmsEnabled() &&
+    process.env.COURSE_ALIMTALK_RELEASE!=='disabled'
 }
-async function lessonPilot(student:string){
-  if(process.env.VERCEL_ENV!=='production'||process.env.NODE_ENV!=='production'||courseSmsEnabled())return
+
+async function enrolledStudent(student:string,weekId:string){
+  const db=createServiceClient()
   const teacher=process.env.COURSE_REVIEW_TEACHER_ID
-  if(!teacher)return
-  const {data,error}=await createServiceClient().from('course_notice_settings').select('config')
-    .match({teacher_id:teacher,scope:'signup-pilot'}).maybeSingle()
-  if(!error&&data?.config?.student===student)return data.config as LessonPilot
+  if(!teacher||!weekId)return false
+  const [link,week]=await Promise.all([
+    db.from('course_membership').select('student_id').eq('student_id',student).not('kakao_id','is',null).maybeSingle(),
+    db.from('week').select('class_id,class!inner(teacher_id)').eq('id',weekId)
+      .eq('class.teacher_id',teacher).is('class.archived_at',null).maybeSingle(),
+  ])
+  if(link.error||week.error)throw Error('수업 알림 대상 확인 실패')
+  if(!link.data||!week.data)return false
+  const enrolled=await db.from('class_student').select('student_id')
+    .match({student_id:student,class_id:week.data.class_id}).is('left_at',null)
+    .lte('joined_at',new Date().toISOString()).maybeSingle()
+  if(enrolled.error)throw Error('수강 상태 조회 실패')
+  return !!enrolled.data
+}
+
+async function eligibleExam(student:string,table:'course_exam'|'vocab_test',id:string){
+  if(!lessonDispatchEnabled())return false
+  if(!process.env.VERCEL_ENV)return true
+  const {data,error}=await createServiceClient().from(table).select('week_id').eq('id',id).maybeSingle()
+  if(error)throw Error('수업 알림 시험 조회 실패')
+  return !!data && enrolledStudent(student,data.week_id)
 }
 async function finalStatus(id:string|null,status:ReturnType<typeof solapiDeliveryStatus>,key:string,secret:string){
   if(!id||status!=='accepted'||process.env.VERCEL_ENV!=='production')return status
@@ -56,8 +72,8 @@ async function finalStatus(id:string|null,status:ReturnType<typeof solapiDeliver
   }catch{return status}
   return status
 }
-function deliveryConfig(kind: 'vocab' | 'homework' = 'vocab',pilot=false) {
-  if(process.env.NODE_ENV==='development'||(!pilot&&process.env.COURSE_ALIMTALK_RELEASE!=='approved')) return null
+function deliveryConfig(kind: 'vocab' | 'homework' = 'vocab') {
+  if(!lessonDispatchEnabled())return null
   const { SOLAPI_API_KEY: key, SOLAPI_API_SECRET: secret, SOLAPI_KAKAO_PF_ID: pfId } = process.env
   const templateId = kind === 'vocab' ? process.env.SOLAPI_VOCAB_RETRY_TEMPLATE_ID : process.env.SOLAPI_HOMEWORK_TEMPLATE_ID
   return key && secret && pfId && (templateId || process.env.COURSE_REVIEW_TEACHER_ID) && (!courseSmsEnabled() || fallbackSender()) ? { key, secret, pfId, templateId } : null
@@ -111,8 +127,7 @@ export async function submitCourseAlimtalk(config: { key:string; secret:string; 
 
 async function sendNotice(key: NoticeKey, config: NonNullable<ReturnType<typeof deliveryConfig>>) {
   const db = createServiceClient()
-  const pilot=await lessonPilot(key.student_id)
-  if(process.env.VERCEL_ENV==='production'&&(!pilot||pilot.lesson?.vocab!==key.test_id||!pilot.enabled||!(Date.parse(pilot.lesson.expires)>Date.now())))return
+  if(!await eligibleExam(key.student_id,'vocab_test',key.test_id))return
   const templateId=await courseTemplate('vocab',key.student_id,config.pfId,config.templateId)
   if(!templateId)return
   const claim = await db.rpc('claim_course_retry_notice', { p_test_id: key.test_id, p_student_id: key.student_id })
@@ -123,7 +138,7 @@ async function sendNotice(key: NoticeKey, config: NonNullable<ReturnType<typeof 
   let status: keyof typeof retryDeliveryLabels = 'unknown'
   let messageId: string | null = null
   try {
-    if (!allowedCourseRecipient(phone)||(pilot&&!matchesLesson(pilot,key.student_id,'vocab',key.test_id,phone))) status='skipped'
+    if (!allowedCourseRecipient(phone)) status='skipped'
     else {
       const response = await submitCourseAlimtalk({...config,templateId}, phone, { '#{이동경로}':noticePath('vocab',key.test_id).slice(1), '#{시험명}': title, '#{오답수}': String(mistakes) })
       if (response.ok) {
@@ -147,14 +162,13 @@ async function sendNotice(key: NoticeKey, config: NonNullable<ReturnType<typeof 
 }
 
 export async function dispatchCourseRetryNotice(testId: string, studentId: string) {
-  const config = deliveryConfig('vocab',process.env.VERCEL_ENV==='production')
+  const config = deliveryConfig('vocab')
   if (config) await sendNotice({ test_id: testId, student_id: studentId }, config)
 }
 
 export async function dispatchHomeworkNotice(id:string, studentId:string) {
   const db=createServiceClient()
-  const pilot=await lessonPilot(studentId)
-  if(process.env.VERCEL_ENV==='production'?!pilot:process.env.NODE_ENV==='development'||process.env.COURSE_ALIMTALK_RELEASE!=='approved')return
+  if(!lessonDispatchEnabled())return
   const {SOLAPI_API_KEY:key,SOLAPI_API_SECRET:secret,SOLAPI_KAKAO_PF_ID:pfId}=process.env
   const templateId=await courseTemplate('homework',studentId,pfId,process.env.SOLAPI_HOMEWORK_TEMPLATE_ID)
   const member=await db.from('student').select('phone').eq('id',studentId).maybeSingle()
@@ -170,7 +184,7 @@ export async function dispatchHomeworkNotice(id:string, studentId:string) {
     await db.from('course_homework_notice').update({status:'superseded'}).eq('id',id).eq('status','pending')
     return
   }
-  if(pilot&&(current.data.stage!==0||!phone||!matchesLesson(pilot,studentId,'homework',sheet.week_id,phone)))return
+  if(process.env.VERCEL_ENV&&!await enrolledStudent(studentId,sheet.week_id))return
   const claim=await db.from('course_homework_notice').update({status}).eq('id',id).eq('status','pending').select('stage,items').maybeSingle()
   if(claim.error) throw new Error('알림 상태 저장 실패')
   if(!claim.data||!phone||status!=='sending'||!key||!secret||!pfId||!templateId) return
@@ -199,20 +213,13 @@ export async function maintainCourseRetryDelivery() {
   if (expired.error) throw new Error('만료된 카카오 세션 정리 실패')
   const config = deliveryConfig()
   if (!config) return
-  // Only future notices from an explicitly dated rollout can enter the retry job.
-  const released=Date.parse(process.env.COURSE_ALIMTALK_START_AT??'')
+  // Reconcile receipts only. Pending notices may predate the rollout.
   // A terminated function might have reached SOLAPI before recording its message ID.
   const interrupted = await db.from('course_vocab_retry_notice').update({ delivery_status: 'unknown', status_updated_at: now.toISOString() })
     .eq('delivery_status','sending').lt('status_updated_at',new Date(now.getTime()-15*60_000).toISOString())
   if (interrupted.error) throw new Error('중단된 알림톡 상태 확인 실패')
-  const [pending, accepted] = await Promise.all([
-    Number.isFinite(released)?db.from('course_vocab_retry_notice').select('test_id,student_id').eq('delivery_status','pending').gte('created_at',new Date(released).toISOString()).order('created_at').limit(100):{data:[],error:null},
-    db.from('course_vocab_retry_notice').select('provider_message_id').eq('delivery_status','accepted').order('status_updated_at').limit(100),
-  ])
-  if (pending.error || accepted.error) throw new Error('재시험 알림 목록 조회 실패')
-  for (let offset = 0; offset < pending.data.length; offset += 5) {
-    await Promise.all(pending.data.slice(offset,offset+5).map(key => sendNotice(key,config)))
-  }
+  const accepted=await db.from('course_vocab_retry_notice').select('provider_message_id').eq('delivery_status','accepted').order('status_updated_at').limit(100)
+  if (accepted.error) throw new Error('재시험 알림 목록 조회 실패')
   const ids = accepted.data.map(row => String(row.provider_message_id))
   if (!ids.length) return
   const service = new SolapiMessageService(config.key, config.secret)
@@ -229,14 +236,12 @@ export async function maintainCourseRetryDelivery() {
 
 export async function dispatchMockNotice(examId:string,studentId:string,title:string,revision:number,count:number){
   const db=createServiceClient()
-  const pilot=await lessonPilot(studentId)
-  if(process.env.VERCEL_ENV==='production'?!pilot:process.env.NODE_ENV==='development'||process.env.COURSE_ALIMTALK_RELEASE!=='approved')return
+  if(!await eligibleExam(studentId,'course_exam',examId))return
   const {SOLAPI_API_KEY:key,SOLAPI_API_SECRET:secret,SOLAPI_KAKAO_PF_ID:pfId}=process.env
   const templateId=await courseTemplate('mock',studentId,pfId,process.env.SOLAPI_MOCK_RETRY_TEMPLATE_ID)
   const member=await db.from('student').select('phone').eq('id',studentId).maybeSingle()
   if(member.error) throw member.error
   const phone=koreanKakaoMobile(member.data?.phone)
-  if(pilot&&(revision!==0||!phone||!matchesLesson(pilot,studentId,'mock',examId,phone)))return
   const match={exam_id:examId,student_id:studentId,retry_count:revision}
   const status=!phone?'no_phone':!allowedCourseRecipient(phone)?'no_config':key&&secret&&pfId&&templateId&&(!courseSmsEnabled()||fallbackSender())?'sending':'no_config'
   const claim=await db.from('course_attempt').update({retry_notice:status}).match(match)

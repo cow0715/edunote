@@ -431,3 +431,24 @@ it('자가채점 후 오답과 정답 표본을 한 번만 출제하고 확인�
     expect(notifyRetry).not.toHaveBeenCalled()
   }
 })
+
+it('학생 문항 질문은 본인 응시 기록과 주차를 검증하고 서버 시험명을 사용한다',async()=>{
+  const exam='11111111-1111-4111-8111-111111111111'
+  Object.assign(auth,{teacher:false,student:'student',classes:['class']})
+  tables.set('week',[startedWeek])
+  tables.set('course_activity',[])
+  tables.set('course_exam',[{id:exam,title:'하프 1회',week_id:'week'}])
+  tables.set('course_attempt',[{exam_id:exam,student_id:'other',answers:[1]}])
+  const f=new FormData()
+  for(const [k,v] of Object.entries({op:'ask',studentId:'other',classId:'class',weekId:'week',exam,seat:'1',title:'근거가 어디인가요?',url:'https://example.org'}))f.set(k,v)
+  const send=()=>courseAction({ok:false,message:''},f)
+  expect((await send()).ok).toBe(false)
+  tables.set('course_attempt',[{exam_id:exam,student_id:'student',answers:[1]}])
+  for(const start_date of ['2019-01-01','2099-01-01']){
+    tables.set('week',[{...startedWeek,start_date}])
+    expect((await send()).ok).toBe(false)
+  }
+  tables.set('week',[startedWeek])
+  expect((await send()).ok).toBe(true)
+  expect(tables.get('course_activity')).toMatchObject([{student_id:'student',week_id:'week',title:'[하프 1회 · 1번] 근거가 어디인가요?',url:null}])
+})

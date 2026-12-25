@@ -73,7 +73,7 @@ export function CourseExplanation({title, question, points, askHref}: {
         <ChevronLeft size={18} aria-hidden="true"/>{overlay ? '돌아가기' : '내 수업'}
       </button>
       <span className="truncate text-[13px] text-[var(--share-body2)]">{title}</span>
-      {askHref&&<Link href={askHref} className="inline-flex min-h-11 shrink-0 items-center text-sm font-bold text-[var(--share-blue-deep)] active:opacity-60">이 문제 질문하기</Link>}
+      {askHref&&<Link prefetch={false} href={askHref} className="inline-flex min-h-11 shrink-0 items-center text-sm font-bold text-[var(--share-blue-deep)] active:opacity-60">이 문제 질문하기</Link>}
     </div>
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
       <h1 className="text-[20px] font-extrabold">{question.number}번 · {question.typeName}</h1>

@@ -1,24 +1,7 @@
-import { createHash, createHmac } from 'node:crypto'
+import { createHmac } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { koreanKakaoMobile } from '@/lib/course-kakao-phone'
-import {courseTemplate,matchesLesson} from '@/lib/course-retry-delivery'
-
-it('scopes the lesson pilot to a pinned student, phone, activity, channel and expiry',()=>{
-  vi.stubEnv('SOLAPI_KAKAO_PF_ID','pf')
-  try{
-    const phone='01012345678'
-    const p={enabled:true,student:'s',group:'g',channel:'pf',templates:{invite:'',guardian:''},
-      phones:{student:createHash('sha256').update('s:student:'+phone).digest('hex'),mother:'',father:''},
-      lesson:{mock:'m',vocab:'v',homework:'h',expires:new Date(Date.now()+60000).toISOString()}}
-    expect(matchesLesson(p,'s','mock','m',phone)).toBe(true)
-    expect(matchesLesson(p,'other','mock','m',phone)).toBe(false)
-    expect(matchesLesson(p,'s','mock','m','01012345679')).toBe(false)
-    expect(matchesLesson(p,'s','vocab','m',phone)).toBe(false)
-    expect(matchesLesson({...p,channel:'other'},'s','mock','m',phone)).toBe(false)
-    p.lesson.expires='2000-01-01'
-    expect(matchesLesson(p,'s','homework','h',phone)).toBe(false)
-  }finally{vi.unstubAllEnvs()}
-})
+import {courseTemplate} from '@/lib/course-retry-delivery'
 
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(), getMessages: vi.fn(), rpc: vi.fn(), update: vi.fn(), recordUsage: vi.fn(), from: vi.fn(),
@@ -75,6 +58,31 @@ describe('course retry Alimtalk', () => {
     latest.status='REJECTED'
     expect(await choose()).toBeUndefined()
     expect(mocks.fetch).not.toHaveBeenCalled()
+  })
+  it('never triggers real notices in a preview deployment',async()=>{
+    vi.stubEnv('VERCEL_ENV','preview')
+    await dispatchMockNotice('exam','student','mock',0,1)
+    await dispatchHomeworkNotice('notice','student')
+    await dispatchCourseRetryNotice('v','student')
+    expect(mocks.fetch).not.toHaveBeenCalled()
+    expect(mocks.rpc).not.toHaveBeenCalled()
+  })
+  it.each(['course_membership','class_student','week','none'])('checks enrollment and Kakao membership before a fresh vocabulary claim: %s',async missing=>{
+    vi.stubEnv('VERCEL_ENV','production')
+    vi.stubEnv('NODE_ENV','production')
+    vi.stubEnv('COURSE_REVIEW_TEACHER_ID','teacher')
+    vi.stubEnv('COURSE_ALIMTALK_RELEASE','')
+    const latest={n:2,id:'new',channel:'test',origin:'https://student.chujihye.com',copy:{url:'#{이동경로}'},status:'APPROVED'}
+    mocks.from.mockImplementation((table:string)=>{
+      const chain=()=>vi.fn().mockReturnThis()
+      return {select:chain(),eq:chain(),lte:chain(),is:chain(),match:chain(),not:chain(),update:mocks.update,
+        maybeSingle:()=>({data:table===missing?null:{student_id:'s',week_id:'w',class_id:'c',config:{latest,approved:{id:'new'}}}})}
+    })
+    mocks.fetch.mockResolvedValue(Response.json({messageId:'id',statusCode:'4000'}))
+    await dispatchCourseRetryNotice('01234567-1234-1234-1234-123456789abc','s')
+    expect(mocks.fetch).toHaveBeenCalledTimes(missing==='none'?1:0)
+    expect(mocks.rpc).toHaveBeenCalledTimes(missing==='none'?1:0)
+    if(missing==='none')expect(JSON.parse(mocks.fetch.mock.calls[0][1].body).message.to).toBe('01012345678')
   })
   it('does not need an SMS sender for Kakao-only delivery',()=>{
     vi.stubEnv('SOLAPI_SENDER','')

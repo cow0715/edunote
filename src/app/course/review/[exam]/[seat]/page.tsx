@@ -43,5 +43,5 @@ export default async function ReviewPage({params,searchParams}:{params:Promise<{
     textStyles:data.package_review.text_styles,
     wrong:[miss],
   })
-  return <CourseExplanation askHref={week?.class_id && '/course/questions?'+new URLSearchParams({classId:week.class_id,weekId:data.week_id,source:data.title.slice(0,150)+' · '+number+'번'})} title={data.title} question={question} points={items[number-1].points}/>
+  return <CourseExplanation askHref={'/course/questions?exam='+exam+'&seat='+number} title={data.title} question={question} points={items[number-1].points}/>
 }

@@ -5,7 +5,7 @@ import { QuestionWeekPicker } from './report-picker'
 import { ActionForm } from './action-form'
 
 export type QuestionQuery = {
-  tab?: string; classId?: string; weekId?: string; question?: string; source?: string; filter?: string
+  write?:string; exam?:string; seat?:string; page?:string; tab?: string; classId?: string; weekId?: string; question?: string; source?: string; filter?: string
 }
 export type CourseQuestion = {
   id: string; week_id: string; title: string; state: string; staff_note: string | null
@@ -15,6 +15,7 @@ type QuestionProps = {
   weeks: { id: string; class_id: string; week_number: number; start_date: string }[]
   questions: CourseQuestion[]
   query: QuestionQuery
+  writing?:boolean; problem?:{exam:string;seat:string;label:string}; page?:number; more?:boolean
   today: string
   guide?: {
     submitAction: NonNullable<ComponentProps<typeof ActionForm>['submitAction']>
@@ -24,8 +25,10 @@ type QuestionProps = {
 }
 
 // Live data is scoped by the server before rendering. The guide supplies only local actions.
-export function CourseQuestions({ classes, weeks, questions, query, today, guide }: QuestionProps) {
+export function CourseQuestions({ classes, weeks, questions, query, today, guide, writing, problem, page=1, more }: QuestionProps) {
   const clean = query.tab === 'home'
+  const path=clean?'/questions':'/course/questions'
+  const pageLink=(n:number)=>path+'?'+new URLSearchParams({page:String(n),...(query.weekId?{weekId:query.weekId}:{}),...(query.filter?{filter:query.filter}:{})})
   const weekById = new Map(weeks.map(w=>[w.id,w]))
   const {classId:requested,weekId,question,source,filter}=query
   const selected = classes.find(c => c.id === requested) ?? classes[0]
@@ -44,38 +47,59 @@ export function CourseQuestions({ classes, weeks, questions, query, today, guide
         const active = tab === 'questions' ? 'page' : undefined
         return guide
           ? <a key={tab} aria-current={active} className={className} href={'#student/'+tab}>{label}</a>
-          : <Link key={tab} aria-current={active} className={className} href={clean ? shortPath : path}>{label}</Link>
+          : <Link prefetch={false} key={tab} aria-current={active} className={className} href={clean ? shortPath : path}>{label}</Link>
       })}
     </nav>
-    <h1 className="text-[23px] font-bold leading-[1.32] tracking-[-0.025em]">수업 질문</h1>
-    {focus&&<p className="flex justify-between text-sm">{focus.week_number}주차{guide
+    <div className="flex items-center justify-between gap-2">
+      <h1 className="text-[23px] font-bold leading-[1.32] tracking-[-0.025em]">{writing?'질문 작성':'수업 질문'}</h1>
+      {!guide&&<Link prefetch={false} href={writing?path:path+'?write=1'+(focus?'&weekId='+focus.id:'')}
+        className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-[var(--share-blue-solid)] px-4 text-sm font-bold text-[var(--share-on-solid)] active:scale-[.98]">
+        {!writing&&<SquarePen size={16} aria-hidden/>}{writing?'내 질문':'질문 작성'}</Link>}
+    </div>
+    {writing?<section className="rounded-[20px] bg-[var(--share-card)] p-4">
+      {!problem&&classes.length>1&&<nav aria-label="질문할 반" className="flex flex-wrap gap-x-4">{classes.map(c=>
+        <Link key={c.id} prefetch={false} href={path+'?write=1&classId='+c.id} aria-current={c.id===selected?.id?'page':undefined} className="flex min-h-11 items-center text-sm aria-[current=page]:font-bold aria-[current=page]:text-[var(--share-blue-deep)]">{c.name}</Link>)}</nav>}
+      {selected&&options.length?<ActionForm key={problem?.exam??selected.id} fields={{op:'ask',classId:selected.id,...(problem?{weekId:options[0].id,exam:problem.exam,seat:problem.seat}:{})}} label="질문 등록">
+        {problem?<div className="grid gap-1 [overflow-wrap:anywhere]">
+          <span className="text-xs text-[var(--share-muted)]">{selected.name} · {options[0].week_number}주차</span>
+          <strong className="text-[var(--share-blue-deep)]">{problem.label}</strong>
+        </div>:<QuestionWeekPicker initial={focus?.id} options={options.map(w=>({value:w.id,label:w.week_number+'주차 · '+w.start_date}))}/>}
+        <label className="mt-2 text-sm font-semibold">질문 내용<textarea name="title" required rows={5} maxLength={problem?997-problem.label.length:1000}
+          placeholder={problem?'어떤 부분이 이해되지 않았나요?':'궁금한 내용을 적어 주세요.'} defaultValue={prompt&&!problem?'['+prompt+'] ':''}
+          className="mt-2 w-full rounded-xl bg-[var(--share-box-on-card)] p-3 text-base font-normal"/></label>
+      </ActionForm>:<p>아직 질문할 수 있는 수업이 없어요.</p>}
+    </section>:<>
+    {(focus||question||weekId)&&<p className="flex justify-between text-sm">{focus?focus.week_number+'주차':''}{guide
       ? <button type="button" className="min-h-11" onClick={guide.onShowAll}>전체 질문 보기</button>
-      : <Link href="/course/questions">전체 질문 보기</Link>}</p>}
-    <details open={!!prompt} className="group rounded-[20px] bg-[var(--share-card)] open:p-4">
+      : <Link prefetch={false} href={path}>전체 질문 보기</Link>}</p>}
+    {guide&&<details open={!!prompt} className="group rounded-[20px] bg-[var(--share-card)] open:p-4">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-center gap-2 rounded-[14px] bg-[var(--share-blue-solid)] px-4 text-sm font-bold text-[var(--share-on-solid)] group-open:justify-start group-open:bg-transparent group-open:px-0 group-open:text-[var(--share-ink)] [&::-webkit-details-marker]:hidden">
         <SquarePen size={17} aria-hidden/>질문 작성<ChevronDown aria-hidden size={17} className="hidden group-open:ml-auto group-open:block group-open:rotate-180"/>
       </summary>
-      {!guide && classes.length > 1 && <nav aria-label="질문할 반" className="flex flex-wrap gap-3">{classes.map(c =>
-        <Link key={c.id} href={'?classId='+c.id} aria-current={selected?.id===c.id?'page':undefined} className="min-h-11 py-2 aria-[current=page]:underline">{c.name}</Link>)}</nav>}
       {options.length && selected ? <ActionForm key={selected.id} fields={{op: guide ? 'guideQuestion' : 'ask', classId:selected.id}} label="질문 등록" submitAction={guide?.submitAction}>
         {guide && <p className="text-[13px] leading-relaxed text-[var(--share-body2)]">작성한 질문은 이 화면에만 표시되고 선생님께 전송되지 않아요.</p>}
         <QuestionWeekPicker key={focus?.id} initial={focus?.id} options={options.map(w=>({value:w.id,label:w.week_number+'주차 · '+w.start_date}))}/>
         <label className="mt-2 text-sm font-semibold">질문 내용<textarea defaultValue={prompt?'['+prompt+'] ':''} placeholder="교재와 문제 번호, 궁금한 부분을 적어 주세요." className="mt-1 w-full rounded-xl bg-[var(--share-box-on-card)] p-3 text-base font-normal" name="title" rows={4} required maxLength={1000}/></label>
       </ActionForm> : <p>질문을 등록할 수업 주차가 없습니다.</p>}
-    </details>
-    {!focus&&!question&&!!scoped.length&&<nav aria-label="답변 상태" className="flex rounded-xl bg-[var(--share-card)] p-1">{[['all','전체'],['waiting','답변 대기'],['answered','답변 완료']].map(([value,name])=>{
+    </details>}
+    {!weekId&&!question&&(!!scoped.length||!!filter||page>1)&&<nav aria-label="답변 상태" className="flex rounded-xl bg-[var(--share-card)] p-1">{[['all','전체'],['waiting','답변 대기'],['answered','답변 완료']].map(([value,name])=>{
       const className = 'flex min-h-11 flex-1 items-center justify-center rounded-lg text-sm font-semibold aria-[current=page]:bg-[var(--share-blue-bg)] aria-[current=page]:text-[var(--share-blue-deep)]'
       const active = (filter ?? 'all') === value ? 'page' : undefined
       return guide
         ? <button type="button" key={value} aria-current={active} className={className} onClick={() => guide.onFilter(value)}>{name}</button>
-        : <Link key={value} href={'/course/questions?filter='+value} aria-current={active} className={className}>{name}</Link>
+        : <Link key={value} prefetch={false} href={path+'?filter='+value} aria-current={active} className={className}>{name}</Link>
     })}</nav>}
-    {!visible.length && <p className="py-10 text-center text-sm text-[var(--share-muted)]">{scoped.length?'해당 상태의 질문이 없어요.':'오답노트에서 해설을 열면 문제 번호를 붙여 질문할 수 있어요.'}</p>}
+    {!visible.length && <p className="py-10 text-center text-sm text-[var(--share-muted)]">{scoped.length||filter||page>1?'해당 상태의 질문이 없어요.':'오답노트에서 해설을 열면 문제 번호를 붙여 질문할 수 있어요.'}</p>}
     {visible.map(q=><article key={q.id} className="grid gap-2 rounded-[20px] bg-[var(--share-card)] p-4">
       <p className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--share-muted)]">{classes.find(c=>c.id===weekById.get(q.week_id)?.class_id)?.name} · {weekById.get(q.week_id)?.week_number}주차 <span className={'rounded-full px-2.5 py-1 font-bold '+(q.state==='confirmed'?'bg-[var(--share-blue-bg)] text-[var(--share-blue-deep)]':'bg-[var(--share-box)]')}>{q.state==='confirmed'?'답변 완료':'답변 대기'}</span></p>
       <h2 className="whitespace-pre-wrap text-[15px] font-bold leading-relaxed [overflow-wrap:anywhere]">{q.title}</h2>
       {q.staff_note && <div className="rounded-xl bg-[var(--share-box-on-card)] p-3"><b>답변</b><p className="whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">{q.staff_note}</p></div>}
     </article>)}
 
+    {(more||page>1)&&<nav aria-label="질문 목록 페이지" className="flex justify-between text-sm font-bold text-[var(--share-blue-deep)]">
+      {page>1&&<Link prefetch={false} className="min-h-11 p-3" href={pageLink(page-1)}>이전 10개</Link>}
+      {more&&<Link prefetch={false} className="ml-auto min-h-11 p-3" href={pageLink(page+1)}>다음 10개</Link>}
+    </nav>}
+    </>}
   </main>
 }

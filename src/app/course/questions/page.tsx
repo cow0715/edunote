@@ -1,6 +1,7 @@
+import {submittedProblem} from './problem'
 import { redirect } from 'next/navigation'
 import { CourseQuestions, type QuestionQuery } from '@/components/course/course-questions'
-import { activeClasses, studentAccount } from '@/lib/course-access'
+import { enrollmentStarts, studentAccount } from '@/lib/course-access'
 import { createServiceClient } from '@/lib/supabase/service'
 
 export default async function Questions({searchParams}: {searchParams: Promise<QuestionQuery>}) {
@@ -8,16 +9,44 @@ export default async function Questions({searchParams}: {searchParams: Promise<Q
   const clean = query.tab === 'home'
   const student = await studentAccount()
   if (!student) redirect(clean?'/login?returnTo=/questions':'/course')
-  const ids = await activeClasses(student)
-  if (!ids.length) redirect('/course?connect=1')
-  const db = createServiceClient()
-  const today = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Seoul'}).format(new Date())
-  const [classes, weeks, questions] = await Promise.all([
-    db.from('class').select('id,name').in('id', ids).order('name'),
-    db.from('week').select('id,class_id,week_number,start_date').in('class_id', ids).order('start_date', {ascending:false}),
-    db.from('course_activity').select('id,week_id,title,state,staff_note,week!inner(class_id,week_number)').eq('student_id', student)
-      .eq('kind','question').in('week.class_id',ids).order('updated_at',{ascending:false}),
-  ])
-  if (classes.error || weeks.error || questions.error) throw classes.error || weeks.error || questions.error
-  return <CourseQuestions query={query} classes={classes.data} weeks={weeks.data} questions={questions.data} today={today}/>
+  const starts=await enrollmentStarts(student)
+  const ids=[...starts.keys()]
+  if(!ids.length)redirect('/course?connect=1')
+  const db=createServiceClient()
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
+  const path=clean?'/questions':'/course/questions'
+  const writing=query.write==='1'||!!query.exam||!!query.source
+  if(writing){
+    const problem=query.exam?await submittedProblem(student,String(query.exam),String(query.seat)):undefined
+    if(query.exam&&!problem)redirect(path)
+    let request=db.from('week').select('id,class_id,week_number,start_date,class!inner(name)')
+      .in('class_id',ids).lte('start_date',today)
+    if(problem)request=request.eq('id',problem.week)
+    else request=request.or(ids.map(id=>'and(class_id.eq.'+id+',start_date.gte.'+starts.get(id)+')').join(','))
+    const {data,error}=await request.order('start_date',{ascending:false}).order('week_number',{ascending:false})
+    if(error)throw error
+    const weeks=(data??[]).filter(w=>w.start_date>=(starts.get(w.class_id)??'9999'))
+    if(problem&&!weeks.length)redirect(path)
+    const classes=[...new Map(weeks.map(w=>[w.class_id,{id:w.class_id,name:(w.class as unknown as {name:string}).name}])).values()]
+    const selected=weeks.find(w=>w.id===query.weekId)?.class_id??query.classId
+    return <CourseQuestions query={{...query,classId:selected}} today={today} classes={classes} weeks={weeks} questions={[]} writing problem={problem}/>
+  }
+  const page=/^[1-9]\d{0,4}$/.test(String(query.page))?Number(query.page):1
+  const offset=(page-1)*10
+  const validId=(value:string)=>/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value)
+  if((query.question&&!validId(query.question))||(query.weekId&&!validId(query.weekId)))redirect(path)
+  let request=db.from('course_activity').select('id,week_id,title,state,staff_note,week!inner(class_id,week_number,start_date,class!inner(name))')
+    .eq('student_id',student).eq('kind','question').in('week.class_id',ids)
+    .lte('week.start_date',today)
+    .or(ids.map(id=>'and(class_id.eq.'+id+',start_date.gte.'+starts.get(id)+')').join(','),{referencedTable:'week'})
+  if(query.question)request=request.eq('id',query.question)
+  else if(query.weekId)request=request.eq('week_id',query.weekId)
+  else if(query.filter==='waiting')request=request.neq('state','confirmed')
+  else if(query.filter==='answered')request=request.eq('state','confirmed')
+  const {data,error}=await request.order('updated_at',{ascending:false}).order('id').range(offset,offset+10)
+  if(error)throw error
+  const questions=(data??[]).slice(0,10)
+  const weeks=questions.map(q=>({id:q.week_id,...(q.week as unknown as {class_id:string;week_number:number;start_date:string;class:{name:string}})}))
+  const classes=weeks.map(w=>({id:w.class_id,name:w.class.name}))
+  return <CourseQuestions query={query} today={today} classes={classes} weeks={weeks} questions={questions} page={page} more={data.length>10}/>
 }

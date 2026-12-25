@@ -10,6 +10,7 @@ import { nextMockRound, pendingMock } from '@/lib/mock-retries'
 import { dispatchMockNotice, dispatchHomeworkNotice } from '@/lib/course-retry-delivery'
 import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
+import { submittedProblem } from './questions/problem'
 import { activeClasses, canStartExam, enrollmentStarts, hashToken, sessionCookie, staffClasses, studentAccount } from '@/lib/course-access'
 import { courseItemTag, parseCourseItems, validCourseAnswers, type CourseItem } from '@/lib/course-exam'
 import { loadClassTags } from '@/lib/course-taxonomy-server'
@@ -59,6 +60,21 @@ async function mutate(f:FormData) {
     if(!classes.includes(classId)) throw new Error('수강 권한이 필요합니다.')
     checked(weekResult.error)
     if(!weekResult.data) throw new Error('주차를 확인해 주세요.')
+    if(op==='ask'){
+      const start=(await enrollmentStarts(ownStudent)).get(classId)
+      const day=weekResult.data.start_date
+      if(!start||!day||day<start||day>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date()))
+        throw new Error('수강 중인 수업 주차를 선택해 주세요.')
+      let title=required(f,'title',1000)
+      if(f.has('exam')){
+        const problem=await submittedProblem(ownStudent,required(f,'exam',40),required(f,'seat',2))
+        if(!problem||problem.week!==weekId)throw new Error('질문할 문항을 다시 확인해 주세요.')
+        title='['+problem.label+'] '+title
+        if(title.length>1000)throw new Error('질문 내용을 조금 줄여 주세요.')
+      }
+      checked((await db.from('course_activity').insert({week_id:weekId,student_id:ownStudent,kind:'question',title,url:null})).error)
+      return '질문을 등록했어요.'
+    }
     if(quizOp || op==='vocabCheck' || op==='attempt' || op==='mockRetry'){
       // A form opened before a schedule change must follow the same date gate as the task page.
       const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
@@ -365,8 +381,8 @@ async function mutate(f:FormData) {
     notify(0,left)
     return left?'오답 '+left+'개가 있어요. 다시 풀어 주세요.':'모든 문제를 맞혔어요.'
   }
-  if(op==='activity'||op==='ask'){
-    const kind=op==='ask'?'question':field(f,'kind')
+  if(op==='activity'){
+    const kind=field(f,'kind')
     if(!['material','makeup','question'].includes(kind) || (kind!=='material'&&!target)) throw new Error('학생과 활동 종류를 확인해 주세요.')
     if(!teacher && kind==='material') throw new Error('강사만 배정할 수 있습니다.')
     const url=field(f,'url')

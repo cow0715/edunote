@@ -15,7 +15,7 @@ import {directPortalEnabled} from '@/lib/direct-portal'
 import {useRef,useState,useTransition} from 'react'
 import Link from 'next/link'
 import {useRouter} from 'next/navigation'
-import {BellOff,Check,ChevronRight} from 'lucide-react'
+import {Bell,BellOff,Check,ChevronRight} from 'lucide-react'
 import {toast} from 'sonner'
 import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
@@ -36,9 +36,9 @@ const triggers:Record<Kind,string>={
   absent:'결석으로 처리하면',makeup:'보강 영상 링크를 등록하면',answer:'답변을 등록하면',weekly:'주간 리포트'
 }
 const labels:Record<string,string>={'승인 대기':'보류 · 미발송',no_config:'미발송 · 설정 확인',superseded:'제외 · 이전 기록',no_phone:'실패 · 명부 번호 확인',delivered:'전달 완료',accepted:'접수',failed:'실패',unknown:'확인 필요',skipped:'제외',sending:'처리 중'}
-type Props={showHistory?:boolean;smsError?:boolean;canRead?:boolean;reviews?:Reviews;reviewEnabled?:boolean;reportStudents?:{id:string;name:string}[];overrides?:Record<string,Config>;classId:string;classes:{id:string;name:string}[];base:Config;history:Held[];connected:boolean}
+type Props={lessonsEnabled?:boolean;showHistory?:boolean;smsError?:boolean;canRead?:boolean;reviews?:Reviews;reviewEnabled?:boolean;reportStudents?:{id:string;name:string}[];overrides?:Record<string,Config>;classId:string;classes:{id:string;name:string}[];base:Config;history:Held[];connected:boolean}
 
-export function NoticeCenter({showHistory,smsError,canRead=false,reviews={},reviewEnabled=false,reportStudents=[],classId,classes,base,history,connected,overrides={}}:Props){
+export function NoticeCenter({lessonsEnabled=false,showHistory,smsError,canRead=false,reviews={},reviewEnabled=false,reportStudents=[],classId,classes,base,history,connected,overrides={}}:Props){
   const [scope,setScope]=useState('all')
   const local=overrides[scope]
   const router=useRouter()
@@ -167,7 +167,7 @@ export function NoticeCenter({showHistory,smsError,canRead=false,reviews={},revi
       setImageDraft(undefined)
     }else if(!await saveNotice(scope,draft)){toast.error('문구, 버튼 이름과 https 주소, 발송 시간을 확인해 주세요.');return}
     setBefore(null)
-    toast.success('설정을 저장했습니다. 실제 발송은 보류 중입니다.')
+    toast.success('설정을 저장했습니다.')
     router.refresh()
   })
   return <div className="mx-auto grid min-w-0 grid-cols-1 max-w-6xl gap-3 pb-20 text-foreground sm:gap-4 max-sm:[&_button]:min-h-11 max-sm:[&_select]:text-base max-sm:[&_input:not([type=checkbox])]:text-base max-sm:[&_textarea]:text-base">
@@ -177,8 +177,8 @@ export function NoticeCenter({showHistory,smsError,canRead=false,reviews={},revi
       <Button variant="outline" aria-pressed={tab===3} onClick={()=>navigate(tab===3?5:3)}>{tab===3?'현황으로':'설정'}</Button>
     </header>
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-primary/5 px-3 py-2 text-sm">
-      <BellOff size={16} className="text-primary"/><b>자동 발송 중지</b>
-      <span className="text-xs">{tab===5?'예상 일정이며 실제 예약은 없습니다.':'설정을 저장해도 예약·발송되지 않습니다.'}</span>
+      {lessonsEnabled&&connected?<><Bell size={16} className="text-primary"/><b>학생 수업 알림 자동 발송</b><span className="text-xs">숙제 미완료 · 단어 및 모의고사 재시험 / 보호자 가입 안내는 강사가 직접 발송</span></>:<><BellOff size={16} className="text-primary"/><b>자동 발송 중지</b></>}
+      <span className="text-xs">{tab===5?'예상 일정이며 실제 예약은 없습니다.':'이 화면의 일정 설정은 미리보기에만 적용됩니다.'}</span>
       <Link className="ml-auto flex min-h-9 items-center font-medium text-primary" href="/students?view=accounts">가입 안내<ChevronRight size={16}/></Link>
     </div>
     <nav aria-label="알림 관리" className="grid grid-cols-3 border-b">
@@ -383,12 +383,12 @@ export function NoticeCenter({showHistory,smsError,canRead=false,reviews={},revi
       <details className="border-t">
         <summary className="cursor-pointer py-4 font-semibold">발송 방식 및 연결 상태</summary>
         <p>가입 안내와 수업 알림은 알림톡만 사용해요. 실패하면 발송 이력에서 연락처를 확인하세요. 문자 대체는 중지되어 있어요.</p>
-        <p className="mt-4">카카오 · SOLAPI 발신 채널 및 API 키 · {connected?'환경변수 등록됨':'설정 필요'} / 실제 발송 잠금</p>
+        <p className="mt-4">카카오 · SOLAPI 발신 채널 및 API 키 · {connected?'환경변수 등록됨':'설정 필요'} / 수업 알림은 카카오 가입 학생 본인에게만 발송</p>
       </details>
       <Link className="text-primary" href="/settings/costs">월별 비용 관리 →</Link></section>}
     <Dialog open={!!dialog} onOpenChange={v=>{if(!v&&!pending)setDialog(null)}}><DialogContent className="max-h-[90dvh] overflow-auto">
       <DialogTitle>알림톡 · {events[kind][0]} 미리보기</DialogTitle>
-      <DialogDescription>실제 발송은 보류 중입니다. 알림톡과 문자가 전송되지 않습니다.</DialogDescription>
+      <DialogDescription>이 화면에서 설정을 저장해도 즉시 발송되지 않습니다.</DialogDescription>
         {unedited&&<p className={muted}>추천 시안 · 저장 전 예시</p>}
         {kind==='invite'?<InvitePreview parent={editingParent} name="김민수" invitation={{student:rule.text,parent:rule.text}} button={directPortalEnabled?signupCopy.button:undefined}/>:<TalkExample scope={scope} id={designKey} banner={unedited?undefined:banners[designKey]} rule={unedited?undefined:rule} students={reportStudents}/>}
         <p className={muted}>예시 화면 · {rule.student||rule.parent?[rule.student?'학생':'',rule.parent?'보호자':''].filter(Boolean).join(' + ')+' · '+plannedTime(draft,kind,clock)+' 기준 예시':'사용 안 함'}</p>
