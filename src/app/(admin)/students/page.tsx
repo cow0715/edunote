@@ -7,6 +7,7 @@ import {useSearchParams} from 'next/navigation'
 import Link from 'next/link'
 import {RegistrationInvite} from '@/components/course/registration-invite'
 import {InviteManager} from '@/components/course/invite-manager'
+import {FamilyReview} from '@/components/course/family-review'
 import {studentAccounts} from '@/components/course/notice-actions'
 import { Suspense, useEffect, useState, useMemo } from 'react'
 import { Plus, ArrowLeft, Users, Trash2, ExternalLink, Send, Search, Download, ChevronUp, ChevronDown, ChevronRight, ChevronsUpDown, FileText } from 'lucide-react'
@@ -273,6 +274,7 @@ function StudentList() {
         {accounts?<Button asChild variant="ghost" className="min-h-11 px-2"><Link href="/students"><ArrowLeft/>학생 명부</Link></Button>:
           <Button className="min-h-11" onClick={handleCreate}><Plus/>학생 등록</Button>}
       </div>
+      <FamilyReview/>
       {accounts&&<div className="h-3"/>}
       {accountError&&<Button variant="outline" onClick={()=>refetch()}>가입 상태 다시 불러오기</Button>}
       {accounts?roster?<InviteManager key={classId+':'+(params.get('studentId')??'roster')} {...roster} classId={classId}

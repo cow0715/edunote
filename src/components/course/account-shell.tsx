@@ -1,3 +1,4 @@
+import {LoginForm} from './signup-progress'
 import { kakaoLogin, type Site } from '@/lib/portal-urls'
 import type { ReactNode } from 'react'
 import { GraduationCap, MessageCircle } from 'lucide-react'
@@ -33,7 +34,7 @@ export function KakaoLogin({site, switching, children, back, notice}: {
   notice?: string
 }) {
   return (
-    <form action={site ? kakaoLogin : '/api/auth/course/login'}>
+    <LoginForm action={site ? kakaoLogin : '/api/auth/course/login'}>
       {switching && <input type="hidden" name="switch" value="1"/>}
       {back && <input type="hidden" name="returnTo" value={back}/>}
       {notice && <input type="hidden" name="notice" value={notice}/>}
@@ -42,7 +43,7 @@ export function KakaoLogin({site, switching, children, back, notice}: {
           <MessageCircle aria-hidden className="size-[18px] shrink-0" fill="currentColor" />
           카카오로 로그인
         </button>}
-    </form>
+    </LoginForm>
   )
 }
 

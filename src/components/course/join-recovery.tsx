@@ -1,3 +1,4 @@
+import {SignupLink} from './signup-progress'
 import {officialHomepage} from '@/lib/portal-urls'
 
 type Reason = 'connect' | 'phone' | 'mismatch' | 'expired' | 'invalid'
@@ -44,13 +45,11 @@ export function JoinRecovery({ parent = false, reason, retry }: {
           <p>번호를 제공하지 않거나 명부와 다르면 연결할 수 없어요. 담당 선생님께 문의해 주세요.</p>
         </div>}
         {canRetry && (
-          <a
-            href={retry}
-            referrerPolicy="no-referrer"
+          <SignupLink href={retry}
             className="mt-5 flex min-h-12 w-full items-center justify-center rounded-2xl bg-[#fee500] px-3 py-3 text-center text-base font-bold text-black active:opacity-70"
           >
             {connect ? '카카오로 회원가입' : phone ? '카카오로 다시 인증하기' : '다른 카카오계정으로 로그인'}
-          </a>
+          </SignupLink>
         )}
         {connect && <a className="mt-2 inline-flex min-h-11 items-center text-sm underline" href={officialHomepage + '/privacy'}
           target="_blank" rel="noreferrer">개인정보 처리방침</a>}

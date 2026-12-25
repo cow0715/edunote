@@ -12,7 +12,8 @@ const createStudent=vi.fn().mockResolvedValue({id:'a'})
 const params=new URLSearchParams()
 vi.mock('next/navigation',()=>({useSearchParams:()=>params,useRouter:()=>({push:vi.fn()})}))
 vi.mock('@/components/course/notice-actions',()=>({planningRoster:vi.fn(async()=>[]),studentAccounts:vi.fn(),saveNotice:vi.fn(),guardianInvitePath:vi.fn(),issueStudentLink:vi.fn()}))
-vi.mock('@tanstack/react-query',()=>({useQuery:()=>({refetch:vi.fn(),data:{
+vi.mock('@tanstack/react-query',()=>({useQueryClient:()=>({invalidateQueries:vi.fn()}),
+  useQuery:({queryKey}:{queryKey:string[]})=>queryKey[1]==='family-review'?{data:[]}:({refetch:vi.fn(),data:{
   classes:[{id:'first',name:'첫 반'},{id:'second',name:'두 번째 반'}],smsEnabled:false,
   students:[
     {id:'a',name:'가상 A',classIds:['first','second'],status:'미가입',guardians:[{role:'mother',label:'어머니',linked:false}]},

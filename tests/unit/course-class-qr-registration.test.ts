@@ -10,8 +10,11 @@ const firstDraft = 'a'.repeat(64)
 const migrations = [
   '20261210085900_course_identity.sql',
   '20261213180000_course_notice_center.sql',
+  '20261213190000_course_contact_verification.sql',
+  '20261221090000_portal_direct_login.sql',
   '20261224200000_course_class_qr_signup.sql',
   '20261225120000_course_class_qr_guardian_contacts.sql',
+  '20261225160000_qr_sibling_review.sql',
 ]
 
 describe('class QR registration persistence', () => {
@@ -25,13 +28,13 @@ describe('class QR registration persistence', () => {
       create table "class"(id uuid primary key, teacher_id uuid not null, archived_at timestamptz, learning_mode text);
       create table week(id uuid primary key, class_id uuid not null, start_date date not null);
       create table student(id uuid primary key default gen_random_uuid(), teacher_id uuid, name text, phone text,
-        school text, mother_phone text, father_phone text);
+        share_token uuid default gen_random_uuid(), school text, mother_phone text, father_phone text);
       create table class_student(class_id uuid, student_id uuid, joined_at timestamptz, left_at timestamptz, unique(class_id,student_id));
-      create function portal_roster_phone(text) returns text language sql immutable as $$select replace($1,'-','')$$;
+
     `)
     for (const file of migrations) {
       const body = readFileSync('supabase/migrations/' + file, 'utf8')
-      await db.exec(file.includes('notice_center') ? body.split('create function public.record_course_hold')[0] : body)
+      await db.exec(file.includes('verification') ? body.split('create table public.course_contact_challenge')[0] : file.includes('notice_center') ? body.split('create function public.record_course_hold')[0] : body)
     }
     await db.exec('alter table course_membership add column kakao_phone text')
     await db.query('insert into teacher values($1)', [teacher])
@@ -73,13 +76,6 @@ describe('class QR registration persistence', () => {
     expect(await finish('e'.repeat(64),'200')).toEqual({ status:'mismatch' })
   })
 
-  it('rejects another student’s stored guardian number before creating an account or enrollment', async () => {
-    await draft('7'.repeat(64), '새 참가자', '01022223333')
-    expect(await finish('7'.repeat(64),'300','01044445555','8'.repeat(64))).toEqual({ status:'guardian_mismatch' })
-    expect((await db.query('select id from student')).rows).toHaveLength(1)
-    expect((await db.query('select student_id from class_student')).rows).toHaveLength(1)
-  })
-
   it('accepts both guardian numbers in a single registration and writes the correct roles', async () => {
     await db.query(`insert into course_class_qr_draft(token_hash,qr_token,name,school,mother_phone,father_phone,expires_at)
       values($1,$2,'새 학생','테스트고','01066667777','01088889999',now()+interval '20 minutes')`, ['9'.repeat(64),token])
@@ -88,11 +84,43 @@ describe('class QR registration persistence', () => {
       .toEqual([{ mother_phone:'01066667777', father_phone:'01088889999' }])
   })
 
+  it('keeps siblings private until teacher approval, then exposes both reports to one account', async () => {
+    const children = async (id:string) => (await db.query<{name:string, report_token:string}>('select * from portal_guardian_children($1)',[id])).rows
+    const login = async(id:string, phone:string|null, key:string) =>
+      expect((await db.query("select portal_direct_login('parent',$1,$2,$3) result",[id,key.repeat(64),phone])).rows).toEqual([{result:'linked'}])
+    await login('900','01066667777','a')
+    await db.query(`insert into course_class_qr_draft(token_hash,qr_token,name,school,mother_phone,father_phone,expires_at)
+      values($1,$2,'동생','테스트고','01066667777','01088889999',now()+interval '20 minutes')`, ['7'.repeat(64),token])
+    expect(await finish('7'.repeat(64),'300','01044445556','8'.repeat(64))).toMatchObject({status:'linked'})
+    await login('900','01066667777','b')
+    expect((await children('900')).map(x=>x.name)).toEqual(['새 학생'])
+    const review=async(owner:string,role:string,allow=true)=>(await db.query('select review_qr_family($1,id,$3) result from course_family_review where relation=$2',[owner,role,allow])).rows
+    expect(await review(group,'mother')).toEqual([{result:false}])
+    expect(await review(teacher,'mother')).toEqual([{result:true}])
+    expect(await review(teacher,'mother')).toEqual([])
+    await login('900',null,'c')
+    expect(await review(teacher,'father')).toEqual([{result:true}])
+    await login('901','01088889999','d')
+    for(const id of ['900','901']){
+      const rows=await children(id)
+      expect(rows.map(x=>x.name).sort()).toEqual(['동생','새 학생'])
+      expect(new Set(rows.map(x=>x.report_token)).size).toBe(2)
+    }
+    expect(await children('902')).toEqual([])
+    await db.exec("update student set mother_phone=null where name='동생'")
+    expect(await children('900')).toHaveLength(1)
+    expect(await children('901')).toHaveLength(2)
+    await draft('6'.repeat(64),'오입력','01066667777')
+    expect(await finish('6'.repeat(64),'301','01044445557','6'.repeat(64))).toMatchObject({status:'linked'})
+    expect(await review(teacher,'mother',false)).toEqual([{result:true}])
+    expect(await children('900')).toHaveLength(1)
+  })
+
   it('rejects using the student number as the guardian number and invalidates old QR drafts on rotation', async () => {
     await draft('f'.repeat(64), '학생','01011112222')
     expect(await finish('f'.repeat(64))).toEqual({ status:'guardian' })
     await db.query("select open_course_class_qr($1,$2,$3,$4,now()+interval '4 hours')", [teacher,group,week,'r'.repeat(32)])
     expect(await finish('f'.repeat(64))).toEqual({ status:'expired' })
-    expect((await db.query('select id from student')).rows).toHaveLength(2)
+    expect((await db.query('select id from student')).rows).toHaveLength(4)
   })
 })
