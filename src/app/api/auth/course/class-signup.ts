@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers'
-import { NextResponse } from 'next/server'
+import { notifyQrStudent } from '@/lib/course-signup-alimtalk'
+import { after, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { cookieOptions, courseToken, hashToken, sessionCookie } from '@/lib/course-access'
 import { koreanKakaoMobile } from '@/lib/course-kakao-phone'
@@ -20,6 +21,14 @@ export async function finishClassSignup(draft: string, kakaoId: number, rawPhone
     const status = data?.status
     return back(['guardian', 'guardian_mismatch', 'mismatch'].includes(status) ? status : 'retry')
   }
+  after(async () => {
+    try {
+      const result = await notifyQrStudent(data.student, data.class, phone, String(kakaoId))
+      if (!result?.ready) console.warn('QR student notice unavailable')
+    } catch {
+      console.error('QR student notice dispatch failed')
+    }
+  })
   jar.delete(classSignupCookie)
   jar.set(sessionCookie, value, { ...cookieOptions, maxAge: 7 * 86400 })
   return NextResponse.redirect(new URL(classSignupPath+'?done='+encodeURIComponent(data.class), callback))

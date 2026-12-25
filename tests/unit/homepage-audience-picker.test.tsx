@@ -19,7 +19,8 @@ function setup(value = initial, error?: string) {
   const change = vi.fn()
   function Form() {
     const [audience, setAudience] = useState(value)
-    return <AudiencePicker value={audience} onChange={next => { change(next); setAudience(next) }}
+    const [listed,setListed]=useState(false)
+    return <AudiencePicker value={audience} listed={listed} onChange={(next,flag) => { change(next); setAudience(next); if(flag!==undefined)setListed(flag) }}
       classes={classes} error={error} />
   }
   render(<Form />)
@@ -29,38 +30,38 @@ const check = (name: string) => fireEvent.click(screen.getByRole('checkbox', { n
 
 it('allows several classes and parents plus a separately selected public homepage', () => {
   const change = setup()
-  expect(screen.getByRole('group', { name: '게시 위치' })).toBeTruthy()
-  const audience = within(screen.getByRole('group', { name: '공개 대상' }))
+  expect(screen.getByRole('group', { name: '홈페이지 공개 설정' })).toBeTruthy()
+  const audience = within(screen.getByRole('group', { name: '내 수업 열람 대상' }))
   expect(audience.getByRole('checkbox', { name: '학부모도 열람 가능', checked: false })).toBeTruthy()
-  expect(screen.getByRole('checkbox', { name: '내 수업', checked: true })).toBeTruthy()
+  expect(screen.getByRole('radio', { name: '홈페이지 비노출', checked: true })).toBeTruthy()
   expect(screen.getByRole('radio', { name: '전체 재원생', checked: true })).toBeTruthy()
-  expect(screen.queryByText(/첨부파일/)).toBeNull()
+  expect(screen.queryByText(/누구나 글과 첨부파일/)).toBeNull()
   fireEvent.click(screen.getByRole('radio', { name: '특정 반' }))
   expect(screen.getByText(/반을 선택/)).toBeTruthy()
   check('대치 월요반')
   check('목동 토요반')
   check('학부모도 열람 가능')
   expect(change).toHaveBeenLastCalledWith({ ...specific, classIds: ['a', 'b'] })
-  check('홈페이지')
+  fireEvent.click(screen.getByLabelText('전체 공개'))
   expect(screen.getByText(/누구나 글과 첨부파일/)).toBeTruthy()
   expect(change).toHaveBeenLastCalledWith({ ...specific, web: true, classIds: ['a', 'b'] })
   check('목동 토요반')
-  check('홈페이지')
+  fireEvent.click(screen.getByLabelText('수강생 전용'))
   expect(change).toHaveBeenLastCalledWith(specific)
-  expect(screen.queryByText(/첨부파일/)).toBeNull()
+  expect(screen.queryByText(/누구나 글과 첨부파일/)).toBeNull()
 })
 
-it('drops unrelated class and parent selections and flags an empty destination', () => {
+it('preserves classes for title-only access and restores family access from a web-only post', () => {
   const change = setup(specific)
   fireEvent.click(screen.getByRole('radio', { name: '전체 재원생' }))
   expect(change).toHaveBeenLastCalledWith({ ...initial, parents: true })
-  check('내 수업')
-  expect(screen.getByRole('alert').textContent).toContain('게시 위치')
-  expect(change).toHaveBeenLastCalledWith({ ...initial, course: 'off' })
-  check('홈페이지')
-  expect(screen.queryByRole('alert')).toBeNull()
+  fireEvent.click(screen.getByLabelText('전체 공개'))
+  check('내 수업에도 게시')
   expect(screen.queryByText('학부모도 열람 가능')).toBeNull()
   expect(change).toHaveBeenLastCalledWith({ ...initial, course: 'off', web: true })
+  fireEvent.click(screen.getByLabelText('수강생 전용'))
+  expect(change).toHaveBeenLastCalledWith({...initial, parents:true})
+  expect(screen.getByRole('radio',{name:'수강생 전용',checked:true})).toBeTruthy()
 })
 
 it('requires a deliberate choice to remove inaccessible classes without showing private IDs', () => {

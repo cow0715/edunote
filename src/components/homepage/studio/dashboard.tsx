@@ -186,7 +186,7 @@ export function Records({ doc, page, initialFilter, images, go, edit, add, toggl
     if (filter === 'visible' && !active) return false
     if (filter === 'hidden' && (active || needsApproval || (post && b.pending))) return false
     if (b.pending && (filter === 'web' || filter === 'course')) return false
-    if (filter === 'web' && (!active || !audienceOf(b).web)) return false
+    if (filter === 'web' && (!active || (!audienceOf(b).web && b.fields?.listing!=='locked'))) return false
     if (filter === 'course' && (!active || audienceOf(b).course === 'off')) return false
     if (!term) return true
     const targets = board ? audienceOf(b).classIds : []

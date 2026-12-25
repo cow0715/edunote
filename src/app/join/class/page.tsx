@@ -4,7 +4,8 @@ import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { AccountShell } from '@/components/course/account-shell'
 import { createServiceClient } from '@/lib/supabase/service'
-import { activeClasses, studentAccount } from '@/lib/course-access'
+import { StudentInstall } from '@/components/course/student-install'
+import { hashToken, activeClasses, studentAccount } from '@/lib/course-access'
 import { siteFor } from '@/lib/portal-urls'
 import { classSignupDraft, classSignupInfo } from '@/lib/course-class-signup'
 import { ClassSignupForm } from './form'
@@ -26,6 +27,7 @@ export default async function ClassSignupPage({ searchParams }: { searchParams: 
     if (student && (await activeClasses(student)).includes(query.done)) {
       const { data } = await createServiceClient().from('class').select('name').eq('id', query.done).maybeSingle()
       return <AccountShell title={(data?.name ?? '수업') + ' 등록이 완료됐어요'}>
+        <StudentInstall inline studentKey={hashToken('install:'+student).slice(0,20)}/>
         <SignupLink home href="/" className="flex min-h-12 items-center justify-center rounded-xl bg-primary font-semibold text-primary-foreground">내 수업으로 가기</SignupLink>
       </AccountShell>
     }

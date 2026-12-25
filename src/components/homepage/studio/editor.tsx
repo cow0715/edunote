@@ -234,7 +234,10 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
   }
   function add(section: Section) {
     const entry = newItem(section)
-    if (isBoard(entry)) entry.fields = { date: koreanDate() }
+    if (isBoard(entry)) {
+      entry.fields = { date: koreanDate(), listing:'locked' }
+      entry.audience = {...audienceOf(entry),parents:true}
+    }
     edit(entry)
   }
   function remove(b: Item) {
@@ -448,8 +451,11 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
                 <AutoTextarea rows={key === 'banner' ? 2 : 1} required={key === 'academy' || key === 'faq' || board} maxLength={150} value={item.title}
                   onChange={e => patch({ title: e.target.value })} />
               </label>
-              {board && <AudiencePicker value={audienceOf(item)} onChange={audience => patch({ audience })}
+              {board && <AudiencePicker value={audienceOf(item)} listed={item.fields?.listing==='locked'}
+                onChange={(audience,listed) => patch({audience,...(listed===undefined?{}:{fields:{...item.fields,listing:listed?'locked':'none'}})})}
                 classes={classes} error={classError} />}
+              {key==='resource'&&<label className="hm-video"><input type="checkbox" checked={item.fields?.video==='yes'}
+                onChange={e=>field('video',e.target.checked?'yes':'no')}/>복습 영상으로 분류</label>}
               {Object.keys(extras[key]).length > 0 && <div className="hm-fields">
                 {Object.entries(extras[key]).map(([k, name]) => {
                   const required = (key === 'academy' && k === 'area') ||

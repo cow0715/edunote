@@ -220,3 +220,34 @@
   .report-content summary::after { transition: transform 160ms; }
 }
 html:has(.report-content dialog[open]) { overflow: hidden; }
+
+.student-task-card {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  width: 100%;
+  min-height: 64px;
+  border: 1px solid var(--share-line-strong);
+  border-radius: 16px;
+  padding: .875rem;
+  background: var(--share-box-on-card);
+  color: inherit;
+  text-align: left;
+  line-height: 1.45;
+}
+.student-task-card:focus-visible {
+  outline: 2px solid var(--share-blue-deep);
+  outline-offset: 2px;
+}
+.student-task-card:disabled { opacity: .7; }
+.student-task-card:enabled:active, a.student-task-card:active { background: var(--share-blue-bg); }
+:where(body[data-student-touch]) :where(a[href],button,summary,[role="button"],[role="tab"],label:has(input:is([type="checkbox"],[type="radio"]))) {
+  -webkit-tap-highlight-color: transparent;
+  transition: filter 100ms ease, scale 140ms ease, background-color 120ms ease, color 120ms ease;
+  &:not(:disabled,[aria-disabled="true"],[aria-busy="true"],:has(input:disabled),:has(:is(a,button):active)):active {
+    filter: brightness(.88);
+    @media (prefers-reduced-motion: no-preference) {
+      scale: .98;
+    }
+  }
+}

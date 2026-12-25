@@ -9,7 +9,7 @@ import {Dialog,DialogClose,DialogContent,DialogDescription,DialogHeader,DialogTi
 import {gradeCourseAttempt,type CourseItem} from '@/lib/course-exam'
 import {classifyCourseItems,type CourseTag} from '@/lib/course-taxonomy'
 import {courseOmrLayout} from '@/lib/course-omr'
-import {printCourseOmr} from '@/lib/course-omr-print'
+import {courseOmrPrintHtml,printCourseOmr} from '@/lib/course-omr-print'
 import type {WeekPolicy} from '@/lib/week-policy'
 
 type Scope={classId:string;weekId:string}
@@ -47,6 +47,33 @@ function Mode({name,title,initial}:{name:string;title:string;initial:string}){
  {name==='parent'?<option value="after">두 시험 마감 시</option>:<option value="ended">입력 마감</option>}<option value="time">수업일 시각 예약</option></select></label>
  {mode==='time'&&<input required type="time" aria-label={title+' 예약 시각'} className="h-11 min-w-0 rounded-xl border px-3 text-base sm:text-sm" name={name+'Time'} defaultValue={initial.slice(11,16)}/>}</div>
 }
+export function OmrSheet({size}:{size:number}){
+ const layout=courseOmrLayout(size)
+ const [blocked,setBlocked]=useState(false)
+ if(!layout)return null
+ return <Dialog onOpenChange={()=>setBlocked(false)}>
+   <DialogTrigger asChild><Button variant="outline" className="min-h-11">OMR 미리보기 · 인쇄 ({layout.range})</Button></DialogTrigger>
+   <DialogContent className="max-h-[92dvh] overflow-y-auto">
+     <DialogHeader>
+       <DialogTitle>{layout.title} · {layout.range}</DialogTitle>
+       <DialogDescription>{size===45&&'듣기 1~17번은 학생 앱에서 직접 입력하세요. '}A4 세로, 실제 크기(100%)로 인쇄하세요. 사진으로 답안을 읽으려면 네 모서리의 검은 표시가 모두 보여야 해요.</DialogDescription>
+     </DialogHeader>
+     <div className="mx-auto aspect-[210/297] w-full max-w-[36dvh] overflow-hidden rounded-lg border" ref={element=>{
+       if(!element)return
+       const observer=new ResizeObserver(([entry])=>{
+         element.style.setProperty('--scale',String(entry.contentRect.width/(210*96/25.4)))
+       })
+       observer.observe(element)
+       return ()=>observer.disconnect()
+     }}>
+       <iframe title={layout.title+' 미리보기'} sandbox="" tabIndex={-1} className="pointer-events-none h-[297mm] w-[210mm] origin-top-left scale-[var(--scale)] border-0" srcDoc={courseOmrPrintHtml(layout)}/>
+     </div>
+     {blocked&&<p role="alert" className="text-sm">인쇄 창을 열 수 없어요. 팝업을 허용해 주세요.</p>}
+     <Button className="min-h-12" onClick={()=>setBlocked(!printCourseOmr(layout))}>A4 답안지 인쇄</Button>
+   </DialogContent>
+ </Dialog>
+}
+
 export function Correction({scope,exam,items,tags,rows}:{scope:Scope;exam:string;items:CourseItem[];tags:CourseTag[];rows:{name:string;answers:number[]}[]}){
  const [open,setOpen]=useState(false)
  const [discard,setDiscard]=useState(false)
@@ -55,7 +82,6 @@ export function Correction({scope,exam,items,tags,rows}:{scope:Scope;exam:string
  const [snapshot,setSnapshot]=useState({items,initial:items})
  const [draft,setDraft]=useState(items)
  const [notice,setNotice]=useState('')
- const omrLayout=courseOmrLayout(items.length)
  const returnFocus=useRef<HTMLElement|null>(null)
  const reviewButton=useRef<HTMLButtonElement>(null)
  const reviewSummary=useRef<HTMLParagraphElement>(null)
@@ -149,9 +175,6 @@ export function Correction({scope,exam,items,tags,rows}:{scope:Scope;exam:string
      </div>
    </DialogContent>
  </Dialog>
- {omrLayout&&<Button variant="outline" size="sm" className="min-h-11" onClick={()=>{
-   if(!printCourseOmr(omrLayout))setNotice('인쇄 창을 열 수 없어요. 팝업을 허용해 주세요.')
- }}>답안지 인쇄 · {omrLayout.range}</Button>}
  {notice&&<p role="status" className="basis-full text-sm">{notice}</p>}
  </div>
 }

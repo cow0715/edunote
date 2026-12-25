@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { Geist } from 'next/font/google'
 import './globals.css'
+import { BoardDestination } from '@/components/course/board-destination'
+import { StudentTouch } from '@/components/course/student-touch'
 import { Toaster } from '@/components/ui/sonner'
 import { QueryProvider } from '@/components/providers/query-provider'
 import { ThemeProvider } from '@/components/providers/theme-provider'
@@ -30,6 +32,8 @@ export default function RootLayout({
         />
       </head>
       <body className={`${geist.variable} font-sans antialiased`}>
+        <StudentTouch/>
+        <BoardDestination/>
         <ThemeProvider>
           <QueryProvider>
             {children}

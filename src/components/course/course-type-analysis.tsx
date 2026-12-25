@@ -43,7 +43,7 @@ export function WrongItem({exam, question, reviewHref, type = courseTypeLabel(qu
       className="inline-flex min-h-11 shrink-0 items-center rounded-xl px-2 text-[13px] font-bold text-[var(--share-blue-deep)] active:bg-[var(--share-box)]"
       href={href + (href.includes('?') ? '&' : '?') + 'practice=one'}>연습하기</Link>
     <Link data-study-guide="explain" prefetch={false} scroll={false} aria-label={question.number+'번 '+type+' 해설 보기'} href={href}
-      className="inline-flex min-h-11 min-w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--share-box-on-card)] px-2 text-[13px] font-bold text-[var(--share-body2)]">해설 보기</Link>{ask}
+      className="inline-flex min-h-11 min-w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--share-blue-bg)] px-2 text-[13px] font-bold text-[var(--share-blue-deep)]">해설 보기</Link>{ask}
   </div>
 }
 

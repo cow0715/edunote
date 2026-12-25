@@ -5,10 +5,11 @@ type Props = {
   value: Audience
   classes: ClassOption[]
   error?: string
-  onChange: (value: Audience) => void
+  listed?: boolean
+  onChange: (value: Audience, listed?:boolean) => void
 }
 
-export function AudiencePicker({ value, classes, error, onChange }: Props) {
+export function AudiencePicker({ value, classes, error, onChange, listed=false }: Props) {
   const group = useId()
   const inCourse = value.course !== 'off'
   const available = new Set(classes.map(c => c.id))
@@ -16,23 +17,30 @@ export function AudiencePicker({ value, classes, error, onChange }: Props) {
   const missing = value.classIds.length - selected.length
 
   return <fieldset className="hm-audience">
-    <legend>게시 위치</legend>
-    <div className="hm-options">
-      <label>
-        <input type="checkbox" checked={inCourse} onChange={e => onChange({
-          web: value.web, course: e.target.checked ? 'all' : 'off', classIds: [], parents: false,
-        })} />
-        내 수업
-      </label>
-      <label>
-        <input type="checkbox" checked={value.web} onChange={e => onChange({ ...value, web: e.target.checked })} />
-        홈페이지
-      </label>
+    <legend>홈페이지 공개 설정</legend>
+    <div className="hm-options hm-listing">
+      {([
+        ['web','전체 공개','로그인 없이 본문과 첨부파일을 볼 수 있어요.'],
+        ['locked','수강생 전용','홈페이지에는 제목과 자물쇠만 표시해요.'],
+        ['hidden','홈페이지 비노출','홈페이지에 제목도 표시하지 않아요.'],
+      ] as const).map(([mode,name,description])=>
+        <label key={mode}>
+          <input type="radio" name={group+'-listing'} aria-label={name}
+            checked={value.web?mode==='web':listed?mode==='locked':mode==='hidden'}
+            onChange={()=>onChange({...value, web:mode==='web',
+              ...(!inCourse&&mode!=='web'?{course:'all' as const,parents:true,classIds:[]}:{}),
+            },mode==='locked')}/>
+          <span><strong>{name}</strong><small>{description}</small></span>
+        </label>)}
     </div>
-    {value.web ? <p role="status" className="hm-public-warning">누구나 글과 첨부파일을 볼 수 있습니다.</p>
-      : !inCourse && <p role="alert">게시 위치를 선택해 주세요.</p>}
+    {value.web&&<>
+      <p role="status" className="hm-public-warning">누구나 글과 첨부파일을 볼 수 있습니다.</p>
+      <label><input type="checkbox" checked={inCourse} onChange={e=>onChange({
+        web:true,course:e.target.checked?'all':'off',classIds:[],parents:e.target.checked,
+      })}/>내 수업에도 게시</label>
+    </>}
     {inCourse && <fieldset>
-      <legend>공개 대상</legend>
+      <legend>내 수업 열람 대상</legend>
       <div className="hm-options">
         <label>
           <input type="radio" name={group} checked={value.course === 'all'}

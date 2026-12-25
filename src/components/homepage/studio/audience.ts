@@ -64,6 +64,8 @@ export function audienceLabel(item: Item, classes?: ClassOption[]) {
   const a = audienceOf(item)
   const labels: string[] = []
   if (a.web) labels.push('홈페이지')
+  else if(item.fields?.listing==='locked')labels.push('수강생 전용 🔒')
+  else if(item.fields?.listing==='none')labels.push('홈페이지 비노출')
   if (a.course !== 'off') {
     let scope = '전체 재원생'
     if (a.course === 'classes') {

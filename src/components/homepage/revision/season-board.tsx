@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { ArrowLeft, ArrowRight, ChevronRight, Download, LockKeyhole, PenLine, Search } from 'lucide-react'
+import { safeLink } from '../studio/asset-keys'
 import type { Item } from '@/components/homepage/studio/catalog'
 import { boards, routes, type BoardKind } from './routes'
 import type { Answer } from '@/components/homepage/studio/site'
@@ -12,15 +13,11 @@ const tabs = {
   resources: ['독해','구문','어휘','모의고사','과제'],
   questions: ['수업','교재','학습','기타'],
 }
-const locked = {
-  notices: [['수강 가이드','필독'],['과제 제출 방법','학습'],['개인별 학습 현황 페이지 활용 방법','학습']],
-  resources: [['추세전환_W1_강의 자료','독해'],['추세전환_W1_모의고사 및 해설서','모의고사']],
-  replay: [['추세전환_W1_복습 영상','']],
-  questions: [],
-} as const
+export type LockedTitle={id:string;title:string;board:Exclude<BoardKind,'questions'>;family:boolean}
 
 export type WebsiteBoard = {
   items: Item[]
+  locked?: LockedTitle[]
   answers: Answer[]
   error?: boolean
   image?: string
@@ -43,7 +40,7 @@ export function SeasonBoard({kind,params,notices,data,band}:{
     return boards[kind].path+(next.size?'?'+next.toString():'')
   }
   const published=data?.items??[]
-  const posts=kind==='replay'?[]:resources?published.filter(item=>item.section==='resource')
+  const posts=kind==='replay'||resources?published.filter(item=>item.section==='resource'&&(item.fields?.video==='yes')===(kind==='replay'))
     :[...notices,...published.filter(item=>item.section==='notice'&&!notices.some(n=>n.id===item.id||n.title===item.title))]
   const categories=[...new Set([...tabs[kind],...posts.map(p=>p.fields?.category).filter((label):label is string=>Boolean(label))])]
   const rows=questions?(data?.answers??[]).map(a=>({...a,date:'',file:'',filename:''}))
@@ -51,11 +48,13 @@ export function SeasonBoard({kind,params,notices,data,band}:{
       id:n.id,title:n.title,body:n.text,category:n.fields?.category||'공지',date:n.fields?.date,answer:'',
       file:n.fields?.file,filename:n.fields?.filename,
     }))
-  rows.push(...locked[kind].map(([title,category],index)=>({
-    id:'locked-'+index,title,category,body:'',date:'',answer:'',file:'',filename:'',
+  const titles=(data?.locked??[]).filter(r=>r.board===kind&&/^[a-zA-Z0-9_-]{1,160}$/.test(r.id))
+  rows.push(...titles.map(t=>({
+    id:'locked:'+t.id,title:t.title,category:'',body:'',date:'',answer:'',file:'',filename:'',
   })))
   const selected=rows.find(r=>r.id===id)
-  const studentUrl=process.env.HOMEPAGE_STUDENT_URL
+  const locked=titles.find(t=>'locked:'+t.id===id)
+  const link=published.find(item=>item.id===id)?.link
   const visible=rows.filter(r=>(!category||category===r.category)&&
     [r.title,r.body,r.answer].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
   const back=href({})
@@ -67,12 +66,15 @@ export function SeasonBoard({kind,params,notices,data,band}:{
       {selected?<>
         <small>{selected.category}　{selected.date}</small><h2 tabIndex={-1}>{selected.title}</h2>
         {selected.body&&<p>{selected.body}</p>}
-        {selected.id.startsWith('locked-')&&<div className="studentAccess">
-          {studentUrl?<a className="return" href={studentUrl}>내 수업 로그인 <ArrowRight size={17}/></a>
-            : <><p>수강생 전용 · 내 수업 오픈 준비 중</p><a className="return" href={routes.consult}>수강 문의 <ArrowRight size={17}/></a></>}
+        {locked&&<div className="studentAccess">
+          <p><LockKeyhole size={16} aria-label="잠금"/> 해당 수업의 학생{locked.family?'과 등록된 학부모':''}만 열람할 수 있습니다.</p>
+          <a className="return" href={'https://student.chujihye.com/#board='+locked.id}>학생 로그인 <ArrowRight size={17}/></a>
+          {locked.family&&<a className="return" href={'https://parent.chujihye.com/#board='+locked.id}>학부모 로그인 <ArrowRight size={17}/></a>}
+          <a className="return" href={routes.consult}>수강 문의 <ArrowRight size={17}/></a>
         </div>}
+        {!locked&&link&&safeLink(link)&&<a className="return" href={link} target="_blank" rel="noopener noreferrer">{kind==='replay'?'영상 보기':'링크 열기'} <ArrowRight size={17}/></a>}
         {/* eslint-disable-next-line @next/next/no-img-element -- Pages serves the authorized attachment as a local blob. */}
-        {data?.image&&<img src={data.image} alt={selected.title}/>}
+        {!locked&&data?.image&&<img src={data.image} alt={selected.title}/>}
         {selected.answer&&<><h3>답변</h3><p>{selected.answer}</p></>}
         {selected.file&&data&&<button className="return" disabled={downloadState==='loading'} onClick={async()=>{
           setDownloadState('loading')
@@ -93,8 +95,9 @@ export function SeasonBoard({kind,params,notices,data,band}:{
         <a href="https://chujihye.com/ask/mine">내 질문<ChevronRight size={16} aria-hidden/></a>
         <a className="askWrite" href="https://chujihye.com/ask/write"><PenLine size={16} aria-hidden/>질문하기</a>
       </div>}
+      {data?.error&&visible.length>0&&<p role="status">일부 게시글을 불러오지 못했습니다.</p>}
       <div className="boardList">
-        {visible.map(r=><a key={r.id} href={href({id:r.id})}><div className="boardRow">{r.category&&<small>{r.category}</small>}{r.id.startsWith('locked-')&&<LockKeyhole className="rowLock" size={16} aria-label="잠금"/>}<strong>{r.title}</strong><ArrowRight className="rowArrow" size={18}/></div>{r.date&&<time>{r.date}</time>}</a>)}
+        {visible.map(r=><a key={r.id} href={href({id:r.id})}><div className="boardRow">{r.category&&<small>{r.category}</small>}{r.id.startsWith('locked:')&&<LockKeyhole className="rowLock" size={16} aria-label="잠금"/>}<strong>{r.title}</strong><ArrowRight className="rowArrow" size={18}/></div>{r.date&&<time>{r.date}</time>}</a>)}
         {!visible.length&&<p role="status">{!data?'불러오는 중…':data.error?'게시글을 불러오지 못했습니다. 새로고침해 주세요.':query||category?'검색 결과가 없습니다.':resources?'공개된 자료가 없습니다.':'등록된 글이 없습니다.'}</p>}
       </div>
     </>}

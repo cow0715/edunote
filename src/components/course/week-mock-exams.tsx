@@ -2,7 +2,7 @@ import {AdminTour} from '@/components/course/admin-tour'
 import styles from './week-layout.module.css'
 import { WeekFiles } from './week-files'
 import { ExamSources } from './exam-sources'
-import { Policy, Correction } from './weekly-controls'
+import { Policy, Correction, OmrSheet } from './weekly-controls'
 import { createServiceClient } from '@/lib/supabase/service'
 import { classifyCourseItems } from '@/lib/course-taxonomy'
 import { loadClassTags } from '@/lib/course-taxonomy-server'
@@ -70,7 +70,7 @@ export async function WeekMockExams({classId,weekId,teacher,date,resultsOnly=fal
       const submitted=new Map(attempts.data.filter(a=>a.exam_id===exam.id).map(a=>[a.student_id,a]))
       const students=new Map(roster.data.filter(r=>r.exam_id===exam.id).map(r=>[r.student_id,(r.student as unknown as {name:string}).name]))
       return <article key={exam.id} className="grid min-w-0 grid-cols-1 gap-2 border-t pt-3"><div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"><h3 className="text-base font-bold">{exam.title}</h3>
-        <p className="text-sm text-muted-foreground">{keys.length===45?'풀':'하프'} · {keys.length}문항 · 제출 {submitted.size}명 · 미제출 {students.size-submitted.size}명</p></div>
+        <p className="text-sm text-muted-foreground">{keys.length===45?'풀':'하프'} · {keys.length}문항 · 제출 {submitted.size}명 · 미제출 {students.size-submitted.size}명</p>{teacher&&<OmrSheet size={keys.length}/>}</div>
         {teacher && missing.length>0 && <MissingExamTypes classId={classId} weekId={weekId} exam={exam.id} tags={tags} missing={missing}/>}
         <div className="overflow-x-auto rounded-xl border"><table className={styles.results}>
           <caption className="sr-only">{exam.title} 학생별 채점 현황</caption>

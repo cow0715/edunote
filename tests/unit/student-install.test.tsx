@@ -4,6 +4,13 @@ import { afterEach,it,expect,vi } from 'vitest'
 import { StudentInstall,StudentInstallButton } from '@/components/course/student-install'
 
 afterEach(()=>{cleanup();localStorage.clear();vi.restoreAllMocks();vi.unstubAllGlobals()})
+it.each([['iPhone KAKAOTALK','Safari로 열기'],['Android KAKAOTALK','다른 브라우저로 열기'],['Android Chrome','Chrome 오른쪽'],['iPhone Safari','웹 앱으로 열기']])('QR completion shows inline guidance for %s',async(ua,step)=>{
+  vi.spyOn(navigator,'userAgent','get').mockReturnValue(ua)
+  render(<StudentInstall studentKey="qr" inline/>)
+  await screen.findByText(new RegExp(step))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(localStorage.getItem('edunote:install:v1:qr')).toBe('seen')
+})
 const guide=<><StudentInstall studentKey="student"/><StudentInstallButton/></>
 it('shows on first use only, can be reopened and offers Safari instructions',async()=>{
   vi.spyOn(navigator,'userAgent','get').mockReturnValue('iPhone Safari')

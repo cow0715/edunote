@@ -1,7 +1,7 @@
 import { publicItems } from '../studio/catalog'
 import { hydrate, imageBucket, isAsset, isFile, toPublic, type Document } from '../studio/model'
 import type { Answer } from '../studio/site'
-import type { WebsiteBoard } from './season-board'
+import type { LockedTitle, WebsiteBoard } from './season-board'
 import type { BoardKind } from './routes'
 
 const endpoint = process.env.HOMEPAGE_REST_URL!
@@ -28,7 +28,6 @@ async function download(key:string,name:string) {
 
 export async function loadWebsiteBoard(kind:BoardKind):Promise<WebsiteBoard> {
   const data:WebsiteBoard={items:[],answers:[],download}
-  if(kind==='replay') return data
   if(kind==='questions'){
     try {
       const answers=await read<Answer[]>('/rpc/homepage_answers')
@@ -37,12 +36,16 @@ export async function loadWebsiteBoard(kind:BoardKind):Promise<WebsiteBoard> {
     }catch{data.error=true}
     return data
   }
+  const titles=read<LockedTitle[]>('/rpc/homepage_locked_titles')
+    .then(rows=>{data.locked=rows.filter(row=>row.board===kind&&typeof row.title==='string'&&typeof row.family==='boolean')})
+    .catch(()=>{data.error=true})
   try {
     const [row]=await read<{body:Document}[]>('/homepage_document?kind=eq.public&limit=1&select=body')
-    if(row?.body)data.items=publicItems(toPublic(hydrate(row.body))).filter(item=>item.section===(kind==='resources'?'resource':'notice'))
+    if(row?.body)data.items=publicItems(toPublic(hydrate(row.body))).filter(item=>item.section===(kind==='notices'?'notice':'resource'))
   }catch{
     data.error=true
   }
+  await titles
   return data
 }
 

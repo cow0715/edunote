@@ -96,7 +96,8 @@ it('creates, edits, publishes and deletes a restricted attachment through the re
   expect(rpc).toHaveBeenLastCalledWith('save_homepage_scoped',expect.objectContaining({expected:'v1',publish:false,published:null,post_id:null}))
   const saved = rpc.mock.calls[1][1].draft.blocks[1] as Item
   expect(saved.fields?.file).toMatch(/\.pdf$/)
-  expect(saved.audience).toEqual({web:false,course:'classes',classIds:['a'],parents:false})
+  expect(saved.fields?.listing).toBe('locked')
+  expect(saved.audience).toEqual({web:false,course:'classes',classIds:['a'],parents:true})
   expect(saved).toMatchObject({pending:true,visible:false})
   fireEvent.click(button('이어서 작성'))
   fireEvent.change(screen.getByLabelText('제목'), {target:{value:'보강 장소'}})

@@ -1,5 +1,6 @@
 import { reviewLabel } from '@/lib/mock-retries'
-import { ChevronRight, CircleCheck, Circle } from 'lucide-react'
+import { ChevronRight, CircleCheck } from 'lucide-react'
+import { TaskDestination, type TaskInfo } from './task-face'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { Card } from '@/app/share/[token]/share-components'
@@ -8,7 +9,8 @@ import { fmtShortDate } from '@/app/share/[token]/share-utils'
 import type { Sheet } from '@/lib/homework-sheet'
 
 // In-page actions keep native hash navigation. Live tasks keep Next's route handling.
-export function TaskLink({href,children}:{href:string;children:string}) {
+export function TaskLink({href,children,task}:{href:string;children:string;task?:TaskInfo}) {
+  if(task)return <Link href={href} prefetch={false} className="student-task-card"><TaskDestination task={task} label={children}/></Link>
   const className = 'mt-3 flex min-h-12 items-center justify-between rounded-xl motion-safe:transition-transform motion-safe:duration-150 motion-safe:active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 bg-[var(--share-blue-solid)] px-4 text-sm font-bold text-[var(--share-on-solid)]'
   const content = <>{children}<ChevronRight size={20} aria-hidden="true"/></>
   return href.startsWith('#')
@@ -20,7 +22,7 @@ export type WeeklySheet = Sheet & {week_id:string}
 
 function TaskIndicator({done}:{done:boolean}) {
   return done ? <CircleCheck size={17} className="shrink-0 text-[var(--share-blue-deep)]" aria-hidden/>
-    : <Circle size={17} className="shrink-0 text-[var(--share-muted2)]" aria-hidden/>
+    : null
 }
 
 export type WeeklyOverview = {
@@ -99,7 +101,9 @@ export function mockWorkRow({
   return {
     id: exam.id, week: weekId, pending, name: '모의고사', completedLabel: exam.title,
     status: !attempted ? 'input' : !grade ? 'unpublished' : 'done',
-    body: <>
+    body: studentHome && own && pending
+      ? <TaskLink href={href} task={{name:'모의고사',detail:exam.title,note}}>{overview?'모의고사 답안 입력':'답안 입력하기'}</TaskLink>
+      : <>
       <TaskLine name="모의고사" detail={exam.title} indicator={studentHome ? !pending : undefined}
         value={grade ? grade.score+' / '+grade.total+'점' : undefined} note={note}/>
       {own && (pending || left > 0) && <TaskLink href={href}>
@@ -160,7 +164,7 @@ export function WeeklyCard({thisWeek,past,started,own,all,overview,studentHome,g
           <div className="divide-y divide-[var(--share-line-strong)]">
             {rows.map((row,i)=><div key={row.id}
               className={'py-3.5 first:pt-1 last:pb-0 [&>form]:pb-0 '+
-                (studentHome && i>0 ? '[&>a]:bg-[var(--share-blue-bg)] [&>a]:text-[var(--share-blue-deep)] [&_form_button]:bg-[var(--share-blue-bg)] [&_form_button]:text-[var(--share-blue-deep)]' : '')}>
+                (studentHome && i>0 && !row.pending ? '[&>a]:bg-[var(--share-blue-bg)] [&>a]:text-[var(--share-blue-deep)]' : '')}>
               {studentHome&&row.status==='done'&&row.name==='단어시험'&&!row.resultHref
                 ? <div className="flex items-center gap-2 text-sm font-semibold text-[var(--share-body2)]"><TaskIndicator done/><span>{row.name} 완료</span><span className="ml-auto min-w-0 truncate text-xs font-medium text-[var(--share-muted)]">{row.completedLabel}</span></div>
                 :row.body}

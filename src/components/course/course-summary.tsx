@@ -195,7 +195,7 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
       if(state&&own&&!recorded.has(test.id)){
         const waiting=submitted(test.id)
         const action=waiting?'제출 상태 확인':state==='draft'?'단어시험 이어 풀기':'단어시험 응시하기'
-        return {id:test.id,week:week.id,pending:true,name:'단어시험',status:waiting?'review':state==='draft'?'open':'input',body:<>
+        return {id:test.id,week:week.id,pending:true,name:'단어시험',status:waiting?'review':state==='draft'?'open':'input',body:studentHome?<TaskLink href={'/course/task/vocab/'+test.id} task={{name:'온라인 단어시험',detail:test.title,note:waiting?state==='failed'?'채점 확인 필요':'제출 완료 · 채점 중':test.vocab_test_item.length+'문제'}}>{action}</TaskLink>:<>
           <TaskLine name="온라인 단어시험" detail={test.title} note={waiting?state==='failed'?'채점 확인 필요':'제출 완료 · 채점 중':test.vocab_test_item.length+'문제'}/>
           <TaskLink href={'/course/task/vocab/'+test.id}>{action}</TaskLink>
         </>}
@@ -211,14 +211,15 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
       const wrong=last?last.filter(i=>i.verdict==='wrong').length:marks?.filter(m=>m.missed).length
       const note = status==='passed' ? (rounds.length>1?(rounds.length-1)+'차 재시험 통과':'통과') : status==='review' ? '조교 확인 중'
         : status==='retry' ? (own?'오답 '+wrong+'개':'재시험 대기') : status==='open' ? '응시 중' : '결과 입력 전'
+      const task=studentHome&&pending?{name:'단어시험',detail:test.title,note:marks?marks.filter(m=>!m.missed).length+' / '+marks.length+'개 · '+note:note}:undefined
       return {id:test.id,week:week.id,pending,name:'단어시험',completedLabel:test.title,resultHref:state&&own?'/course/task/vocab/'+test.id:undefined,status:status==='passed'?'done':status,body:<>
-        <TaskLine name="단어시험" detail={test.title} indicator={studentHome ? !pending : undefined}
-          value={marks ? marks.filter(m=>!m.missed).length+' / '+marks.length+'개' : undefined} note={note} warn={status==='retry'}/>
+        {!task&&<TaskLine name="단어시험" detail={test.title} indicator={studentHome ? !pending : undefined}
+          value={marks ? marks.filter(m=>!m.missed).length+' / '+marks.length+'개' : undefined} note={note} warn={status==='retry'}/>}
         {state&&own&&check&&<Link prefetch={false} className="inline-flex min-h-12 items-center text-sm font-semibold text-[var(--share-blue-deep)]" href={'/course/task/vocab/'+test.id}>단어시험 결과 보기</Link>}
         {own && pending ? (start
-          ? <ActionForm fields={{op:start,classId:week.class_id,weekId:week.id,testId:test.id,revision:String(check?.revision)}} submitAction={startWordTask}
+          ? <ActionForm task={task} fields={{op:start,classId:week.class_id,weekId:week.id,testId:test.id,revision:String(check?.revision)}} submitAction={startWordTask}
               label={start==='vocabRetry'?(studentHome ? '단어 '+rounds.length+'차 재시험 시작' : rounds.length+'차 재시험 · 오답 '+wrong+'개 다시 풀기'):'첫 시험 결과 확인'}/>
-          : <TaskLink href={'/course/task/vocab/'+test.id}>{label}</TaskLink>)
+          : <TaskLink task={task} href={'/course/task/vocab/'+test.id}>{label}</TaskLink>)
           : null}
       </>}
     })
@@ -228,11 +229,9 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
       const submitted=!!sheet?.submitted
       const remaining=submitted?sheet.remaining.length:0
       if(submitted&&!remaining)return rows
-      rows.push({id:'sheet-'+week.id,week:week.id,name:'과제',remaining,pending:!submitted||remaining>0,status:remaining?'homework':submitted?'done':'input',body:<>
-        <TaskLine name="과제" note={remaining?'제출됨 · 미완료 '+remaining+'개':submitted?'제출 완료':'체크리스트 제출 전'} indicator={submitted&&!remaining}
-          value={submitted?sheet.completed.length+' / '+(sheet.completed.length+sheet.remaining.length)+' 완료':undefined}/>
-        <TaskLink href={'/course/task/homework/'+week.id}>{submitted?'남은 과제 체크하기':'과제 체크하기'}</TaskLink>
-      </>})
+      rows.push({id:'sheet-'+week.id,week:week.id,name:'과제',remaining,pending:!submitted||remaining>0,status:remaining?'homework':submitted?'done':'input',body:
+        <TaskLink task={{name:'과제',detail:submitted?sheet.completed.length+' / '+(sheet.completed.length+sheet.remaining.length)+' 완료':undefined,note:remaining?'제출됨 · 미완료 '+remaining+'개':'체크리스트 제출 전'}} href={'/course/task/homework/'+week.id}>{submitted?'남은 과제 체크하기':'과제 체크하기'}</TaskLink>
+      })
     }else if (sheet && (sheet.submitted || current.has(week.id) || guardianHome)) {
       const {done,total,complete,status}=summary(sheet)
       const remaining=sheet.remaining.length

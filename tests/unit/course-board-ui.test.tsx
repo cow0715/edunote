@@ -149,3 +149,19 @@ it('waits for manual image retry when the first tablet resource has a broken att
   expect(await screen.findByAltText('학습 순서')).toBeTruthy()
   expect(fetchBoard).toHaveBeenCalledTimes(3)
 })
+
+it.each([undefined,'child'])('opens a homepage link only from the authorized feed for %s',async guardianToken=>{
+  fetchBoard.mockImplementation(async()=>reply())
+  history.replaceState(null,'','#board=wk-1')
+  render(<CourseBoard guardianToken={guardianToken}/>)
+  const dialog=await screen.findByRole('dialog')
+  expect(within(dialog).getByText(material.title)).toBeTruthy()
+  expect(location.hash).toBe('')
+})
+it('does not show a restricted attachment to a different family',async()=>{
+  fetchBoard.mockImplementation(async()=>Response.json({posts:[]}))
+  history.replaceState(null,'','#board=wk-1')
+  render(<CourseBoard guardianToken="other"/>)
+  await screen.findByText(/현재 계정에 공개된 글이 아니거나/)
+  expect(screen.queryByText(material.title)).toBeNull()
+})

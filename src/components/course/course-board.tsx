@@ -6,6 +6,7 @@ import { ArrowUpRight, ChevronLeft, ChevronRight, Download, FolderOpen, Megaphon
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { CARD_CLASS, PRESS_ROW } from '@/app/share/[token]/share-tokens'
 import { autoNotice, markRead, noticeFingerprint, wasRead, type NoticeInfo } from './board-preferences'
+import { takeDestination } from './board-destination'
 import { ResourceLibrary } from './resource-library'
 
 type Post = NoticeInfo & {section:'notice'|'resource'; fingerprint?:string; unread?:boolean}
@@ -50,6 +51,8 @@ type Source = {base: string; student: boolean; local?: never} | {base: null; stu
 function Board({base,student,local,readerKey='',allowAuto=false,onResources,resources,onBack}:BoardProps & Source) {
   const [remote, setFeed] = useState<Feed>(loading)
   const feed = local ?? remote
+  const [direct,setDirect]=useState('')
+  const destination=feed.posts.find(p=>p.id===direct)
   const [opened, setOpened] = useState(false)
   const [expanded, setExpanded] = useState('')
   const prompted = useRef(false)
@@ -92,6 +95,7 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
     function clear() {
       request.current?.abort()
       setFeed(navigator.onLine ? loading : {status: 503, posts: []})
+      setDirect('')
       setExpanded('')
       setOpened(false)
       setFailedImages([])
@@ -124,6 +128,23 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
       window.removeEventListener('popstate', resume)
     }
   }, [base, refresh])
+
+  useEffect(()=>{
+    if(!base||resources||feed.status!==200)return
+    function follow(){
+      const id=takeDestination()
+      if(!id)return
+      prompted.current=true
+      setOpened(false)
+      setDirect(id)
+    }
+    const timer=window.setTimeout(follow,0)
+    window.addEventListener('hashchange',follow)
+    return ()=>{window.clearTimeout(timer);window.removeEventListener('hashchange',follow)}
+  },[base,resources,feed.status])
+  useEffect(()=>{
+    if(destination?.fingerprint) markRead(destination.fingerprint)
+  },[destination])
 
   const notices = feed.posts.filter(p=>p.section==='notice')
   const selected = notices.find(p=>p.id===expanded)
@@ -254,7 +275,7 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
     </button>
   }
   const emptyNews=!feedback&&!notices.length&&!opened
-  if(emptyNews&&!onResources)return null
+  if(emptyNews&&!onResources&&!direct)return null
   return <section aria-label="수업 소식" className={CARD_CLASS+' min-w-0 px-4 py-2 text-sm'}>
     {!emptyNews&&<><div className="flex items-center justify-between gap-3">
       <h2 className="flex items-center gap-2 text-[15px] font-extrabold"><Megaphone size={17} aria-hidden/>공지사항</h2>
@@ -265,6 +286,14 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
     {onResources&&<button type="button" className={PRESS_ROW+' flex min-h-12 w-full items-center gap-2 border-t border-[var(--share-line)] font-bold'} onClick={onResources}>
       <FolderOpen aria-hidden size={17}/>자료실 <ChevronRight className="ml-auto" aria-hidden size={16}/>
     </button>}
+    <Dialog open={!!direct} onOpenChange={show=>{if(!show)setDirect('')}}>
+      <DialogContent aria-describedby={undefined} className="max-h-[88dvh] overflow-y-auto [overflow-wrap:anywhere]">
+        <DialogTitle className="pr-7">{destination?.title??'게시글을 열 수 없어요'}</DialogTitle>
+        {destination?<>{detail(destination)}{attachment(destination)}</>:
+          <p>현재 계정에 공개된 글이 아니거나 게시가 종료됐어요. 로그인 계정과 수강 반을 확인해 주세요.</p>}
+        {message&&<p role="status">{message}</p>}
+      </DialogContent>
+    </Dialog>
     <Dialog open={opened} onOpenChange={value=>{if(!value){setOpened(false);select('')}}}>
       <DialogContent showCloseButton={false} aria-describedby={undefined}
         onCloseAutoFocus={e=>{if(trigger.current){e.preventDefault();trigger.current.focus({preventScroll:true});trigger.current=null}}}

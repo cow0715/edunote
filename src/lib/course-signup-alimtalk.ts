@@ -18,7 +18,16 @@ function configuration() {
   if (key && secret && pfId && teacher) return { key, secret, pfId, teacher }
 }
 
-export async function classSignupDelivery(student: string, classId: string, roles: InviteRole[], options: { preview?: boolean; retryFailed?: boolean } = {}) {
+// Only called after a successful class QR transaction, never by the manual invite action.
+export async function notifyQrStudent(student:string, classId:string, phone:string, kakaoId:string) {
+  return dispatchSignup(student,classId,['student'],{}, {phone,kakaoId})
+}
+
+export async function classSignupDelivery(student:string,classId:string,roles:InviteRole[],options:{preview?:boolean;retryFailed?:boolean}={}) {
+  return dispatchSignup(student,classId,roles,options)
+}
+
+async function dispatchSignup(student: string, classId: string, roles: InviteRole[], options: { preview?: boolean; retryFailed?: boolean }, qr?: {phone:string;kakaoId:string}) {
   const config = configuration()
   if (!config) return null
   const db = createServiceClient()
@@ -49,7 +58,12 @@ export async function classSignupDelivery(student: string, classId: string, role
       version.copy.format === 'plain' && !version.copy.content.includes('#{')
     return { role, phone, connected, waitingForStudent: role !== 'student' && !studentLink.data?.kakao_id, templateId: approved ? version?.id : undefined }
   })
-  const eligible = choices.filter(item => item.phone && !item.connected && !item.waitingForStudent && item.templateId)
+  const eligible = choices.filter(item => item.phone && !item.waitingForStudent && item.templateId && (
+    qr ? item.role === 'student' && item.connected && item.phone === qr.phone &&
+      String(studentLink.data?.kakao_id) === qr.kakaoId &&
+      invitation.student.includes('수강 등록이 완료되었습니다')
+    : !item.connected
+  ))
   const eligibleRoles = eligible.map(item => item.role)
   if (options.preview) {
     const waiting = choices.some(item => item.waitingForStudent)
@@ -71,9 +85,9 @@ export async function classSignupDelivery(student: string, classId: string, role
       results.push(labels[role] + ' 기존 이력 있음')
       continue
     }
-    const key = { student_id: student, kind: 'invite', event_key: prefix + ':' + hashToken(student + ':' + phone).slice(0, 16) }
+    const key = { student_id: student, kind: 'invite', event_key: qr ? 'signup-v1:student:qr-complete' : prefix + ':' + hashToken(student + ':' + phone).slice(0, 16) }
     const match = { ...key, class_id: classId }
-    const detail = labels[role] + ' · 가입 안내'
+    const detail = qr ? '학생 · QR 등록 완료' : labels[role] + ' · 가입 안내'
     const result = await deliverOnce(async () => {
       const claim = await db.from('course_notice_hold').insert({ ...match, detail: 'unknown|' + detail })
       if (!claim.error) return true

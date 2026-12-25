@@ -90,10 +90,10 @@ it('confirms website exposure before registering a single post and leaves other 
     render(<Editor db={null} initial={{doc:sample,revision:null}} assets={{}} demo={local} classes={sampleClasses}/>)
     fireEvent.click(screen.getByRole('button',{name:'공지 작성'}))
     const form = within(screen.getByRole('dialog'))
-    expect(form.getByRole('checkbox',{name:'내 수업',checked:true})).toBeTruthy()
-    expect(form.getByRole('checkbox',{name:'홈페이지',checked:false})).toBeTruthy()
+    expect(form.getByRole('radio',{name:'수강생 전용',checked:true})).toBeTruthy()
+    expect(form.getByRole('checkbox',{name:'학부모도 열람 가능',checked:true})).toBeTruthy()
     fireEvent.change(form.getByLabelText('제목'),{target:{value:'수업 안내'}})
-    fireEvent.click(form.getByLabelText('홈페이지'))
+    fireEvent.click(form.getByLabelText('전체 공개'))
     fireEvent.click(form.getByText('등록'))
     const confirmation = within(screen.getByRole('alertdialog'))
     expect(confirmation.getByText(/첨부파일/)).toBeTruthy()
@@ -104,7 +104,7 @@ it('confirms website exposure before registering a single post and leaves other 
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button',{name:'공개'}))
     await screen.findByText('글을 등록했습니다.')
     expect(local.save).toHaveBeenCalledWith(expect.objectContaining({doc:expect.objectContaining({
-      blocks:expect.arrayContaining([expect.objectContaining({title:'수업 안내', audience:{ ...newAudience(),web:true }})])
+      blocks:expect.arrayContaining([expect.objectContaining({title:'수업 안내', audience:{ ...newAudience(),web:true,parents:true }})])
     })}),{},true,expect.any(String))
     expect(vi.mocked(local.save).mock.calls[0][3]).toBe(vi.mocked(local.save).mock.calls[0][0].doc.blocks.at(-1)?.id)
   } finally {

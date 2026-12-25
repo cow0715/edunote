@@ -1,4 +1,5 @@
 'use client'
+import { TaskFace,type TaskInfo } from './task-face'
 import { WriteStatus } from './write-status'
 import { usePanelRefresh } from './course-panel'
 import { startTransition, useActionState, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
@@ -25,7 +26,7 @@ const progress: Record<string,string> = {
   vocabStart:'시험 결과 확인 중…', vocabRetry:'재시험 준비 중…', logout:'로그아웃 중…',
 }
 
-export function ActionForm({fields,children,label,disabled=false,hideSubmit=false,onSaved,onPendingChange,submitAction=courseAction}:{fields:Record<string,string>;children?:ReactNode;label:string;disabled?:boolean;hideSubmit?:boolean;onSaved?:(message:string)=>void;onPendingChange?:(pending:boolean)=>void;submitAction?:typeof courseAction}){
+export function ActionForm({fields,children,label,task,disabled=false,hideSubmit=false,onSaved,onPendingChange,submitAction=courseAction}:{fields:Record<string,string>;children?:ReactNode;label:string;task?:TaskInfo;disabled?:boolean;hideSubmit?:boolean;onSaved?:(message:string)=>void;onPendingChange?:(pending:boolean)=>void;submitAction?:typeof courseAction}){
   const refresh=usePanelRefresh()
   const id=useId()
   const form=useRef<HTMLFormElement>(null)
@@ -64,7 +65,7 @@ export function ActionForm({fields,children,label,disabled=false,hideSubmit=fals
     {Object.entries(fields).map(([k,v])=><input key={k} type="hidden" name={k} value={v}/>)}
     {lockFields?<fieldset disabled={pending} className={fields.op==='attendance'?'flex min-w-0 flex-wrap items-center gap-2':'grid min-w-0 gap-2'}>{children}</fieldset>:children}
     {record&&dirty&&!pending&&<span className="text-xs text-muted-foreground">미저장</span>}
-    {!hideSubmit&&<button data-study-guide={fields.op==='attempt'?'send':undefined} className="min-h-12 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50" disabled={pending||disabled}>{pending?(progress[fields.op]?<WriteStatus>{progress[fields.op]}</WriteStatus>:'처리 중…'):label}</button>}
+    {!hideSubmit&&<button data-study-guide={fields.op==='attempt'?'send':undefined} className={task?'student-task-card':'min-h-12 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50'} disabled={pending||disabled}>{task?<TaskFace task={task} busy={pending} label={pending?progress[fields.op]||'처리 중…':label}/>:pending?(progress[fields.op]?<WriteStatus>{progress[fields.op]}</WriteStatus>:'처리 중…'):label}</button>}
     {!pending&&result.message&&!(record&&dirty&&result.ok)&&<p role={result.ok?'status':'alert'} className="break-all text-sm">{result.message}</p>}
   </form>
 }

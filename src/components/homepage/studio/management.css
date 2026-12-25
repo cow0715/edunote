@@ -331,6 +331,11 @@
 .hm .hm-audience legend { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 650 }
 .hm .hm-audience fieldset { margin-top: 14px }
 .hm .hm-audience .hm-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
+.hm .hm-audience .hm-listing { grid-template-columns: 1fr }
+.hm .hm-listing small { display:block; margin-top:3px; color:var(--body); font-weight:400; line-height:1.5 }
+.hm .hm-listing label { padding:12px; gap:12px }
+.hm .hm-video { display:flex; align-items:center; min-height:48px; gap:8px }
+.hm .hm-video input { width:auto }
 .hm .hm-audience label {
   display: flex;
   align-items: center;
@@ -352,7 +357,8 @@
 .hm .hm-audience fieldset .hm-options label:has(:checked) {
   background: var(--sheet); color: var(--accent); font-weight: 700; border-color: var(--edge);
 }
-.hm .hm-audience .hm-options input[type=radio] {
+.hm .hm-audience .hm-listing input[type=radio] { width:18px; min-height:18px; height:18px; flex:none; margin:0; padding:0; accent-color:var(--accent) }
+.hm .hm-audience fieldset .hm-options input[type=radio] {
   position: absolute; inset: 0; margin: 0; height: 100%; opacity: 0; cursor: pointer;
 }
 .hm .hm-options label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px }
@@ -448,7 +454,7 @@
 }
 @container management (max-width: 490px) {
   .hm .hm-class-list { grid-template-columns: minmax(0, 1fr); max-height: 196px }
-  .hm .hm-audience > .hm-options { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr) }
+  .hm .hm-audience > .hm-options:not(.hm-listing) { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr) }
   .hm .hm-options label { padding-inline: 8px; font-size: 13px; gap: 6px }
 }
 @container management (max-width: 380px) {
