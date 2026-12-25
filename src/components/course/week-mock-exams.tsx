@@ -1,7 +1,7 @@
 import styles from './week-layout.module.css'
 import { WeekFiles } from './week-files'
 import { ExamSources } from './exam-sources'
-import { Correction } from './weekly-controls'
+import { Policy, Correction } from './weekly-controls'
 import { createServiceClient } from '@/lib/supabase/service'
 import { classifyCourseItems } from '@/lib/course-taxonomy'
 import { loadClassTags } from '@/lib/course-taxonomy-server'
@@ -17,10 +17,21 @@ import { RefreshStatus } from './refresh-status'
 /** Call only after verifying the staff member's class and the week's ownership. */
 export async function WeekMockExams({classId,weekId,teacher,date,resultsOnly=false}:{classId:string;weekId:string;teacher:boolean;date?:string|null;resultsOnly?:boolean}) {
   const db = createServiceClient()
-  const [exams,tags] = await Promise.all([
+  const [exams,tags,settings] = await Promise.all([
+
     db.from('course_exam').select('id,title,items,results_public').eq('week_id',weekId).order('created_at',{ascending:false}),
     teacher || resultsOnly ? loadClassTags(classId) : [],
+    teacher&&!resultsOnly ? db.from('week').select('start_date,course_policy').eq('id',weekId).eq('class_id',classId).single() : null,
   ])
+  if(settings?.error)throw settings.error
+  const policy=settings?.data?.course_policy
+  const start=settings?.data?.start_date
+  const now=new Date()
+  const started=start&&new Date(start+'T00:00:00+09:00')<=now
+  const mode=policy?.mock
+  const state=!start?'수업일 미정':mode==='ended'?'입력 마감':mode==='closed'?'입력 전':
+    mode?.includes('T')&&Date.parse(mode)>now.getTime()?mode.slice(0,10)+' '+mode.slice(11,16)+' 예약':
+    !started?start+'부터 입력 가능':'입력 가능'
   if(exams.error) throw exams.error
   const examIds=exams.data.map(exam=>exam.id)
   const [roster,attempts]=examIds.length ? await Promise.all([
@@ -33,20 +44,24 @@ export async function WeekMockExams({classId,weekId,teacher,date,resultsOnly=fal
     recipients={roster.data} attempts={attempts.data}/>
   if (!teacher&&!exams.data.length) return <p className="py-4 text-sm text-muted-foreground">이번 주에 배정된 모의고사가 없습니다.</p>
   return <section id="mock-exams" className="grid min-w-0 grid-cols-1 gap-5 rounded-[20px] bg-card p-4 sm:p-6 text-card-foreground">
+    {teacher&&settings?.data&&<div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted px-3 py-2">
+      <span className="text-sm font-medium">{exams.data.length?'학생 답안':'등록 후 답안'} · {state}</span>
+      <Policy scope={{classId,weekId}} value={policy??null} date={start} now={now.getTime()} legacyMock={exams.data.map(e=>!!e.results_public)}/>
+    </div>}
     {teacher?(
       <ExamSources classId={classId} weekId={weekId} count={exams.data.length} empty={!exams.data.length} library={process.env.COURSE_MATERIALS_ENABLED==='true'}>
+        <PackageUpload key={weekId} classId={classId} weekId={weekId}/>
         <ExamKeyForm key={'key-'+weekId} classId={classId} weekId={weekId} tags={tags}/>
-        <details className="border-t">
-          <summary className="min-h-11 cursor-pointer content-center font-semibold">제작 폴더에서 가져오기</summary>
-          <PackageUpload key={weekId} classId={classId} weekId={weekId}/>
-        </details>
       </ExamSources>
     ):<div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="text-[15px] font-bold">이번 주 모의고사 <span className="ml-1 text-sm font-medium text-muted-foreground">{exams.data.length}회</span></h2>
       <RefreshStatus/>
     </div>}
-    <h3 className="font-semibold">학생별 제출 · 채점 결과</h3>
-    {!exams.data.length && <p className="text-sm text-muted-foreground">이 주차에 등록된 모의고사가 없습니다.</p>}
+    {teacher&&<section className="grid gap-2 border-t pt-4">
+      <h3 className="font-semibold">학생용 PDF <span className="text-sm font-normal text-muted-foreground">선택</span></h3>
+      <WeekFiles classId={classId} weekId={weekId} exam/>
+    </section>}
+    {exams.data.length>0&&<h3 className="font-semibold">학생별 제출 · 채점 결과</h3>}
     {exams.data.map(exam=>{
       const keys=exam.items as CourseItem[]
       const missing = tags.length ? keys.flatMap((item,index)=>
@@ -76,12 +91,5 @@ export async function WeekMockExams({classId,weekId,teacher,date,resultsOnly=fal
         {teacher&&<Correction scope={{classId,weekId}} exam={exam.id} items={keys} tags={tags} rows={Array.from(submitted,([id,a])=>({name:students.get(id)??'학생',answers:a.answers}))}/>}
       </article>
     })}
-    {teacher&&<>
-
-      <details className="border-t">
-        <summary className="min-h-11 cursor-pointer content-center font-semibold">학생용 문제지 · 해설지</summary>
-        <WeekFiles classId={classId} weekId={weekId} exam/>
-      </details>
-    </>}
   </section>
 }

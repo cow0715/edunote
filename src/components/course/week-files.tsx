@@ -42,7 +42,7 @@ export function WeekFiles({classId,weekId,exam=false}:{classId:string;weekId:str
  return <section className="grid min-w-0 gap-3">
    <div>
      {!exam&&<h2 className="text-[15px] font-bold">학생용 수업 자료</h2>}
-     <p className="mt-1 text-[13px] text-muted-foreground">{exam?'이번 주에 배포할 파일입니다. 시험이나 정답표가 생성되지 않습니다.':'이번 주 수강생 전체에게 공유할 자료입니다.'}</p>
+     <p className="mt-1 text-[13px] text-muted-foreground">{exam?'학생에게 보여줄 PDF만 첨부하세요. 자동채점에는 위의 모의고사 등록이 필요해요.':'이번 주 수강생 전체에게 공유할 자료입니다.'}</p>
    </div>
    <div className="flex flex-wrap items-center gap-2">
      {(exam?['paper','guide']:['material']).map(kind=>

@@ -60,7 +60,7 @@ export function ExamKeyForm({classId,weekId,tags}: ExamFormProps) {
   const otherSize = size===45 ? 12 : 45
   const hasOtherDraft = Object.keys(draft).some(key=>key.startsWith(otherSize+'-'))
   return <details className="@container min-w-0">
-    <summary className="min-h-11 cursor-pointer content-center font-bold">새 시험 정답표 등록{saving?' · 등록 중':dirty?' · 미저장':''}</summary>
+    <summary className="min-h-11 cursor-pointer content-center font-bold">정답표 직접 입력{saving?' · 등록 중':dirty?' · 미저장':''}</summary>
     <ActionForm fields={{op:'exam',classId,weekId,size:String(size)}} label="정답표 확정 및 등록" disabled={invalidTotal}
       onPendingChange={setSaving}
       onSaved={()=>setDraft(prev=>Object.fromEntries(Object.entries(prev).filter(([key])=>key.startsWith(otherSize+'-'))))}>

@@ -253,7 +253,8 @@ it('shows a replacement upload save error and keeps the previously saved word li
   fireEvent.click(await screen.findByText('단어장 다시 등록'))
   const upload = container.querySelector('input[accept=".xlsx"]')!
   fireEvent.change(upload, { target: { files: [new File(['sample'], 'words.xlsx')] } })
-  fireEvent.click(screen.getByRole('button', { name: '원본 단어장 등록' }))
+  vi.spyOn(window,'confirm').mockReturnValueOnce(true)
+  fireEvent.click(await screen.findByRole('button', { name: '단어장 교체' }))
 
   expect((await screen.findByRole('alert')).textContent).toContain('단어장을 저장하지 못했습니다.')
   expect(screen.getByText('엑셀 단어장 선택')).toBeTruthy()

@@ -79,7 +79,7 @@ it('탭을 숨겼다 다시 열어도 정답표를 보존하고 원래 값으로
     <div hidden={hidden}><ExamKeyForm {...scope} tags={tags}/></div>
   </SettingsEditContext.Provider>
   const {rerender}=render(panel(false))
-  fireEvent.click(screen.getByText('새 시험 정답표 등록'))
+  fireEvent.click(screen.getByText('정답표 직접 입력'))
   change('시험 이름','하프')
   change('1번 정답','2')
   rerender(panel(true))
@@ -125,7 +125,7 @@ it('정답표 등록 중 추가 편집을 막고 실패 시 초안과 다른 형
   render(<SettingsEditContext.Provider value={report}>
     <ExamKeyForm {...scope} tags={tags}/>
   </SettingsEditContext.Provider>)
-  fireEvent.click(screen.getByText('새 시험 정답표 등록'))
+  fireEvent.click(screen.getByText('정답표 직접 입력'))
   change('형식','45')
   change('1번 정답','5')
   change('형식','12')

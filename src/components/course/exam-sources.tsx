@@ -113,18 +113,19 @@ function LibraryPicker({classId,weekId}: SourceProps) {
 export function ExamSources({classId,weekId,empty,count,library,children}:SourceProps & {
   empty:boolean;count?:number;library:boolean;children:ReactNode
 }) {
-  const [expanded,toggle]=useState(empty)
+  const [expanded,toggle]=useState(false)
   const [picker,showPicker]=useState(false)
   return <div className="min-w-0">
     <div className="flex flex-wrap items-center gap-1">
-      <h2 className="mr-auto text-[15px] font-bold">{empty?'시험 추가':'이번 주 모의고사'} {!empty&&count!==undefined&&<span className="text-sm font-medium text-muted-foreground">{count}회</span>}</h2>
+      <h2 className="mr-auto text-[15px] font-bold">{empty?'모의고사 등록':'이번 주 모의고사'} {!empty&&count!==undefined&&<span className="text-sm font-medium text-muted-foreground">{count}회</span>}</h2>
       {!empty&&<Button variant="outline" size="sm" className="min-h-11" onClick={()=>toggle(!expanded)} aria-expanded={expanded}>
         <Plus aria-hidden className={expanded?'rotate-45':''}/>{expanded?'닫기':'시험 추가'}
       </Button>}
       <RefreshStatus/>
     </div>
-    {empty&&<p className="text-[13px] text-muted-foreground">이번 주에 배정된 모의고사가 없습니다.</p>}
+
     <div hidden={!expanded&&!empty} className="mt-3 max-w-3xl divide-y">
+      {children}
       {library&&<>
         <div className="py-2">
           <Button variant="ghost" className="min-h-11" aria-expanded={picker} onClick={()=>showPicker(!picker)}><BookOpen/>자료실에서 선택</Button>
@@ -139,7 +140,6 @@ export function ExamSources({classId,weekId,empty,count,library,children}:Source
           <p className="mt-2 text-[13px] text-muted-foreground">새 탭에서 원본을 검토·승인한 뒤 여기서 선택하세요. PDF는 파일당 32MB, 최대 200쪽입니다. 직접 입력은 무료이며 AI 판독 전 비용을 확인합니다.</p>
         </div>
       </>}
-      {children}
     </div>
   </div>
 }

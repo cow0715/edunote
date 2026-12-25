@@ -22,7 +22,7 @@ afterEach(cleanup)
 describe('강사의 수능 문제 유형으로 정답표 등록',()=>{
   it('수동 입력은 학원에서 관리하는 유형만 쓰고 풀 기본값과 하프 수정을 구분한다',()=>{
     render(<ExamKeyForm {...props}/>)
-    fireEvent.click(screen.getByText('새 시험 정답표 등록'))
+    fireEvent.click(screen.getByText('정답표 직접 입력'))
     const first = () => screen.getByLabelText('1번 유형') as HTMLSelectElement
     expect(first().name).toBe('tagId0')
     expect(first().value).toBe('')
@@ -38,7 +38,7 @@ describe('강사의 수능 문제 유형으로 정답표 등록',()=>{
 
   it('개편 전 강사는 기존 직접 입력을 사용한다',()=>{
     render(<ExamKeyForm {...props} tags={[]}/>)
-    fireEvent.click(screen.getByText('새 시험 정답표 등록'))
+    fireEvent.click(screen.getByText('정답표 직접 입력'))
     expect(screen.getByLabelText('1번 유형').getAttribute('name')).toBe('type0')
   })
 

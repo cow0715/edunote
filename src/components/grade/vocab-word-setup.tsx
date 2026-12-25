@@ -538,6 +538,7 @@ const WordRow = memo(function WordRow({ word, isSelected, selectedSource, orderN
 export function VocabWordSetup({ weekId }: { weekId: string }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const legacyInputRef = useRef<HTMLInputElement>(null)
+  const [previewWords,setPreviewWords]=useState<VocabEntry[]>([])
   const [file, setFile] = useState<File | null>(null)
   const [uploadMode, setUploadMode] = useState<'xlsx' | 'legacy_ai'>('xlsx')
   const [elapsed, setElapsed] = useState(0)
@@ -623,11 +624,13 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
     return () => clearInterval(timer)
   }, [status.type])
 
+  const [loadedWeek,setLoadedWeek]=useState<string|null>(null)
   const loadSavedWords = useCallback(async () => {
     const res = await fetch(`/api/weeks/${weekId}/vocab-words`)
     if (!res.ok) throw new Error('단어장을 불러오지 못했습니다. 다시 시도해 주세요.')
     setWordLoadError('')
     const data = await res.json() as VocabEntry[]
+    setLoadedWeek(weekId)
     if (data?.length > 0) {
       setEditWords(data)
       setVocabSaved(weekId, data, { type: 'ready', savedCount: data.length })
@@ -768,9 +771,11 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
     const selected = e.target.files?.[0]
     if (!selected) return
     e.target.value = ''
+    setPreviewWords([])
     setFile(selected)
     setUploadMode(mode)
-    setVocabStatus(weekId, { type: 'file-selected', fileName: selected.name })
+    if(mode==='xlsx')void handleUpload(selected,mode)
+    else setVocabStatus(weekId, { type: 'file-selected', fileName: selected.name })
   }
 
   async function enrichSelectedVariantMeanings(variantIds: string[]) {
@@ -837,11 +842,11 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
     setWordSaving(false)
   }
 
-  async function handleUpload() {
+  async function handleUpload(file:File|null,uploadMode:SourceMeta["sourceType"]) {
     if (!file) return
     setVocabStatus(weekId, {
       type: 'loading',
-      step: '업로드 파일 처리 중...',
+      step: uploadMode==='xlsx'?'단어와 뜻 확인 중…':'AI로 단어 읽는 중…',
     })
 
     await runOrReport(async () => {
@@ -860,8 +865,9 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
         return
       }
 
-      setEditWords(data.words)
-      await saveWords(data.words, { sourceType: uploadMode, sourceFileName: file.name })
+      if(!data.words?.length)throw Error('empty')
+      setPreviewWords(data.words)
+      setVocabStatus(weekId,{type:'file-selected',fileName:file.name})
     }, () => setVocabStatus(weekId, { type: 'error', message: '파일 처리 중 오류가 발생했습니다' }))
   }
 
@@ -1202,17 +1208,20 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
 
   if (wordLoadError && savedWords.length === 0) return <div role="alert" className="space-y-3 rounded-xl bg-muted p-4"><p className="text-sm">{wordLoadError}</p><Button variant="outline" onClick={() => void loadSavedWords().catch(() => setWordLoadError('단어장을 불러오지 못했습니다. 다시 시도해 주세요.'))}>다시 불러오기</Button></div>
 
+  if(status.type==='idle'&&!savedWords.length&&loadedWeek!==weekId)return <p role="status" className="flex items-center gap-2 py-4 text-sm"><Loader2 className="size-4 motion-safe:animate-spin"/>등록한 단어장 확인 중…</p>
+
   if (status.type === 'idle' || status.type === 'error') return (
     <div className="space-y-4">
-      <div className="rounded-xl bg-muted px-4 py-3">
-        <p className="text-sm font-bold text-foreground">단어장 등록</p>
-        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          단어장을 올린 뒤 시험에 낼 단어와 유형을 고르세요. 공개된 단어장은 학생·학부모 화면에 표시됩니다.
-        </p>
+      <div className="grid gap-1">
+        <h2 className="font-bold">단어 시험 등록</h2>
+        <p className="text-sm text-muted-foreground">단어장 등록 → 문항 선택 → 시험지 저장·인쇄</p>
       </div>
-
-      <FileUpload label="엑셀 단어장 선택" description="XLSX · 컬럼명이 있는 첫 단어장 시트를 읽습니다" accept=".xlsx" inputRef={inputRef} onChange={(e) => handleFileSelect(e, 'xlsx')} />
-      <FileUpload compact label="PDF·사진에서 단어 가져오기 (AI)" accept=".pdf,image/*" inputRef={legacyInputRef} onChange={(e) => handleFileSelect(e, 'legacy_ai')} />
+      <FileUpload label="엑셀 단어장 선택" description="XLSX · 열 제목에 ‘단어’와 ‘뜻’을 넣어 주세요." accept=".xlsx" inputRef={inputRef} onChange={(e) => handleFileSelect(e, 'xlsx')} />
+      <details className="border-t">
+        <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold">PDF나 사진으로 등록</summary>
+        <FileUpload compact label="PDF·사진에서 단어 가져오기 (AI)" accept=".pdf,image/*" inputRef={legacyInputRef} onChange={(e) => handleFileSelect(e, 'legacy_ai')} />
+      </details>
+      {!!savedWords.length&&<Button variant="outline" onClick={()=>{setEditWords(savedWords);setVocabStatus(weekId,{type:'ready',savedCount:savedWords.length})}}>기존 단어장으로 돌아가기</Button>}
 
       {status.type === 'error' && (
         <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3">
@@ -1224,18 +1233,27 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
   )
 
   if (status.type === 'file-selected') return (
-    <div className="space-y-4">
-      <FileUpload label="단어장 파일 선택" description={uploadMode === 'xlsx' ? 'XLSX 파일' : 'PDF 또는 이미지'} accept={uploadMode === 'xlsx' ? '.xlsx' : '.pdf,image/*'} inputRef={inputRef} fileName={status.fileName} onChange={(e) => handleFileSelect(e, uploadMode)} />
-      <Button variant="action" className="w-full" onClick={handleUpload}>
-        <Upload className="mr-2 h-4 w-4" />
-        원본 단어장 등록
-      </Button>
+    <div className="grid min-w-0 gap-3 rounded-2xl border p-4">
+      <h3 className="break-all font-semibold">{status.fileName}</h3>
+      {!!previewWords.length&&<>
+        <p className="text-sm">단어 {previewWords.length}개 · 뜻 누락 {previewWords.filter(w=>!w.correct_answer).length}개</p>
+        <ul className="divide-y text-sm">{previewWords.slice(0,3).map((w,i)=><li className="grid grid-cols-2 gap-2 break-words py-2" key={i}><b>{w.english_word}</b><span>{w.correct_answer||'뜻 없음'}</span></li>)}</ul>
+        {savedWords.length>0&&<p role="alert" className="text-sm text-destructive">다시 등록하면 기존 단어장과 이번 주 단어 점수가 초기화됩니다.</p>}
+      </>}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" className="min-h-11" onClick={()=>{setPreviewWords([]);setVocabStatus(weekId,{type:'idle'})}}>다시 선택</Button>
+        {!!previewWords.length?<Button variant="action" className="min-h-11 flex-1" onClick={()=>{
+          if(savedWords.length&&!window.confirm('기존 단어장과 이번 주 단어 점수를 초기화하고 교체할까요?'))return
+          setEditWords(previewWords)
+          void saveWords(previewWords,{sourceType:uploadMode,sourceFileName:status.fileName})
+        }}><Upload/>{savedWords.length?'단어장 교체':'단어장 등록'}</Button>:file&&uploadMode==='legacy_ai'?<Button className="min-h-11 flex-1" onClick={()=>void handleUpload(file,uploadMode)}>AI로 단어 읽기</Button>:<p>파일을 다시 선택해 주세요.</p>}
+      </div>
     </div>
   )
 
   if (status.type === 'loading' || status.type === 'saving') return (
     <div className="space-y-4">
-      <div className="flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-blue-200 bg-blue-50/40 py-8">
+      <div role="status" className="flex flex-col items-center justify-center gap-3 rounded-xl border bg-muted py-8">
         <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
         <div className="text-center">
           <p className="text-sm font-medium text-gray-700">{status.type === 'saving' ? status.step ?? '저장 중...' : status.step}</p>
@@ -1311,7 +1329,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
               단어 시험 구성
               {activeTest && <span className="ml-1.5 text-xs font-semibold text-blue-600">{activeTest.item_count}문항 저장됨</span>}
             </p>
-            <p className="mt-1 text-sm text-muted-foreground">{published?'온라인 시험에서 제출 현황과 알림톡 내역을 확인하세요.':testLocked?'채점이 시작되어 인쇄만 가능합니다.':testDirty?'구성을 저장하면 온라인 시험을 만들 수 있어요.':activeTest?'저장한 구성으로 온라인 시험을 만들거나 인쇄하세요.':'직접 선택하거나 자동 출제한 뒤 온라인 시험을 만들 수 있어요.'}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{published?'온라인 시험에서 제출 현황과 알림톡 내역을 확인하세요.':testLocked?'채점이 시작되어 인쇄만 가능합니다.':testDirty?'구성을 저장하면 인쇄하거나 온라인 시험을 설정할 수 있어요.':activeTest?'시험지를 인쇄하거나 온라인 시험을 설정하세요.':'단어를 직접 고르거나 자동 출제한 뒤 시험지를 저장하세요.'}</p>
           </div>
 
           <div className="flex flex-wrap gap-2">

@@ -38,7 +38,7 @@ const navSections = [
       { href: '/messages', label: '메시지', icon: MessageSquare },
       { href: '/notifications', label: '알림 관리', icon: Bell },
       { href: '/analysis', label: '학생 현황', icon: TrendingUp },
-      { href: '/mock-exams', label: '모의고사', icon: ClipboardCheck },
+      { href: '/mock-exams', label: '모의고사 성적표', icon: ClipboardCheck },
       { href: '/report-dispatch', label: '성적표 발송', icon: Send },
     ],
   },

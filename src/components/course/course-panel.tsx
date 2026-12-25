@@ -88,7 +88,7 @@ export function VocabControls({classId, weekId, visible, reload}: {
   }
   return <div className="mb-3 grid gap-3 border-b pb-3">
     <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm">
-      <span className="font-semibold">단어장 · {visible === undefined ? '등록 시 자동 공개' : visible ? '공개' : '비공개'}</span>
+      <span className="font-semibold">단어장 · {visible === false ? '학생·학부모 비공개' : '저장 시 학생·학부모 공개'}</span>
       {visible !== undefined && <Button type="button" size="sm" className="min-h-11" variant="outline" disabled={busy} onClick={toggle}>{visible ? '단어장 숨기기' : '단어장 공개'}</Button>}
       <Button type="button" size="sm" className="min-h-11 max-sm:w-full sm:ml-auto" variant="ghost" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>자가채점 · 재시험 현황 {expanded ? '접기' : '보기'}</Button>
     </div>

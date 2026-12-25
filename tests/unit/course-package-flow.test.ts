@@ -70,7 +70,14 @@ const sample = process.env.EDUNOTE_PACKAGE_FIXTURE ?
   {format:'chu-typeset-export',version:1,material:{kind:'half_mock',name:'half',title:'주간 하프'},items:
     Array.from({length:12},(_,index)=>({seat:index+1,question_type:'topic',answer:'1',points:2,
       layout:[{t:'stem',html:'지문'}],explanation:{unit:String(index+1),answer:['①'],text:'풀이'}}))}
-function upload() {
+async function upload() {
+  if(process.env.EDUNOTE_TEACHER_ZIP){
+    const {inspectExam}=await import('@/lib/exam-upload')
+    const zip=new File([new Uint8Array(readFileSync(process.env.EDUNOTE_TEACHER_ZIP))],'half.zip')
+    const preview=await inspectExam([zip])
+    expect(preview.count).toBe(12)
+    return POST(new Request('http://localhost/import',{method:'POST',body:preview.body}),{params:Promise.resolve({classId:'class',weekId:'week'})})
+  }
   const body = new FormData()
   body.set('manifest',new File([JSON.stringify(sample)],'data.json'))
   return POST(new Request('http://localhost/import',{method:'POST',body}),{params:Promise.resolve({classId:'class',weekId:'week'})})
@@ -452,3 +459,58 @@ it('학생 문항 질문은 본인 응시 기록과 주차를 검증하고 서�
   expect((await send()).ok).toBe(true)
   expect(tables.get('course_activity')).toMatchObject([{student_id:'student',week_id:'week',title:'[하프 1회 · 1번] 근거가 어디인가요?',url:null}])
 })
+
+vi.mock('@/lib/api',()=>({
+  getAuth:async()=>({user:{id:'teacher'},supabase:{}}),getTeacherId:async()=> 'teacher',assertWeekOwner:async()=>true,
+  ok:(data:unknown)=>Response.json(data),err:(error:string)=>Response.json({error},{status:400}),
+}))
+it('단어장 엑셀에서 선택한 문항으로 학생 자가채점과 확인시험을 완료한다',async()=>{
+  const {POST:parse}=await import('@/app/api/weeks/[id]/parse-vocab-xlsx/route')
+  const {PGlite}=await import('@electric-sql/pglite')
+  const {drizzle}=await import('drizzle-orm/pglite')
+  const {replaceVocabTest}=await import('@/lib/services/vocab-tests')
+  const XLSX=await import('xlsx')
+  const book=XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([['단어','뜻'],...Array.from({length:20},(_,i)=>['word'+i,'뜻'+i])]),'단어장')
+  const file:Buffer=process.env.EDUNOTE_TEACHER_XLSX?readFileSync(process.env.EDUNOTE_TEACHER_XLSX):XLSX.write(book,{type:'buffer'})
+  const response=await parse(new Request('http://localhost/parse',{method:'POST',body:JSON.stringify({
+    fileName:'words.xlsx',fileData:file.toString('base64')
+  })}),{params:Promise.resolve({id:'week'})})
+  expect(response.status).toBe(200)
+  const {words}=await response.json()
+  const pg=new PGlite()
+  const week='00000000-0000-4000-8000-000000000031'
+  const teacherId='00000000-0000-4000-8000-000000000001'
+  const items=await (async()=>{
+    try{
+      for(const name of ['transaction-schema','compound-transaction-schema'])await pg.exec(readFileSync('tests/fixtures/'+name+'.sql','utf8'))
+      await pg.query("insert into week(id,class_id,week_number) values($1,'00000000-0000-4000-8000-000000000021',1)",[week])
+      const saved=await pg.query<{id:string,english_word:string}>(`insert into vocab_word(week_id,number,english_word,correct_answer)
+        select $1,number,english_word,correct_answer from jsonb_to_recordset($2::jsonb) as w(number int,english_word text,correct_answer text)
+        order by number returning id,english_word`,[week,JSON.stringify(words)])
+      expect(saved.rows).toHaveLength(20)
+      await drizzle(pg).transaction(tx=>replaceVocabTest({teacherId,tx:tx as unknown as import('@/lib/db/transaction').TeacherTransaction['tx']},
+        week,'단어시험',saved.rows.slice(0,10).map(w=>({wordId:w.id,variantId:null,promptSource:'word',promptText:w.english_word}))))
+      return (await pg.query<{id:string,test_number:number}>(`select i.id,i.test_number,to_jsonb(w) vocab_word,null vocab_word_variant
+        from vocab_test_item i join vocab_word w on w.id=i.vocab_word_id order by i.test_number`)).rows
+    }finally{await pg.close()}
+  })()
+  expect(items).toHaveLength(10)
+  tables.set('week',[startedWeek])
+  tables.set('course_online_vocab',[])
+  tables.set('vocab_test',[{id:'vocab',week_id:'week',is_active:true,vocab_test_item:items}])
+  tables.set('course_vocab_check',[])
+  Object.assign(auth,{teacher:false,student:'student',classes:['class']})
+  const form=new FormData()
+  for(const [key,value] of Object.entries({op:'vocabCheck',weekId:'week',classId:'class',testId:'vocab',itemIds:items.map(i=>i.id).sort().join(','),missed:items[2].id}))form.set(key,value)
+  expect(await courseAction({ok:false,message:''},form)).toMatchObject({ok:true})
+  const record=tables.get('course_vocab_check')![0]
+  record.revision=0
+  const round=(record.online_rounds as QuizRound[])[0]
+  expect(round).toHaveLength(3)
+  expect(round.map(i=>i.id)).toContain(items[2].id)
+  form.set('op','vocabSubmit')
+  form.set('revision','0')
+  for(const item of round)form.set('choice-'+item.id,String(retryChoices(item,round,0).indexOf(item.meaning.trim())+1))
+  expect(await courseAction({ok:false,message:''},form)).toMatchObject({ok:true,quiz:{correct:3,status:'passed'}})
+},30000)
