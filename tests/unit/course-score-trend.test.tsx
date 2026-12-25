@@ -175,7 +175,7 @@ it('shows the selected exam’s question numbers and separates ungraded practice
   expect(screen.queryByRole('link', {name:/복습하기/})).toBeNull()
   fireEvent.click(screen.getByRole('button', {name: '처음 틀린 문제 2개 보기'}))
   expect(screen.getByRole('link', {name: /빈칸 추론.*31번, 33번.*복습하기/}).getAttribute('href')).toBe('/review/current/31?practice=type')
-  expect(screen.getByRole('link', {name:'2차 재시험 시작 · 1문제'}).getAttribute('href')).toBe('/course/task/omr/current')
+  expect(screen.getByRole('link', {name:'2차 재시험 응시하기 · 1문제'}).getAttribute('href')).toBe('/course/task/omr/current')
   const buttons = chartButtons()
   fireEvent.click(buttons[2])
   expect(screen.getByText('글의 순서')).toBeTruthy()

@@ -117,7 +117,7 @@ it('별도 체험 화면은 해설이 있는 문제에만 유형별 연습을 �
   expect(screen.queryByRole('link')).toBeNull()
   Object.assign(results[0].exam, {package_name:'package'})
   rerender(<CourseTypeAnalysis results={results} typePracticeHref={type=>'/play/'+type}/>)
-  expect(screen.getByRole('link',{name:/빈칸.*다시 풀기/}).getAttribute('href')).toBe('/play/빈칸')
+  expect(screen.getByRole('link',{name:/빈칸.*연습하기/}).getAttribute('href')).toBe('/play/빈칸')
 })
 
 it('같은 이름인 듣기·독해 태그를 분리하고 선택한 유형 ID로 오답과 재연습을 연결한다', () => {
@@ -145,7 +145,7 @@ it('같은 이름인 듣기·독해 태그를 분리하고 선택한 유형 ID�
   fireEvent.click(reading.getByRole('button',{name:/독해 · 목적.*오답 보기/}))
   expect(screen.getByRole('heading',{name:'독해 · 목적 오답노트'})).toBeTruthy()
   expect(screen.getByText('처음 틀린 문제 1개')).toBeTruthy()
-  expect(screen.getByRole('link',{name:'1문제 다시 풀기'}).getAttribute('href')).toBe('/course/practice/type?tagId=b&periodId=winter')
+  expect(screen.getByRole('link',{name:'1문제 연습하기'}).getAttribute('href')).toBe('/course/practice/type?tagId=b&periodId=winter')
   expect(screen.getByRole('link',{name:/2번.*해설 보기/}).getAttribute('href')).toBe('/course/review/exam/2')
   expect(screen.queryByRole('link',{name:/1번.*해설 보기/})).toBeNull()
 
@@ -172,9 +172,9 @@ it('오답노트에서 최초 오답 복습과 남은 재시험을 구별하고 
   const round = {answers:[1,1,2],remaining:[3],submittedAt:'2026-12-15'}
   const {rerender}=render(<CourseWrongNote results={[{...paper,rounds:[round]}]}/>)
   expect(screen.getByText('최초 오답 3개 · 재시험 남은 문제 1개')).toBeTruthy()
-  expect(screen.getByRole('link',{name:'2차 재시험 시작'}).getAttribute('href')).toBe('/course/task/omr/A')
-  expect(screen.getByRole('link',{name:'최초 오답 3개 다시 풀기'}).getAttribute('href')).toContain('practice=all')
+  expect(screen.getByRole('link',{name:'2차 재시험 응시하기'}).getAttribute('href')).toBe('/course/task/omr/A')
+  expect(screen.getByRole('link',{name:'최초 오답 3개 연습하기'}).getAttribute('href')).toContain('practice=all')
   rerender(<CourseWrongNote results={[{...paper,rounds:[round,{...round,answers:[1],remaining:[]}]}]}/>)
-  expect(screen.queryByRole('link',{name:/재시험 시작/})).toBeNull()
+  expect(screen.queryByRole('link',{name:/재시험 응시하기/})).toBeNull()
   expect(screen.getByText('최초 오답 3개 · 2차 통과')).toBeTruthy()
 })

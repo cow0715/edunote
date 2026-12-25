@@ -175,7 +175,7 @@ function ExamMistakes({review}: {review: Review}) {
       : retry.href
         ? <Link prefetch={false} href={retry.href}
             className={`${PRESS} mt-3 flex min-h-12 items-center justify-center gap-2 rounded-[14px] bg-[var(--share-blue-solid)] px-3 text-[15px] font-bold text-[var(--share-on-solid)]`}>
-            {retry.round}차 재시험 시작 · {retry.remaining.length}문제
+            {retry.round}차 재시험 응시하기 · {retry.remaining.length}문제
           </Link>
         : !followUp && <p className="mt-3 text-sm font-bold text-[var(--share-body2)]">{retry.round}차 재시험 대기 · 남은 문제 {retry.remaining.length}개</p>
     )}

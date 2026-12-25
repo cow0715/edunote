@@ -13,7 +13,7 @@ import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import { submittedProblem } from './questions/problem'
 import { activeClasses, canStartExam, enrollmentStarts, hashToken, sessionCookie, staffClasses, studentAccount } from '@/lib/course-access'
-import { courseItemTag, parseCourseItems, validCourseAnswers, type CourseItem } from '@/lib/course-exam'
+import { gradeCourseAttempt, courseItemTag, parseCourseItems, validCourseAnswers, type CourseItem } from '@/lib/course-exam'
 import { loadClassTags } from '@/lib/course-taxonomy-server'
 import { createServiceClient } from '@/lib/supabase/service'
 
@@ -401,13 +401,15 @@ async function mutate(f:FormData) {
     }
     const answers:unknown=JSON.parse(field(f,'answers'))
     if(!validCourseAnswers(answers,exam.items.length)) throw new Error('답안 형식을 확인해 주세요.')
+    if(!answers.some(Boolean)) throw new Error('답을 한 개 이상 입력해 주세요.')
     const saved=await db.from('course_attempt').insert({exam_id:exam.id,student_id:studentId,answers})
     if(saved.error?.code==='23503') throw new Error('이 회차의 응시 대상이 아닙니다.')
     if(saved.error?.code==='23505') return '이미 제출한 시험입니다. 최초 답안을 유지합니다.'
     checked(saved.error)
     const left=pendingMock(exam.items,answers,[]).length
     notify(0,left)
-    return left?'오답 '+left+'개가 있어요. 다시 풀어 주세요.':'모든 문제를 맞혔어요.'
+    const {score,total}=gradeCourseAttempt(exam.items,answers)
+    return score+' / '+total+'점 · '+(left?'오답 '+left+'개 · 재시험 대기':'모든 문제를 맞혔어요.')
   }
   if(op==='activity'){
     const kind=field(f,'kind')

@@ -59,7 +59,7 @@ export default async function StudentTaskPage({params}:{params:Promise<{kind:str
     if (!exam) notFound()
     const week=exam.week as unknown as {id:string;class_id:string;week_number:number;start_date:string;course_policy:import('@/lib/week-policy').WeekPolicy|null}
     const attempt=exam.course_attempt[0]
-    if(!attempt&&!allowed(week.course_policy,'mock'))return <p>모의고사 답안 입력 기간이 아닙니다.</p>
+    if(!attempt&&!allowed(week.course_policy,'mock'))return <TaskScreen title={exam.title} week={week.week_number} kind="답안 입력 불가"><p>모의고사 답안 입력 기간이 아닙니다.</p></TaskScreen>
     if(!attempt && !await canStartExam(studentId,week.class_id,week.start_date,week.id,'mock')) notFound()
     if(!attempt) return <TaskScreen title={exam.title} week={week.week_number} kind="모의고사 답안지" omrSize={exam.items.length}>
       <StudentOmr classId={week.class_id} weekId={week.id} id={studentId} exam={id} size={exam.items.length}/>

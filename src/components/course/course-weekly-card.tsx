@@ -93,7 +93,7 @@ export function mockWorkRow({
   href: string
 }): WorkRow {
   const pending = !attempted || left > 0
-  const note = !attempted ? (overview ? '답안 입력 전' : 'OMR 미제출') : !grade ? '공개 대기'
+  const note = !attempted ? (own ? '답안 입력 전' : '미응시') : !grade ? '공개 대기'
     : left ? (own ? '오답 '+left+'개' : '재시험 대기') : roundCount ? roundCount+'차 재시험 통과' : '제출 완료'
   return {
     id: exam.id, week: weekId, pending, name: '모의고사', completedLabel: exam.title,
@@ -102,7 +102,7 @@ export function mockWorkRow({
       <TaskLine name="모의고사" detail={exam.title} indicator={studentHome ? !pending : undefined}
         value={grade ? grade.score+' / '+grade.total+'점' : undefined} note={note} warn={left>0}/>
       {pending && own && <TaskLink href={href}>
-        {attempted ? (roundCount+1)+'차 재시험 시작' : overview ? '모의고사 답안 입력' : '답안지 열기'}
+        {attempted ? (roundCount+1)+'차 재시험 응시하기' : overview ? '모의고사 답안 입력' : '답안 입력하기'}
       </TaskLink>}
     </>,
   }

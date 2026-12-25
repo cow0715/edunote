@@ -394,6 +394,37 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
   const returning = useRef(false)
   const [noteToVocab, setNoteToVocab] = useState(false)
   const studentSection = audience === 'student' && (activeTab === 'wrongnote' || activeTab === 'vocab' || activeTab === 'attendance')
+  const [noteLimit,setNoteLimit] = useState(4)
+  // Keep the drill-down on this history entry only. No answers or account data are persisted.
+  useLayoutEffect(() => {
+    if (audience !== 'student' || activeTab !== 'wrongnote') return
+    const saved = window.history.state?.examNoteReturn
+    let frame = 0
+    if (saved && saved.period === selectedPeriodId) {
+      frame = requestAnimationFrame(() => {
+        window.history.replaceState({...window.history.state, examNoteReturn:null}, '')
+        setNoteType(saved.type)
+        setOrigin(saved.from)
+        setNoteLimit(saved.limit)
+        requestAnimationFrame(() => {
+          if (location.pathname === saved.path) window.scrollTo({top:saved.top,behavior:'instant'})
+        })
+      })
+    }
+    function remember(event:MouseEvent) {
+      if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+      const link = event.target instanceof Element ? event.target.closest('a') : null
+      if (!link || !/^\/course\/(review|practice)\//.test(link.pathname)) return
+      window.history.replaceState({...window.history.state, examNoteReturn:{
+        period:selectedPeriodId, type:noteType, from:origin, top:window.scrollY, path:location.pathname, limit:noteLimit
+      }}, '')
+    }
+    document.addEventListener('click',remember,true)
+    return () => {
+      cancelAnimationFrame(frame)
+      document.removeEventListener('click',remember,true)
+    }
+  },[activeTab,audience,selectedPeriodId,noteType,origin,noteLimit])
   const originName = origin === 'home' ? '홈' : origin === 'score' ? '시험' : origin === 'lessons' ? '수업' : '분석'
 
   const restore = useCallback(() => {
@@ -438,6 +469,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
   }, [audience, studentSection, activeTab, origin, restore, setActiveTab])
 
   const openStudy = (target: 'vocab' | 'wrongnote' | 'attendance', type: string | null = null) => {
+    setNoteLimit(4)
     setNoteType(type)
     setOrigin(activeTab)
     returnPoint.current = {top:window.scrollY, trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null}
@@ -576,7 +608,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
 
       {/* ── 탭 콘텐츠 ─────────────────────────────────────────────── */}
       <CourseNoteContext.Provider value={studentMode && courseExam ? {
-        type: noteType, open: type => openStudy('wrongnote', type), clear: () => setNoteType(null),
+        limit:noteLimit, more:setNoteLimit, type: noteType, open: type => openStudy('wrongnote', type), clear: () => setNoteType(null),
       } : null}>
       <main className="report-content flex min-w-0 flex-col gap-3 px-4 pt-2">
         {studentSection && <button type="button" onClick={() => {

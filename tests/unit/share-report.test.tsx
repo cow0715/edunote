@@ -113,7 +113,7 @@ describe('수능반 주간 기록', () => {
     expect(screen.queryByText('모의고사 0')).toBeNull()
     if (audience === 'parent') {
       expect(screen.queryByRole('button',{name:/오답 보기/})).toBeNull()
-      expect(screen.queryByRole('link',{name:/다시 풀기/})).toBeNull()
+      expect(screen.queryByRole('link',{name:/다시 풀기|연습하기/})).toBeNull()
       return
     }
     fireEvent.click(screen.getByRole('button',{name:/빈칸 추론.*오답 보기/}))
@@ -125,7 +125,7 @@ describe('수능반 주간 기록', () => {
     expect(screen.queryByRole('button',{name:/어법.*오답 보기/})).toBeNull()
     expect(screen.queryByRole('link',{name:/어법/})).toBeNull()
     expect(screen.getByText('내 답 3 · 정답 1')).toBeTruthy()
-    const href=screen.getByRole('link',{name:/1문제 다시 풀기/}).getAttribute('href')
+    const href=screen.getByRole('link',{name:/1문제 연습하기/}).getAttribute('href')
     expect(href).toBe('/course/practice/type?'+new URLSearchParams({type:'빈칸 추론',periodId:'october'}))
     expect(screen.getByRole('link',{name:/해설/}).getAttribute('href')).toBe('/course/review/0/1')
     fireEvent.click(screen.getByRole('button',{name:'전체 보기'}))
@@ -140,7 +140,7 @@ describe('수능반 주간 기록', () => {
     expect(screen.getByRole('heading',{name:'모의고사 1'})).toBeTruthy()
     fireEvent.click(screen.getByRole('button',{name:/돌아가기/}))
     fireEvent.click(screen.getByRole('button',{name:/어법.*오답 보기/}))
-    expect(screen.queryByRole('link',{name:/다시 풀기/})).toBeNull()
+    expect(screen.queryByRole('link',{name:/다시 풀기|연습하기/})).toBeNull()
     fireEvent.click(screen.getByRole('button',{name:/돌아가기/}))
     fireEvent.click(screen.getByRole('button',{name:'오답노트'}))
     expect(screen.getByRole('heading',{name:'모의고사 0'})).toBeTruthy()

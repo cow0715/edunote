@@ -88,7 +88,7 @@ export function CourseExplanation({title, question, points, askHref}: {
       {!question.commentaryContainsPaper&&question.paper&&<button type="button" onClick={openPaper}
         className={`${PRESS} min-h-12 rounded-[14px] bg-[var(--share-box)] px-4 text-[14px] font-bold`}>문제 보기</button>}
       <button type="button" onClick={startPractice}
-        className={`${PRESS} min-h-12 flex-1 rounded-[14px] bg-[var(--share-blue-solid)] px-2 text-[15px] font-bold text-[var(--share-on-solid)]`}>이 문제 다시 풀기</button>
+        className={`${PRESS} min-h-12 flex-1 rounded-[14px] bg-[var(--share-blue-solid)] px-2 text-[15px] font-bold text-[var(--share-on-solid)]`}>이 문제 연습하기</button>
     </div>
     {practice && <ReadingReview questions={[question]} token="" onClose={endPractice}
       onGoWrongNote={endPractice} questionBackLabel="해설로 돌아가기"/>}

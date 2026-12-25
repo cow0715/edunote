@@ -148,7 +148,7 @@ function TypeRow({row, detail = false, counts = false}: {row: Series; detail?: b
   const recent = !detail && row.status === 'stable' && row.recentStatus === 'priority'
   const rate = recent ? Math.round(100 * row.recentCorrect / row.recentTotal) : accuracy(row)
   const action = row.misses > 0 && (!!note || !!row.practiceHref)
-  const label = row.practiceHref ? '다시 풀기' : '오답 보기'
+  const label = row.practiceHref ? '연습하기' : '오답 보기'
   const classes = 'flex min-h-14 w-full items-center gap-2 rounded-xl py-2 text-left'
   const contents = <>
     <span className="min-w-0 flex-1">

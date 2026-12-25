@@ -9,6 +9,8 @@ import { PRESS } from '@/app/share/[token]/share-tokens'
 
 // Only the student portal supplies navigation. The server still controls the actual note contents.
 export const CourseNoteContext = createContext<{
+  limit?: number
+  more?: (limit:number)=>void
   type: string | null
   open: (type: string) => void
   clear: () => void
@@ -26,7 +28,8 @@ type NoteExam = {
 export function CourseNoteList({exams, periodId}: {exams: NoteExam[]; periodId?: string}) {
   const note = useContext(CourseNoteContext)
   const type = note?.type
-  const [limit, setLimit] = useState(4)
+  const [localLimit, setLimit] = useState(4)
+  const limit = note?.limit ?? localLimit
   const shown = exams.map(exam => ({
     ...exam, rows: type ? exam.rows.filter(row => row.type === type) : exam.rows,
   })).filter(exam => exam.rows.length > 0)
@@ -47,13 +50,13 @@ export function CourseNoteList({exams, periodId}: {exams: NoteExam[]; periodId?:
           </p>
           {exam.retry.remaining.length > 0 && <Link href={'/course/task/omr/'+exam.id} prefetch={false}
             className={`${PRESS} mt-3 flex min-h-12 items-center justify-center rounded-[14px] bg-[var(--share-blue-solid)] text-[15px] font-bold text-[var(--share-on-solid)]`}>
-            {exam.retry.label} 시작
+            {exam.retry.label} 응시하기
           </Link>}
           {exam.practiceHref && <p className="mt-4 text-xs font-semibold text-[var(--share-body2)]">자유 복습 · 재시험 기록에 반영되지 않아요</p>}
         </div>}
         {exam.practiceHref && exam.rows.length > 1 && <Link prefetch={false} scroll={false} href={exam.practiceHref}
           className={`${PRESS} mt-2 flex min-h-12 items-center justify-center rounded-[14px] bg-[var(--share-blue-bg)] text-[14px] font-bold text-[var(--share-blue-deep)]`}>
-          최초 오답 {exam.rows.length}개 다시 풀기
+          최초 오답 {exam.rows.length}개 연습하기
         </Link>}
         <ul className="mt-2 divide-y divide-[var(--share-line)]">
           {exam.rows.map(row => <li key={row.number}>{row.item}</li>)}
@@ -75,7 +78,7 @@ export function CourseNoteList({exams, periodId}: {exams: NoteExam[]; periodId?:
       {playable > 0 && <Link prefetch={false} scroll={false}
         href={'/course/practice/type?' + new URLSearchParams({...filter, ...(periodId ? {periodId} : {})})}
         className={`${PRESS} mt-4 flex min-h-12 items-center justify-center gap-2 rounded-[14px] bg-[var(--share-blue-solid)] px-3 text-[14px] font-bold text-[var(--share-on-solid)]`}>
-        <BookOpenCheck size={17} aria-hidden="true"/>{playable < count ? '문제지가 있는 ' : ''}{playable}문제 다시 풀기
+        <BookOpenCheck size={17} aria-hidden="true"/>{playable < count ? '문제지가 있는 ' : ''}{playable}문제 연습하기
       </Link>}
     </Card>
     <div className={`${SURFACE_CLASS} divide-y divide-[var(--share-line-strong)] px-4`}>
@@ -86,7 +89,7 @@ export function CourseNoteList({exams, periodId}: {exams: NoteExam[]; periodId?:
         </ul>
       </article>)}
       {shown.length > limit && <button type="button" className={`${PRESS} min-h-12 w-full text-sm font-bold text-[var(--share-blue-deep)]`}
-        onClick={() => setLimit(limit + 6)}>지난 시험 {Math.min(6,shown.length - limit)}회 더 보기</button>}
+        onClick={() => (note?.more ?? setLimit)(limit + 6)}>지난 시험 {Math.min(6,shown.length - limit)}회 더 보기</button>}
     </div>
   </section>
 }

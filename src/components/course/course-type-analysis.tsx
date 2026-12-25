@@ -39,11 +39,11 @@ export function WrongItem({exam, question, reviewHref, type = courseTypeLabel(qu
     <span className="shrink-0">내 답 {question.selected || '미응답'} · 정답 {question.answer}</span>{ask}</p>
   return <div className="flex min-h-14 items-center gap-1">
     {label}
-    <Link prefetch={false} scroll={false} aria-label={question.number+'번 '+type+' 다시 풀기'}
+    <Link prefetch={false} scroll={false} aria-label={question.number+'번 '+type+' 연습하기'}
       className="inline-flex min-h-11 shrink-0 items-center rounded-xl px-2 text-[13px] font-bold text-[var(--share-blue-deep)] active:bg-[var(--share-box)]"
-      href={href + (href.includes('?') ? '&' : '?') + 'practice=one'}>다시 풀기</Link>
+      href={href + (href.includes('?') ? '&' : '?') + 'practice=one'}>연습하기</Link>
     <Link prefetch={false} scroll={false} aria-label={question.number+'번 '+type+' 해설 보기'} href={href}
-      className="inline-flex min-h-11 min-w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--share-box-on-card)] px-2 text-[13px] font-bold text-[var(--share-body2)]">해설</Link>{ask}
+      className="inline-flex min-h-11 min-w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--share-box-on-card)] px-2 text-[13px] font-bold text-[var(--share-body2)]">해설 보기</Link>{ask}
   </div>
 }
 

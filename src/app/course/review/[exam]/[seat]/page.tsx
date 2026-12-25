@@ -16,9 +16,11 @@ export default async function ReviewPage({params,searchParams}:{params:Promise<{
   const student = await studentAccount()
   if (!student) redirect('/course')
   const db = createServiceClient()
-  const classes = await activeClasses(student)
+  const [classes, attempt] = await Promise.all([
+    activeClasses(student),
+    db.from('course_attempt').select('answers').eq('student_id',student).eq('exam_id',exam).maybeSingle(),
+  ])
   if (!classes.length) notFound()
-  const attempt = await db.from('course_attempt').select('answers').eq('student_id',student).eq('exam_id',exam).maybeSingle()
   if (attempt.error) throw attempt.error
   if (!attempt.data) notFound()
   const {data,error} = await db.from('course_exam').select('title,items,package_review,week_id,week!inner(class_id)')

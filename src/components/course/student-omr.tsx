@@ -107,7 +107,8 @@ function AnswerGrid({classId,weekId,exam,id,size,submitAction}:OmrProps){
     } finally { setReading(false) }
   }
 
-  if(submitted) return <p role="status" className="rounded-xl bg-secondary p-4 font-bold">답안 제출 완료 · {submitted}
+  if(submitted) return <p role="status" className="rounded-xl bg-secondary p-4 font-bold">답안 제출 완료
+    <span className="mt-2 block">{submitted}</span>
     <a className="mt-3 flex min-h-11 items-center underline" href={'/course/task/omr/'+exam}>결과 및 재시험 확인</a></p>
 
   const tabletRows=size===45
@@ -150,14 +151,14 @@ function AnswerGrid({classId,weekId,exam,id,size,submitAction}:OmrProps){
       <button type="button" onClick={()=>setConfirm(true)} className="min-h-12 rounded-xl bg-primary font-bold text-primary-foreground disabled:opacity-50">제출 전 확인</button>
     </fieldset>:<>
       <h2 ref={heading} tabIndex={-1} className="text-lg font-bold">답안 확인</h2>
-      <ActionForm submitAction={submitAction} disabled={flagged.length>0||editing!==null}
+      <ActionForm submitAction={submitAction} disabled={flagged.length>0||editing!==null||missing.length===size}
         fields={{op:'attempt',classId,weekId,exam,answers:JSON.stringify(answers)}} label="최종 제출"
         onSaved={message=>{setSubmitted(message||'저장 완료');try{sessionStorage.removeItem(storageKey)}catch{}}}>
         {flagged.length>0&&<p role="alert" className="text-sm font-bold text-destructive">
           확인할 답안 {flagged.length}개가 있어요. 번호를 눌러 답을 고르거나 빈칸으로 두세요.
         </p>}
         {missing.length>0
-          ? <p className="text-sm"><strong>미응답 {missing.length}개</strong> · 빈칸은 오답으로 처리돼요.</p>
+          ? <p className="text-sm"><strong>미응답 {missing.length}개</strong> · {missing.length===size?'답을 한 개 이상 입력해 주세요.':'빈칸은 오답으로 처리돼요.'}</p>
           : !flagged.length&&<p>모두 마킹했습니다.</p>}
         {editing!==null&&<div ref={editor} className="grid gap-2 rounded-xl border bg-card p-3">
           <div className="flex items-center justify-between gap-2">

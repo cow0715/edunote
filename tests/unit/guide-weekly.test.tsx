@@ -23,13 +23,13 @@ describe('shared weekly classroom in the public guide', () => {
       expect(markup).toContain('91 / 100점')
       expect(markup).toContain('29 / 30개')
       expect(markup).toContain('5 / 5 완료')
-      expect(markup).not.toMatch(/재시험 시작|href=|<form/)
+      expect(markup).not.toMatch(/재시험 응시하기|href=|<form/)
     }
   })
 
   it('only offers outstanding exams in the student exam tab', () => {
     const pending = renderToStaticMarkup(<GuideWeekly parent={false} left={1} roundCount={1} all/>)
-    expect(pending).toContain('2차 재시험 시작')
+    expect(pending).toContain('2차 재시험 응시하기')
     expect(pending).not.toMatch(/숙제|단어시험/)
     const done = renderToStaticMarkup(<GuideWeekly parent={false} left={0} all/>)
     expect(done).toContain('이번 주 시험을 모두 마쳤어요.')

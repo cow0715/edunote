@@ -113,6 +113,16 @@ it('retains an OMR draft across remount and a failed submit, then clears just th
   expect(JSON.parse(sessionStorage.getItem('course-omr:other:mock')!).answers[0]).toBe(5)
 })
 
+it('blocks an entirely blank paper but allows deliberate partial answers',()=>{
+  render(<StudentOmr {...omr}/>)
+  fireEvent.click(screen.getByText('제출 전 확인'))
+  expect(screen.getByText('최종 제출').hasAttribute('disabled')).toBe(true)
+  fireEvent.click(screen.getByText('답안 수정'))
+  fireEvent.click(choice(1,1))
+  fireEvent.click(screen.getByText('제출 전 확인'))
+  expect(screen.getByText('최종 제출').hasAttribute('disabled')).toBe(false)
+})
+
 it('confirms a full 45-question paper and blocks edits and duplicate submits while saving',async()=>{
   let finish!:()=>void
   save.mockImplementationOnce(()=>new Promise(resolve=>{finish=()=>resolve({ok:true,message:'저장 완료'})}))

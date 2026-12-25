@@ -57,7 +57,7 @@ it('오답이 없는 시험은 제외하고 현재 유형 네 회차만 먼저 �
     <CourseWrongNote results={results}/>
   </CourseNoteContext.Provider>)
   expect(screen.getAllByRole('link',{name:/해설 보기/})).toHaveLength(4)
-  expect(screen.getByRole('link',{name:'6문제 다시 풀기'})).toBeTruthy()
+  expect(screen.getByRole('link',{name:'6문제 연습하기'})).toBeTruthy()
   fireEvent.click(screen.getByRole('button',{name:'지난 시험 2회 더 보기'}))
   expect(screen.getAllByRole('link',{name:/해설 보기/})).toHaveLength(6)
   expect(screen.queryByRole('heading',{name:'시험 0'})).toBeNull()
@@ -66,7 +66,7 @@ it('오답이 없는 시험은 제외하고 현재 유형 네 회차만 먼저 �
 const question={id:'q',number:36,numberLabel:'36번',typeName:'글의 순서',passage:null,stem:'문제',choices:['a','b'],correct:2,mine:1,commentary:<p>연결어를 확인해요.</p>,explanation:null}
 it('해설에서 개인 복습을 마치면 해설이 유지되고 해설을 닫아야 원래 화면으로 돌아간다',()=>{
   render(<StudyOverlay><CourseExplanation title="모의고사" question={question} points={2}/></StudyOverlay>)
-  fireEvent.click(screen.getByRole('button',{name:'이 문제 다시 풀기'}))
+  fireEvent.click(screen.getByRole('button',{name:'이 문제 연습하기'}))
   expect(screen.getByText(/성적과 재시험 결과에는 반영되지/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button',{name:/복습 종료/}))
   expect(screen.getByText('연결어를 확인해요.')).toBeTruthy()
