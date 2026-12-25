@@ -35,14 +35,14 @@ export function WrongItem({exam, question, reviewHref, type = courseTypeLabel(qu
   const href = reviewHref ?? `/course/review/${exam.id}/${question.number}`
   const ask=!reviewHref&&<Link prefetch={false} aria-label={question.number+'번 질문하기'} href={'/course/questions?exam='+exam.id+'&seat='+question.number}
     className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center text-[13px] font-bold text-[var(--share-blue-deep)] active:opacity-60">질문</Link>
-  if (!exam.package_name) return <p className="flex min-h-12 items-center gap-2 text-sm">{label}
+  if (!exam.package_name) return <p data-study-guide="answer" className="flex min-h-12 items-center gap-2 text-sm">{label}
     <span className="shrink-0">내 답 {question.selected || '미응답'} · 정답 {question.answer}</span>{ask}</p>
   return <div className="flex min-h-14 items-center gap-1">
     {label}
-    <Link prefetch={false} scroll={false} aria-label={question.number+'번 '+type+' 연습하기'}
+    <Link data-study-guide="practice" prefetch={false} scroll={false} aria-label={question.number+'번 '+type+' 연습하기'}
       className="inline-flex min-h-11 shrink-0 items-center rounded-xl px-2 text-[13px] font-bold text-[var(--share-blue-deep)] active:bg-[var(--share-box)]"
       href={href + (href.includes('?') ? '&' : '?') + 'practice=one'}>연습하기</Link>
-    <Link prefetch={false} scroll={false} aria-label={question.number+'번 '+type+' 해설 보기'} href={href}
+    <Link data-study-guide="explain" prefetch={false} scroll={false} aria-label={question.number+'번 '+type+' 해설 보기'} href={href}
       className="inline-flex min-h-11 min-w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--share-box-on-card)] px-2 text-[13px] font-bold text-[var(--share-body2)]">해설 보기</Link>{ask}
   </div>
 }

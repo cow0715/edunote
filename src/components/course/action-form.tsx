@@ -64,7 +64,7 @@ export function ActionForm({fields,children,label,disabled=false,hideSubmit=fals
     {Object.entries(fields).map(([k,v])=><input key={k} type="hidden" name={k} value={v}/>)}
     {lockFields?<fieldset disabled={pending} className={fields.op==='attendance'?'flex min-w-0 flex-wrap items-center gap-2':'grid min-w-0 gap-2'}>{children}</fieldset>:children}
     {record&&dirty&&!pending&&<span className="text-xs text-muted-foreground">미저장</span>}
-    {!hideSubmit&&<button className="min-h-12 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50" disabled={pending||disabled}>{pending?(progress[fields.op]?<WriteStatus>{progress[fields.op]}</WriteStatus>:'처리 중…'):label}</button>}
+    {!hideSubmit&&<button data-study-guide={fields.op==='attempt'?'send':undefined} className="min-h-12 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50" disabled={pending||disabled}>{pending?(progress[fields.op]?<WriteStatus>{progress[fields.op]}</WriteStatus>:'처리 중…'):label}</button>}
     {!pending&&result.message&&!(record&&dirty&&result.ok)&&<p role={result.ok?'status':'alert'} className="break-all text-sm">{result.message}</p>}
   </form>
 }

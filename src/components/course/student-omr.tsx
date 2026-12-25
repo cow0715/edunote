@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, ComponentProps } from 'react'
+import { StudentTaskTour } from './student-task-tour'
 import { Camera, LoaderCircle } from 'lucide-react'
 import { ActionForm, useAnswerReady } from './action-form'
 import { validCourseAnswers } from '@/lib/course-exam'
@@ -109,12 +110,14 @@ function AnswerGrid({classId,weekId,exam,id,size,submitAction}:OmrProps){
 
   if(submitted) return <p role="status" className="rounded-xl bg-secondary p-4 font-bold">답안 제출 완료
     <span className="mt-2 block">{submitted}</span>
+    <span className="mt-2 block text-sm font-normal">해설이 있는 문제는 분석의 오답노트에서 확인하세요.</span>
     <a className="mt-3 flex min-h-11 items-center underline" href={'/course/task/omr/'+exam}>결과 및 오답 복습</a></p>
 
   const tabletRows=size===45
     ? 'md:grid-rows-[repeat(23,auto)] min-[56rem]:grid-cols-3 min-[56rem]:grid-rows-[repeat(15,auto)]'
     : 'md:grid-rows-6'
   return <div className="grid gap-3">
+    <StudentTaskTour key={confirm?"confirm":"answers"} reader={id} lesson={confirm?"confirm":"answers"} paused={reading || editing!==null}/>
     {!confirm&&layout&&<section className="grid gap-2 rounded-xl border bg-card p-3">
       <input ref={photo} type="file" accept="image/*" capture="environment" hidden onChange={loadPhoto} disabled={reading}/>
       <button type="button" onClick={()=>photo.current?.click()} disabled={reading}
@@ -128,7 +131,7 @@ function AnswerGrid({classId,weekId,exam,id,size,submitAction}:OmrProps){
       {photoError&&<p role="alert" className="text-sm text-destructive">{photoError}</p>}
     </section>}
     {!confirm&&<p className="text-sm"><strong>직접 입력</strong> · 문제 번호 옆에서 고른 답을 눌러 주세요.</p>}
-    <p role="status" className="sticky top-0 z-10 flex min-h-12 flex-wrap items-center justify-between gap-1 border-b bg-background py-1 text-sm">
+    <p data-study-guide="count" role="status" className="sticky top-0 z-10 flex min-h-12 flex-wrap items-center justify-between gap-1 border-b bg-background py-1 text-sm">
       <b>{size-missing.length} / {size} 입력</b>
       <span className="text-xs text-muted-foreground">{stored?'이 탭에 임시 저장':'임시 저장 불가'}</span>
       {!confirm&&missing.length>0&&<button type="button" disabled={reading} className="min-h-11 px-1 font-bold text-primary" onClick={()=>jump(missing[0])}>빈칸 {missing.length}개</button>}
@@ -138,7 +141,7 @@ function AnswerGrid({classId,weekId,exam,id,size,submitAction}:OmrProps){
         {answers.map((answer,i)=>{
           const number=i+1
           const flag=flags[number]
-          return <div key={number} id={'omr-'+exam+'-'+number} className="grid grid-cols-6 items-center text-center focus-within:bg-[var(--share-blue-bg)] md:border-b md:tabular-nums">
+          return <div data-study-guide={i===0?"choice":undefined} key={number} id={'omr-'+exam+'-'+number} className="grid grid-cols-6 items-center text-center focus-within:bg-[var(--share-blue-bg)] md:border-b md:tabular-nums">
             <b className="md:grid md:h-full md:place-items-center md:bg-card">{number}</b>
             <ChoiceButtons number={number} answer={answer} onChoose={n=>select(i,answer===n&&!flag?0:n)}/>
             {flag&&<div className="col-span-6 flex items-center justify-between gap-2 px-3 text-sm">
@@ -148,7 +151,7 @@ function AnswerGrid({classId,weekId,exam,id,size,submitAction}:OmrProps){
           </div>
         })}
       </div>
-      <button type="button" onClick={()=>setConfirm(true)} className="min-h-12 rounded-xl bg-primary font-bold text-primary-foreground disabled:opacity-50">제출 전 확인</button>
+      <button data-study-guide="check" type="button" onClick={()=>setConfirm(true)} className="min-h-12 rounded-xl bg-primary font-bold text-primary-foreground disabled:opacity-50">제출 전 확인</button>
     </fieldset>:<>
       <h2 ref={heading} tabIndex={-1} className="text-lg font-bold">답안 확인</h2>
       <ActionForm submitAction={submitAction} disabled={flagged.length>0||editing!==null||missing.length===size}
@@ -175,7 +178,7 @@ function AnswerGrid({classId,weekId,exam,id,size,submitAction}:OmrProps){
           {answers.map((answer,i)=>{
             const number=i+1
             const label=flags[number]?flagLabels[flags[number]]:answer?numbers[answer-1]:'빈칸'
-            return <button key={number} type="button" aria-expanded={editing===number} onClick={event=>{
+            return <button data-study-guide="edit" key={number} type="button" aria-expanded={editing===number} onClick={event=>{
               lastReviewTile.current=event.currentTarget
               setEditing(number)
             }} aria-label={number+'번 '+label}

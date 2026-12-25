@@ -41,12 +41,12 @@ export function CourseNoteList({exams, periodId}: {exams: NoteExam[]; periodId?:
       id: 'note-' + exam.id,
       label: [exam.week != null ? exam.week + '주차' : null, exam.title, '오답 ' + exam.rows.length + '개'].filter(Boolean).join(' · '),
       content: <Card>
-        <h3 className="text-[15px] font-bold [overflow-wrap:anywhere]">{exam.title}</h3>
+        <h3 data-study-guide="record" className="text-[15px] font-bold [overflow-wrap:anywhere]">{exam.title}</h3>
         {exam.retry && <div className="mt-2">
           <p className="text-[13px] font-medium text-[var(--share-body2)]">
             최초 오답 {exam.rows.length}개 · {exam.retry.label}
           </p>
-          {exam.retry.remaining.length > 0 && <Link href={'/course/task/omr/'+exam.id} prefetch={false}
+          {exam.retry.remaining.length > 0 && <Link data-study-guide="remaining" href={'/course/task/omr/'+exam.id} prefetch={false}
             className={`${PRESS} mt-3 flex min-h-12 items-center justify-center rounded-[14px] bg-[var(--share-blue-solid)] text-[15px] font-bold text-[var(--share-on-solid)]`}>
             남은 오답 다시 풀기
           </Link>}

@@ -23,6 +23,7 @@ import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { BookOpen, History, Home, Languages, PieChart } from 'lucide-react'
+import { StudentTaskTour } from '@/components/course/student-task-tour'
 import { useStudentTour } from '../student-tour'
 import { PortalProfile, PeriodButton } from '../portal-header'
 import { ThemeToggle } from '@/components/layout/theme-toggle'
@@ -684,6 +685,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
             : <AnalysisTab model={model} periodLabel={periodLabel} onTagClick={openDrawerTag} onOpenWrongNote={() => openWrongNote('reading')} />
         )}
 
+        {activeTab==='wrongnote' && studentMode && portalHome?.readerKey && !!courseExam?.wrong && (noteType || wrongNoteTab==='reading') && !loading && <StudentTaskTour reader={portalHome.readerKey} lesson="notes"/>}
         {activeTab === 'wrongnote' && studentMode && courseExam && noteType && coursePanels?.wrongnote}
         {activeTab === 'wrongnote' && !(studentMode && courseExam && noteType) && (
           <CourseRecordTarget.Provider value={{id:noteTarget}}>
