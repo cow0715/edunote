@@ -1,4 +1,5 @@
-import { hashToken } from '@/lib/course-access'
+import { enrollmentStarts, hashToken, studentAccount } from '@/lib/course-access'
+import {LearningLink} from './learning-link'
 import {readNotice} from '@/lib/notice-links'
 
 import { cookies } from 'next/headers'
@@ -15,6 +16,26 @@ import { roundStatus } from '@/lib/course-vocab-quiz'
 import { createServiceClient } from '@/lib/supabase/service'
 import { VocabHistory } from './vocab-history'
 import { courseReportMetrics } from './course-report-metrics'
+
+async function EarlierHomework({id,visible}:{id:string;visible:string[]}) {
+  if(await studentAccount()!==id)return null
+  const starts=await enrollmentStarts(id)
+  if(!starts.size)return null
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
+  const {data,error}=await createServiceClient().from('week')
+    .select('id,class_id,start_date,week_number,class!inner(name,learning_mode),course_homework_sheet!inner(remaining)')
+    .in('class_id',[...starts.keys()]).eq('class.learning_mode','csat').lte('start_date',today)
+    .not('course_tasks','is',null).eq('course_homework_sheet.student_id',id)
+    .eq('course_homework_sheet.submitted',true).order('start_date',{ascending:false})
+  if(error)throw error
+  const pending=data.filter(w=>!visible.includes(w.id)&&w.start_date>=(starts.get(w.class_id)??'9999-12-31')&&w.course_homework_sheet[0]?.remaining.length)
+  if(!pending.length)return null
+  return <Card title="다른 수업 기간에 남은 과제">{pending.map(w=>
+    <LearningLink key={w.id} className="flex min-h-12 items-center justify-between gap-2 text-sm" href={'/course/task/homework/'+w.id}>
+      <span>{(w.class as unknown as {name:string}).name} · {w.week_number}주차</span>
+      <b className="shrink-0 text-[var(--share-blue-deep)]">{w.course_homework_sheet[0].remaining.length}개 체크하기</b>
+    </LearningLink>)}</Card>
+}
 
 export async function LearningPortal({id,token,periodId,audience,notice,cleanUrls,startTab}:{
   cleanUrls?:boolean;startTab?:string
@@ -39,7 +60,10 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
   ])
   const student=!parent && !!course?.own
   if (sheets.error && !['42P01','PGRST205'].includes(sheets.error.code)) throw sheets.error
-  const homework=(sheets.data??[]).map(row=>({...row,week:course?.weeks.find(w=>w.id===row.week_id)}))
+  const homework=(sheets.data??[]).map(row=>{
+    const week=course?.weeks.find(w=>w.id===row.week_id)
+    return {...row,week,selfCheck:!!(week?.course_tasks?.length&&course?.studentHomeworkClasses.has(week.class_id)&&course.examWeeks.has(week.id))}
+  })
     .sort((a,b)=>(b.week?.start_date??'').localeCompare(a.week?.start_date??''))
   const destination=readNotice(notice)
   const homeworkLink=['homework','check','again'].includes(destination?.kind??'')
@@ -96,6 +120,7 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
       }:undefined}
       coursePanels={id?{
         home:<>
+          {!parent&&!periodId&&<EarlierHomework id={id} visible={course?.weekIds??[]}/>}
           <CourseSummary {...props} view="tasks" sheets={student?homework:undefined}
             overview={{attendance:report?.attendance ?? [], familySheets:parent?homework:undefined}}/>
         </>,

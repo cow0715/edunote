@@ -5,6 +5,7 @@ import { StudentOmr } from '@/components/course/student-omr'
 import { VocabPaper } from '@/components/course/vocab-paper'
 import { WordCards } from '@/components/course/word-cards'
 import { ActionForm } from '@/components/course/action-form'
+import { HomeworkChecklist } from '@/components/course/homework-checklist'
 
 const readPhoto=vi.hoisted(()=>vi.fn())
 vi.mock('@/lib/course-omr-reader',()=>({readCourseOmrPhoto:readPhoto}))
@@ -35,6 +36,27 @@ it.each([
   finish()
   await screen.findByRole('alert')
   expect(button.matches(':disabled')).toBe(false)
+})
+
+it('locks past completions and sends only new checks with the original revision',async()=>{
+  render(<HomeworkChecklist fields={{weekId:'w',classId:'c',revision:'4'}} completed={['독해']} tasks={['독해','단어']}/>)
+  expect(screen.getByLabelText(/독해/).matches(':disabled')).toBe(true)
+  const button=screen.getByText('추가 완료 저장')
+  expect(button.matches(':disabled')).toBe(true)
+  fireEvent.click(screen.getByLabelText('단어'))
+  fireEvent.click(button)
+  await screen.findByText('studentHomework 저장')
+  const data=save.mock.calls[0][1]
+  expect(data.getAll('doneTask')).toEqual(['단어'])
+  expect(data.get('revision')).toBe('4')
+})
+
+it('allows staff to correct a previously checked item',async()=>{
+  render(<HomeworkChecklist staff fields={{weekId:'w',classId:'c',studentId:'s',revision:'2'}} completed={['독해']} tasks={['독해','단어']}/>)
+  fireEvent.click(screen.getByLabelText('독해'))
+  fireEvent.click(screen.getByText('수정 저장'))
+  await screen.findByText('correctHomework 저장')
+  expect(save.mock.calls[0][1].getAll('doneTask')).toEqual([])
 })
 
 const omr={id:'student',classId:'class',weekId:'week',exam:'mock',size:12}

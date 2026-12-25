@@ -10,6 +10,7 @@ const noticeLabels: Record<string,string> = {
 }
 
 import { SavedLearningLog } from './learning-log'
+import { HomeworkChecklist } from './homework-checklist'
 
 export async function HomeworkSheets({students,fields,questions,tasks,studentManaged}:{studentManaged?:boolean;tasks?:string[]|null;questions:{student_id:string|null;title:string;staff_note:string|null}[];students:{id:string;name:string}[];fields:{classId:string;weekId:string;role:string}}){
   const {data,error}=await createServiceClient().from('course_homework_sheet')
@@ -30,6 +31,11 @@ export async function HomeworkSheets({students,fields,questions,tasks,studentMan
               <span>{item}</span><span className="shrink-0 text-muted-foreground">{sheet.completed.includes(item)?'완료':'미완료'}</span>
             </li>)}
           </ul>}
+          {sheet?.submitted&&<details key={sheet.revision}>
+            <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold">과제 체크 수정</summary>
+            <HomeworkChecklist staff tasks={tasks} completed={sheet.completed}
+              fields={{...fields,studentId:student.id,revision:String(sheet.revision)}}/>
+          </details>}
         </div>
       })}
     </section>
