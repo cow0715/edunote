@@ -158,7 +158,7 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
         const infoId=examInfoId+'-'+kind
         const metric=(multiple?'최근 회차 · ':'')+(i?'결과 입력':'답안 제출')
       return <article key={kind} className="grid min-w-0 content-start gap-2 rounded-xl border bg-card p-4">
-        <Link href={base+'/settings?tab='+kind} className="grid min-w-0 gap-1 hover:text-primary"
+        <Link data-admin-tour={kind==='mock'?'prepare':undefined} href={base+'/settings?tab='+kind} className="grid min-w-0 gap-1 hover:text-primary"
             aria-label={titles[i]?(kind==='mock'?'모의고사 시험 관리':'단어 시험 관리'):names[kind]+' 등록하기'}
             aria-describedby={titles[i]?infoId+'-title '+infoId+'-state':infoId+'-title'}
             >
@@ -175,7 +175,7 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
     <div role="group" aria-label="학부모 성적 공개" className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">출석 {present}명 · 결석자는 제출률에서 제외<b className="mt-1 block text-sm text-foreground">학부모 성적 · {parent}</b></p><Policy legacyMock={legacyMock} value={policy} date={date} scope={{classId,weekId}}/></div>
     <section id="week-roster" className="min-w-0 overflow-hidden rounded-xl border bg-card">
       <div className="flex flex-wrap items-center gap-2 px-4 py-2">
-        <h2 aria-live="polite" className="mr-auto text-[15px] font-bold tabular-nums">{filter?labels[filter]:'학생별 현황'} · {queue.length}명</h2>
+        <h2 data-admin-tour="roster" aria-live="polite" className="mr-auto text-[15px] font-bold tabular-nums">{filter?labels[filter]:'학생별 현황'} · {queue.length}명</h2>
         {!filter&&openTasks>0&&<span className="text-[13px] font-medium text-muted-foreground max-md:hidden">확인 필요 {openTasks}명</span>}
         {questions!==0&&<Link className="inline-flex min-h-11 items-center text-sm font-medium hover:underline" href={base+'/records?tab=questions'}><span className="max-sm:sr-only">반 전체 </span>미답변 질문{questions==null?' 확인':' '+questions+'건'} ›</Link>}
         {detailHint&&<span className="text-xs text-muted-foreground max-lg:sr-only">{multiple?'최근 시험 기준 · ':''}{detailHint}</span>}

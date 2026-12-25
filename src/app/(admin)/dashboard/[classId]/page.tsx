@@ -1,4 +1,6 @@
 'use client'
+
+import {AdminTour} from '@/components/course/admin-tour'
 import {directPortalEnabled} from '@/lib/direct-portal'
 
 import { ClassAssistants } from '@/app/(admin)/assistants/assistant-manager'
@@ -663,7 +665,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
 
       <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 wrap-anywhere">
-          <h1 className="text-2xl font-bold text-foreground">{cls.name}</h1>
+          <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold text-foreground">{cls.name}</h1><AdminTour page="classroom"/></div>
           {cls.description && <p className="mt-1 text-sm text-muted-foreground">{cls.description}</p>}
           <p className="mt-1 text-xs text-muted-foreground">
             {new Date(cls.start_date).toLocaleDateString('ko-KR')} ~{' '}
@@ -708,7 +710,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
             {directPortalEnabled && !cls.archived_at && cls.learning_mode === 'csat' &&
               <ClassQrSettings key={classId} classId={classId} name={cls.name} weeks={sortedClassWeeks} />}
             {!cls.archived_at && <CourseDialog classId={classId} />}
-            <Button size="sm" variant="outline" onClick={() => setAddOpen(true)}>
+            <Button data-admin-tour="add" size="sm" variant="outline" onClick={() => setAddOpen(true)}>
               <UserPlus aria-hidden="true" />
               학생 추가
             </Button>
@@ -764,7 +766,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
       {/* 달력 섹션 */}
       <div className="rounded-[20px] bg-card p-4">
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <h2 className="mr-auto text-sm font-semibold">수업 일정</h2>
+          <h2 data-admin-tour="calendar" className="mr-auto text-sm font-semibold">수업 일정</h2>
           {scheduledWeeks.length > 0 && (
             <Dialog
               open={!!moveDraft}

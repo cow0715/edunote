@@ -23,6 +23,7 @@ import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { BookOpen, History, Home, Languages, PieChart } from 'lucide-react'
+import { useStudentTour } from '../student-tour'
 import { PortalProfile, PeriodButton } from '../portal-header'
 import { ThemeToggle } from '@/components/layout/theme-toggle'
 import { shareErrorMessage } from './share-feedback'
@@ -238,6 +239,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
   const periodDialogRef = useRef<HTMLDivElement>(null)
   const pendingWrongScroll = useRef<string | null>(null)
   const pendingRecord = useRef<string | null>(null)
+  const guide=useStudentTour(audience==='student'?portalHome?.readerKey:undefined,!loading && activeTab==='home' && !!portalHome?.allowAuto && !periodSheetOpen)
   const [selectedWeek,setWeek]=useState(portalHome?.focusWeek)
   const [recordTarget, setRecordTarget] = useState<string | null>(null)
 
@@ -588,7 +590,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
           </div>
           <h1 className="text-[23px] font-bold leading-[1.32] tracking-[-0.025em] [overflow-wrap:anywhere]">{pageTitle??student.name}</h1>
         </div>
-        {audience ? <PortalProfile parent={parent} name={student.name} clean={portalHome?.cleanUrls}
+        {audience ? <PortalProfile onTour={guide.replay} parent={parent} name={student.name} clean={portalHome?.cleanUrls}
           signedIn={studentMode || portalHome?.authenticatedParent} switchChild={portalHome?.switchChild}/> : <ThemeToggle compact />}
         {audience && !pageTitle && headerLine && <p className="col-span-full text-[13px] leading-snug text-[var(--share-muted)] [overflow-wrap:anywhere]">{headerLine}</p>}
         {canSwitchPeriod && <PeriodButton label={periodLabel} trigger={periodTriggerRef} open={() => setPeriodSheetOpen(true)}/>}
@@ -619,7 +621,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
         {audience && !loading && activeTab === 'home' && <PortalHomeTab
           key={selectedPeriodId ?? 'current'}
           model={model} periodLabel={periodLabel} home={portalHome}
-          tasks={coursePanels?.home} guardianToken={parent ? token : undefined} allowAuto={!periodSheetOpen}
+          tasks={coursePanels?.home} guardianToken={parent ? token : undefined} allowAuto={!periodSheetOpen && !guide.busy}
           onResources={onResources}
           onVocab={() => {setVocabFilter(INITIAL_VOCAB_FILTER);openStudy('vocab')}}
           onWrongNote={() => openStudy('wrongnote')}
@@ -714,6 +716,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
       </CourseNoteContext.Provider>
 
       {/* ── 하단 탭바 ─────────────────────────────────────────────── */}
+      {guide.tour}
       <nav aria-label={audience ? "주요 메뉴" : undefined} className={'fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[430px] border-t border-[var(--share-line)] bg-[var(--share-canvas)]'+(audience?' md:max-w-[980px]':'')}>
         {/* 인디케이터 하나가 탭 사이를 미끄러진다 */}
         <span
@@ -727,6 +730,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
             return (
               <button
                 key={id}
+                data-tour={studentMode?id:undefined}
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => {
@@ -747,7 +751,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
               </button>
             )
           })}
-          {studentMode&&<Link href={portalHome?.cleanUrls?"/questions":"/course/questions"} className="motion-safe:transition-transform active:scale-95 active:opacity-60 flex flex-1 flex-col items-center gap-1 pt-3 pb-2.5 text-[var(--share-muted)]"><MessageCircle aria-hidden className="size-5"/><span className="text-[12px] font-medium">질문</span></Link>}
+          {studentMode&&<Link data-tour="questions" href={portalHome?.cleanUrls?"/questions":"/course/questions"} className="motion-safe:transition-transform active:scale-95 active:opacity-60 flex flex-1 flex-col items-center gap-1 pt-3 pb-2.5 text-[var(--share-muted)]"><MessageCircle aria-hidden className="size-5"/><span className="text-[12px] font-medium">질문</span></Link>}
         </div>
       </nav>
 

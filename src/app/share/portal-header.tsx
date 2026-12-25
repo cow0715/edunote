@@ -5,11 +5,12 @@ import { CalendarDays, ChevronDown, ChevronRight, CircleUserRound, LogOut, X } f
 import { useRef, useState, type ReactNode } from 'react'
 import { ThemeToggle } from '@/components/layout/theme-toggle'
 
-export function PortalProfile({ parent, name, clean, switchChild, signedIn }: {
+export function PortalProfile({ parent, name, clean, switchChild, onTour, signedIn }: {
   parent: boolean
   name: string
   clean?: boolean
   switchChild?: ReactNode
+  onTour?: () => void
   signedIn?: boolean
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -44,6 +45,7 @@ export function PortalProfile({ parent, name, clean, switchChild, signedIn }: {
           {parent ? <div className={row}><span>내 계정</span><span className="text-[var(--share-muted)]">{name} 보호자</span></div>
             : <Link className={row} href={clean ? '/account' : '/course/account'}>내 계정<ChevronRight size={18} aria-hidden/></Link>}
           {switchChild}
+          {!parent && onTour && <button type="button" className={row} onClick={()=>{dialog.current?.close();onTour()}}>사용 가이드 다시 보기<ChevronRight size={18} aria-hidden/></button>}
           <div className={row}>다크 모드<ThemeToggle /></div>
           {clean && signedIn && <button type="button" disabled={pending} onClick={logout} className={row+' text-[var(--share-muted)]'}>
             {pending ? '로그아웃 중…' : '로그아웃'}<LogOut size={17} aria-hidden/>

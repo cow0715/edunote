@@ -54,7 +54,7 @@ export function CoursePanel({ classId, weekId, tab }: Props) {
 export function CourseDialog({ classId }: { classId: string }) {
   const open = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('panel') === 'account'
   return <Dialog defaultOpen={open}>
-    <DialogTrigger asChild><Button variant="outline" size="sm">계정 관리</Button></DialogTrigger>
+    <DialogTrigger asChild><Button data-admin-tour="accounts" variant="outline" size="sm">계정 관리</Button></DialogTrigger>
     <DialogContent aria-describedby={undefined} className="flex max-h-[90dvh] flex-col overflow-hidden sm:max-w-3xl">
       <DialogHeader><DialogTitle>학생 · 조교 계정 관리</DialogTitle></DialogHeader>
       <div className="min-h-0 overflow-y-auto overscroll-contain">

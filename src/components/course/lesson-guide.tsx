@@ -1,5 +1,7 @@
 'use client'
 
+import {AdminTour} from '@/components/course/admin-tour'
+
 import Link from 'next/link'
 import {useEffect, useState} from 'react'
 import {Button} from '@/components/ui/button'
@@ -72,12 +74,13 @@ export function LessonGuide({base,classId,weekId,date,policy,titles,rows,legacyM
   const guide=next()
   return <section aria-label="수업 진행 가이드" className="grid min-w-0 gap-3 rounded-2xl border bg-card p-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <button type="button" className="min-h-11 text-sm font-semibold" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+      <button data-admin-tour="progress" type="button" className="min-h-11 text-sm font-semibold" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
         수업 진행 가이드 · {steps[guide.step]} {expanded?'접기':'펼치기'}
       </button>
+      <AdminTour page="week"/>
       <nav aria-label="수업 바로가기" className="flex flex-wrap gap-x-4 text-sm font-medium">
         {qr&&<Link className="inline-flex min-h-11 items-center" href={join}>학생 가입 QR</Link>}
-        <Link className="inline-flex min-h-11 items-center" href={attendance}>출석 체크</Link>
+        <Link className="inline-flex min-h-11 items-center" data-admin-tour="attendance" href={attendance}>출석 체크</Link>
         <Link className="inline-flex min-h-11 items-center" href="/notifications">알림 관리</Link>
       </nav>
     </div>

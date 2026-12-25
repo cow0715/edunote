@@ -18,7 +18,7 @@ export function ClassQrSettings({ classId, name, weeks }: { classId: string; nam
       window.history.replaceState(window.history.state,'',url)
     }
   }}>
-    <DialogTrigger asChild><Button size="sm"><QrCode aria-hidden/>학생 가입 QR</Button></DialogTrigger>
+    <DialogTrigger asChild><Button data-admin-tour="qr" size="sm"><QrCode aria-hidden/>학생 가입 QR</Button></DialogTrigger>
     <DialogContent aria-describedby={undefined} className="max-h-[90dvh] overflow-y-auto">
     <DialogHeader><DialogTitle className="break-words pr-6">{name} · 학생 가입 QR</DialogTitle></DialogHeader>
     {!weeks.length ? <p>수업 날짜를 먼저 등록해 주세요.</p> :

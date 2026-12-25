@@ -1,5 +1,7 @@
 'use client'
 
+import {AdminTour} from '@/components/course/admin-tour'
+
 import { useRef, useState } from 'react'
 import Link from 'next/link'
 import { Plus, BookOpen, Calendar, Pencil, Trash2, Archive, ArchiveRestore, MoreHorizontal, Search, X } from 'lucide-react'
@@ -63,7 +65,8 @@ export default function DashboardPage() {
           <p className="mt-1 text-sm text-muted-foreground">수업을 선택하면 상세 내용을 확인할 수 있습니다</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button className="min-h-11" onClick={handleCreate}>
+          <AdminTour page="list"/>
+          <Button data-admin-tour="create" className="min-h-11" onClick={handleCreate}>
             <Plus className="mr-2 h-4 w-4" />
             수업 생성
           </Button>
@@ -74,7 +77,7 @@ export default function DashboardPage() {
         <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           ref={searchField}
-          aria-label="수업 검색"
+          data-admin-tour="search" aria-label="수업 검색"
           name="class-search"
           placeholder="수업 이름·설명 검색"
           value={search}
@@ -116,7 +119,7 @@ export default function DashboardPage() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {classes?.map((cls) => (
               <Card key={cls.id} className={`relative rounded-[20px] border-0 shadow-none ${styles.classCard}`}>
-                <Link href={`/dashboard/${cls.id}`} className="absolute inset-0 z-0 cursor-pointer rounded-[20px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-accent" aria-label={`${cls.name} 수업 열기`} />
+                <Link data-admin-tour="open" href={`/dashboard/${cls.id}`} className="absolute inset-0 z-0 cursor-pointer rounded-[20px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-accent" aria-label={`${cls.name} 수업 열기`} />
                 <CardHeader className="pointer-events-none pb-2">
                   <CardTitle className="flex flex-wrap items-center gap-2 text-base leading-snug">
                     <span className="min-w-0 wrap-anywhere">{cls.name}</span>

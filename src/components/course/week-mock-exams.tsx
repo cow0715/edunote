@@ -1,3 +1,4 @@
+import {AdminTour} from '@/components/course/admin-tour'
 import styles from './week-layout.module.css'
 import { WeekFiles } from './week-files'
 import { ExamSources } from './exam-sources'
@@ -44,7 +45,8 @@ export async function WeekMockExams({classId,weekId,teacher,date,resultsOnly=fal
   if (!teacher&&!exams.data.length) return <p className="py-4 text-sm text-muted-foreground">이번 주에 배정된 모의고사가 없습니다.</p>
   return <section id="mock-exams" className="grid min-w-0 grid-cols-1 gap-5 rounded-[20px] bg-card p-4 sm:p-6 text-card-foreground">
     {teacher&&settings?.data&&<div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted px-3 py-2">
-      <span className="text-sm font-medium">{exams.data.length?'학생 답안':'등록 후 답안'} · {state}</span>
+      <AdminTour page="mock"/>
+      <span data-admin-tour="policy" className="text-sm font-medium">{exams.data.length?'학생 답안':'등록 후 답안'} · {state}</span>
       <Policy scope={{classId,weekId}} value={policy??null} date={start} now={now.getTime()} legacyMock={exams.data.map(e=>!!e.results_public)}/>
     </div>}
     {teacher?(
@@ -60,7 +62,7 @@ export async function WeekMockExams({classId,weekId,teacher,date,resultsOnly=fal
       <h3 className="font-semibold">학생용 PDF <span className="text-sm font-normal text-muted-foreground">선택</span></h3>
       <WeekFiles classId={classId} weekId={weekId} exam/>
     </section>}
-    {exams.data.length>0&&<h3 className="font-semibold">학생별 제출 · 채점 결과</h3>}
+    {exams.data.length>0&&<h3 data-admin-tour="submitted" className="font-semibold">학생별 제출 · 채점 결과</h3>}
     {exams.data.map(exam=>{
       const keys=exam.items as CourseItem[]
       const missing = tags.length ? keys.flatMap((item,index)=>
@@ -79,7 +81,7 @@ export async function WeekMockExams({classId,weekId,teacher,date,resultsOnly=fal
             const retry=result && mockRetryProgress(result.wrong,a.retry_rounds)
             return <tr key={id} className="border-t [&>td]:px-3 [&>td]:py-2"><th scope="row" className="px-3 py-2">{name}</th><td data-label="답안">{a?'제출':'미제출'}</td>
               <td data-label="제출 시각">{a?new Date(a.submitted_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'—'}</td>
-              <td data-label="오답 복습률">{retry ? retry.label : result?'오답 없음':'대기'}</td><td data-label="최초 점수">{result?result.score+' / '+result.total+'점':'—'}</td><td data-label="정답 수">{result?result.correct+' / '+keys.length:'—'}</td></tr>
+              <td data-admin-tour="review" data-label="오답 복습률">{retry ? retry.label : result?'오답 없음':'대기'}</td><td data-label="최초 점수">{result?result.score+' / '+result.total+'점':'—'}</td><td data-label="정답 수">{result?result.correct+' / '+keys.length:'—'}</td></tr>
           })}</tbody></table></div>
         {!students.size && <p>이 회차에 배정된 응시 대상이 없습니다.</p>}
         {teacher&&<Correction scope={{classId,weekId}} exam={exam.id} items={keys} tags={tags} rows={Array.from(submitted,([id,a])=>({name:students.get(id)??'학생',answers:a.answers}))}/>}

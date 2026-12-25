@@ -50,7 +50,7 @@ export default async function AdminLayout({
         <Sidebar />
         <MobileNav />
       </div>
-      <main id="admin-content" tabIndex={-1} className="flex-1 overflow-auto print:block print:overflow-visible">
+      <main data-tour-reader={user.id} id="admin-content" tabIndex={-1} className="flex-1 overflow-auto print:block print:overflow-visible">
         <div className="p-4 print:p-0 md:p-6 md:pb-24">{children}</div>
       </main>
     </div>

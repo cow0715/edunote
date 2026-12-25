@@ -92,7 +92,7 @@ export function Sidebar() {
             {section.items.map(({ href, label, icon: Icon }) => (
               <Link
                 key={href}
-                href={href}
+                href={href} data-admin-tour={href==='/students'?'students':href==='/notifications'?'alerts':undefined}
                 className={cn(
                   'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
                   pathname === href || pathname.startsWith(`${href}/`)

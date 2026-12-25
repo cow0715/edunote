@@ -117,7 +117,7 @@ export function ExamSources({classId,weekId,empty,count,library,children}:Source
   const [picker,showPicker]=useState(false)
   return <div className="min-w-0">
     <div className="flex flex-wrap items-center gap-1">
-      <h2 className="mr-auto text-[15px] font-bold">{empty?'모의고사 등록':'이번 주 모의고사'} {!empty&&count!==undefined&&<span className="text-sm font-medium text-muted-foreground">{count}회</span>}</h2>
+      <h2 data-admin-tour="register" className="mr-auto text-[15px] font-bold">{empty?'모의고사 등록':'이번 주 모의고사'} {!empty&&count!==undefined&&<span className="text-sm font-medium text-muted-foreground">{count}회</span>}</h2>
       {!empty&&<Button variant="outline" size="sm" className="min-h-11" onClick={()=>toggle(!expanded)} aria-expanded={expanded}>
         <Plus aria-hidden className={expanded?'rotate-45':''}/>{expanded?'닫기':'시험 추가'}
       </Button>}
