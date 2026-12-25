@@ -1,10 +1,13 @@
 'use client'
 
 import { ThemeToggle } from './theme-toggle'
+import {QuestionBadge} from '@/app/(admin)/question-center/badge'
+import { NavGroup } from './nav-group'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   Bell,
+  MessageCircleQuestion,
   MessageSquare,
   BookOpen,
   CalendarCheck,
@@ -35,6 +38,7 @@ const navSections = [
       { href: '/clinic', label: '클리닉 관리', icon: CalendarCheck },
       { href: '/students', label: '학생 관리', icon: Users },
       { href: '/assistants', label: '조교 관리', icon: UserRoundCog },
+      { href: '/question-center', label: '질문 관리', icon: MessageCircleQuestion },
       { href: '/messages', label: '메시지', icon: MessageSquare },
       { href: '/notifications', label: '알림 관리', icon: Bell },
       { href: '/analysis', label: '학생 현황', icon: TrendingUp },
@@ -85,10 +89,7 @@ export function Sidebar() {
 
       <nav className="flex-1 space-y-5 overflow-y-auto p-3">
         {navSections.map((section) => (
-          <div key={section.title} className="space-y-1">
-            <p className="px-3 pb-1 text-xs font-semibold text-gray-400">
-              {section.title}
-            </p>
+          <NavGroup key={section.title} section={section} pathname={pathname}>
             {section.items.map(({ href, label, icon: Icon }) => (
               <Link
                 key={href}
@@ -101,10 +102,10 @@ export function Sidebar() {
                 )}
               >
                 <Icon className="h-4 w-4" />
-                {label}
+                {label}{href==='/question-center'&&<QuestionBadge/>}
               </Link>
             ))}
-          </div>
+          </NavGroup>
         ))}
       </nav>
 

@@ -24,6 +24,7 @@ type Props = {
   db: SupabaseClient | null
   drafts: ReturnType<typeof useReplyDrafts>
   demo?: DemoControls
+  center?: 'pending'|'done'|'all'
   initialPending?: boolean
   onPendingChange?: (count: number) => void
 }
@@ -247,8 +248,8 @@ export function Inbox({db, drafts, ...props}: Props) {
   return <QuestionList key={drafts.session} db={db} drafts={drafts} {...props}/>
 }
 
-function QuestionList({db, demo, drafts, initialPending, onPendingChange}: Props) {
-  const [f, setFilters] = useState<Filters>({...defaultFilters, state: initialPending ? '미답변' : '전체'})
+function QuestionList({db, demo, drafts, initialPending, onPendingChange, center}: Props) {
+  const [f, setFilters] = useState<Filters>({...defaultFilters, state: center==='done'?'답변 완료':center==='pending'||initialPending ? '미답변' : '전체'})
   const {busy, setBusy, revision, refresh} = drafts
   const [loaded, setLoaded] = useState<{filters: Filters; revision: number; result: Result | null}>()
   const [message, setMessage] = useState('')
@@ -314,6 +315,7 @@ function QuestionList({db, demo, drafts, initialPending, onPendingChange}: Props
         setMessage('질문 상태가 바뀌었습니다. 최신 내용을 확인해 주세요.')
         return
       }
+      window.dispatchEvent(new Event('question-count-change'))
       drafts.discard(q.id)
       if (result?.rows.length === 1 && f.page && (!next ||
         (f.state !== '전체' && !!q.answer !== !!next.answer) ||
@@ -334,20 +336,20 @@ function QuestionList({db, demo, drafts, initialPending, onPendingChange}: Props
   return <section className={styles.inbox} aria-label="질문 관리">
     {toast}
     <div className={styles.header}>
-      <h2 ref={heading} tabIndex={-1}>질문 관리
+      <h2 ref={heading} tabIndex={-1}>{center?'홈페이지 Q&A':'질문 관리'}
         {result && <small className={styles.total} aria-live="polite">{result.total}건</small>}
         {drafts.entries.size > 0 && <small>초안 {drafts.entries.size}</small>}
       </h2>
-      <button type="button" disabled={busy || loading} onClick={() => { setMessage(''); refresh() }}>
+      {!center&&<button type="button" disabled={busy || loading} onClick={() => { setMessage(''); refresh() }}>
         <RefreshCw size={15}/>새로고침
-      </button>
+      </button>}
     </div>
     <div className={styles.toolbar} inert={busy}>
-      <div className={styles.tabs} role="group" aria-label="답변 상태">
+      {(!center||center==='all')&&<div className={styles.tabs} role="group" aria-label="답변 상태">
         {states.map(state => <button type="button" key={state} aria-pressed={f.state === state} onClick={() => filter({state})}>
           {state}{state === '미답변' && pending !== undefined && <span>{pending}</span>}
         </button>)}
-      </div>
+      </div>}
       <HomepageSelect label="공개 상태" value={f.visibility} onChange={value => filter({visibility:value as Filters['visibility']})}
         options={visibility.map(value => ({value, label:value}))}/>
       <label className={styles.search}>
@@ -362,10 +364,10 @@ function QuestionList({db, demo, drafts, initialPending, onPendingChange}: Props
       </div>
       {result.rows.map(q => <Reply key={q.id} q={q} drafts={drafts} demo={!!demo} onChange={next => change(q, next)}/>)}
       {!result.rows.length && <div className={styles.empty}>
-        {f.term || f.page || f.state !== '전체' || f.visibility !== defaultFilters.visibility ? <>
+        {f.term || f.page || ((!center||center==='all')&&f.state !== '전체') || f.visibility !== defaultFilters.visibility ? <>
           <p>조건에 맞는 질문이 없습니다.</p>
-          <button type="button" onClick={() => filter(defaultFilters)}>전체 질문 보기</button>
-        </> : <p>아직 등록된 질문이 없습니다.</p>}
+          <button type="button" onClick={() => filter({...defaultFilters,...(center&&center!=='all'?{state:f.state}:{})})}>{center?'검색 조건 초기화':'전체 질문 보기'}</button>
+        </> : <p>{center==='pending'?'미답변 홈페이지 질문이 없습니다.':center==='done'?'답변 완료한 홈페이지 질문이 없습니다.':'아직 등록된 질문이 없습니다.'}</p>}
       </div>}
       {result.total > pageSize && <div className={styles.pages}>
         <button type="button" disabled={!f.page} onClick={() => filter({page: f.page - 1})}><ChevronLeft size={16}/>이전</button>
