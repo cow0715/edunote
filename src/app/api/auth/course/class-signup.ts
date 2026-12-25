@@ -17,7 +17,10 @@ export async function finishClassSignup(draft: string, kakaoId: number, rawPhone
     p_draft: hashToken(draft), p_kakao: String(kakaoId), p_phone: phone, p_session: hashToken(value),
   })
   if (error) return back('retry')
-  if (data?.status !== 'linked') return back(data?.status === 'guardian' ? 'guardian' : data?.status === 'mismatch' ? 'mismatch' : 'retry')
+  if (data?.status !== 'linked') {
+    const status = data?.status
+    return back(['guardian', 'guardian_mismatch', 'mismatch'].includes(status) ? status : 'retry')
+  }
   jar.delete(classSignupCookie)
   jar.set(sessionCookie, value, { ...cookieOptions, maxAge: 7 * 86400 })
   notifyGuardianSignup({ student: data.student, classId: data.class })

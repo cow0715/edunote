@@ -3,6 +3,7 @@ import {directPortalEnabled} from '@/lib/direct-portal'
 
 import { ClassAssistants } from '@/app/(admin)/assistants/assistant-manager'
 import { CourseDialog } from '@/components/course/course-panel'
+import { ClassQrSettings } from '@/components/course/class-qr-settings'
 import { use, useRef, useState } from 'react'
 import { errorMessage, runOrReport } from '@/lib/async-ui'
 import Link from 'next/link'
@@ -704,6 +705,8 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
             학생 <span className="font-normal text-muted-foreground">({classStudents.length})</span>
           </h2>
           <div className="flex flex-wrap gap-2 [&_button]:min-h-11">
+            {directPortalEnabled && !cls.archived_at && cls.learning_mode === 'csat' &&
+              <ClassQrSettings key={classId} classId={classId} name={cls.name} weeks={sortedClassWeeks} />}
             {!cls.archived_at && <CourseDialog classId={classId} />}
             <Button size="sm" variant="outline" onClick={() => setAddOpen(true)}>
               <UserPlus aria-hidden="true" />

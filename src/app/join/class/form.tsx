@@ -5,7 +5,7 @@ import { MessageCircle } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { startClassSignup } from './actions'
 
-type Draft = { name: string; school: string; guardian_phone: string; relation: string }
+type Draft = { name: string; school: string; mother_phone: string | null; father_phone: string | null }
 
 export function ClassSignupForm({ qr, draft }: { qr: string; draft?: Draft }) {
   const [error, submit, pending] = useActionState(startClassSignup, '')
@@ -18,15 +18,15 @@ export function ClassSignupForm({ qr, draft }: { qr: string; draft?: Draft }) {
       <label className="grid gap-1.5 font-medium">학교
         <Input name="school" className="min-h-11 text-base" required maxLength={80} defaultValue={draft?.school}/>
       </label>
-      <label className="grid gap-1.5 font-medium">학부모
-        <select name="relation" className="min-h-11 rounded-md border bg-background px-3 text-base" defaultValue={draft?.relation ?? 'mother'}>
-          <option value="mother">어머니</option><option value="father">아버지</option>
-        </select>
+      <label className="grid gap-1.5 font-medium">어머니 휴대폰 번호
+        <Input name="motherPhone" type="tel" inputMode="tel" className="min-h-11 text-base" maxLength={20}
+          autoComplete="off" defaultValue={draft?.mother_phone ?? ''} aria-describedby="guardian-phone-help"/>
       </label>
-      <label className="grid gap-1.5 font-medium">학부모 휴대폰 번호
-        <Input name="phone" type="tel" inputMode="tel" className="min-h-11 text-base" required maxLength={20} defaultValue={draft?.guardian_phone}/>
-        <span className="text-xs font-normal leading-5 text-muted-foreground">이 번호로 가입 안내를 보내요. 입력한 번호를 확인해 주세요.</span>
+      <label className="grid gap-1.5 font-medium">아버지 휴대폰 번호
+        <Input name="fatherPhone" type="tel" inputMode="tel" className="min-h-11 text-base" maxLength={20}
+          autoComplete="off" defaultValue={draft?.father_phone ?? ''} aria-describedby="guardian-phone-help"/>
       </label>
+      <p id="guardian-phone-help" className="text-xs leading-5 text-muted-foreground">한 분 이상 입력해 주세요. 입력한 번호로 가입 안내를 보내요.</p>
     </fieldset>
     <p className="text-xs leading-5 text-muted-foreground">학생 휴대폰 번호는 카카오에서 확인해요.</p>
     {error && <p role="alert">{error}</p>}

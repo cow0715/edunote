@@ -11,6 +11,7 @@ const migrations = [
   '20261210085900_course_identity.sql',
   '20261213180000_course_notice_center.sql',
   '20261224200000_course_class_qr_signup.sql',
+  '20261225120000_course_class_qr_guardian_contacts.sql',
 ]
 
 describe('class QR registration persistence', () => {
@@ -42,7 +43,7 @@ describe('class QR registration persistence', () => {
   afterAll(async () => { await db?.close() })
 
   async function draft(key: string, name = '학생', phone = '01022223333') {
-    await db.query("insert into course_class_qr_draft values($1,$2,$3,'테스트고',$4,'mother',now()+interval '20 minutes')", [key,token,name,phone])
+    await db.query("insert into course_class_qr_draft(token_hash,qr_token,name,school,guardian_phone,relation,expires_at) values($1,$2,$3,'테스트고',$4,'mother',now()+interval '20 minutes')", [key,token,name,phone])
   }
 
   async function finish(key: string, account = '100', phone = '01011112222', session = 'c'.repeat(64)) {
@@ -61,12 +62,30 @@ describe('class QR registration persistence', () => {
       class_id:group, starts_in_selected_week:true }])
   })
 
-  it('preserves the existing roster contact and rejects a different Kakao identity', async () => {
-    await draft('b'.repeat(64), '학생', '01099998888')
-    expect(await finish('b'.repeat(64),'100','01011112222','d'.repeat(64))).toMatchObject({ status:'linked' })
+  it('rejects a different name, a conflicting guardian number, and a different Kakao identity', async () => {
+    await draft('b'.repeat(64), '다른 이름')
+    expect(await finish('b'.repeat(64),'100','01011112222','d'.repeat(64))).toEqual({ status:'mismatch' })
+    await draft('d'.repeat(64), '학생', '01099998888')
+    expect(await finish('d'.repeat(64),'100','01011112222','d'.repeat(64))).toEqual({ status:'guardian_mismatch' })
+    expect((await db.query('select token_hash from course_session')).rows).toHaveLength(1)
     expect((await db.query('select mother_phone from student')).rows).toEqual([{ mother_phone:'01022223333' }])
     await draft('e'.repeat(64))
     expect(await finish('e'.repeat(64),'200')).toEqual({ status:'mismatch' })
+  })
+
+  it('rejects another student’s stored guardian number before creating an account or enrollment', async () => {
+    await draft('7'.repeat(64), '새 참가자', '01022223333')
+    expect(await finish('7'.repeat(64),'300','01044445555','8'.repeat(64))).toEqual({ status:'guardian_mismatch' })
+    expect((await db.query('select id from student')).rows).toHaveLength(1)
+    expect((await db.query('select student_id from class_student')).rows).toHaveLength(1)
+  })
+
+  it('accepts both guardian numbers in a single registration and writes the correct roles', async () => {
+    await db.query(`insert into course_class_qr_draft(token_hash,qr_token,name,school,mother_phone,father_phone,expires_at)
+      values($1,$2,'새 학생','테스트고','01066667777','01088889999',now()+interval '20 minutes')`, ['9'.repeat(64),token])
+    expect(await finish('9'.repeat(64),'400','01044445555','0'.repeat(64))).toMatchObject({ status:'linked', class:group })
+    expect((await db.query("select mother_phone,father_phone from student where name='새 학생'")).rows)
+      .toEqual([{ mother_phone:'01066667777', father_phone:'01088889999' }])
   })
 
   it('rejects using the student number as the guardian number and invalidates old QR drafts on rotation', async () => {
@@ -74,6 +93,6 @@ describe('class QR registration persistence', () => {
     expect(await finish('f'.repeat(64))).toEqual({ status:'guardian' })
     await db.query("select open_course_class_qr($1,$2,$3,$4,now()+interval '4 hours')", [teacher,group,week,'r'.repeat(32)])
     expect(await finish('f'.repeat(64))).toEqual({ status:'expired' })
-    expect((await db.query('select id from student')).rows).toHaveLength(1)
+    expect((await db.query('select id from student')).rows).toHaveLength(2)
   })
 })

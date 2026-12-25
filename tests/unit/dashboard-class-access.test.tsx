@@ -10,7 +10,7 @@ const { move, remove, course } = vi.hoisted(() => ({
   remove: vi.fn(),
   course: {
     id: 'class-1', name: '영어 A', start_date: '2024-06-01', end_date: '2024-07-31',
-    schedule_days: ['sun'],
+    schedule_days: ['sun'], learning_mode: 'csat',
   },
 }))
 
@@ -18,6 +18,9 @@ vi.mock('@/components/classes/class-form-dialog', () => ({ ClassFormDialog: () =
 vi.mock('@/components/classes/class-period-controls', () => ({ ClassPeriodControls: () => null }))
 vi.mock('@/components/course/course-panel', () => ({ CourseDialog: () => null }))
 // Next replaces these server actions with RPC references in the browser.
+vi.mock('@/components/course/class-qr-actions', () => ({ manageClassQr: vi.fn() }))
+vi.mock('@/lib/direct-portal', () => ({ get directPortalEnabled() { return portal.enabled } }))
+const portal = vi.hoisted(() => ({ enabled: false }))
 vi.mock('@/app/(admin)/assistants/actions', () => ({
   loadAssistantDirectory: vi.fn(),
   manageAssistant: vi.fn(),
@@ -53,6 +56,7 @@ vi.mock('@/hooks/use-students', () => ({
 }))
 
 afterEach(() => {
+  portal.enabled = false
   cleanup()
   vi.clearAllMocks()
   vi.restoreAllMocks()
@@ -65,6 +69,14 @@ async function showDetail() {
   })
   return screen.getByRole('link', { name: /2024년 6월 2일 .*수업 열기/ })
 }
+
+it('반 화면에서 바로 학생 가입 QR을 열고 첫 수업을 기본 선택한다', async () => {
+  portal.enabled = true
+  await showDetail()
+  fireEvent.click(screen.getByRole('button', {name:'학생 가입 QR'}))
+  expect(screen.getByRole('dialog', {name:/영어 A · 학생 가입 QR/})).toBeTruthy()
+  expect((screen.getByRole('combobox', {name:/수강 시작 주차/}) as HTMLSelectElement).value).toBe('first')
+})
 
 it('검색을 지우면 현재 상태 필터를 유지하고 검색 입력에 포커스를 돌려준다', () => {
   render(<DashboardPage />)

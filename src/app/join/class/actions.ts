@@ -15,18 +15,22 @@ export async function startClassSignup(_: string, form: FormData) {
   const qr = value('qr')
   const name = value('name')
   const school = value('school')
-  const relation = value('relation')
-  const phone = koreanKakaoMobile(value('phone'))
-  if (!name || name.length > 60 || !school || school.length > 80 || !phone || !['mother', 'father'].includes(relation)) {
-    return '이름, 학교와 학부모 전화번호를 확인해 주세요.'
+  const motherInput = value('motherPhone')
+  const fatherInput = value('fatherPhone')
+  const mother = koreanKakaoMobile(motherInput)
+  const father = koreanKakaoMobile(fatherInput)
+  if (!name || name.length > 60 || !school || school.length > 80) return '이름과 학교를 확인해 주세요.'
+  if ((!mother && !father) || (motherInput && !mother) || (fatherInput && !father)) {
+    return '학부모 휴대폰 번호를 한 분 이상 정확히 입력해 주세요.'
   }
+  if (mother && mother === father) return '어머니와 아버지의 휴대폰 번호를 서로 다르게 입력해 주세요.'
   const now = new Date()
   const db = createServiceClient()
   try {
     if (!await classSignupInfo(qr)) return '가입 QR이 만료됐어요. 선생님께 새 QR을 요청해 주세요.'
     const token = courseToken()
     const { error } = await db.from('course_class_qr_draft').insert({
-      token_hash: hashToken(token), qr_token: qr, name, school, guardian_phone: phone, relation,
+      token_hash: hashToken(token), qr_token: qr, name, school, mother_phone: mother, father_phone: father,
       expires_at: new Date(now.getTime() + 20 * 60_000).toISOString(),
     })
     if (error) throw error

@@ -24,7 +24,7 @@ export async function classSignupDraft() {
   const token = (await cookies()).get(classSignupCookie)?.value ?? ''
   if (!classSignupToken.test(token)) return null
   const { data, error } = await createServiceClient().from('course_class_qr_draft')
-    .select('qr_token, name, school, guardian_phone, relation').eq('token_hash', hashToken(token))
+    .select('qr_token, name, school, mother_phone, father_phone, guardian_phone, relation').eq('token_hash', hashToken(token))
     .gt('expires_at', new Date().toISOString()).maybeSingle()
   if (error) throw error
   return data ? { ...data, token } : null

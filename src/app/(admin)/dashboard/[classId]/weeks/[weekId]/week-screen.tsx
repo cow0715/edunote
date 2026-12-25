@@ -11,6 +11,7 @@ import { ChevronRight, Printer, Settings, X } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { HomeworkTaskFields } from '@/components/course/homework-task-fields'
 import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -237,9 +238,9 @@ export default function WeekDetailPage({ params, view = 'home' }: { view?: 'home
                 <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">숙제 체크리스트{editedTasks?' · 미저장':''}</h3>
                 {previousTasks&&<Button className="min-h-11" size="sm" variant="outline" disabled={panelStates.weekTasks?.busy || previousTasks===(taskText??taskList(week))} onClick={copyTasks}>이전 주차 불러오기</Button>}</div>
                 {editedTasks&&<div className="flex flex-wrap items-center justify-between gap-2"><p role="status" className="text-sm">저장 전 · {taskText?.split('\n').filter(t=>t.trim()).length}개 항목</p><Button className="min-h-11" variant="ghost" disabled={panelStates.weekTasks?.busy} onClick={()=>setTaskText(null)}>저장본으로 되돌리기</Button></div>}
-                <p className="text-sm text-muted-foreground">한 줄에 한 항목씩 입력하세요. 비워 두면 기존 5일 학습 기록지를 사용합니다. 숙제 접수 후에는 변경할 수 없습니다.</p>
+                <p className="text-sm text-muted-foreground">한 칸에 하나씩 최대 20개까지 입력하세요. 모두 비우면 5일 학습 기록지를 사용합니다. 숙제 접수 후에는 변경할 수 없습니다.</p>
                 <ActionForm fields={{classId,weekId,op:'weekTasks'}} disabled={!editedTasks} label="체크리스트 저장" onSaved={()=>{setTaskText(null);void refetch()}}>
-                <textarea id="weekly-tasks" name="tasks" aria-label="숙제 항목" rows={4} value={taskText??taskList(week)} onChange={e=>setTaskText(e.target.value)} placeholder={'단어 암기\n구문 분석\n독해 과제'} className="w-full rounded-xl border bg-background p-3 text-base"/>
+                <HomeworkTaskFields value={taskText??taskList(week)} onChange={setTaskText}/>
                 </ActionForm>
               </section>}
 
