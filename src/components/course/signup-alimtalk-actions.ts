@@ -3,7 +3,7 @@
 import { staffClasses } from '@/lib/course-access'
 import { createServiceClient } from '@/lib/supabase/service'
 import { classSignupDelivery } from '@/lib/course-signup-alimtalk'
-import { validSelection } from '@/lib/signup-pilot'
+import { validSelection } from '@/lib/signup-dispatch'
 import type { InviteRole } from '@/lib/notice-center'
 
 async function delivery(classId: string, student: string, roles: InviteRole[], preview: boolean) {

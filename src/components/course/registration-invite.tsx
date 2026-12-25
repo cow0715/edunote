@@ -54,7 +54,6 @@ export function InviteDrawer({members,classId,assistant=false,invitation,close,f
   const readiness=useQuery({
     queryKey:['signup-readiness',classId,id,roles],enabled:canSend,retry:false,gcTime:0,refetchInterval:60000,
     queryFn:async()=> (await import('./signup-alimtalk-actions')).courseSignupReadiness(classId,id,roles)
-      .then(async result => result ?? (assistant ? null : await (await import('./pilot-actions')).signupReadiness(id,roles)))
   })
   const eligibleRoles=readiness.data&&'eligibleRoles' in readiness.data ? readiness.data.eligibleRoles : null
   const sendRoles=Array.isArray(eligibleRoles) ? roles.filter(role=>eligibleRoles.includes(role)) : roles
@@ -66,7 +65,7 @@ export function InviteDrawer({members,classId,assistant=false,invitation,close,f
     start(async()=>{
       try{
         const result=await (await import('./signup-alimtalk-actions')).sendCourseSignup(classId,id,sendRoles)
-        setIssue(result?.note ?? (assistant ? '발송 설정과 명부를 확인하세요.' : await (await import('./pilot-actions')).sendSignupPilot(id,sendRoles)))
+        setIssue(result?.note ?? '발송 설정과 명부를 확인하세요.')
       }catch{setIssue('발송 이력과 SOLAPI 접수 내역을 확인하세요. 자동으로 다시 보내지 않아요.')}
       await readiness.refetch()
     })

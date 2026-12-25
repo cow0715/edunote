@@ -5,7 +5,7 @@ import { directPortalEnabled } from '@/lib/direct-portal'
 import { courseSmsEnabled } from './course-channel-policy'
 import { koreanKakaoMobile } from './course-kakao-phone'
 import { submitCourseAlimtalk, solapiDeliveryStatus } from './course-retry-delivery'
-import { deliverOnce } from './signup-pilot'
+import { deliverOnce } from './signup-dispatch'
 import type { InviteRole } from './notice-center'
 import type { Review } from './talk-review'
 
