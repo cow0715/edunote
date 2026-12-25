@@ -23,14 +23,14 @@ export function WeekDialogHeader({children,disabled=false}:{children:React.React
  </DialogHeader>
 }
 
-export function Policy({scope,value,date,kind,legacyMock=[],now=0}:{now?:number;kind?:'mock'|'vocab';legacyMock?:boolean[];scope:Scope;value:WeekPolicy|null;date:string|null}){
+export function Policy({scope,value,date,kind,legacyMock=[],now=0,caption}:{caption?:string;now?:number;kind?:'mock'|'vocab';legacyMock?:boolean[];scope:Scope;value:WeekPolicy|null;date:string|null}){
  const [open,setOpen]=useState(false)
  const [saving,setSaving]=useState(false)
  const initial={...(value??{mock:'open',vocab:'open',parent:'open'}),...(kind?{[kind]:!value||value[kind]==='open'||(value[kind].includes('T')&&Date.parse(value[kind])<=now)?'ended':'open'}:{})}
  const mixed=!value&&legacyMock.includes(false)
  const short=kind&&!mixed&&!Object.values(initial).some(v=>v.includes("T"))
  const action=kind&&initial[kind]==='ended'?'입력 마감하기':kind&&value?.[kind]==='ended'?'입력 다시 열기':'입력 열기'
- return <Dialog open={open} onOpenChange={next=>{if(!saving)setOpen(next)}}><DialogTrigger asChild><Button variant={kind?'default':'outline'} size="sm" className="min-h-11 px-2.5 text-[13px] font-semibold max-[360px]:px-1.5" aria-label={kind?(kind==='mock'?'모의고사':'단어 시험')+' '+action:'입력·공개 설정'}>{kind?action:'공개 설정'}</Button></DialogTrigger>
+ return <Dialog open={open} onOpenChange={next=>{if(!saving)setOpen(next)}}><DialogTrigger asChild><Button variant={caption?'action':kind?'default':'outline'} size="sm" className="min-h-11 px-2.5 text-[13px] font-semibold max-[360px]:px-1.5" aria-label={caption??(kind?(kind==='mock'?'모의고사':'단어 시험')+' '+action:'입력·공개 설정')}>{caption??(kind?action:'공개 설정')}</Button></DialogTrigger>
  <DialogContent showCloseButton={false} className="max-h-[90dvh] overflow-y-auto overscroll-contain pt-0 max-sm:px-4" aria-describedby={undefined}><WeekDialogHeader disabled={saving}>{kind?(kind==='mock'?'모의고사':'단어 시험')+(initial[kind]==='ended'?' 입력 마감':' 입력 열기'):'시험 입력과 학부모 공개'}</WeekDialogHeader>
  <p className="text-sm text-muted-foreground">{date} · 한국 시간 기준입니다. 입력을 마감해도 재시험은 계속됩니다.</p>
  {mixed&&<p className="text-sm">저장하면 두 시험에 같은 학부모 공개 기준이 적용됩니다. {mixed&&'현재 비공개인 모의고사가 있어요. 공개 범위를 직접 선택해 주세요.'}</p>}

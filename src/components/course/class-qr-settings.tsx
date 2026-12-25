@@ -9,15 +9,22 @@ import { manageClassQr, type ClassQrState } from './class-qr-actions'
 
 export function ClassQrSettings({ classId, name, weeks }: { classId: string; name: string; weeks: { id: string; week_number: number; start_date: string | null }[] }) {
   const [state, submit, pending] = useActionState<ClassQrState, FormData>(manageClassQr.bind(null, classId), {})
-  const [weekId, setWeekId] = useState('')
-  return <Dialog>
+  const query = typeof window==='undefined' ? null : new URLSearchParams(window.location.search)
+  const [weekId, setWeekId] = useState(query?.get('qrWeek') ?? '')
+  return <Dialog defaultOpen={!!weekId} onOpenChange={open=>{
+    if(!open && query?.has('qrWeek')){
+      const url=new URL(window.location.href)
+      url.searchParams.delete('qrWeek')
+      window.history.replaceState(window.history.state,'',url)
+    }
+  }}>
     <DialogTrigger asChild><Button size="sm"><QrCode aria-hidden/>학생 가입 QR</Button></DialogTrigger>
     <DialogContent aria-describedby={undefined} className="max-h-[90dvh] overflow-y-auto">
     <DialogHeader><DialogTitle className="break-words pr-6">{name} · 학생 가입 QR</DialogTitle></DialogHeader>
     {!weeks.length ? <p>수업 날짜를 먼저 등록해 주세요.</p> :
     <form action={submit} className="grid gap-3 pb-3 text-sm">
       {!state.url && <label className="grid gap-1.5">수강 시작 주차
-        <select name="week" className="min-h-11 rounded-lg border bg-background px-2" value={weekId || weeks[0].id} onChange={e=>setWeekId(e.target.value)} required>
+        <select name="week" className="min-h-11 rounded-lg border bg-background px-2" value={weeks.some(w=>w.id===weekId)?weekId:weeks[0].id} onChange={e=>setWeekId(e.target.value)} required>
           {weeks.map(week => <option key={week.id} value={week.id}>{week.week_number}주차 · {week.start_date}</option>)}
         </select>
       </label>}

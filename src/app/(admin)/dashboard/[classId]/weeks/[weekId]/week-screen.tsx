@@ -314,6 +314,7 @@ export default function WeekDetailPage({ params, view = 'home' }: { view?: 'home
     <div className="my-5 flex items-center justify-between gap-3">
       <h1 className="shrink-0 text-2xl font-bold">{dialogName}</h1>
       <div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link href={base+(recording?'/settings':'/records')}>{recording?'수업 준비':'수업 기록'}</Link></Button>
+        {!legacy&&<Button asChild variant="action" className="min-h-11"><Link href={base}>수업 가이드에서 다음 단계 보기</Link></Button>}
       </div>
     </div>
     <SettingsEditContext.Provider value={reportPanel}>

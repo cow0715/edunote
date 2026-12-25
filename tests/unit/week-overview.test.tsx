@@ -2,6 +2,7 @@
 import {afterEach,expect,it,vi} from 'vitest'
 import {cleanup,fireEvent,isInaccessible,render,screen} from '@testing-library/react'
 import { WeekOverview } from '@/components/course/week-overview'
+import {LessonGuide} from '@/components/course/lesson-guide'
 
 vi.mock('@/components/course/action-form',()=>({ActionForm:()=>null}))
 const mutate=vi.hoisted(()=>vi.fn())
@@ -9,6 +10,40 @@ vi.mock('next/navigation',()=>({useSearchParams:()=>new URLSearchParams(window.l
 vi.mock('@/hooks/use-attendance',()=>({useSaveAttendance:()=>({mutate,reset:vi.fn()})}))
 vi.mock('@/components/course/course-panel',()=>({usePanelRefresh:()=>null}))
 afterEach(()=>{cleanup();window.history.replaceState(null,"","/");mutate.mockClear()})
+
+it('guides a mock-only lesson through attendance, submission and closing without publishing to parents',()=>{
+  const props={base:'/dashboard/c/weeks/w',classId:'c',weekId:'w',date:'2026-12-10',now:Date.parse('2026-12-10T09:00:00+09:00'),
+    titles:['하프 1회'],parent:'비공개',legacyMock:[false],qr:true,paused:false,refresh:null}
+  const people=Array.from({length:11},(_,i)=>({id:String(i),name:'수강생'+i,attendance:'present',note:null,homework:'',vocab:[],
+    mock:[{title:'하프 1회',assigned:true,score:'12 / 24점' as string|null,retry:null,answers:[]}]}))
+  const guide=(mock:string,rows=people)=><LessonGuide {...props} rows={rows} policy={{mock,vocab:'closed',parent:'closed'}}/>
+  const {rerender}=render(guide('closed',[]))
+  expect(screen.getByText('가입 QR 열기').getAttribute('href')).toContain('qrWeek=w')
+  people[0].attendance=''
+  rerender(guide('closed'))
+  expect(screen.getByText('출결 미기록 1명')).toBeTruthy()
+  people[0].attendance='present'
+  rerender(guide('closed'))
+  expect(screen.getByText('모의고사 시작')).toBeTruthy()
+  people[1].mock[0].score=null
+  rerender(guide('open'))
+  expect(screen.getByText(/모의고사 · 미입력 1명/)).toBeTruthy()
+  people[1].attendance='absent'
+  rerender(guide('open'))
+  expect(screen.getByText(/대상 10명 전원 제출 완료/)).toBeTruthy()
+  people[1].attendance='present'
+  people[1].mock[0].score='0 / 24점'
+  people[1].mock[0].assigned=false
+  rerender(guide('open'))
+  expect(screen.getByText('모의고사 미배정 1명')).toBeTruthy()
+  people[1].mock[0].assigned=true
+  rerender(guide('open'))
+  expect(screen.getByText(/대상 11명 전원 제출 완료/)).toBeTruthy()
+  expect(screen.getByText('모의고사 마감')).toBeTruthy()
+  rerender(guide('ended'))
+  expect(screen.getByText('공개 범위 확인')).toBeTruthy()
+  expect(screen.getByText(/학부모 성적 비공개/)).toBeTruthy()
+})
 
 it('keeps exam management, disclosure controls and the detail hint discoverable',()=>{
   open()

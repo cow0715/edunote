@@ -12,8 +12,10 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { AttendanceStatus } from '@/components/grade/attendance-status'
 import { useSaveAttendance } from '@/hooks/use-attendance'
 import { usePanelRefresh } from './course-panel'
+import {directPortalEnabled} from '@/lib/direct-portal'
+import {LessonGuide} from './lesson-guide'
 
-type Student = {
+export type Student = {
   id:string; historical?:boolean; token?:string; homework:string; name:string; attendance:string; note:string|null
   mock:{title:string;assigned:boolean;score:string|null;retry:ReturnType<typeof mockRetryProgress>;answers:{answer:number;selected:number;type:string}[]}[]
   vocab:{title:string;score:string|null;state:string;retry:boolean;missed:number[]
@@ -138,15 +140,23 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
     ? '점수를 눌러 상세 보기'
     : queue.some(row=>row.mock.length||row.vocab.length) ? '시험 상태를 눌러 상세 보기' : null
   return <div className="grid min-w-0 gap-4">
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{(['mock','vocab'] as const).map((kind,i)=>{
-        const assigned=rows.filter(r=>kind==='mock'?r.mock[0]?.assigned:r.vocab.length)
+    <LessonGuide {...{base,classId,weekId,date,policy,titles,rows,legacyMock,now,parent,refresh}}
+      qr={directPortalEnabled} paused={!!detail||save.isPending}/>
+    <div className={'grid min-w-0 gap-3 '+(titles.filter(Boolean).length===1?'':'sm:grid-cols-2')}>{(['mock','vocab'] as const).map((kind,i)=>{
+        if(!titles[i])return <Link key={kind} href={base+'/settings?tab='+kind}
+          aria-label={names[kind]+' 등록하기'} aria-describedby={examInfoId+'-empty-'+kind}
+          className="inline-flex min-h-11 items-center justify-between gap-2 rounded-xl border border-dashed px-4 text-sm font-medium">
+          <span>＋ {names[kind]} 추가</span><span id={examInfoId+'-empty-'+kind} className="sr-only">등록된 시험이 없습니다.</span>
+          <span className="text-xs text-muted-foreground">선택 사항</span></Link>
+        const assigned=rows.filter(r=>!r.historical&&(kind==='mock'?r.mock[0]?.assigned:r.vocab.length))
         const pool=assigned.filter(r=>r.attendance!=='absent')
         const n=pool.filter(r=>r[kind][0]?.score).length
         const mode=policy?.[kind]
-        const state=mode==='ended'?'입력 마감':mode==='closed'?'입력 전':
+        const state=!date?'수업일 미정':mode==='ended'?'입력 마감':mode==='closed'?'입력 전':
+          Date.parse(date+'T00:00:00+09:00')>now?date+'부터 입력 가능':
           mode?.includes('T')&&Date.parse(mode)>now?mode.slice(11,16)+' 예약':'입력 가능'
         const infoId=examInfoId+'-'+kind
-        const metric=i?'결과 입력':'답안 제출'
+        const metric=(multiple?'최근 회차 · ':'')+(i?'결과 입력':'답안 제출')
       return <article key={kind} className="grid min-w-0 content-start gap-2 rounded-xl border bg-card p-4">
         <Link href={base+'/settings?tab='+kind} className="grid min-w-0 gap-1 hover:text-primary"
             aria-label={titles[i]?(kind==='mock'?'모의고사 시험 관리':'단어 시험 관리'):names[kind]+' 등록하기'}
