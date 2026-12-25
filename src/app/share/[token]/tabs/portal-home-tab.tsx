@@ -20,6 +20,8 @@ export type PortalHomeData = {
   focusWeek?:string
   metrics?: CourseReportWeek[]
   secondary: ReactNode
+  authenticatedParent?:boolean
+  switchChild?:ReactNode
   footer: ReactNode
 }
 

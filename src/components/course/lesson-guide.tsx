@@ -57,7 +57,7 @@ export function LessonGuide({base,classId,weekId,date,policy,titles,rows,legacyM
   function next(){
     if(!date)return {step:0,title:'수업일을 지정해 주세요',hint:'수업일이 되어야 학생이 답안을 제출할 수 있어요.',action:link(base+'/settings','수업일 설정')}
     if(!exams.length)return {step:0,title:'이번 주에 볼 시험을 등록하세요',hint:'모의고사만 진행하면 단어 시험은 비워 두세요. 등록 후 주차 홈으로 돌아오세요.',action:link(base+'/settings?tab=mock','모의고사 준비')}
-    if(!current)return {step:4,title:'등록한 시험의 입력을 마감했어요',hint:'학생은 성적과 오답을 다시 볼 수 있어요. 재시험은 계속됩니다. 학부모 공개 범위를 확인하세요.',action:<Policy {...settings} caption="공개 범위 확인"/>}
+    if(!current)return {step:4,title:'등록한 시험의 입력을 마감했어요',hint:'학생은 성적과 오답을 다시 볼 수 있어요. 마감 후에도 오답을 복습할 수 있어요. 학부모 공개 범위를 확인하세요.',action:<Policy {...settings} caption="공개 범위 확인"/>}
     if(!active.length)return {step:1,title:'이번 주 학생 명단을 확인하세요',hint:'학생이 가입하면 주차 홈으로 돌아와 출석을 체크하세요.',action:link(join,qr?'가입 QR 열기':'학생 관리')}
     if(!started)return {step:1,title:date+' 수업을 준비하고 있어요',hint:'수업 당일 출결을 확인하세요. 미리 입력을 열어도 수업일 전에는 제출할 수 없어요.',action:<Policy {...settings} caption="입력 시간 설정"/>}
     if(missing)return {step:1,title:'출결 미기록 '+missing+'명',hint:'출결을 기록하면 결석자를 제외한 제출 인원을 확인할 수 있어요.'+(live?' 현재 답안 입력이 열려 있어요.':''),action:link(attendance,'출결 기록하기')}
@@ -95,8 +95,8 @@ export function LessonGuide({base,classId,weekId,date,policy,titles,rows,legacyM
         {guide.action}
       </div>
       <p className="text-xs leading-5 text-muted-foreground">{titles[0]&&'모의고사는 제출 즉시 자동채점 · 학생 본인에게 공개 · '}학부모 성적 {parent}{live&&' · 15초마다 현황 갱신'}</p>
-      {exams.length>0&&<details className="text-sm"><summary className="min-h-11 cursor-pointer content-center font-medium">재시험과 알림 안내</summary>
-        <p className="break-keep leading-6">오답이 있는 학생은 재시험 대상이 될 수 있어요. 시험 관리에서 대상과 기한을 확인하세요. 알림톡은 발송 설정과 수신 조건에 따라 처리되며 알림 관리에서 발송 이력을 확인할 수 있어요.</p>
+      {exams.length>0&&<details className="text-sm"><summary className="min-h-11 cursor-pointer content-center font-medium">복습과 알림 안내</summary>
+        <p className="break-keep leading-6">모의고사는 다시 풀어 맞힌 문항을 복습률에 반영해요. 단어시험만 재시험 대상과 기한을 관리합니다. 알림톡은 발송 설정과 수신 조건에 따라 처리되며 알림 관리에서 발송 이력을 확인할 수 있어요.</p>
         {policy?.parent==='after'&&exams.length===1&&<p>‘두 시험 마감 시’는 두 시험을 모두 마감해야 공개됩니다. 한 종류만 진행하면 공개 설정에서 직접 선택하세요.</p>}
       </details>}
     </>}

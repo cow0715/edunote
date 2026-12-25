@@ -37,7 +37,7 @@ export default async function ReviewPage({params,searchParams}:{params:Promise<{
   if (!miss) notFound()
   const practice = (await searchParams)?.practice
   if (practice === 'all' || practice === 'one' || practice === 'type') {
-    return <PackagePractice items={data.package_review.items} tokens={data.package_review.tokens} assets={data.package_review.assets}
+    return <PackagePractice examId={exam} items={data.package_review.items} tokens={data.package_review.tokens} assets={data.package_review.assets}
       textStyles={data.package_review.text_styles} wrong={practice==='all'?misses:misses.filter(q=>practice==='type'?courseTypeKey(q)===courseTypeKey(miss):q.number===number)} fallback="/course"/>
   }
   const [question] = packageQuestions({

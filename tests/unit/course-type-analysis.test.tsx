@@ -171,10 +171,10 @@ it('오답노트에서 최초 오답 복습과 남은 재시험을 구별하고 
   const paper = {...row,exam:{...row.exam,package_name:'half'}}
   const round = {answers:[1,1,2],remaining:[3],submittedAt:'2026-12-15'}
   const {rerender}=render(<CourseWrongNote results={[{...paper,rounds:[round]}]}/>)
-  expect(screen.getByText('최초 오답 3개 · 재시험 남은 문제 1개')).toBeTruthy()
-  expect(screen.getByRole('link',{name:'2차 재시험 응시하기'}).getAttribute('href')).toBe('/course/task/omr/A')
+  expect(screen.getByText('최초 오답 3개 · 오답 복습률 67% · 2/3')).toBeTruthy()
+  expect(screen.getByRole('link',{name:'남은 오답 다시 풀기'}).getAttribute('href')).toBe('/course/task/omr/A')
   expect(screen.getByRole('link',{name:'최초 오답 3개 연습하기'}).getAttribute('href')).toContain('practice=all')
   rerender(<CourseWrongNote results={[{...paper,rounds:[round,{...round,answers:[1],remaining:[]}]}]}/>)
-  expect(screen.queryByRole('link',{name:/재시험 응시하기/})).toBeNull()
-  expect(screen.getByText('최초 오답 3개 · 2차 통과')).toBeTruthy()
+  expect(screen.queryByRole('link',{name:/남은 오답 다시 풀기/})).toBeNull()
+  expect(screen.getByText('최초 오답 3개 · 오답 복습률 100% · 3/3')).toBeTruthy()
 })

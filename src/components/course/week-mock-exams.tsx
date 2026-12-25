@@ -6,8 +6,7 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { classifyCourseItems } from '@/lib/course-taxonomy'
 import { loadClassTags } from '@/lib/course-taxonomy-server'
 import { courseItemTag, gradeCourseAttempt, type CourseItem } from '@/lib/course-exam'
-import {RetryPanel} from './retry-panel'
-import {mockRetryProgress,pendingMock} from '@/lib/mock-retries'
+import {mockRetryProgress} from '@/lib/mock-retries'
 import { PackageUpload } from './package-upload'
 import { ExamKeyForm, MissingExamTypes } from './exam-key-form'
 
@@ -71,21 +70,16 @@ export async function WeekMockExams({classId,weekId,teacher,date,resultsOnly=fal
       return <article key={exam.id} className="grid min-w-0 grid-cols-1 gap-2 border-t pt-3"><div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"><h3 className="text-base font-bold">{exam.title}</h3>
         <p className="text-sm text-muted-foreground">{keys.length===45?'풀':'하프'} · {keys.length}문항 · 제출 {submitted.size}명 · 미제출 {students.size-submitted.size}명</p></div>
         {teacher && missing.length>0 && <MissingExamTypes classId={classId} weekId={weekId} exam={exam.id} tags={tags} missing={missing}/>}
-        {teacher&&<RetryPanel classId={classId} weekId={weekId} title={exam.title} kind="mock" rows={[...students].flatMap(([id,name])=>{
-          const attempt=submitted.get(id)
-          const wrong=attempt?pendingMock(keys,attempt.answers,attempt.retry_rounds??[]).length:0
-          return wrong?[{id,name,wrong,round:(attempt?.retry_rounds?.length??0)+1}]:[]
-        })}/>}
         <div className="overflow-x-auto rounded-xl border"><table className={styles.results}>
           <caption className="sr-only">{exam.title} 학생별 채점 현황</caption>
-          <thead className="bg-muted"><tr>{['학생','OMR','제출 시각','채점 · 재시험','최초 점수','정답 수'].map(h=><th key={h} scope="col" className="px-3 py-2">{h}</th>)}</tr></thead>
+          <thead className="bg-muted"><tr>{['학생','OMR','제출 시각','오답 복습률','최초 점수','정답 수'].map(h=><th key={h} scope="col" className="px-3 py-2">{h}</th>)}</tr></thead>
           <tbody>{Array.from(students).sort((a,b)=>a[1].localeCompare(b[1],'ko')).map(([id,name])=>{
             const a=submitted.get(id)
             const result=a && gradeCourseAttempt(keys,a.answers)
             const retry=result && mockRetryProgress(result.wrong,a.retry_rounds)
             return <tr key={id} className="border-t [&>td]:px-3 [&>td]:py-2"><th scope="row" className="px-3 py-2">{name}</th><td data-label="답안">{a?'제출':'미제출'}</td>
               <td data-label="제출 시각">{a?new Date(a.submitted_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'—'}</td>
-              <td data-label="채점 · 재시험">{retry ? retry.label+(retry.remaining.length?' · 오답 '+retry.remaining.length+'개':'') : result?'자동채점 완료':'대기'}</td><td data-label="최초 점수">{result?result.score+' / '+result.total+'점':'—'}</td><td data-label="정답 수">{result?result.correct+' / '+keys.length:'—'}</td></tr>
+              <td data-label="오답 복습률">{retry ? retry.label : result?'오답 없음':'대기'}</td><td data-label="최초 점수">{result?result.score+' / '+result.total+'점':'—'}</td><td data-label="정답 수">{result?result.correct+' / '+keys.length:'—'}</td></tr>
           })}</tbody></table></div>
         {!students.size && <p>이 회차에 배정된 응시 대상이 없습니다.</p>}
         {teacher&&<Correction scope={{classId,weekId}} exam={exam.id} items={keys} tags={tags} rows={Array.from(submitted,([id,a])=>({name:students.get(id)??'학생',answers:a.answers}))}/>}

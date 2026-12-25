@@ -4,7 +4,8 @@ import { OnlineTest,Waiting } from '@/app/course/online/student'
 import { displayed } from '@/app/course/online/model'
 import { classifyCourseItems } from '@/lib/course-taxonomy'
 import { loadClassTags } from '@/lib/course-taxonomy-server'
-import type { CourseItem } from '@/lib/course-exam'
+import { PackagePractice } from '@/components/course/package-practice'
+import { gradeCourseAttempt, type CourseItem } from '@/lib/course-exam'
 import { PackageReview } from '@/components/course/package-review'
 import { pendingMock } from '@/lib/mock-retries'
 import { notFound, redirect } from 'next/navigation'
@@ -67,7 +68,7 @@ export default async function StudentTaskPage({params}:{params:Promise<{kind:str
     const rounds=attempt.retry_rounds
     const left=pendingMock(exam.items,attempt.answers,rounds??[])
     if(!rounds||!left.length) return <TaskScreen title={exam.title} week={week.week_number} kind="답안 제출 완료">
-      <p role="status">{left.length?'최초 답안을 저장했어요.':rounds?.length?rounds.length+'차 재시험 통과':'모든 문제를 맞혔어요.'}</p>
+      <p role="status">{left.length?'최초 답안을 저장했어요.':rounds?.length?'오답 복습 완료':'모든 문제를 맞혔어요.'}</p>
     </TaskScreen>
     const [source,tags] = await Promise.all([
       db.from('course_exam').select('package_review').eq('id',id).single(),
@@ -76,7 +77,12 @@ export default async function StudentTaskPage({params}:{params:Promise<{kind:str
     if(source.error) throw source.error
     const paper=source.data.package_review
     const items=classifyCourseItems(exam.items as CourseItem[],tags)
-    return <TaskScreen title={exam.title} week={week.week_number} kind={(rounds.length+1)+'차 모의고사 재시험'}>
+    if (paper && left.every(n=>paper.items?.[n-1]?.seat===n)) {
+      const wrong=gradeCourseAttempt(items,attempt.answers).wrong.filter(q=>left.includes(q.number))
+      return <PackagePractice examId={id} items={paper.items} tokens={paper.tokens} assets={paper.assets}
+        textStyles={paper.text_styles} wrong={wrong} fallback="/course"/>
+    }
+    return <TaskScreen title={exam.title} week={week.week_number} kind="모의고사 오답 복습">
       <MockRetryFields classId={week.class_id} weekId={week.id} exam={id} revision={rounds.length}
         left={left} items={items} paperFor={n=>paper?.items?.[n-1]?.seat===n?<PackageReview question={paper.items[n-1]} part="paper" tokens={paper.tokens} assets={paper.assets} textStyles={paper.text_styles}/>:null}/>
     </TaskScreen>

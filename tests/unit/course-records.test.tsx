@@ -67,7 +67,7 @@ const question={id:'q',number:36,numberLabel:'36번',typeName:'글의 순서',pa
 it('해설에서 개인 복습을 마치면 해설이 유지되고 해설을 닫아야 원래 화면으로 돌아간다',()=>{
   render(<StudyOverlay><CourseExplanation title="모의고사" question={question} points={2}/></StudyOverlay>)
   fireEvent.click(screen.getByRole('button',{name:'이 문제 연습하기'}))
-  expect(screen.getByText(/성적과 재시험 결과에는 반영되지/)).toBeTruthy()
+  expect(screen.getByText(/최초 점수는 그대로/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button',{name:/복습 종료/}))
   expect(screen.getByText('연결어를 확인해요.')).toBeTruthy()
   expect(router.back).not.toHaveBeenCalled()

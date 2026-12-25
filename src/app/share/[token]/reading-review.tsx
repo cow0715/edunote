@@ -20,6 +20,7 @@ import { CountUp } from './share-ui'
 
 export type ReviewQuestion = {
   id: string
+  examId?: string
   number: number
   displayOrder?: number
   /** 화면에 찍는 문항 표기 — 객관식 "18번", 밑줄 OX 는 지문 기호와 맞춘 "①" */
@@ -125,13 +126,16 @@ export function buildReviewQuestions(answers: StudentAnswer[]): ReviewQuestion[]
     .sort((a, b) => (a.displayOrder ?? a.number) - (b.displayOrder ?? b.number))
 }
 
-export function ReadingReview({ questions, token, onClose, onGoWrongNote, questionBackLabel = "오답노트로" }: {
+export function ReadingReview({ questions, token, onClose, onGoWrongNote, onPractice, questionBackLabel = "오답노트로" }: {
   questions: ReviewQuestion[]
+  onPractice?: (question:ReviewQuestion, pick:number)=>Promise<boolean>
   token: string
   onClose: () => void
   questionBackLabel?: string
   onGoWrongNote: () => void
 }) {
+  const [saving,setSaving]=useState(false)
+  const [failed,setFailed]=useState(false)
   const [queue, setQueue] = useState(questions)
   const [qi, setQi] = useState(0)
   const [selected, setSelected] = useState<number | null>(null)
@@ -197,9 +201,17 @@ export function ReadingReview({ questions, token, onClose, onGoWrongNote, questi
   const isCorrect = selected === question.correct
   const progress = ((qi + (revealed ? 1 : 0)) / queue.length) * 100
 
-  const onPrimary = () => {
+  const onPrimary = async () => {
     if (!revealed) {
-      if (selected === null) return
+      if (selected === null || saving) return
+      setFailed(false)
+      if (onPractice && isCorrect) {
+        setSaving(true)
+        try {
+          if (!await onPractice(question,selected)) {setFailed(true);return}
+        } catch {setFailed(true);return}
+        finally {setSaving(false)}
+      }
       setRevealed(true)
       setResults((prev) => [...prev, { id: question.id, correct: selected === question.correct }])
       return
@@ -237,9 +249,9 @@ export function ReadingReview({ questions, token, onClose, onGoWrongNote, questi
       {/* 지문 + 선지 */}
       <div ref={scrollerRef} aria-label="문제와 해설" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-5 pb-6">
         <div ref={stemRef} tabIndex={-1} className="mb-5 outline-none">
-          {!token && qi === 0 && <p className="mb-3 text-[13px] font-medium text-[var(--share-muted)]">개인 복습이에요. 성적과 재시험 결과에는 반영되지 않아요.</p>}
+          {!token && qi === 0 && <p className="mb-3 text-[13px] font-medium text-[var(--share-muted)]">{onPractice ? '다시 풀어 맞히면 복습률에 반영돼요. 최초 점수는 그대로예요.' : '개인 복습이에요. 최초 점수는 그대로예요.'}</p>}
           <p className="mb-2 text-[13px] font-bold text-[var(--share-blue)]">{question.numberLabel}</p>
-          {question.inlineChoices ? <PaperSelection.Provider value={{selected,correct:question.correct,revealed,choose:setSelected}}>{question.paper}</PaperSelection.Provider> : question.paper ?? <FormattedQuestionText text={question.stem}
+          {question.inlineChoices ? <PaperSelection.Provider value={{selected,correct:question.correct,revealed,choose:n=>{if(!saving)setSelected(n)}}}>{question.paper}</PaperSelection.Provider> : question.paper ?? <FormattedQuestionText text={question.stem}
             className="text-left text-[17px] font-bold leading-[1.6] break-words text-[var(--share-ink)]" />}
         </div>
         {question.passage && (
@@ -277,7 +289,7 @@ export function ReadingReview({ questions, token, onClose, onGoWrongNote, questi
               <button
                 key={number}
                 type="button"
-                disabled={revealed}
+                disabled={revealed || saving}
                 aria-pressed={picked}
                 onClick={() => setSelected(number)}
                 className={`${PRESS_STRONG} border-2 transition-colors ${
@@ -343,6 +355,7 @@ export function ReadingReview({ questions, token, onClose, onGoWrongNote, questi
         )}
       </div>
       <div className="shrink-0 border-t border-[var(--share-line)] px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
+        {failed && <p role="alert">복습률을 저장하지 못했어요. 다시 시도해 주세요.</p>}
         {revealed && singlePractice ? <div className="flex gap-2">
           <PillButton label={questionBackLabel} primary={isCorrect} onClick={onGoWrongNote} />
           {!isCorrect && <PillButton label="다시 풀기" primary onClick={() => {
@@ -353,8 +366,8 @@ export function ReadingReview({ questions, token, onClose, onGoWrongNote, questi
           }}/>}
         </div> : <PillButton
           primary
-          disabled={!revealed && selected === null}
-          label={!revealed ? '정답 확인' : qi === queue.length - 1 ? '결과 보기' : '다음 문항'}
+          disabled={saving || (!revealed && selected === null)}
+          label={saving ? '복습 저장 중…' : !revealed ? '정답 확인' : qi === queue.length - 1 ? '결과 보기' : '다음 문항'}
           onClick={onPrimary}
         />}
       </div>

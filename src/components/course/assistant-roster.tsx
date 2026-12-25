@@ -80,7 +80,7 @@ export async function AssistantRoster({classId,result,weekId,fromTab,record}:{cl
   const [members,settings,history]=await Promise.all([
     noticeRoster(scope,classId),
     db.from('course_notice_settings').select('scope,config').eq('teacher_id',teacher).in('scope',['all',classId]),
-    db.from('course_notice_hold').select('id,student_id,kind,created_at').eq('class_id',classId).order('created_at',{ascending:false}).limit(50)
+    db.from('course_notice_hold').select('id,student_id,kind,created_at').neq('kind','mock').eq('class_id',classId).order('created_at',{ascending:false}).limit(50)
   ])
   if(settings.error||history.error)throw Error('알림 정보를 불러오지 못했습니다.')
   const config=settings.data.find(s=>s.scope===classId)??settings.data.find(s=>s.scope==='all')

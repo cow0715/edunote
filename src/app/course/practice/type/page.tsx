@@ -48,5 +48,5 @@ export default async function TypePracticePage({searchParams}:{
     if (!pkg) notFound()
     return packageQuestions({items:pkg.items,tokens:pkg.tokens,assets:pkg.assets,textStyles:pkg.text_styles,wrong},exam)
   })
-  return <CoursePractice questions={questions} fallback="/course"/>
+  return <CoursePractice track questions={questions} fallback="/course"/>
 }

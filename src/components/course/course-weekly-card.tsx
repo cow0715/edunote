@@ -1,3 +1,4 @@
+import { reviewLabel } from '@/lib/mock-retries'
 import { ChevronRight, CircleCheck, Circle } from 'lucide-react'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
@@ -49,7 +50,7 @@ function familyHeadline(rows: WorkRow[]) {
   }
   const exam = exams[0]
   if (exam?.status === 'retry') {
-    const retry = exam.name === '단어시험' ? '단어 재시험' : '모의고사 재시험'
+    const retry = '단어 재시험'
     return retry + (homework ? '과 '+homework+'가' : '이') + ' 남았어요.'
   }
   if (exam?.status === 'input') return exam.name + (exam.name === '단어시험' ? ' 결과' : ' 답안') + ' 입력 전이에요.'
@@ -79,12 +80,12 @@ export function TaskLine({name, indicator, detail, value, note, warn=false}:{
 }
 
 export function mockWorkRow({
-  exam, weekId, attempted, grade, left, roundCount, own, studentHome, overview, href,
+  exam, weekId, attempted, grade, left, own, studentHome, overview, href,
 }: {
   exam: {id: string; title: string}
   weekId: string
   attempted: boolean
-  grade: {score: number; total: number} | null
+  grade: {score: number; total: number; wrong?:unknown[]} | null
   left: number
   roundCount: number
   own: boolean
@@ -92,17 +93,17 @@ export function mockWorkRow({
   overview: boolean
   href: string
 }): WorkRow {
-  const pending = !attempted || left > 0
+  const pending = !attempted
   const note = !attempted ? (own ? '답안 입력 전' : '미응시') : !grade ? '공개 대기'
-    : left ? (own ? '오답 '+left+'개' : '재시험 대기') : roundCount ? roundCount+'차 재시험 통과' : '제출 완료'
+    : grade.wrong?.length ? reviewLabel(grade.wrong.length,left) : '제출 완료'
   return {
     id: exam.id, week: weekId, pending, name: '모의고사', completedLabel: exam.title,
-    status: !attempted ? 'input' : !grade ? 'unpublished' : left ? 'retry' : 'done',
+    status: !attempted ? 'input' : !grade ? 'unpublished' : 'done',
     body: <>
       <TaskLine name="모의고사" detail={exam.title} indicator={studentHome ? !pending : undefined}
-        value={grade ? grade.score+' / '+grade.total+'점' : undefined} note={note} warn={left>0}/>
-      {pending && own && <TaskLink href={href}>
-        {attempted ? (roundCount+1)+'차 재시험 응시하기' : overview ? '모의고사 답안 입력' : '답안 입력하기'}
+        value={grade ? grade.score+' / '+grade.total+'점' : undefined} note={note}/>
+      {own && (pending || left > 0) && <TaskLink href={href}>
+        {attempted ? '남은 오답 다시 풀기' : overview ? '모의고사 답안 입력' : '답안 입력하기'}
       </TaskLink>}
     </>,
   }
@@ -125,7 +126,7 @@ export function WeeklyCard({thisWeek,past,started,own,all,overview,studentHome,g
   const priority = (row:WorkRow) => !row.pending ? 3 : row.status==='missing' ? 2 : row.status==='homework' ? 1 : 0
   const progress = studentHome && tracked.length>0
     ? <span className="shrink-0 text-[13px] font-bold tabular-nums text-[var(--share-blue-deep)]">{tracked.length-remaining} / {tracked.length} 완료</span>
-    : own?(remaining?remaining+'개':thisWeek.length?'이번 주 완료':'이번 주 시험 없음'):'최초 성적 · 재시험 현황'
+    : own?(remaining?remaining+'개':thisWeek.length?'이번 주 완료':'이번 주 시험 없음'):'최초 성적 · 복습 현황'
   const title = all && own ? '남은 시험' : own ? '이번 주 할 일' : '이번 주 시험'
   const done = thisWeek.length > 0 && thisWeek.every(row => row.status === 'done')
   const heading = guardianHome && oneWeek ? attendance==='absent'?'이번 주 수업에 결석했어요.':familyHeadline(thisWeek)
@@ -160,7 +161,7 @@ export function WeeklyCard({thisWeek,past,started,own,all,overview,studentHome,g
             {rows.map((row,i)=><div key={row.id}
               className={'py-3.5 first:pt-1 last:pb-0 [&>form]:pb-0 '+
                 (studentHome && i>0 ? '[&>a]:bg-[var(--share-blue-bg)] [&>a]:text-[var(--share-blue-deep)] [&_form_button]:bg-[var(--share-blue-bg)] [&_form_button]:text-[var(--share-blue-deep)]' : '')}>
-              {studentHome&&row.status==='done'&&row.name!=='숙제'&&!row.resultHref
+              {studentHome&&row.status==='done'&&row.name==='단어시험'&&!row.resultHref
                 ? <div className="flex items-center gap-2 text-sm font-semibold text-[var(--share-body2)]"><TaskIndicator done/><span>{row.name} 완료</span><span className="ml-auto min-w-0 truncate text-xs font-medium text-[var(--share-muted)]">{row.completedLabel}</span></div>
                 :row.body}
             </div>)}

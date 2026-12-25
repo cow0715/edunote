@@ -132,7 +132,7 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
     expect(tables.get('course_attempt')![0].answers).toEqual(first)
   })
 
-  it('모의고사 최초 성적과 오답 재시험을 분리하고 학부모 공개 범위를 지킨다',async()=>{
+  it('모의고사 최초 성적과 오답 복습률을 분리하고 학부모 공개 범위를 지킨다',async()=>{
     notifyMock.mockClear()
     tables.set('class',[{id:'class',class_type:'regular'}])
     tables.set('class_period',[])
@@ -149,31 +149,31 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
     }
     const score=async(parent:boolean)=>renderToStaticMarkup(await CourseSummary({studentId:'student',view:'score',parent}))
     expect((await submit('0',{pick2:'2',pick3:'5'})).ok).toBe(true)
-    expect(notifyMock).toHaveBeenCalledWith('exam','student','하프',1,1)
-    expect(await score(false)).toContain('2차 재시험 대기 · 남은 오답 1개')
+    expect(notifyMock).not.toHaveBeenCalled()
+    expect(await score(false)).toContain('오답 복습률 50% · 1/2')
     const analysis=async(parent:boolean)=>renderToStaticMarkup(await CourseSummary({studentId:'student',view:'analysis',parent}))
     expect(await analysis(false)).not.toContain('/course/task/omr/')
     const pending=await score(false)
-    expect(pending).toContain('2차 재시험 응시하기 · 1문제')
+    expect(pending).toContain('남은 오답 다시 풀기 · 1문제')
     expect(pending).toContain('/course/task/omr/exam')
     const privateReport=await analysis(true)
     expect(privateReport).not.toContain('/course/task/omr/')
     expect(privateReport).not.toContain('남은 문제')
     exam.results_public=true
     const parent=await score(true)
-    expect(parent).toContain('2차 재시험 대기 · 남은 문제 1개')
+    expect(parent).toContain('오답 복습률 50% · 1/2')
     expect(parent).toContain('3번')
     expect(parent).not.toContain('2번')
     expect(parent).not.toContain('/course/task/omr/')
     exam.results_public=false
-    expect(await score(true)).not.toContain('재시험 대기')
+    expect(await score(true)).not.toContain('오답 복습률')
     expect((await submit('0',{pick3:'3'})).ok).toBe(false)
     expect((await submit('1',{pick3:'3'})).ok).toBe(true)
-    expect(notifyMock).toHaveBeenCalledTimes(1)
+    expect(notifyMock).not.toHaveBeenCalled()
     expect(attempt.answers).toEqual([1,3,0])
     exam.results_public=true
     for(const guardian of [true,false]) {
-      expect(await score(guardian)).toContain('2차 재시험 통과')
+      expect(await score(guardian)).toContain('오답 복습률 100% · 2/2')
       const summary=await analysis(guardian)
       expect(summary).not.toContain('재시험')
       expect(summary).not.toContain('/course/task/omr/')

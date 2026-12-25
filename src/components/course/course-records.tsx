@@ -38,7 +38,7 @@ export function CourseRecords({title, entries, children}: {title: string; entrie
     </div>
     <div className="min-w-0"><div key={active.id} className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150">{active.content}</div>
       {children && <details className="mt-1 rounded-[14px] bg-[var(--share-card)] px-4 open:pb-3">
-        <summary className="min-h-12 cursor-pointer content-center text-sm font-semibold text-[var(--share-blue-deep)]">재시험 및 오답 상세</summary>
+        <summary className="min-h-12 cursor-pointer content-center text-sm font-semibold text-[var(--share-blue-deep)]">오답 상세</summary>
         {active.extra}
         <CourseRecordTarget.Provider value={{id:active.id,onPick:pick,weekId:target.weekId}}>
           {children}

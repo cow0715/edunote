@@ -10,8 +10,20 @@ export function pendingMock(items:CourseItem[],answers:number[],rounds:MockRound
 export function mockRetryProgress(wrong: { number: number }[], rounds: MockRound[] = []) {
   if (!wrong.length) return null
   const remaining = rounds.at(-1)?.remaining ?? wrong.map(item => item.number)
-  const label = remaining.length ? (rounds.length + 1) + '차 재시험' : rounds.length + '차 통과'
+  const label = reviewLabel(wrong.length, remaining.length)
   return { label, remaining }
+}
+
+export function reviewLabel(total:number, left:number){
+  if (!total) return '오답 없음'
+  const done = Math.max(0,Math.min(total,total-left))
+  return '오답 복습률 '+Math.round(done*100/total)+'% · '+done+'/'+total
+}
+
+export function practiceRound(items:CourseItem[], answers:number[], rounds:MockRound[], seat:number, pick:number):MockRound|null {
+  const pending=pendingMock(items,answers,rounds)
+  if (!pending.includes(seat) || items[seat-1]?.answer!==pick) return null
+  return {answers:[pick], remaining:pending.filter(n=>n!==seat), submittedAt:new Date().toISOString()}
 }
 
 export function nextMockRound(items:CourseItem[],answers:number[],rounds:MockRound[],form:FormData):MockRound {

@@ -18,7 +18,7 @@ export function packageQuestions({items, wrong, ...styles}:PracticeProps, exam?:
     const choiceMode = grid.length===1 && grid[0].items.length===5 ? 'grid' :
       !grid.length && markers==='①②③④⑤' ? 'markers' : undefined
     return {
-      id:exam ? exam.id+'-'+q.number : String(q.number), number:q.number, numberLabel:(exam ? exam.title+' · ' : '')+q.number+'번', typeName:courseTypeLabel(q),
+      examId:exam?.id, id:exam ? exam.id+'-'+q.number : String(q.number), number:q.number, numberLabel:(exam ? exam.title+' · ' : '')+q.number+'번', typeName:courseTypeLabel(q),
       passage:null, stem:'', choices:['①','②','③','④','⑤'], layout:'markers' as const,
       correct:q.answer, mine:q.selected || null, explanation:null, markers:packageChoiceLabels(props.question.layout),
       commentaryContainsPaper:commentaryIncludesPaper(props.question),
@@ -27,6 +27,6 @@ export function packageQuestions({items, wrong, ...styles}:PracticeProps, exam?:
   })
 }
 
-export function PackagePractice({fallback,...props}:PracticeProps & {fallback:string}) {
-  return <CoursePractice questions={packageQuestions(props)} fallback={fallback}/>
+export function PackagePractice({fallback,examId,...props}:PracticeProps & {fallback:string;examId?:string}) {
+  return <CoursePractice examId={examId} questions={packageQuestions(props)} fallback={fallback}/>
 }

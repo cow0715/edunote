@@ -29,7 +29,7 @@ const select='min-w-0 min-h-11 max-w-full rounded-xl border bg-background px-3 t
 const muted='text-sm text-muted-foreground'
 const tabs=['자동 발송','문구 관리','발송 이력','설정','','발송 예정']
 const sections=[{name:'발송 현황',ids:[5,2]},{name:'자동 발송',ids:[0]},{name:'메시지 관리',ids:[1]}]
-const groups:[string,Kind[]][]=[['숙제',['homework','check','again']],['시험',['mock','vocab','overdue']],['출결·보강',['absent','makeup']],['학습 소식',['answer','weekly']]]
+const groups:[string,Kind[]][]=[['숙제',['homework','check','again']],['시험',['vocab','overdue']],['출결·보강',['absent','makeup']],['학습 소식',['answer','weekly']]]
 const triggers:Record<Kind,string>={
   invite:'가입을 안내할 때',homework:'조교가 미완료로 기록하면',check:'숙제 재확인 결과를 기록하면',again:'두 번째 재확인 결과를 기록하면',
   mock:'모의고사 오답이 있으면',vocab:'단어시험 오답이 있으면',overdue:'마감 전까지 응시하지 않으면',
@@ -177,7 +177,7 @@ export function NoticeCenter({lessonsEnabled=false,showHistory,smsError,canRead=
       <Button variant="outline" aria-pressed={tab===3} onClick={()=>navigate(tab===3?5:3)}>{tab===3?'현황으로':'설정'}</Button>
     </header>
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-primary/5 px-3 py-2 text-sm">
-      {lessonsEnabled&&connected?<><Bell size={16} className="text-primary"/><b>학생 수업 알림 자동 발송</b><span className="text-xs">숙제 미완료 · 단어 및 모의고사 재시험 / 보호자 가입 안내는 강사가 직접 발송</span></>:<><BellOff size={16} className="text-primary"/><b>자동 발송 중지</b></>}
+      {lessonsEnabled&&connected?<><Bell size={16} className="text-primary"/><b>학생 수업 알림 자동 발송</b><span className="text-xs">숙제 미완료 · 단어 재시험 / 보호자 가입 안내는 강사가 직접 발송</span></>:<><BellOff size={16} className="text-primary"/><b>자동 발송 중지</b></>}
       <span className="text-xs">{tab===5?'예상 일정이며 실제 예약은 없습니다.':'이 화면의 일정 설정은 미리보기에만 적용됩니다.'}</span>
       <Link className="ml-auto flex min-h-9 items-center font-medium text-primary" href="/students?view=accounts">가입 안내<ChevronRight size={16}/></Link>
     </div>
@@ -234,7 +234,7 @@ export function NoticeCenter({lessonsEnabled=false,showHistory,smsError,canRead=
       <section className="grid gap-3 rounded-xl border p-4">
         <h3 className="font-semibold">재시험 기본 기한</h3>
         <p className={muted}>수업일 기준 · 한국 시간. 주차별 시험 화면에서 따로 변경할 수 있어요.</p>
-        {(['vocab','mock'] as const).map(k=><div key={k} className="flex flex-wrap items-center gap-2 text-sm">
+        {(['vocab'] as const).map(k=><div key={k} className="flex flex-wrap items-center gap-2 text-sm">
           <b className="w-28">{events[k][0]}</b>
           {deadline(k)}
         </div>)}
@@ -243,14 +243,14 @@ export function NoticeCenter({lessonsEnabled=false,showHistory,smsError,canRead=
     </section>}
     {tab===1&&<section className={panel+' grid min-w-0 items-start gap-5 sm:grid-cols-[200px_minmax(0,1fr)]'}>
         <div className="hidden space-y-1 sm:block">
-          {(['vocab','mock','weekly','makeup','absent','homework','check','again','overdue','answer','invite','guardian'] as const).map(k=>
+          {(['vocab','weekly','makeup','absent','homework','check','again','overdue','answer','invite','guardian'] as const).map(k=>
             <button disabled={pending} key={k} aria-pressed={designKey===k} onClick={()=>choose(k)} className={'flex min-h-10 w-full flex-wrap items-center justify-between gap-1 rounded-lg px-3 py-2 text-left text-sm '+(designKey===k?'bg-primary/10 font-bold text-primary':'hover:bg-muted')}>
               {k==='guardian'?'보호자 가입 안내':k==='invite'?'학생 가입 안내':events[k][0]}<span className="text-xs font-normal text-muted-foreground">{reviewStatus(k)}</span>
             </button>)}
         </div>
         <div className="min-w-0">
           <select className={select+' mb-3 w-full sm:hidden'} disabled={pending} aria-label="알림 선택" value={designKey} onChange={e=>choose(e.target.value as TalkKey)}>
-            {[...kinds,'guardian' as const].map(k=><option key={k} value={k}>{k==='guardian'?'보호자 가입 안내':k==='invite'?'학생 가입 안내':events[k][0]}</option>)}
+            {[...kinds.filter(k=>k!=='mock'),'guardian' as const].map(k=><option key={k} value={k}>{k==='guardian'?'보호자 가입 안내':k==='invite'?'학생 가입 안내':events[k][0]}</option>)}
           </select>
 
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -327,7 +327,7 @@ export function NoticeCenter({lessonsEnabled=false,showHistory,smsError,canRead=
         {kind==='invite'?<p>학생 관리에서 가입 안내를 보낼 때</p>:<>
           <p className={muted}>{triggers[kind]}</p>
           <div className="flex flex-wrap items-center gap-2">{timing(kind)}</div>
-          {(kind==='mock'||kind==='vocab')&&<>
+          {(kind==='vocab')&&<>
             <b className="mt-2">재시험 기본 기한</b>
             <div className="flex flex-wrap items-center gap-2">수업일 기준 {deadline(kind)}</div>
             <p className={muted}>한국 시간 · 주차별로 설정한 기한이 우선해요.</p>

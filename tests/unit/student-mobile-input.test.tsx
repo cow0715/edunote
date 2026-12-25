@@ -21,7 +21,7 @@ afterEach(()=>{
 })
 
 it.each([
-  ['ask','질문 등록 중…'],['studentHomework','과제 제출 중…'],['mockRetry','재시험 제출 중…'],
+  ['ask','질문 등록 중…'],['studentHomework','과제 제출 중…'],['mockRetry','복습 저장 중…'],
   ['vocabCheck','시험 결과 저장 중…'],['vocabStart','시험 결과 확인 중…'],['vocabRetry','재시험 준비 중…'],['logout','로그아웃 중…'],
 ])('shows progress and prevents duplicate submissions for %s',async(op,text)=>{
   let finish!:()=>void
@@ -103,7 +103,7 @@ it('retains an OMR draft across remount and a failed submit, then clears just th
   fireEvent.click(choice(1,4))
   fireEvent.click(screen.getByText('제출 전 확인'))
   fireEvent.click(screen.getByText('최종 제출'))
-  const result=await screen.findByRole('link',{name:'결과 및 재시험 확인'})
+  const result=await screen.findByRole('link',{name:'결과 및 오답 복습'})
   expect(result.getAttribute('href')).toBe('/course/task/omr/mock')
   expect(save).toHaveBeenCalledTimes(2)
   expect(Object.fromEntries(save.mock.calls[1][1])).toEqual({

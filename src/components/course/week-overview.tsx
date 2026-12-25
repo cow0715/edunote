@@ -85,7 +85,7 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
   const base='/dashboard/'+classId+'/weeks/'+weekId
   const present=rows.filter(r=>['present','late'].includes(r.attendance)).length
   const pending=(r:Student)=>!r.historical&&r.attendance!=='absent'&&((r.mock[0]?.assigned&&!r.mock[0].score)||(r.vocab[0]?.state==='미입력'))
-  const retries=(r:Student)=>r.mock.filter(t=>t.retry?.remaining.length).length+r.vocab.filter(t=>t.retry).length
+  const retries=(r:Student)=>r.vocab.filter(t=>t.retry).length
   const multiple=rows.some(r=>r.mock.length>1||r.vocab.length>1)
   const groups=[rows,rows.filter(pending),rows.filter(r=>!r.historical&&retries(r)),rows.filter(r=>!r.historical&&['미완료','미제출','확인 필요','미접수'].includes(r.homework)),rows.filter(r=>r.attendance==='absent'),rows.filter(r=>!r.historical&&!r.attendance)]
   const labels=['전체','미입력','재시험','숙제 확인 필요','결석','출결 미기록']
@@ -188,7 +188,7 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
         <Button variant="ghost" size="icon" className="size-11" aria-label="현황 새로고침" onClick={refresh??undefined}><RefreshCw className="size-4"/></Button>
       </div>
       <p id={criteriaId} hidden={!showCriteria} className="pb-2 text-xs text-muted-foreground">
-        출석 {present}명 · 미입력은 최근 시험 기준이며 결석자는 제외합니다. 재시험은 전체 회차 기준입니다.
+        출석 {present}명 · 미입력은 최근 시험 기준이며 결석자는 제외합니다. 재시험은 단어시험 전체 회차 기준입니다.
       </p>
       {unmatchedAttendance>0&&<p role="status" className="mx-3 rounded-xl bg-muted p-3 text-sm">이 반의 수강 이력과 연결되지 않은 출결 {unmatchedAttendance}건은 집계에서 제외했습니다. 학생 관리에서 반 배정 이력을 확인하세요.</p>}
       <div role="group" aria-label="학생 현황 필터" className="flex flex-wrap gap-1 px-3 pb-3 [&_button]:min-h-10">
@@ -212,8 +212,7 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
             <td data-label="모의고사">{exam?<button aria-label={row.name+' 모의고사 상세'} aria-describedby={rowInfo+'-mock'} onClick={event=>open('mock',event.currentTarget)}>
               <span id={rowInfo+'-mock'}>
                 {exam.score??(exam.assigned?'미제출':'미배정')}
-                {exam.retry&&<span className={'block text-xs '+(exam.retry.remaining.length?'font-semibold text-destructive':'text-muted-foreground')}>{exam.retry.label}</span>}
-                {row.mock.slice(1).some(t=>t.retry?.remaining.length)&&<span className="block text-xs font-semibold text-destructive">이전 시험 재시험</span>}
+                {exam.retry&&<span className="block text-xs text-muted-foreground">{exam.retry.label}</span>}
               </span>
             </button>:'—'}</td>
             <td data-label="단어 시험">{word?<button aria-label={row.name+' 단어 시험 상세'} aria-describedby={rowInfo+'-vocab'} onClick={event=>open('vocab',event.currentTarget)}>

@@ -109,7 +109,7 @@ function AnswerGrid({classId,weekId,exam,id,size,submitAction}:OmrProps){
 
   if(submitted) return <p role="status" className="rounded-xl bg-secondary p-4 font-bold">답안 제출 완료
     <span className="mt-2 block">{submitted}</span>
-    <a className="mt-3 flex min-h-11 items-center underline" href={'/course/task/omr/'+exam}>결과 및 재시험 확인</a></p>
+    <a className="mt-3 flex min-h-11 items-center underline" href={'/course/task/omr/'+exam}>결과 및 오답 복습</a></p>
 
   const tabletRows=size===45
     ? 'md:grid-rows-[repeat(23,auto)] min-[56rem]:grid-cols-3 min-[56rem]:grid-rows-[repeat(15,auto)]'

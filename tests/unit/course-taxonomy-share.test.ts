@@ -1,5 +1,4 @@
 import { createClient } from '@supabase/supabase-js'
-import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
 import { loadCourse } from '@/components/course/course-summary'
@@ -89,9 +88,8 @@ it('해설과 한 시험의 유형별 복습에 같은 최신 명칭과 ID를 �
   expect(practice.props.wrong).toMatchObject([{number:1,tagId:'order-a'},{number:2,tagId:'order-a'}])
 })
 
-it('공식 재시험은 최초 응시의 유형 이름이 바뀌어도 현재 설정을 표시한다',async()=>{
+it('남은 오답 복습은 최초 응시의 유형 이름이 바뀌어도 현재 설정을 표시한다',async()=>{
   const screen = await StudentTaskPage({params:Promise.resolve({kind:'omr',id:exam})})
-  const html = renderToStaticMarkup(screen)
-  expect(html).toContain('1번 · 순서')
-  expect(html).not.toContain('예전 이름')
+  expect(screen.props.examId).toBe(exam)
+  expect(screen.props.wrong[0]).toMatchObject({number:1,type:'순서',tagId:'order-a'})
 })

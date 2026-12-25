@@ -14,7 +14,7 @@ vi.mock('@/lib/supabase/service', () => ({
   createServiceClient: () => ({ rpc: mocks.rpc, from: mocks.from }),
 }))
 vi.mock('@/lib/costs/record', () => ({ recordUsage: mocks.recordUsage }))
-import { dispatchCourseRetryNotice, dispatchMockNotice, dispatchHomeworkNotice, maintainCourseRetryDelivery, solapiDeliveryStatus, pendingNoticeLabel, retryDeliveryLabels } from '@/lib/course-retry-delivery'
+import { dispatchCourseRetryNotice, dispatchHomeworkNotice, maintainCourseRetryDelivery, solapiDeliveryStatus, pendingNoticeLabel, retryDeliveryLabels } from '@/lib/course-retry-delivery'
 
 it('normalizes a consented Korean Kakao mobile number and rejects missing or unusable numbers', () => {
   expect(koreanKakaoMobile('+82 10-1234-5678')).toBe('01012345678')
@@ -61,7 +61,6 @@ describe('course retry Alimtalk', () => {
   })
   it('never triggers real notices in a preview deployment',async()=>{
     vi.stubEnv('VERCEL_ENV','preview')
-    await dispatchMockNotice('exam','student','mock',0,1)
     await dispatchHomeworkNotice('notice','student')
     await dispatchCourseRetryNotice('v','student')
     expect(mocks.fetch).not.toHaveBeenCalled()
@@ -114,8 +113,7 @@ describe('course retry Alimtalk', () => {
       maybeSingle:()=>({data:{revision:1,course_homework_sheet:{revision:1,student_id:'s'}}})}
     mocks.from.mockImplementation((table:string)=>table==='student'?{...q,select:()=>({eq:()=>({maybeSingle:()=>({data:{phone,kakao_phone:'01012345678'}})})})}:q)
     await dispatchHomeworkNotice('notice','s')
-    await dispatchMockNotice('exam','s','exam',1,1)
-    expect(updates).toEqual([{status:'no_phone'},{retry_notice:'no_phone'}])
+    expect(updates).toEqual([{status:'no_phone'}])
     expect(mocks.fetch).not.toHaveBeenCalled()
   })
   it('submits only outstanding homework items to the roster number on recheck',async()=>{

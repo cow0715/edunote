@@ -14,7 +14,7 @@ import { PortalTrendCard } from './tabs/portal-trend-card'
 import { portalReport, reportDestination } from './portal-report'
 import { pathTab,tabPath } from '@/lib/portal-urls'
 import { CourseRecordTarget } from '@/components/course/course-records'
-import { ChevronDown, ChevronLeft, BookOpenCheck, CalendarCheck, MessageCircle, ClipboardList } from 'lucide-react'
+import { ChevronLeft, BookOpenCheck, CalendarCheck, MessageCircle, ClipboardList } from 'lucide-react'
 import { CourseNoteContext } from '@/components/course/course-wrong-note'
 import { CourseBoard } from '@/components/course/course-board'
 import { ParentMetrics, PortalAttendance } from './portal-cards'
@@ -23,6 +23,7 @@ import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { BookOpen, History, Home, Languages, PieChart } from 'lucide-react'
+import { PortalProfile, PeriodButton } from '../portal-header'
 import { ThemeToggle } from '@/components/layout/theme-toggle'
 import { shareErrorMessage } from './share-feedback'
 import {noticeTab} from '@/lib/notice-links'
@@ -587,23 +588,10 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
           </div>
           <h1 className="text-[23px] font-bold leading-[1.32] tracking-[-0.025em] [overflow-wrap:anywhere]">{pageTitle??student.name}</h1>
         </div>
-        <div className="flex items-center gap-1">
-          {studentMode&&!pageTitle&&<Link href={portalHome?.cleanUrls?"/account":"/course/account"} className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-[var(--share-blue-deep)]">내 계정</Link>}
-          {canSwitchPeriod && (
-            <button
-              type="button"
-              ref={periodTriggerRef}
-              aria-label={`기간 선택: ${periodLabel}`}
-              onClick={() => setPeriodSheetOpen(true)}
-              className={`${PRESS} flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-[var(--share-box)] py-2 pr-3 pl-3.5 text-[13px] font-extrabold`}
-            >
-              <span className="max-w-[min(32vw,165px)] truncate">{periodLabel}</span>
-              <ChevronDown size={15} aria-hidden/>
-            </button>
-          )}
-          <ThemeToggle compact />
-        </div>
+        {audience ? <PortalProfile parent={parent} name={student.name} clean={portalHome?.cleanUrls}
+          signedIn={studentMode || portalHome?.authenticatedParent} switchChild={portalHome?.switchChild}/> : <ThemeToggle compact />}
         {audience && !pageTitle && headerLine && <p className="col-span-full text-[13px] leading-snug text-[var(--share-muted)] [overflow-wrap:anywhere]">{headerLine}</p>}
+        {canSwitchPeriod && <PeriodButton label={periodLabel} trigger={periodTriggerRef} open={() => setPeriodSheetOpen(true)}/>}
       </header>
 
       {/* ── 탭 콘텐츠 ─────────────────────────────────────────────── */}

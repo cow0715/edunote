@@ -49,7 +49,7 @@ export async function NoticePage({requested,showHistory}:{requested?:string;show
     }
     if(r.kind==='vocab')vocabHolds.set([r.class_id,r.student_id,r.event_key].join(':'),entry)
     return entry
-  })
+  }).filter(entry=>entry.kind!=='mock' || entry.status!=='승인 대기')
   for(const row of texts.data??[]){
     const detail=row.message_type==='mock_exam_report'?'모의고사 리포트':row.message_type==='report_card'?'성적표':'일반·클리닉 문자'
     const group=classes.find(g=>g.id===row.week?.class_id)

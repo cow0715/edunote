@@ -1,4 +1,5 @@
 'use client'
+import { reviewLabel } from '@/lib/mock-retries'
 
 import { LearningLink as Link } from '@/components/course/learning-link'
 import { ChartNoAxesCombined, ChevronRight, CircleCheck } from 'lucide-react'
@@ -156,28 +157,29 @@ function ExamMistakes({review}: {review: Review}) {
   const [showOriginal, setShowOriginal] = useState(false)
   const total = groups.reduce((sum, row) => sum + row.numbers.length, 0)
   const followUp = retry && retry.round > 1 && retry.remaining.length > 0
-  // 재시험에서 이미 맞힌 문항은 원래 오답 목록에만 남긴다. 개인 복습은 원본 기준이다.
+  // 복습으로 맞힌 문항은 원래 오답 목록에만 남긴다.
   const pending = followUp ? groups.map(({type, numbers}) => ({
     type, numbers: numbers.filter(n => retry.remaining.includes(n)),
   })).filter(row => row.numbers.length > 0) : null
 
   return <section className="mt-4 border-t border-[var(--share-line)] pt-4">
+    {retry && <p className="mb-2 text-sm font-bold">{reviewLabel(total,retry.remaining.length)}</p>}
     <h3 className="mb-1 text-[15px] font-extrabold">
       {followUp
-        ? retry.href ? `다시 풀 문제 ${retry.remaining.length}개` : `${retry.round}차 재시험 대기 · 남은 문제 ${retry.remaining.length}개`
+        ? retry.href ? `다시 풀 문제 ${retry.remaining.length}개` : `남은 문제 ${retry.remaining.length}개`
         : `${retry && !retry.remaining.length ? '처음 틀린 문제' : '틀린 문제'} ${total}개`}
     </h3>
     <MistakeGroups groups={pending ?? groups}/>
     {retry && (retry.remaining.length === 0
       ? <p className="mt-2 flex min-h-11 items-center gap-2 rounded-[14px] bg-[var(--share-blue-bg)] px-3 text-sm font-bold text-[var(--share-blue-deep)]">
-          <CircleCheck size={17} aria-hidden="true"/>{retry.round}차 재시험 통과
+          <CircleCheck size={17} aria-hidden="true"/>오답 복습 완료
         </p>
       : retry.href
         ? <Link prefetch={false} href={retry.href}
             className={`${PRESS} mt-3 flex min-h-12 items-center justify-center gap-2 rounded-[14px] bg-[var(--share-blue-solid)] px-3 text-[15px] font-bold text-[var(--share-on-solid)]`}>
-            {retry.round}차 재시험 응시하기 · {retry.remaining.length}문제
+            남은 오답 다시 풀기 · {retry.remaining.length}문제
           </Link>
-        : !followUp && <p className="mt-3 text-sm font-bold text-[var(--share-body2)]">{retry.round}차 재시험 대기 · 남은 문제 {retry.remaining.length}개</p>
+        : !followUp && <p className="mt-3 text-sm font-bold text-[var(--share-body2)]">남은 문제 {retry.remaining.length}개</p>
     )}
     {followUp && <>
       <button type="button" aria-expanded={showOriginal} onClick={() => setShowOriginal(value => !value)}

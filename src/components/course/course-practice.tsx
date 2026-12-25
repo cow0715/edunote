@@ -22,9 +22,14 @@ function useCloseStudy(fallback: string) {
   return {overlay, close: () => overlay ? router.back() : router.replace(fallback)}
 }
 
-export function CoursePractice({questions, fallback}:{questions:ReviewQuestion[];fallback:string}) {
+export function CoursePractice({questions, fallback, examId, track}:{questions:ReviewQuestion[];fallback:string;examId?:string;track?:boolean}) {
   const {close} = useCloseStudy(fallback)
-  return <ReadingReview questions={questions} token="" onClose={close} onGoWrongNote={close} questionBackLabel="복습 마치기"/>
+  return <ReadingReview onPractice={examId||track ? async(q,pick)=>{
+    const id=examId??q.examId
+    if(!id)return false
+    const {savePractice}=await import('@/app/course/save-practice')
+    return savePractice(id,q.number,pick)
+  } : undefined} questions={questions} token="" onClose={close} onGoWrongNote={close} questionBackLabel="복습 마치기"/>
 }
 
 export function CourseExplanation({title, question, points, askHref}: {

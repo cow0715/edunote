@@ -10,7 +10,7 @@ vi.mock('@/lib/supabase/service',()=>({createServiceClient:()=>({
   from:()=>({select:()=>({eq:()=>({gt:()=>({maybeSingle:async()=>({data:{kakao_id:'900'}})})})})}),
   rpc:async()=>({data:kids})
 })}))
-vi.mock('@/components/course/learning-portal',()=>({LearningPortal:({id,token,audience}:{id:string;token:string;audience:string})=><p>{id}:{token}:{audience}</p>}))
+vi.mock('@/components/course/learning-portal',()=>({LearningPortal:({id,token,audience,switchChild}:{switchChild?:React.ReactNode;id:string;token:string;audience:string})=><><p>{id}:{token}:{audience}</p>{switchChild}</>}))
 afterEach(cleanup)
 it('routes only linked children to their own read-only report',async()=>{
   for(const child of [undefined,'unrelated','a','b']){

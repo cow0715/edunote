@@ -11,7 +11,7 @@ it.each([false, true])('keeps guide notices and resources local for parent=%s', 
   const read = vi.spyOn(Storage.prototype, 'getItem')
   const write = vi.spyOn(Storage.prototype, 'setItem')
   const view = render(<GuideBoard parent={parent}/>)
-  const notice = parent ? '3주차 재시험 결과 확인 방법' : '3주차 모의고사 복습 안내'
+  const notice = parent ? '3주차 오답 복습률 확인 방법' : '3주차 모의고사 복습 안내'
   fireEvent.click(screen.getByText(notice))
   expect(screen.getByRole('dialog').textContent).toContain(parent ? '최초 점수' : '오답노트')
   fireEvent.click(screen.getByRole('button', {name:'닫기'}))

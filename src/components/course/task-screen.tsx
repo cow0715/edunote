@@ -22,7 +22,7 @@ export function MockRetryFields({ classId, weekId, exam, revision, left, items, 
   return <>
       <p role="status" className="mb-2 text-sm">남은 오답 {left.length}개 · 최초 성적은 그대로 유지돼요.</p>
       <ActionForm key={revision} submitAction={submitAction}
-        fields={{op:submitAction ? 'guideRetry' : 'mockRetry',classId,weekId,exam,revision:String(revision)}} label="재시험 제출">
+        fields={{op:submitAction ? 'guideRetry' : 'mockRetry',classId,weekId,exam,revision:String(revision)}} label="복습 결과 확인">
         {left.map(n=><fieldset key={n} className="min-w-0 rounded-xl border p-3 md:rounded-[20px] md:p-5">
           <legend className="px-1 text-sm font-bold">{n}번 · {items[n-1].type}</legend>
           {paperFor(n) ?? <p className="text-sm">종이 시험지의 {n}번 문제를 보고 답을 선택하세요.</p>}

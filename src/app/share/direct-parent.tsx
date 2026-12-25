@@ -50,10 +50,7 @@ export async function DirectParent({query}: {query:Query}) {
       className="flex min-h-12 items-center rounded-2xl border px-4 font-semibold">{child.name}</Link>)}
   </AccountShell>
   return <>
-    {children.length>1&&<nav className="mx-auto w-full max-w-md px-4 pt-3 text-right" aria-label="자녀 선택">
-      <Link href="/" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold">자녀 바꾸기</Link>
-    </nav>}
-    <LearningPortal key={selected.student_id} cleanUrls
+    <LearningPortal switchChild={children.length>1 ? <Link href="/" className="flex min-h-12 items-center text-sm font-semibold text-[var(--share-blue-deep)]">자녀 바꾸기</Link> : null} key={selected.student_id} cleanUrls
       startTab={query.tab} notice={notice} id={selected.student_id} token={selected.report_token}
       audience="parent" periodId={query.periodId}/>
   </>

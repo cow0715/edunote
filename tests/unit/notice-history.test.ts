@@ -42,12 +42,13 @@ it('keeps the original vocabulary event once with its actionable status, includi
   owner.mockResolvedValue({ db, classes: [{ id: 'c' }, { id: 'd' }], teacher: 'teacher' })
   const page = await NoticePage({ showHistory: true })
   const history: Held[] = page.props.history
-  expect(history).toHaveLength(8)
+  expect(history).toHaveLength(7)
   expect(history.find(h=>h.id==='homework-failure')).toMatchObject({studentId:'s',status:'failed'})
   expect(history.find(h=>h.id==='mock-unknown')).toMatchObject({studentId:'s',status:'unknown'})
   expect(history.filter(row => row.status === 'no_phone')).toEqual([
     expect.objectContaining({ id: 'matched', studentId: 's', classId: 'c', detail: held.detail, date: held.created_at }),
   ])
-  expect(history.filter(row => row.status === '승인 대기')).toHaveLength(4)
+  expect(history.filter(row => row.status === '승인 대기')).toHaveLength(3)
+  expect(history.some(row=>row.id==='different-kind')).toBe(false)
   expect(history.find(row => row.status === 'delivered')).toMatchObject({ studentId: 's', detail: '기존 단어 재시험' })
 })

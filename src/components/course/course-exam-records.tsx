@@ -1,3 +1,4 @@
+import {reviewLabel} from '@/lib/mock-retries'
 import type { ComponentProps } from 'react'
 import { CourseExamHistory } from './course-type-analysis'
 import { CourseRecords } from './course-records'
@@ -22,14 +23,11 @@ export function CourseExamRecords({chronological, weeks, own}: {
           <div aria-hidden="true" className="flex gap-0.5">{items.map((_,i)=><span key={i} className={'h-2 min-w-0 flex-1 rounded-sm '+(wrongNumbers.has(i+1)?'bg-[var(--share-red)]':'bg-[var(--share-blue)]')}/>)}</div>
           <div className="mt-2 flex gap-4 text-xs font-semibold text-[var(--share-body2)]"><span>정답 {result.correct}개</span><span>오답 {result.wrong.length}개</span></div>
           {rounds&&result.wrong.length>0&&<div className="mt-3 border-t border-[var(--share-line)] pt-3 text-sm text-[var(--share-body2)]">
-            <b>{left?(rounds.length+1)+'차 재시험 대기 · 남은 오답 '+left+'개':rounds.length+'차 재시험 통과'}</b>
+            <b>{reviewLabel(result.wrong.length,left)}</b>
 
           </div>}
         </article>,
-          extra:rounds?.length ? <div className="mb-3 divide-y divide-[var(--share-line)] text-sm tabular-nums">
-            <b>{exam.title} · 재시험 기록</b>
-            {rounds.map((r,i)=><p key={i} className="py-2">{i+1}차 · 정답 {r.answers.length-(r.originalRemaining??r.remaining).length}/{r.answers.length} · {(r.originalRemaining??r.remaining).length?'오답 '+(r.originalRemaining??r.remaining).length+'개':'통과'}</p>)}
-          </div> : null}
+          extra:null}
       })}>
         <CourseExamHistory results={chronological} own={own}/>
       </CourseRecords>

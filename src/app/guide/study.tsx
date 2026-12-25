@@ -39,7 +39,7 @@ export function GuideRetry({left,rounds,onSubmit}: {
 }) {
   const {exam, items, answers, week} = latest
   return <TaskScreen title={exam.title} week={week}
-    kind={left.length ? (rounds.length+1)+'차 모의고사 재시험' : '답안 제출 완료'}>
+    kind={left.length ? '모의고사 오답 복습' : '답안 제출 완료'}>
     {left.length ? <MockRetryFields classId="guide" weekId={exam.week_id} exam={exam.id}
       revision={rounds.length} left={left} items={items}
       paperFor={n => review.find(q=>q.number===n)?.paper}
@@ -47,8 +47,8 @@ export function GuideRetry({left,rounds,onSubmit}: {
         const next = nextMockRound(items,answers,rounds,form)
         onSubmit([...rounds,next])
         window.scrollTo(0,0)
-        return {ok:true, message:'재시험을 제출했어요.'}
+        return {ok:true, message:'복습 결과를 확인했어요.'}
       }}/> :
-      <p role="status">{rounds.length}차 재시험 통과 · 최초 성적은 {latest.result.score}점으로 유지돼요.</p>}
+      <p role="status">오답 복습 완료 · 최초 성적은 {latest.result.score}점으로 유지돼요.</p>}
   </TaskScreen>
 }

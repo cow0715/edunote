@@ -21,7 +21,7 @@ export function SubmissionStatus() {
 const progress: Record<string,string> = {
   correctHomework:'과제 수정 중…',
   ask:'질문 등록 중…', studentHomework:'과제 제출 중…', attempt:'답안 제출 중…',
-  mockRetry:'재시험 제출 중…', vocabCheck:'시험 결과 저장 중…',
+  mockRetry:'복습 저장 중…', vocabCheck:'시험 결과 저장 중…',
   vocabStart:'시험 결과 확인 중…', vocabRetry:'재시험 준비 중…', logout:'로그아웃 중…',
 }
 

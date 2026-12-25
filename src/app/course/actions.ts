@@ -8,7 +8,7 @@ import { confirmationRound, sourceWords, type SelfMark, type SourceItem } from '
 import { changeVocabQuiz, readQuiz } from './vocab-quiz'
 import { after } from 'next/server'
 import { nextMockRound, pendingMock } from '@/lib/mock-retries'
-import { dispatchMockNotice, dispatchHomeworkNotice } from '@/lib/course-retry-delivery'
+import { dispatchHomeworkNotice } from '@/lib/course-retry-delivery'
 import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import { submittedProblem } from './questions/problem'
@@ -379,24 +379,17 @@ async function mutate(f:FormData) {
     }
     if(!ownStudent) throw new Error('학생 계정이 필요합니다.')
     const studentId=ownStudent
-    const notify=(revision:number,count:number)=>{
-      if(count) after(async()=>{
-        try{await dispatchMockNotice(exam.id,studentId,exam.title,revision,count)}
-        catch{console.error('[course] 모의고사 재시험 알림 처리 실패')}
-      })
-    }
     if(op==='mockRetry'){
       const key={exam_id:exam.id,student_id:studentId}
       const {data:original,error}=await db.from('course_attempt').select('*').match(key).single()
       checked(error)
-      if(!original?.retry_rounds) throw new Error('재시험 설정을 확인해 주세요.')
+      if(!original?.retry_rounds) throw new Error('복습 기록을 확인해 주세요.')
       const rounds=original.retry_rounds
       const round=nextMockRound(exam.items,original.answers,rounds,f)
       const saved=await db.from('course_attempt').update({retry_rounds:[...rounds,round],retry_notice:null,retry_message_id:null})
         .match(key).eq('retry_count',rounds.length).select('exam_id').maybeSingle()
       checked(saved.error)
       if(!saved.data) throw new Error('이미 제출한 회차입니다. 새로고침해 주세요.')
-      notify(rounds.length+1,round.remaining.length)
       return round.remaining.length?'남은 오답 '+round.remaining.length+'개를 다시 풀어 주세요.':'모든 오답을 해결했어요.'
     }
     const answers:unknown=JSON.parse(field(f,'answers'))
@@ -407,9 +400,8 @@ async function mutate(f:FormData) {
     if(saved.error?.code==='23505') return '이미 제출한 시험입니다. 최초 답안을 유지합니다.'
     checked(saved.error)
     const left=pendingMock(exam.items,answers,[]).length
-    notify(0,left)
     const {score,total}=gradeCourseAttempt(exam.items,answers)
-    return score+' / '+total+'점 · '+(left?'오답 '+left+'개 · 재시험 대기':'모든 문제를 맞혔어요.')
+    return score+' / '+total+'점 · '+(left?'오답 '+left+'개 · 자유 복습 가능':'모든 문제를 맞혔어요.')
   }
   if(op==='activity'){
     const kind=field(f,'kind')

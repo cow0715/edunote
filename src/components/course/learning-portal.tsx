@@ -37,8 +37,8 @@ async function EarlierHomework({id,visible}:{id:string;visible:string[]}) {
     </LearningLink>)}</Card>
 }
 
-export async function LearningPortal({id,token,periodId,audience,notice,cleanUrls,startTab}:{
-  cleanUrls?:boolean;startTab?:string
+export async function LearningPortal({id,token,periodId,audience,notice,cleanUrls,startTab,switchChild}:{
+  switchChild?:React.ReactNode;cleanUrls?:boolean;startTab?:string
   notice?:string;id:string|null; token:string; periodId?:string; audience:'student'|'parent'
 }) {
   const parent=audience==='parent'
@@ -93,7 +93,7 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
       canSubmit={student} courseExam={overview}
       courseVocab={student&&history.length?{reviewByWord,count:history.reduce((n,h)=>n+h.mistakes.length,0),panel:<VocabHistory entries={history} notes/>}:undefined}
       portalHome={id?{
-        metrics,cleanUrls,startTab,
+        metrics,cleanUrls,startTab,switchChild,authenticatedParent,
         weeks:course?.weeks.filter(w=>w.start_date<=course.today || course.activities.some(t=>t.week_id===w.id&&t.kind!=='question') || metrics.some(row=>row.weekId===w.id)).map(w=>({
           value:w.id,label:w.week_number+'주차 · '+w.start_date,
           date:w.start_date,upcoming:w.start_date>course.today,
@@ -106,7 +106,7 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
         allowAuto:!notice&&!periodId,
         secondary:null,
         footer:<>
-          {authenticatedParent&&<form action={async()=>{
+          {authenticatedParent&&!cleanUrls&&<form action={async()=>{
             'use server'
             const jar=await cookies()
             const session=jar.get(parentCookie)?.value

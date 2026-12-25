@@ -233,34 +233,3 @@ export async function maintainCourseRetryDelivery() {
     if (change.error) throw new Error('알림톡 전달 결과 저장 실패')
   }
 }
-
-export async function dispatchMockNotice(examId:string,studentId:string,title:string,revision:number,count:number){
-  const db=createServiceClient()
-  if(!await eligibleExam(studentId,'course_exam',examId))return
-  const {SOLAPI_API_KEY:key,SOLAPI_API_SECRET:secret,SOLAPI_KAKAO_PF_ID:pfId}=process.env
-  const templateId=await courseTemplate('mock',studentId,pfId,process.env.SOLAPI_MOCK_RETRY_TEMPLATE_ID)
-  const member=await db.from('student').select('phone').eq('id',studentId).maybeSingle()
-  if(member.error) throw member.error
-  const phone=koreanKakaoMobile(member.data?.phone)
-  const match={exam_id:examId,student_id:studentId,retry_count:revision}
-  const status=!phone?'no_phone':!allowedCourseRecipient(phone)?'no_config':key&&secret&&pfId&&templateId&&(!courseSmsEnabled()||fallbackSender())?'sending':'no_config'
-  const claim=await db.from('course_attempt').update({retry_notice:status}).match(match)
-    .is('retry_notice',null).select('exam_id').maybeSingle()
-  if(claim.error) throw claim.error
-  if(!claim.data||status!=='sending'||!phone||!key||!secret||!pfId||!templateId)return
-  let result='unknown',messageId=null
-  try{
-    const response=await submitCourseAlimtalk({key,secret,pfId,templateId},phone,{
-      '#{이동경로}':noticePath('mock',examId).slice(1),
-      '#{시험명}':title,'#{오답수}':String(count),'#{재시험차수}':String(revision+1),
-    })
-    if(response.ok){
-      const receipt=await response.json()
-      result=await finalStatus(receipt.messageId,solapiDeliveryStatus(receipt.statusCode),key,secret)
-      messageId=receipt.messageId??null
-    }else if(response.status>=400&&response.status<500&&response.status!==408) result='failed'
-  }catch{result='unknown'}
-  const saved=await db.from('course_attempt').update({retry_notice:result,retry_message_id:messageId})
-    .match(match).eq('retry_notice','sending')
-  if(saved.error) throw saved.error
-}

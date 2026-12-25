@@ -44,15 +44,13 @@ export function CourseNoteList({exams, periodId}: {exams: NoteExam[]; periodId?:
         <h3 className="text-[15px] font-bold [overflow-wrap:anywhere]">{exam.title}</h3>
         {exam.retry && <div className="mt-2">
           <p className="text-[13px] font-medium text-[var(--share-body2)]">
-            최초 오답 {exam.rows.length}개 · {exam.retry.remaining.length
-              ? '재시험 남은 문제 '+exam.retry.remaining.length+'개'
-              : exam.retry.label}
+            최초 오답 {exam.rows.length}개 · {exam.retry.label}
           </p>
           {exam.retry.remaining.length > 0 && <Link href={'/course/task/omr/'+exam.id} prefetch={false}
             className={`${PRESS} mt-3 flex min-h-12 items-center justify-center rounded-[14px] bg-[var(--share-blue-solid)] text-[15px] font-bold text-[var(--share-on-solid)]`}>
-            {exam.retry.label} 응시하기
+            남은 오답 다시 풀기
           </Link>}
-          {exam.practiceHref && <p className="mt-4 text-xs font-semibold text-[var(--share-body2)]">자유 복습 · 재시험 기록에 반영되지 않아요</p>}
+          {exam.practiceHref && <p className="mt-4 text-xs font-semibold text-[var(--share-body2)]">다시 풀어 맞히면 복습률에 반영돼요. 최초 점수는 그대로예요.</p>}
         </div>}
         {exam.practiceHref && exam.rows.length > 1 && <Link prefetch={false} scroll={false} href={exam.practiceHref}
           className={`${PRESS} mt-2 flex min-h-12 items-center justify-center rounded-[14px] bg-[var(--share-blue-bg)] text-[14px] font-bold text-[var(--share-blue-deep)]`}>
@@ -74,7 +72,7 @@ export function CourseNoteList({exams, periodId}: {exams: NoteExam[]; periodId?:
           onClick={note.clear}>전체 보기<ChevronRight size={15} aria-hidden="true"/></button>
       </div>
       <p className="mt-1 text-[13px] text-[var(--share-body2)]">처음 틀린 문제 {count}개</p>
-      {playable > 0 && <p className="mt-1 text-xs text-[var(--share-body2)]">자유 복습 · 재시험 기록에 반영되지 않아요</p>}
+      {playable > 0 && <p className="mt-1 text-xs text-[var(--share-body2)]">다시 풀어 맞히면 복습률에 반영돼요. 최초 점수는 그대로예요.</p>}
       {playable > 0 && <Link prefetch={false} scroll={false}
         href={'/course/practice/type?' + new URLSearchParams({...filter, ...(periodId ? {periodId} : {})})}
         className={`${PRESS} mt-4 flex min-h-12 items-center justify-center gap-2 rounded-[14px] bg-[var(--share-blue-solid)] px-3 text-[14px] font-bold text-[var(--share-on-solid)]`}>

@@ -29,8 +29,8 @@ const studentPosts: BoardText[] = [
 const parentPosts: BoardText[] = [
   {
     id: 'report', section: 'notice', category: '수업 안내', date: lesson.date, pinned: true,
-    title: '3주차 재시험 결과 확인 방법',
-    text: '주간기록에서 3주차를 선택해 주세요. 모의고사 최초 점수는 재시험을 통과해도 바뀌지 않아요. 재시험 진행 상황을 함께 보시면 자녀의 복습 과정을 확인할 수 있어요.',
+    title: '3주차 오답 복습률 확인 방법',
+    text: '주간기록에서 3주차를 선택해 주세요. 모의고사 최초 점수는 다시 풀어도 바뀌지 않아요. 오답 복습률을 함께 보시면 자녀의 복습 과정을 확인할 수 있어요.',
   },
   lesson,
 ]

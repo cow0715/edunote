@@ -1,10 +1,20 @@
 import { it,expect } from 'vitest'
 import { PGlite } from '@electric-sql/pglite'
 import { readFile } from 'node:fs/promises'
-import { mockRetryProgress, nextMockRound, pendingMock } from '@/lib/mock-retries'
+import { practiceRound, reviewLabel, mockRetryProgress, nextMockRound, pendingMock } from '@/lib/mock-retries'
 
 const items=[1,2,3].map(answer=>({answer,type:'독해',points:2}))
 const original=[1,0,4]
+it('counts each original miss once, combining practice and earlier batches',()=>{
+  const first=practiceRound(items,original,[],2,2)!
+  expect(practiceRound(items,original,[first],2,2)).toBeNull()
+  expect(practiceRound(items,original,[first],3,4)).toBeNull()
+  expect(practiceRound(items,original,[first],1,1)).toBeNull()
+  expect(nextMockRound(items,original,[first],submit(1,{3:3})).remaining).toEqual([])
+  expect(reviewLabel(3,1)).toBe('오답 복습률 67% · 2/3')
+  expect(reviewLabel(0,0)).toBe('오답 없음')
+  expect(original).toEqual([1,0,4])
+})
 function submit(revision:number,answers:Record<number,number>){
   const f=new FormData()
   f.set('revision',String(revision))
@@ -27,11 +37,11 @@ it('retries only unresolved mistakes, including blanks, and keeps the original i
 it('distinguishes original mistakes, outstanding work and final completion for the weekly roster',()=>{
   const wrong=[{number:2},{number:3}]
   expect(mockRetryProgress([])).toBeNull()
-  expect(mockRetryProgress(wrong)).toEqual({label:'1차 재시험',remaining:[2,3]})
+  expect(mockRetryProgress(wrong)).toEqual({label:'오답 복습률 0% · 0/2',remaining:[2,3]})
   const first=nextMockRound(items,original,[],submit(0,{2:2,3:5}))
-  expect(mockRetryProgress(wrong,[first])).toEqual({label:'2차 재시험',remaining:[3]})
+  expect(mockRetryProgress(wrong,[first])).toEqual({label:'오답 복습률 50% · 1/2',remaining:[3]})
   const last=nextMockRound(items,original,[first],submit(1,{3:3}))
-  expect(mockRetryProgress(wrong,[first,last])).toEqual({label:'2차 통과',remaining:[]})
+  expect(mockRetryProgress(wrong,[first,last])).toEqual({label:'오답 복습률 100% · 2/2',remaining:[]})
 })
 it('migrates existing OMR records and guards concurrent retries and duplicate notices',async()=>{
   const db=new PGlite()
