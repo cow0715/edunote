@@ -10,5 +10,5 @@ const defaults = { syntax: cover.src, collection: collection.src }
 
 export function HomepageAdmin() {
   const [db] = useState(() => createClient())
-  return <Workspace db={db} defaults={defaults} />
+  return <Workspace boardOnly db={db} defaults={defaults} />
 }

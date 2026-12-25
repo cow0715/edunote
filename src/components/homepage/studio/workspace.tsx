@@ -15,7 +15,7 @@ async function classOptions(db: SupabaseClient, authId: string) {
   return { classes: rows.data as ClassOption[] }
 }
 
-export function Workspace({ db, defaults }: { db: SupabaseClient; defaults: Images }) {
+export function Workspace({ db, defaults,boardOnly=false }: { boardOnly?:boolean; db: SupabaseClient; defaults: Images }) {
   const [loaded, setLoaded] = useState<{ initial: Snapshot; assets: Images; classes: ClassOption[]; classError?: string }>()
   const [error, setError] = useState('')
   useEffect(() => {
@@ -52,5 +52,5 @@ export function Workspace({ db, defaults }: { db: SupabaseClient; defaults: Imag
       data.subscription.unsubscribe()
     }
   }, [db, defaults])
-  return loaded ? <Editor db={db} {...loaded} /> : <p role="status">{error || '홈페이지 불러오는 중…'}</p>
+  return loaded ? <Editor boardOnly={boardOnly} db={db} {...loaded} /> : <p role="status">{error || '홈페이지 불러오는 중…'}</p>
 }

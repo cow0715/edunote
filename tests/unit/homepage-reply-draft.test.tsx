@@ -72,7 +72,7 @@ it('keeps each draft across filters, paging and management menus until discarded
   const nav = within(screen.getByRole('navigation', {name: '홈페이지 관리 메뉴'}))
   fireEvent.click(nav.getByRole('button', {name: '운영 현황'}))
   expect(warned()).toBe(true)
-  fireEvent.click(nav.getByRole('button', {name: /질문 관리/}))
+  fireEvent.click(nav.getByRole('button', {name: /Q&A 관리/}))
   const restored = open()
   expect(restored.getByDisplayValue('첫 답변')).toBeTruthy()
   expect((restored.getByRole('checkbox') as HTMLInputElement).checked).toBe(true)

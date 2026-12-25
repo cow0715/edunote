@@ -18,11 +18,10 @@ function openManager() {
 
 it('moves from dashboard to schedules and filters by the area of the linked academy', () => {
   openManager()
-  const schedule = within(screen.getByRole('region', { name: '출강 시간표' }))
-  expect(schedule.getByText('대치 가람예시학원')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button',{name:'기존 자료 보관함'}))
   const workspace = screen.getByRole('navigation', { name: '홈페이지 관리 메뉴' }).parentElement!
   workspace.scrollIntoView = vi.fn()
-  fireEvent.click(schedule.getByRole('button', { name: '전체 보기' }))
+  fireEvent.click(screen.getByRole('button', { name: '시간표' }))
   expect(workspace.scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
   expect(document.activeElement).toBe(screen.getByRole('heading', { name: '시간표 8건' }))
   const search = screen.getByRole('searchbox', { name: '시간표 검색' })
@@ -36,9 +35,11 @@ it('moves from dashboard to schedules and filters by the area of the linked acad
   expect(screen.getByText('8건')).toBeTruthy()
 })
 
-it('shows the filtered and total counts when arriving from the pending review shortcut', async () => {
+it('keeps approval filters in the previous review archive', async () => {
   openManager()
-  fireEvent.click(screen.getByText('승인 대기 후기'))
+  fireEvent.click(screen.getByRole('button',{name:'기존 자료 보관함'}))
+  fireEvent.click(screen.getByRole('button',{name:'수강후기'}))
+  await chooseHomepageOption(screen.getByRole('combobox',{name:'게시 상태'}),'승인 대기')
   expect(screen.getByText('1건 / 전체 4건')).toBeTruthy()
   await chooseHomepageOption(screen.getByRole('combobox', { name: '게시 상태' }), '전체 상태')
   expect(screen.getByText('4건')).toBeTruthy()
@@ -47,8 +48,8 @@ it('shows the filtered and total counts when arriving from the pending review sh
 it('opens the academy list inside the active schedule dialog and picks a required value', async () => {
   HTMLDialogElement.prototype.showModal = function () { this.open = true }
   openManager()
-  const schedule = within(screen.getByRole('region', { name:'출강 시간표' }))
-  fireEvent.click(schedule.getByRole('button',{ name:'전체 보기' }))
+  fireEvent.click(screen.getByRole('button',{name:'기존 자료 보관함'}))
+  fireEvent.click(screen.getByRole('button',{name:'시간표'}))
   fireEvent.click(screen.getByRole('button',{name:'등록'}))
   const dialog = screen.getByRole('dialog')
   const trigger = within(dialog).getByRole('combobox', { name:'학원' })

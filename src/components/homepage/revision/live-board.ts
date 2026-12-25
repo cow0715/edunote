@@ -41,7 +41,7 @@ export async function loadWebsiteBoard(kind:BoardKind):Promise<WebsiteBoard> {
     .catch(()=>{data.error=true})
   try {
     const [row]=await read<{body:Document}[]>('/homepage_document?kind=eq.public&limit=1&select=body')
-    if(row?.body)data.items=publicItems(toPublic(hydrate(row.body))).filter(item=>item.section===(kind==='notices'?'notice':'resource'))
+    if(row?.body?.blocks?.length)data.items=publicItems(toPublic(hydrate(row.body))).filter(item=>item.section===(kind==='notices'?'notice':'resource'))
   }catch{
     data.error=true
   }

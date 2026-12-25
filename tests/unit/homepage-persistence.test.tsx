@@ -67,7 +67,7 @@ async function manager(doc = site) {
   const service = backend(doc)
   render(<Workspace db={service.db} defaults={{}} />)
   await screen.findByRole('button',{name:'공지 작성'})
-  fireEvent.click(button('게시판'))
+  fireEvent.click(button('수강생 전용'))
   return service
 }
 
@@ -126,6 +126,7 @@ it('creates, edits, publishes and deletes a restricted attachment through the re
 
 it('posts an FAQ without a website publish, and leaves the original live while editing', async () => {
   const {rpc} = await manager()
+  fireEvent.click(button('기존 자료 보관함'))
   fireEvent.click(button('자주 묻는 질문'))
   expect(screen.queryByRole('button',{name:'변경사항 반영'})).toBeNull()
   fireEvent.click(button('질문 작성'))
@@ -166,6 +167,7 @@ it('posts an FAQ without a website publish, and leaves the original live while e
 
 it('only approves the selected review on explicit approval, never on temporary save', async () => {
   const {rpc} = await manager()
+  fireEvent.click(button('기존 자료 보관함'))
   fireEvent.click(button('수강후기'))
   fireEvent.click(button('후기 작성'))
   expect(screen.queryByText('공개 승인')).toBeNull()
@@ -242,8 +244,8 @@ it('asks before enabling a hidden public post through the list shortcut', async 
 
 it('flags built-in examples on the non-demo publish path', async () => {
   const {rpc} = await manager(starter())
-  fireEvent.click(button('운영 현황'))
-  fireEvent.click(button('변경사항 반영'))
+  fireEvent.click(button('기존 자료 보관함'))
+  fireEvent.click(button('보관본 반영'))
   expect(screen.getByRole('alertdialog').textContent).toContain('예시 학원')
   choose('취소')
   expect(rpc).not.toHaveBeenCalled()

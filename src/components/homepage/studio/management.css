@@ -479,3 +479,40 @@
   .hm button, .hm-demo a { transition: none }
   .hm button:active { transform: none }
 }
+
+/* Homepage operations and post audience preview */
+.hm .hm-guide { margin: 12px 0 20px; padding: 14px 16px; border-radius: 14px; background: var(--wash); color: var(--body); line-height: 1.65 }
+.hm .hm-site-pages { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,190px),1fr)); gap: 8px; margin: 14px 0 28px }
+.hm .hm-site-pages a { display:flex; align-items:center; justify-content:space-between; min-height:48px; padding:12px; color:var(--accent); border:1px solid var(--edge); border-radius:12px; font-size:14px; font-weight:650 }
+.hm .hm-brief small.hm-scope,.hm .hm-body small.hm-scope { white-space:normal; line-height:1.8; color:var(--body); overflow-wrap:anywhere }
+.hm .hm-scope em { display:inline-block; font-style:normal; font-size:12px; font-weight:650; padding:1px 8px; border-radius:8px; background:var(--wash); color:var(--body); margin-right:8px }
+.hm .hm-scope em[data-level=locked] { color:var(--accent); background:var(--tint) }
+.hm .hm-scope em[data-level=public] { color:var(--ink); border:1px solid var(--edge); background:var(--sheet) }
+.hm .hm-panel form h3 { font-size:16px; font-weight:700; padding-top:12px }
+.hm .hm-checkpost { background:var(--wash); padding:16px; border-radius:16px; overflow-wrap:anywhere; line-height:1.6 }
+.hm .hm-checkpost h3 { padding:0 }
+.hm .hm-checkpost p { color:var(--body); margin:8px 0 }
+.hm .hm-checkpost summary { display:flex; align-items:center; gap:8px; color:var(--accent); font-size:14px; font-weight:650; cursor:pointer; min-height:44px }
+.hm .hm-checkpost summary::after { content:'＋'; margin-left:auto }
+.hm .hm-checkpost details[open] summary::after { content:'−' }
+.hm .hm-checkpost article { padding:14px; background:var(--sheet); border-radius:12px; margin-top:10px; font-size:14px }
+.hm .hm-checkpost article strong svg { display:inline; vertical-align:middle }
+.hm .hm-roles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; margin:8px 0 }
+.hm .hm-roles button { padding:6px 2px; min-height:44px }
+.hm .hm-roles [aria-pressed=true] { color:var(--accent); background:var(--tint); border-color:transparent; font-weight:700 }
+.hm .hm-heading .hm-tools { flex-wrap:wrap }
+.hm .hm-heading .hm-tools button,.hm .hm-subtabs button { min-height:44px }
+@container management (max-width: 890px) {
+  .hm .hm-tabs { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)) }
+  .hm .hm-tabs[data-board-only=true] { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  .hm .hm-tabs button:has(.hm-badge) svg { margin-right:16px }
+  .hm .hm-tabs button .hm-badge { position:absolute; top:4px; left:50% }
+  .hm .hm-tabs button { flex-direction:column; padding:6px 0; font-size:13px }
+  .hm .hm-tabs .hm-long { display:none }
+  .hm .hm-tabs .hm-short { display:inline }
+}
+@container management (max-width: 460px) {
+  .hm .hm-heading:has(.hm-tools) { align-items:stretch; flex-direction:column }
+  .hm .hm-heading .hm-tools button { flex:1; padding-inline:3px }
+  .hm .hm-heading .hm-tools svg { display:none }
+}

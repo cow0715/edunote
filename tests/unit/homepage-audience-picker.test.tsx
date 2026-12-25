@@ -96,7 +96,7 @@ it.each(['notice', 'resource'] as const)('filters %s drafts by destination witho
   render(<Records {...actions} doc={doc} images={{}} classes={classes} page={page} initialFilter="all" />)
   const select = screen.getByRole('combobox', { name: '공개 대상 및 상태' })
   expect(screen.getByRole('button', { name: page === 'notice' ? '공지 작성' : '자료 등록' })).toBeTruthy()
-  await chooseHomepageOption(select, '홈페이지')
+  await chooseHomepageOption(select, '전체 공개')
   expect(screen.getByText('기존 공개 글')).toBeTruthy()
   expect(screen.getByText('양쪽 게시 글')).toBeTruthy()
   expect(screen.queryByText('재원생 전용 글')).toBeNull()
@@ -139,7 +139,7 @@ it.each(['notice', 'resource'] as const)('separates temporary %s drafts, live ed
   await chooseHomepageOption(select, '숨김')
   expect(screen.getByText('1건 / 전체 6건')).toBeTruthy()
   expect(screen.getByRole('button', {name: '숨겨진 글 숨김'})).toBeTruthy()
-  for (const label of ['홈페이지', '내 수업']) {
+  for (const label of ['전체 공개', '내 수업']) {
     await chooseHomepageOption(select, label)
     expect(screen.queryByText('수정한 글')).toBeNull()
     expect(screen.queryByText('작성 중인 글')).toBeNull()
@@ -216,14 +216,14 @@ it.each(['notice', 'resource'] as const)('sorts %s by pin first, then most recen
   expect(screen.queryByText('게시 예정')).toBeNull()
 })
 
-it('counts every resource and identifies course announcements on the dashboard', () => {
+it('counts live public posts and identifies course announcements on the dashboard', () => {
   const doc = { brand: '', phones: '', channel: '', blocks: [...entries('notice'), ...entries('resource').map(
     row => ({ ...row, id: 'file-' + row.id }))] }
   render(<Dashboard {...actions} doc={doc} classes={classes} />)
   const recent = within(screen.getByRole('region', { name: '최근 공지사항' }))
-  expect(recent.getByText(/^내 수업.*대치 월요반/)).toBeTruthy()
+  expect(recent.getByText(/대치 월요반 · 학생 및 학부모/)).toBeTruthy()
   expect(recent.queryByText(/게시 예정/)).toBeNull()
   expect(recent.getByText(/숨김.*대치 월요반/)).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: /자료실.*4/ }))
-  expect(actions.go).toHaveBeenCalledWith('resource', 'all')
+  fireEvent.click(screen.getByRole('button', { name: /전체 공개.*4/ }))
+  expect(actions.go).toHaveBeenCalledWith('posts', 'public')
 })

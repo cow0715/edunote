@@ -17,7 +17,8 @@ import { Library, Versions } from './recovery'
 import { restored } from './changes'
 import { Landing } from './landing'
 import { Inbox, useReplyDrafts } from './inbox'
-import { Dashboard, itemTitle, ManagementNav, Records, type Filter, type Page } from './dashboard'
+import { SiteLinks, PostCheck } from './post-check'
+import { isVideo, Dashboard, itemTitle, ManagementNav, Records, type Filter, type Page } from './dashboard'
 import type { DemoControls } from './demo-types'
 import './management.css'
 
@@ -43,7 +44,7 @@ async function compress(file: File) {
 }
 
 type Mode = 'edit' | 'library' | 'history' | 'preview' | 'settings'
-type Props = { db: SupabaseClient | null; initial: Snapshot; assets: Images; demo?: DemoControls; classes?: ClassOption[]; classError?: string }
+type Props = { boardOnly?:boolean; db: SupabaseClient | null; initial: Snapshot; assets: Images; demo?: DemoControls; classes?: ClassOption[]; classError?: string }
 type PostAction = { id: string; message: string }
 const webConfirmation = {
   title: '홈페이지에 공개할까요?',
@@ -55,7 +56,7 @@ const date = (v?: string) => v ? new Date(v).toLocaleString('ko-KR', {
   timeZone: 'Asia/Seoul', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
 }) : '없음'
 
-export function Editor({ db, initial, assets, demo, classes = [], classError }: Props) {
+export function Editor({ boardOnly=false,db, initial, assets, demo, classes = [], classError }: Props) {
   const { ask, confirmation } = useConfirmation()
   const drafts = useReplyDrafts(db)
   const [snapshot, setSnapshot] = useState(initial)
@@ -89,11 +90,12 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
   const existing = rows.some(b => b.id === item?.id)
   const unanswered = demo ? demo.questions.filter(q => q.answer === null).length : pending
   const changes = snapshot.sitePending ?? (!snapshot.live || !!snapshot.updated && Date.parse(snapshot.updated) > Date.parse(snapshot.live))
-  const publishLabel = demo ? '시안에 반영' : '변경사항 반영'
+  const publishLabel = demo ? '시안에 반영' : '보관본 반영'
   const board = item && isBoard(item)
   const isEntry = item && isPost(item)
   const posted = demo?.posted ?? snapshot.posted ?? rows.filter(b => isPost(b) && b.visible && !b.pending)
-  const onBoard = page === 'notice' || page === 'resource' || page === 'questions' || page === 'review' || page === 'faq'
+  const archive=!['home','questions','live','notice','resource','video','posts'].includes(page)
+  const onBoard = !archive || page === 'review' || page === 'faq'
   const currentPost = isEntry && posted.find(b => b.id === item.id)
   const preview = { ...doc, blocks: [...siteOnly(doc).blocks, ...posted] }
 
@@ -232,10 +234,10 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
     // Legacy questions were classified by the Q. prefix, which can change during editing.
     show('edit', !b.section && !isBoard(b) && category(b) === 'faq' ? { ...b, section: 'faq' } : b)
   }
-  function add(section: Section) {
-    const entry = newItem(section)
+  function add(section: Section | 'video') {
+    const entry = newItem(section==='video'?'resource':section)
     if (isBoard(entry)) {
-      entry.fields = { date: koreanDate(), listing:'locked' }
+      entry.fields = { date: koreanDate(), listing:'locked', ...(section==='video'?{video:'yes'}:{}) }
       entry.audience = {...audienceOf(entry),parents:true}
     }
     edit(entry)
@@ -332,7 +334,7 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
     setTimeout(() => URL.revokeObjectURL(a.href), 30000)
   }
   const feedback = error && <p role="alert" className="hm-state hm-error">{error}</p>
-  const title = mode === 'edit' && key ? sections[key] + (existing ? ' 수정' : ' 등록')
+  const title = mode === 'edit' && key ? (item&&isVideo(item)?'복습 영상':sections[key]) + (existing ? ' 수정' : ' 등록')
     : mode === 'settings' ? '기본 설정' : mode === 'preview' ? '초안 미리보기'
     : mode === 'history' ? '공개 기록' : '이미지 보관함'
   return <div className="hm">
@@ -341,14 +343,14 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
     <div className="hm-head hm-top">
       <div>
         <div className="hm-title-row">
-          <h1>홈페이지·게시판 관리{demo && <span>시안</span>}</h1>
-          <a className="hm-live-link" href="https://chujihye.pages.dev/" target="_blank" rel="noopener noreferrer"
+          <h1>홈페이지 관리{demo && <span>시안</span>}</h1>
+          <a className="hm-live-link" href="https://chujihye.com/" target="_blank" rel="noopener noreferrer"
             aria-label="홈페이지 열기 (새 탭)" title="홈페이지 열기 (새 탭)">
             <span>홈페이지</span><ArrowUpRight size={18} aria-hidden />
           </a>
         </div>
         {!onBoard && <div className="hm-revision">
-          <b data-changed={!!changes}>{changes ? '반영 대기' : '반영 완료'}</b>
+          <b data-changed={!!changes}>{changes ? '보관본 변경 있음' : '보관본 저장됨'}</b>
           <small>최근 저장 {date(snapshot.updated)}</small>
           <small>최근 반영 {date(snapshot.live)}</small>
         </div>}
@@ -359,7 +361,7 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
         <button className="primary" disabled={busy} onClick={() => {
           const sample = demo ? '' : sampleWarning(siteOnly(doc))
           ask({
-            title: publishMessage(!!demo), detail: [sample, '게시판 글은 변경되지 않습니다.'].filter(Boolean).join('\n'), action: '반영',
+            title: demo?publishMessage(true):'기존 보관본을 갱신할까요?', detail: [sample, '운영 홈페이지의 시즌 콘텐츠와 게시판 글은 변경되지 않습니다.'].filter(Boolean).join('\n'), action: '반영',
             onConfirm: () => void run(() => commit(doc, true)),
           })
         }}><Upload size={16} />{publishLabel}</button>
@@ -374,14 +376,15 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
             action: '초기화', destructive: true, onConfirm: () => void run(() => demo.reset()),
           })
         }}><RotateCcw size={14} />초기화</button>
-        <a href="/teacher" target="_blank" rel="noopener noreferrer">시안 보기<ArrowUpRight size={16} /></a>
+        {!boardOnly&&<a href="/teacher" target="_blank" rel="noopener noreferrer">시안 보기<ArrowUpRight size={16} /></a>}
       </div>
     </div>}
     <div ref={workspace} className="hm-workspace" inert={busy}>
-      <ManagementNav go={go} page={page} pending={unanswered} />
+      <ManagementNav boardOnly={boardOnly} go={go} page={page} pending={unanswered} />
       {!mode && feedback}
       <div className="hm-content">
-        {page === 'home' ? <Dashboard doc={doc} classes={classes} pending={unanswered} go={go} edit={edit} add={add} />
+        {archive&&<p className="hm-guide">이전 사이트 자료입니다. 수정해도 현재 홈페이지의 시즌 콘텐츠는 바뀌지 않습니다.</p>}
+        {page === 'live' ? <SiteLinks/> : page === 'home' ? <Dashboard posted={posted} doc={doc} classes={classes} pending={unanswered} go={go} edit={edit} add={add} />
           : page === 'questions' ? <Inbox key={filter} drafts={drafts} db={db} demo={demo} onPendingChange={setPending} initialPending={filter === 'pending'} />
           : page === 'settings' ? <>
             <div className="hm-head hm-heading"><h2>기본 설정</h2><button onClick={() => show('settings')}>정보 수정</button></div>
@@ -390,7 +393,7 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
               <div><dt>카카오톡 상담</dt><dd>{doc.channel || '채널 준비 중'}</dd></div>
               <div><dt>추가 연락처</dt><dd>{doc.phones || '등록한 연락처가 없습니다.'}</dd></div>
             </dl>
-          </> : <Records key={page + filter} classes={classes} page={page} doc={doc} go={go} initialFilter={filter} images={images}
+          </> : <Records posted={posted} key={page + filter} classes={classes} page={page} doc={doc} go={go} initialFilter={filter} images={images}
             edit={edit} add={add} toggle={toggle} remove={remove} />}
       </div>
     </div>
@@ -447,13 +450,11 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
               </label>
               <label>추가 연락처<AutoTextarea rows={4} value={settings.phones} onChange={e => setSettings({ ...settings, phones: e.target.value })} /></label>
             </> : item && key && <>
+              {board&&<h3>① 기본 정보</h3>}
               <label>{key === 'academy' ? '학원명' : key === 'profile' ? '이름 또는 소개 제목' : key === 'schedule' ? '강좌명' : key === 'faq' ? '질문' : '제목'}
                 <AutoTextarea rows={key === 'banner' ? 2 : 1} required={key === 'academy' || key === 'faq' || board} maxLength={150} value={item.title}
                   onChange={e => patch({ title: e.target.value })} />
               </label>
-              {board && <AudiencePicker value={audienceOf(item)} listed={item.fields?.listing==='locked'}
-                onChange={(audience,listed) => patch({audience,...(listed===undefined?{}:{fields:{...item.fields,listing:listed?'locked':'none'}})})}
-                classes={classes} error={classError} />}
               {key==='resource'&&<label className="hm-video"><input type="checkbox" checked={item.fields?.video==='yes'}
                 onChange={e=>field('video',e.target.checked?'yes':'no')}/>복습 영상으로 분류</label>}
               {Object.keys(extras[key]).length > 0 && <div className="hm-fields">
@@ -478,13 +479,14 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
                   </label>
                 })}
               </div>}
+              {board&&<h3>② 콘텐츠</h3>}
               <label>{key === 'faq' ? '답변' : '내용'}
                 <AutoTextarea rows={4} required={key === 'faq'} maxLength={2500} value={item.text} onChange={e => patch({ text: e.target.value, formats: [] })} />
               </label>
               {key === 'faq' && !showExtras ? <button type="button" className="hm-add-extras" onClick={() => setShowExtras(true)}>
                 <Plus size={16} aria-hidden />링크·이미지 추가
               </button> : <>
-                <label>{key === 'academy' || key === 'schedule' ? '수강 신청 링크' : key === 'book' ? '구매 링크' : '관련 링크'}
+                <label>{key === 'academy' || key === 'schedule' ? '수강 신청 링크' : key === 'book' ? '구매 링크' : isVideo(item)?'영상 링크':'관련 링크'}
                   <input type="url" value={item.link} onChange={e => patch({ link: e.target.value.trim() })} placeholder="https://" />
                 </label>
                 {['notice', 'resource'].includes(key) && <div className="hm-files">
@@ -515,8 +517,14 @@ export function Editor({ db, initial, assets, demo, classes = [], classError }: 
                   </>}
                 </div>
               </>}
+              {board&&<h3>③ 공개 설정과 열람 대상</h3>}
+              {board && <AudiencePicker value={audienceOf(item)} listed={item.fields?.listing==='locked'}
+                onChange={(audience,listed) => patch({audience,...(listed===undefined?{}:{fields:{...item.fields,listing:listed?'locked':'none'}})})}
+                classes={classes} error={classError} />}
+              {board&&<PostCheck item={item} classes={classes} image={photo||images[item.image]} attachment={attachment}/>}
             </>}
             {isEntry ? <div className="hm-form-end hm-post-actions">
+              {board&&<small>등록·수정 완료 시 바로 게시됩니다.</small>}
               {key === 'review' && <small>이름·사진 공개 동의를 확인해 주세요.</small>}
               <button type="submit" formNoValidate value="draft">임시저장</button>
               <button type="submit" value="post" className="primary">
