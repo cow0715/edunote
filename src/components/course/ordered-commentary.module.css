@@ -19,7 +19,23 @@
 
 /* Size the commentary to the student's reading column, including in a split view. */
 .sheet { container-type: inline-size; }
+.sheet [data-type=choices] .items > div {
+  display:grid;
+  grid-template-columns:max-content minmax(0,1fr);
+  align-items:baseline;
+  gap:.45em;
+  min-width:0;
+  padding-block:.25em;
+  text-align:start;
+  white-space:normal;
+}
+.sheet [data-type=choices] .items > div > span:only-child { grid-column:1/-1; }
+.sheet [data-type=choices] .items > div > span:last-child { min-width:0; overflow-wrap:anywhere; }
 @container (max-width: 32rem) {
+  .sheet [data-type=choices] .items { display:grid; grid-template-columns:minmax(0,1fr); }
+  .sheet [data-type=table] { max-width:100%; overflow-x:auto; }
+  .sheet [data-type=table] td { vertical-align:top; overflow-wrap:anywhere; }
+  .sheet .fx { grid-template-columns:fit-content(35%) minmax(0,1fr); }
   .sheet [data-type=paragraph], .sheet .verdict, .sheet [data-type=solution] {
     line-height: 1.75;
     text-align: start;

@@ -158,16 +158,16 @@ export function PackageReview({question,tokens,assets,textStyles,part,choiceMode
     {part!=='commentary' && (part==='paper'||!commentaryIncludesPaper(question)) && <article className={styles.question} style={variables} aria-label="문제지">
       {question.layout.map((b,i)=>{
         switch(b.t) {
-          case 'stem': return <p key={i} className={styles.stem}><strong>{question.seat}. </strong>{inline(b.html)}</p>
+          case 'stem': return <p key={i} className={styles.stem}><strong>{question.seat}.</strong><span>{inline(b.html)}</span></p>
           case 'set_header': return <strong key={i}>{inline(b.html)}</strong>
           case 'note': case 'label': case 'arrow': return <div key={i} className={styles.center}>{inline(b.text)}</div>
           case 'response': case 'other': return <p key={i}>{inline(b.html)}</p>
           case 'box': case 'paras': return <div key={i} data-role={b.role} className={b.t==='box'?styles.box:styles.passage}>{b.paras.map((p,n)=>
             <p key={n} data-kind={p.cls || ''}>{inline(p.html,choiceMode==='markers')}</p>)}</div>
           case 'footnote': return <aside key={i}>{b.lines.map((s,n)=><div key={n}>{inline(s)}</div>)}</aside>
-          case 'choices': if (choiceMode==='grid') return <div key={i} className="grid gap-2">
-            {b.layout==='summary' && <div className="grid grid-cols-[2em_1fr_1fr]"><span/>{b.head.map((h,n)=><b key={n}>{inline(h)}</b>)}</div>}
-            {b.items.map((c,n)=><PaperChoice key={n} number={n+1}><span className={'grid items-baseline gap-1 '+('html' in c?'grid-cols-[1.5em_1fr]':'grid-cols-[1.5em_1fr_1fr]')}>
+          case 'choices': if (choiceMode==='grid') return <div key={i} className={styles.answers} data-layout={b.layout}>
+            {b.layout==='summary' && <div className={styles.answerRow}><span/>{b.head.map((h,n)=><b key={n}>{inline(h)}</b>)}</div>}
+            {b.items.map((c,n)=><PaperChoice key={n} number={n+1}><span className={styles.answerRow}>
               <b>{c.no}</b>{'html' in c ? <span>{inline(c.html)}</span> : <><span>{inline(c.a)}</span><span>{inline(c.b)}</span></>}
             </span></PaperChoice>)}
           </div>

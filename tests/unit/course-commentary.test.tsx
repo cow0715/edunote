@@ -2,6 +2,7 @@
 import {afterEach,expect,it,vi} from 'vitest'
 import {cleanup,fireEvent,render,screen,within} from '@testing-library/react'
 import {PackageReview} from '@/components/course/package-review'
+import {PaperSelection} from '@/components/course/paper-choice'
 import type {ReadingBlock} from '@/lib/course-reading-order'
 import type {PackageQuestion} from '@/lib/course-package'
 
@@ -32,6 +33,25 @@ const question=(changes:Partial<PackageQuestion>={}):PackageQuestion=>({
     ]})]}),
   ]},
   ...changes,
+})
+
+it('keeps both summary columns in each selectable row and preserves the answer index',()=>{
+  const choose=vi.fn()
+  const fixture=question({layout:[{t:'choices',layout:'summary',head:['(A)','(B)'],
+    items:Array.from('①②③④⑤',(no,i)=>({no,a:'long phrase '+i,b:'unbroken'.repeat(8)}))}]})
+  const {container}=render(<PaperSelection.Provider value={{selected:null,correct:2,revealed:false,choose}}>
+    <PackageReview part="paper" choiceMode="grid" question={fixture} tokens={{}} assets={{}}/>
+  </PaperSelection.Provider>)
+  const header=container.querySelector('[data-layout="summary"] > div')!
+  const buttons=screen.getAllByRole('button')
+  expect(buttons).toHaveLength(5)
+  expect(header.children).toHaveLength(3)
+  for(const button of buttons){
+    expect(button.firstElementChild?.className).toBe(header.className)
+    expect(button.firstElementChild?.children).toHaveLength(3)
+  }
+  fireEvent.click(buttons[2])
+  expect(choose).toHaveBeenCalledWith(3)
 })
 
 it('keeps one original passage, authored sequence, exact available rates and chosen distractor',()=>{

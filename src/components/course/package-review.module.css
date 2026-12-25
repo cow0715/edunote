@@ -9,13 +9,19 @@
 .center{text-align:center}.choices{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));column-gap:.7em}
 .question img{max-width:100%;height:auto}.comment{line-height:1.65;white-space:pre-line}
 .comment h2,.comment h3{font-weight:800}.comment h3{margin:1em 0 .3em}.comment p{margin:.25em 0}
-@container (max-width:330px){.choices{grid-template-columns:repeat(auto-fit,minmax(min(100%,6em),1fr))}}
-
 .stem {
-  padding-inline-start:var(--gutter);
-  text-indent:calc(-1 * var(--gutter));
-  text-align:justify;
+  display:grid;
+  grid-template-columns:max-content minmax(0,1fr);
+  gap:.35em;
+  text-align:start;
 }
+.question { grid-template-columns:minmax(0,1fr); }
+.question > * { min-width:0; }
+.answers { display:grid; grid-template-columns:minmax(0,1fr); gap:.5rem; }
+.answers > button { width:100%; min-width:0; padding:.55em .5em; overflow-wrap:anywhere; }
+.answerRow { display:grid; grid-template-columns:1.4em minmax(0,1fr); gap:.35em; align-items:baseline; text-align:start; }
+.answers[data-layout=summary] .answerRow { grid-template-columns:1.4em repeat(2,minmax(0,1fr)); text-align:center; }
+.answers > div.answerRow { padding-inline:calc(.5em + 2px); }
 .passage,.box,.choices,.summaryTable { margin-inline-start:var(--gutter) }
 .passage,.box { text-align:justify }
 .choices>div { display:grid;grid-template-columns:1.42em minmax(0,1fr);align-items:baseline }
@@ -24,7 +30,13 @@
 .summaryTable tbody { display:grid;grid-template-columns:1fr }
 .summaryTable tr { display:grid;grid-template-columns:1.5em minmax(0,1fr) minmax(0,1fr);align-items:baseline }
 .summaryTable .repeated { display:none }
-@container (min-width:25em) {
+@container (max-width:36rem) {
+  .choices { grid-template-columns:minmax(0,1fr); row-gap:.55em; }
+  .question :is(.passage,.box,.choices,.summaryTable) { margin-inline-start:0; text-align:start; }
+  .summaryTable tr { column-gap:.35em; padding-block:.25em; }
+  .question :is(.passage,.box) { line-height:1.7; }
+}
+@container (min-width:40em) {
   .summaryTable tbody { grid-template-columns:1fr 1fr;column-gap:.5em }
   .summaryTable thead tr { grid-template-columns:repeat(2,1.5em minmax(0,1fr) minmax(0,1fr)) }
   .summaryTable .repeated { display:block }
