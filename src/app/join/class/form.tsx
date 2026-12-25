@@ -26,7 +26,7 @@ export function ClassSignupForm({ qr, draft }: { qr: string; draft?: Draft }) {
         <Input name="fatherPhone" type="tel" inputMode="tel" className="min-h-11 text-base" maxLength={20}
           autoComplete="off" defaultValue={draft?.father_phone ?? ''} aria-describedby="guardian-phone-help"/>
       </label>
-      <p id="guardian-phone-help" className="text-xs leading-5 text-muted-foreground">한 분 이상 입력해 주세요. 입력한 번호로 가입 안내를 보내요.</p>
+      <p id="guardian-phone-help" className="text-xs leading-5 text-muted-foreground">한 분 이상 입력해 주세요. 선생님이 입력된 번호로 가입 안내를 따로 보내요.</p>
     </fieldset>
     <p className="text-xs leading-5 text-muted-foreground">학생 휴대폰 번호는 카카오에서 확인해요.</p>
     {error && <p role="alert">{error}</p>}

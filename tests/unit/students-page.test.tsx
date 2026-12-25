@@ -133,8 +133,7 @@ it('counts checked contacts and blocks delivery pending approval',async()=>{
   vi.clearAllMocks()
   const close=vi.fn()
   render(<RegistrationInvite id="a" close={close}/>)
-  expect(screen.getByText('2건 알림톡 보내기')).toBeTruthy()
-  fireEvent.click(screen.getByRole('checkbox',{name:/어머니/}))
+  expect((screen.getByRole('checkbox',{name:/어머니/}) as HTMLInputElement).checked).toBe(false)
   const send=screen.getByRole('button',{name:'1건 알림톡 보내기'}) as HTMLButtonElement
   expect(send.disabled).toBe(true)
   fireEvent.click(send)
@@ -287,6 +286,14 @@ it('shows all unregistered contacts without a hold list',()=>{
   const panel=within(screen.getByRole('dialog'))
   expect((panel.getByRole('checkbox',{name:/학생/}) as HTMLInputElement).checked).toBe(true)
   expect(panel.getByText('2건 알림톡 보내기')).toBeTruthy()
+})
+
+it('only offers the student signup notice to an assistant',()=>{
+  render(<InviteDrawer assistant classId="c" members={[{
+    id:'a',name:'가상',classIds:['c'],guardians:[{label:'어머니',phone:'010-****-1111',role:'mother',linked:false,verified:''}],linked:false,phone:'010-****-2222',verified:'',parents:[],status:'미가입',invited:false,confirmed:false
+  }]} close={vi.fn()}/>)
+  expect(screen.queryByRole('checkbox',{name:/어머니/})).toBeNull()
+  expect(screen.getByText('1건 알림톡 보내기')).toBeTruthy()
 })
 
 it('separates recipient counts from student counts and respects individual opt-outs',()=>{

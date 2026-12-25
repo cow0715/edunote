@@ -1,5 +1,4 @@
 import {directPortalEnabled} from '@/lib/direct-portal'
-import { notifyGuardianSignup } from '@/lib/course-signup-alimtalk'
 import { finishClassSignup } from '../class-signup'
 import { classSignupCookie, classSignupPath, classSignupToken } from '@/lib/course-class-signup'
 import {finishDirectPortal} from '../direct-portal'
@@ -196,7 +195,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ step
     if(result.error)return NextResponse.redirect(new URL(resume('/course?login=retry'),callback))
     if(result.data==='mismatch')return NextResponse.redirect(new URL(resume('/course?login=mismatch'),callback))
     jar.delete('course_join_retry')
-    if(result.data==='linked')notifyGuardianSignup({kakao:String(id)})
     if(result.data!=='linked'){
       // The claim RPC also returns invalid for reused/replaced links and conflicts.
       const {data:member}=await createServiceClient().from('course_membership')

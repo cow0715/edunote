@@ -4,7 +4,6 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { cookieOptions, courseToken, hashToken, sessionCookie } from '@/lib/course-access'
 import { koreanKakaoMobile } from '@/lib/course-kakao-phone'
 import { classSignupCookie, classSignupPath, classSignupToken } from '@/lib/course-class-signup'
-import { notifyGuardianSignup } from '@/lib/course-signup-alimtalk'
 
 export async function finishClassSignup(draft: string, kakaoId: number, rawPhone: unknown, callback: string) {
   const phone = koreanKakaoMobile(rawPhone)
@@ -23,6 +22,5 @@ export async function finishClassSignup(draft: string, kakaoId: number, rawPhone
   }
   jar.delete(classSignupCookie)
   jar.set(sessionCookie, value, { ...cookieOptions, maxAge: 7 * 86400 })
-  notifyGuardianSignup({ student: data.student, classId: data.class })
   return NextResponse.redirect(new URL(classSignupPath+'?done='+encodeURIComponent(data.class), callback))
 }

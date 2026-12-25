@@ -1,6 +1,5 @@
 import 'server-only'
 import { hashToken } from '@/lib/course-access'
-import { after } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { directPortalEnabled } from '@/lib/direct-portal'
 import { courseSmsEnabled } from './course-channel-policy'
@@ -55,7 +54,7 @@ export async function classSignupDelivery(student: string, classId: string, role
   if (options.preview) {
     const waiting = choices.some(item => item.waitingForStudent)
     return { invitation, eligibleRoles, ready: eligible.length > 0, note: waiting
-      ? '보호자 안내는 학생이 가입한 뒤에 보내요.'
+      ? '학생 가입 후 강사가 보호자에게 직접 발송할 수 있어요.'
       : eligible.length ? '승인 완료 · 발송 가능한 번호로만 전송' : '연락처, 가입 상태와 승인 템플릿을 확인해 주세요.' }
   }
 
@@ -92,29 +91,4 @@ export async function classSignupDelivery(student: string, classId: string, role
     results.push(labels[role] + ' ' + status[result])
   }
   return { invitation, eligibleRoles, ready: true, note: results.join(' · ') || '발송 대상과 승인 템플릿을 확인해 주세요.' }
-}
-
-export function notifyGuardianSignup({ student, classId, kakao }: { student?: string; classId?: string; kakao?: string }) {
-  if (!configuration()) return
-  after(async () => {
-    try {
-      const db = createServiceClient()
-      if (!student && kakao) {
-        const member = await db.from('course_membership').select('student_id').eq('kakao_id', kakao).not('student_id', 'is', null).maybeSingle()
-        if (member.error) throw member.error
-        student = member.data?.student_id
-      }
-      if (!student) return
-      if (!classId) {
-        const enrollment = await db.from('class_student').select('class_id,class!inner(archived_at)')
-          .eq('student_id', student).is('left_at', null).lte('joined_at', new Date().toISOString())
-          .is('class.archived_at', null).order('joined_at', { ascending: false }).limit(1).maybeSingle()
-        if (enrollment.error) throw enrollment.error
-        classId = enrollment.data?.class_id
-      }
-      if (classId) await classSignupDelivery(student, classId, ['mother', 'father'])
-    } catch {
-      console.error('[course] 학부모 가입 안내 처리 실패')
-    }
-  })
 }

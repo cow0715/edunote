@@ -35,13 +35,14 @@ type Props={
 }
 
 export function InviteDrawer({members,classId,assistant=false,invitation,close,fresh,loading,retry}:Props){
-  const [excluded,setExcluded]=useState<string[]>([])
+  const [selection,setExcluded]=useState<string[] | null>(null)
   const [manual,setManual]=useState(false)
   const [busy,start]=useTransition()
   const [copy,setCopy]=useState<{key:string;url:string}>()
-  const rows=members.flatMap(m=>familyContacts(m).map(r=>({r,key:recipientKey(classId,m,r.role)})))
+  const rows=members.flatMap(m=>familyContacts(m).filter(r=>!assistant || r.role==='student').map(r=>({r,key:recipientKey(classId,m,r.role)})))
   const single=members.length===1
   const [previewKey,setPreviewKey]=useState('')
+  const excluded=selection??(fresh?rows.filter(({r})=>r.role!=='student').map(row=>row.key):[])
   const recipients=rows.filter(row=>!excluded.includes(row.key))
   const demo=process.env.NODE_ENV==='development'&&!assistant&&process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/,'')==='https://otlyfjciikngdoazjusq.supabase.co'
   const [simulation,setSimulation]=useState<ReturnType<typeof simulateInvites>>([])

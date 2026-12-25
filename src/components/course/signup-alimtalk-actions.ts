@@ -10,6 +10,7 @@ async function delivery(classId: string, student: string, roles: InviteRole[], p
   if (!validSelection(roles)) return null
   const staff = await staffClasses()
   if ((!staff.teacher && classId === 'all') || (staff.teacher && staff.ownerId !== process.env.COURSE_REVIEW_TEACHER_ID)) return null
+  if (!staff.teacher && roles.some(role => role !== 'student')) return null
   const classes = staff.classes.map(row => row.id).filter(id => classId === 'all' || classId === id)
   if (!classes.length) return null
   const { data, error } = await createServiceClient().from('class_student').select('class_id')
