@@ -58,7 +58,7 @@ function ObjectiveMarks({ q, answer, disabled, onChange }: {
               aria-pressed={selected}
               onClick={() => onChange(selected ? null : n)}
               className={cn(
-                'flex h-7 w-7 items-center justify-center rounded-full text-xs font-medium transition-colors',
+                'flex size-8 sm:size-7 items-center justify-center rounded-full text-xs font-medium transition-colors',
                 selected
                   ? result === true
                     ? 'bg-emerald-500 text-white'
@@ -67,7 +67,7 @@ function ObjectiveMarks({ q, answer, disabled, onChange }: {
                       : 'bg-indigo-600 text-white'
                   : isAccepted && !q.is_void
                     ? 'bg-white text-emerald-600 ring-1 ring-inset ring-emerald-400 hover:bg-emerald-50'
-                    : 'bg-gray-100 text-gray-400 hover:bg-gray-200',
+                    : 'bg-muted text-muted-foreground hover:bg-accent',
               )}
             >
               {n}

@@ -4,7 +4,7 @@ import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { kakaoButton, KakaoSymbol } from '@/components/course/kakao-button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
@@ -16,7 +16,7 @@ function Notice({message}:{message:string}){
   const detail=message||(status==='duplicate'?'이미 연결된 계정이에요. 기존 로그인으로 접속해 주세요.':
     status==='denied'?'연결된 강사 계정이 없어요. 조교는 이메일로 로그인해 주세요.':
     status||params.get('login')==='retry'?'로그인을 완료하지 못했어요. 다시 시도해 주세요.':'')
-  return detail?<p role="alert" className="mb-4 text-sm text-red-700">{detail}</p>:null
+  return detail?<p role="alert" className="mb-4 text-sm text-destructive">{detail}</p>:null
 }
 function LoginNotice({message}:{message:string}){
   return <Suspense fallback={null}><Notice message={message}/></Suspense>
@@ -63,22 +63,22 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-[var(--legacy-wash)] to-white px-4">
-      <Card className="w-full max-w-sm border-0 shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
-        <CardHeader className="text-center">
-          <CardTitle className="text-2xl text-[var(--legacy-ink)]">{link?'강사 계정 연결':'강사·조교 로그인'}</CardTitle>
-          <CardDescription className="text-[var(--legacy-muted)]">{link?'기존 강사 계정을 확인한 뒤 본인 카카오계정으로 로그인해 주세요.':'추지혜영어 · 수업 관리'}</CardDescription>
-        </CardHeader>
-        <CardContent>
+    <main className="mx-auto flex min-h-dvh w-full max-w-[448px] flex-col justify-center break-keep px-6 py-10 text-foreground">
+      <header className="mb-7">
+        <p className="mb-2 text-sm font-semibold text-muted-foreground">추지혜영어 · 수업 관리</p>
+        <h1 className="text-[26px] font-bold tracking-tight">{link?'강사 계정 연결':'강사·조교 로그인'}</h1>
+        {link&&<p className="mt-2 text-sm leading-6 text-muted-foreground">기존 강사 계정을 확인한 뒤 본인 카카오계정으로 로그인해 주세요.</p>}
+      </header>
+      <section aria-busy={loading}>
           {!link&&<>
-            <Button type="button" disabled={loading} className="w-full min-h-12 bg-[#FEE500] text-black hover:bg-[#f4dc00]" onClick={()=>kakao(false)}>강사 카카오 로그인</Button>
-            <div className="my-5 text-center text-sm text-[var(--legacy-muted)]">강사·조교 이메일 로그인</div>
+            <button type="button" disabled={loading} className={kakaoButton} onClick={()=>kakao(false)}><KakaoSymbol/>강사 카카오 로그인</button>
+            <div className="my-5 flex items-center gap-3 text-sm font-medium text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">강사·조교 이메일 로그인</div>
           </>}
           <LoginNotice message={message}/>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">이메일</Label>
-              <Input
+              <Input className="min-h-12 rounded-xl bg-background text-base" disabled={loading}
                 id="email"
                 type="email"
                 autoComplete="username"
@@ -89,7 +89,7 @@ export default function LoginPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">비밀번호</Label>
-              <Input
+              <Input className="min-h-12 rounded-xl bg-background text-base" disabled={loading}
                 id="password"
                 type="password" autoComplete="current-password"
                 value={form.password}
@@ -97,20 +97,19 @@ export default function LoginPage() {
                 required
               />
             </div>
-            <Button type="submit" className="w-full bg-[#2463EB] hover:bg-[#1d4ed8]" disabled={loading}>
+            <Button type="submit" variant="action" className="min-h-13 w-full rounded-2xl text-base font-semibold" disabled={loading}>
               {loading ? '확인 중…' : link?'확인 후 카카오 연결':'이메일로 로그인'}
             </Button>
           </form>
-          <button type="button" disabled={loading} className="mt-3 min-h-12 w-full text-sm font-semibold text-[var(--legacy-blue)]" onClick={()=>{setMessage('');setLink(!link)}}>{link?'로그인으로 돌아가기':'처음이신가요? 강사 계정에 카카오 연결'}</button>
-          {!link&&<Link href="/course" className="block text-center text-sm text-[var(--legacy-muted)] underline">학생 로그인</Link>}
-          {!link&&<p className="mt-4 text-center text-sm text-[var(--legacy-muted)]">
+          <button type="button" disabled={loading} className="mt-3 min-h-12 w-full text-sm font-semibold text-[var(--share-blue-deep)]" onClick={()=>{setMessage('');setLink(!link)}}>{link?'로그인으로 돌아가기':'처음이신가요? 강사 계정에 카카오 연결'}</button>
+          {!link&&<Link href="/course" className="flex min-h-11 items-center justify-center text-sm text-muted-foreground underline">학생 로그인</Link>}
+          {!link&&<p className="mt-4 text-center text-sm text-muted-foreground">
             계정이 없나요?{' '}
-            <Link href="/signup" className="text-[var(--legacy-blue)] underline">
+            <Link href="/signup" className="text-[var(--share-blue-deep)] underline">
               회원가입
             </Link>
           </p>}
-        </CardContent>
-      </Card>
-    </div>
+        </section>
+    </main>
   )
 }

@@ -144,7 +144,7 @@ function ClinicShortcuts() {
 
 function MessageItem({ log }: { log: MessageLog }) {
   return (
-    <div className="rounded-xl border bg-white px-5 py-4">
+    <div className="bg-card px-4 py-4 sm:px-5">
       <div className="flex items-start gap-3">
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
           {log.student?.name[0]}
@@ -161,9 +161,9 @@ function MessageItem({ log }: { log: MessageLog }) {
                 공지
               </span>
             )}
-            <span className="text-xs text-gray-400 ml-auto">{formatRelative(log.sent_at)}</span>
+            <span className="text-xs text-muted-foreground ml-auto">{formatRelative(log.sent_at)}</span>
           </div>
-          <p className="whitespace-pre-wrap text-sm text-gray-600 leading-relaxed">{log.message}</p>
+          <p className="whitespace-pre-wrap wrap-anywhere text-sm text-[var(--share-body2)] leading-relaxed">{log.message}</p>
         </div>
       </div>
     </div>
@@ -171,7 +171,7 @@ function MessageItem({ log }: { log: MessageLog }) {
 }
 
 export default function MessagesPage() {
-  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteMessageLogs()
+  const { data, isLoading, isError, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteMessageLogs()
   const [search, setSearch] = useState('')
   const [classFilter, setClassFilter] = useState('')
 
@@ -216,7 +216,7 @@ export default function MessagesPage() {
     <div>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">메시지</h1><p className="text-sm">일반·클리닉 문자 내역입니다. 가입 초대와 수업 알림은 <a className="underline" href="/notifications?view=history">알림 관리 → 발송 이력</a>에서 확인하세요.</p>
+          <h1 className="text-2xl font-bold text-foreground">메시지</h1><p className="mt-1 text-sm text-muted-foreground">일반·클리닉 문자 내역 · <a className="font-semibold text-foreground underline underline-offset-4" href="/notifications?view=history">가입 초대 및 수업 알림 이력 보기</a></p>
 
         </div>
         <BroadcastDialog />
@@ -224,7 +224,7 @@ export default function MessagesPage() {
 
       {/* 발송 바로가기 */}
       <div className="mb-8">
-        <p className="mb-3 text-xs font-semibold text-gray-400 uppercase tracking-wide">발송 바로가기</p>
+        <p className="mb-2 text-sm font-semibold text-[var(--share-body2)]">발송 바로가기</p>
         <div className="flex flex-wrap gap-2">
           <ClinicShortcuts />
           <TodayClasses />
@@ -232,21 +232,22 @@ export default function MessagesPage() {
       </div>
 
       {/* 검색 + 필터 */}
-      <div className="mb-6 flex gap-2">
-        <div className="relative flex-1 max-w-sm">
+      <div className="mb-4 flex flex-wrap gap-2">
+        <div className="relative min-w-0 max-w-lg flex-[1_1_16rem]">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
           <Input
-            placeholder="학생명, 수업명, 내용 검색"
+            aria-label="학생명, 수업명, 내용 검색" placeholder="학생명, 수업명, 내용 검색"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
+            className="min-h-12 border-transparent bg-card pl-9"
           />
         </div>
         {classNames.length > 0 && (
           <select
+            aria-label="메시지 수업 필터"
             value={classFilter}
             onChange={(e) => setClassFilter(e.target.value)}
-            className="rounded-lg border border-input bg-white px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-ring"
+            className="min-h-12 max-w-full rounded-xl bg-muted px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
           >
             <option value="">전체 반</option>
             {classNames.map((name) => (
@@ -256,23 +257,30 @@ export default function MessagesPage() {
         )}
       </div>
 
-      {isLoading ? (
+      {isError&&<div role="alert" className="mb-4 flex flex-wrap items-center gap-3 text-sm">문자 내역을 불러오지 못했어요.
+        <Button variant="outline" onClick={()=>void refetch()}>다시 조회</Button>
+      </div>}
+      {(search||classFilter)&&<div className="mb-3 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+        <span role="status">불러온 {allLogs.length}건 중 {filtered.length}건</span>
+        <Button variant="ghost" onClick={()=>{setClassFilter('');setSearch('')}}>검색 초기화</Button>
+      </div>}
+      {isError&&!data?null:isLoading ? (
         <div className="space-y-3">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="h-20 animate-pulse rounded-xl bg-gray-100" />
           ))}
         </div>
-      ) : filtered.length === 0 ? (
+      ) : filtered.length === 0 && !hasNextPage ? (
         <div className="flex flex-col items-center justify-center gap-3 py-16 text-gray-400">
           <MessageSquare className="h-10 w-10 text-gray-200" />
-          <p className="text-sm">전송 완료된 메시지가 없습니다</p>
+          <p className="text-sm">{search||classFilter?'조건에 맞는 메시지가 없어요.':'발송된 메시지가 없어요.'}</p>
         </div>
       ) : (
         <div className="space-y-8">
           {grouped.map(({ key, logs }) => (
             <div key={key}>
-              <p className="mb-3 text-xs font-semibold text-gray-400 uppercase tracking-wide">{key}</p>
-              <div className="space-y-2">
+              <p className="mb-2 text-sm font-semibold text-[var(--share-body2)]">{key}</p>
+              <div className="divide-y overflow-hidden rounded-[20px]">
                 {logs.map((log) => <MessageItem key={log.id} log={log} />)}
               </div>
             </div>
@@ -287,7 +295,7 @@ export default function MessagesPage() {
                 className="gap-2"
               >
                 <ChevronDown className="h-4 w-4" />
-                {isFetchingNextPage ? '불러오는 중...' : '더 보기'}
+                {isFetchingNextPage ? '불러오는 중…' : filtered.length ? '더 보기' : '이전 내역에서 계속 찾기'}
               </Button>
             </div>
           )}

@@ -123,7 +123,7 @@ function AnswerSheetUploaderContent({ weekId, savedFilePath, autoAnalyze }: Prop
     </section></details>
     {(error || drafts.error) && <div role="alert" className="rounded-xl border border-destructive p-4 text-sm text-destructive">{error || drafts.error?.message}</div>}
     {drafts.isError && <Button variant="outline" onClick={() => void drafts.refetch()}>다시 불러오기</Button>}
-    {!!drafts.data?.length && <label className="block space-y-1 text-sm"><span className="block">자료 등록 내역</span><select aria-label="자료 등록 내역" className="min-h-11 w-full rounded-md border bg-background px-2" value={draft?.id} onChange={event => setSelected(event.target.value)}>{drafts.data.map(d => <option key={d.id} value={d.id}>{new Date(d.created_at).toLocaleString('ko-KR')} · {d.status === 'confirmed' ? '확정 완료' : '검토 대기'}</option>)}</select></label>}
+    {!!drafts.data?.length && <label className="block space-y-1 text-sm"><span className="block">자료 등록 내역</span><select aria-label="자료 등록 내역" className="min-h-11 w-full rounded-xl border bg-background px-2" value={draft?.id} onChange={event => setSelected(event.target.value)}>{drafts.data.map(d => <option key={d.id} value={d.id}>{new Date(d.created_at).toLocaleString('ko-KR')} · {d.status === 'confirmed' ? '확정 완료' : '검토 대기'}</option>)}</select></label>}
     {draft && <AnswerReviewPanel key={draft.id + draft.status} draft={draft} weekId={weekId} saving={saving} onConfirm={confirm} />}
   </div>
 }

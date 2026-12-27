@@ -33,7 +33,7 @@ export type StudentAnswer = {
     exam_question_tag: { concept_tag: ConceptTag | null }[]
   } | null
 }
-export type AttendanceRecord = { id: string; class_id: string; date: string; status: 'present' | 'late' | 'absent' }
+export type AttendanceRecord = { scanned_at?:string|null; id: string; class_id: string; date: string; status: 'present' | 'late' | 'absent' }
 export type ClinicAttendanceRecord = {
   id: string
   clinic_slot_id: string
@@ -79,7 +79,7 @@ export type ShareData = {
 }
 
 export const CIRCLE_NUM = ['①', '②', '③', '④', '⑤']
-export type TabId = 'lessons' | 'attendance' | 'home' | 'score' | 'analysis' | 'vocab' | 'wrongnote'
+export type TabId = 'menu' | 'lessons' | 'attendance' | 'home' | 'score' | 'analysis' | 'vocab' | 'wrongnote'
 
 // ── 차트 입력 타입 ──────────────────────────────────────────────────────────
 // 화면과 /dev 차트에서 같은 입력 형태를 사용한다.

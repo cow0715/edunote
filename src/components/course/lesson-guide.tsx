@@ -60,7 +60,7 @@ export function LessonGuide({base,classId,weekId,date,policy,titles,rows,legacyM
     if(!date)return {step:0,title:'수업일을 지정해 주세요',hint:'수업일이 되어야 학생이 답안을 제출할 수 있어요.',action:link(base+'/settings','수업일 설정')}
     if(!exams.length)return {step:0,title:'이번 주에 볼 시험을 등록하세요',hint:'모의고사만 진행하면 단어 시험은 비워 두세요. 등록 후 주차 홈으로 돌아오세요.',action:link(base+'/settings?tab=mock','모의고사 준비')}
     if(!current)return {step:4,title:'등록한 시험의 입력을 마감했어요',hint:'학생은 성적과 오답을 다시 볼 수 있어요. 마감 후에도 오답을 복습할 수 있어요. 학부모 공개 범위를 확인하세요.',action:<Policy {...settings} caption="공개 범위 확인"/>}
-    if(!active.length)return {step:1,title:'이번 주 학생 명단을 확인하세요',hint:'학생이 가입하면 주차 홈으로 돌아와 출석을 체크하세요.',action:link(join,qr?'가입 QR 열기':'학생 관리')}
+    if(!active.length)return {step:1,title:'이번 주 학생 명단을 확인하세요',hint:'학생이 가입하면 주차 홈으로 돌아와 출석을 체크하세요.',action:link(join,qr?'출석·등록 QR 열기':'학생 관리')}
     if(!started)return {step:1,title:date+' 수업을 준비하고 있어요',hint:'수업 당일 출결을 확인하세요. 미리 입력을 열어도 수업일 전에는 제출할 수 없어요.',action:<Policy {...settings} caption="입력 시간 설정"/>}
     if(missing)return {step:1,title:'출결 미기록 '+missing+'명',hint:'출결을 기록하면 결석자를 제외한 제출 인원을 확인할 수 있어요.'+(live?' 현재 답안 입력이 열려 있어요.':''),action:link(attendance,'출결 기록하기')}
     if(!present.length)return {step:1,title:'응시할 학생이 없어요',hint:'모두 결석으로 기록됐어요. 출결을 다시 확인하세요.',action:link(attendance,'출결 확인하기')}
@@ -79,7 +79,7 @@ export function LessonGuide({base,classId,weekId,date,policy,titles,rows,legacyM
       </button>
       <AdminTour page="week"/>
       <nav aria-label="수업 바로가기" className="flex flex-wrap gap-x-4 text-sm font-medium">
-        {qr&&<Link className="inline-flex min-h-11 items-center" href={join}>학생 가입 QR</Link>}
+        {qr&&<Link className="inline-flex min-h-11 items-center" href={join}>출석·등록 QR</Link>}
         <Link className="inline-flex min-h-11 items-center" data-admin-tour="attendance" href={attendance}>출석 체크</Link>
         <Link className="inline-flex min-h-11 items-center" href="/notifications">알림 관리</Link>
       </nav>

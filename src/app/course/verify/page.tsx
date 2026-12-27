@@ -57,18 +57,18 @@ async function submit(destination:string,_:string,f:FormData){
 }
 
 export default async function VerifyPage({searchParams}:{searchParams:Promise<{notice?:string}>}){
-  if(!courseSmsEnabled())return <main className="mx-auto max-w-[430px] px-5 py-12">처음 받은 가입 링크를 다시 열고 카카오계정 전화번호 제공에 동의해 주세요. 번호가 다르면 담당 선생님께 문의해 주세요.</main>
+  if(!courseSmsEnabled())return <main className="learner-app mx-auto max-w-[430px] px-5 py-12">처음 받은 가입 링크를 다시 열고 카카오계정 전화번호 제공에 동의해 주세요. 번호가 다르면 담당 선생님께 문의해 주세요.</main>
   const destination=readNotice((await searchParams).notice)?.value??''
   const ctx=courseSmsEnabled()?await context():null
   const result=ctx?await createServiceClient().rpc('course_contact_step',{...ctx,p_op:'info'}):null
   const info=result?.data
-  return <main className="mx-auto grid max-w-[430px] gap-6 px-5 py-12">
+  return <main className="learner-app mx-auto grid max-w-[430px] gap-6 px-5 py-12">
     <header className="grid gap-3">
       <p className="text-sm font-semibold text-primary">에듀노트 · 계정 연결</p>
       <h1 className="text-2xl font-bold tracking-tight">휴대폰 번호를 확인해 주세요</h1>
     </header>
     {info?.status==='ok'?<>
-      <section className="grid gap-3">
+      <section className="learner-surface grid gap-4">
         <p>학원에 등록된 {info.relation==='student'?'학생':info.relation==='mother'?'어머니':'아버지'} 번호로 인증번호를 보내드려요.</p>
         <p className="rounded-xl bg-muted p-4 text-center text-xl font-semibold tabular-nums" aria-label={'등록 번호 끝자리 '+info.tail}>***-****-{info.tail}</p>
       </section>

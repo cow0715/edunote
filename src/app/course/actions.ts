@@ -6,6 +6,7 @@ import { dayLabel, missingPaper, validateSheet } from '@/lib/homework-sheet'
 import { reviseHomework } from '@/lib/homework-progress'
 import { confirmationRound, sourceWords, type SelfMark, type SourceItem } from '@/lib/course-vocab-quiz'
 import { changeVocabQuiz, readQuiz } from './vocab-quiz'
+import { scheduleAttendance } from '@/lib/attendance-delivery'
 import { after } from 'next/server'
 import { nextMockRound, pendingMock } from '@/lib/mock-retries'
 import { dispatchHomeworkNotice } from '@/lib/course-retry-delivery'
@@ -416,7 +417,9 @@ async function mutate(f:FormData) {
   if(op==='attendance'){
     const status=field(f,'attendance'),date=field(f,'date')
     if(!target||!['present','late','absent'].includes(status)||!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('출결 입력을 확인해 주세요.')
-    checked((await db.from('attendance').upsert({student_id:target,class_id:classId,date,status},{onConflict:'class_id,student_id,date'})).error)
+    const {data,error}=await db.rpc('edit_class_attendance',{p_class:classId,p_date:date,p_rows:[{student_id:target,status,notify:f.get('notify')==='yes',...(f.has('expected')?{expected:field(f,'expected')}:{})}]})
+    checked(error)
+    scheduleAttendance(data)
     return '출결을 기록했습니다.'
   }
   if(op==='review'){

@@ -17,7 +17,7 @@ function Walkthrough({source}: {source?:string}) {
 it('keeps question links, status filters and submissions inside the walkthrough', async () => {
   render(<Walkthrough/>)
   expect(screen.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual([
-    '#student/home', '#student/lessons', '#student/score', '#student/analysis', '#student/questions',
+    '#student/home', '#student/lessons', '#student/analysis', '#student/menu',
   ])
   fireEvent.click(screen.getByText('질문 작성'))
   fireEvent.change(screen.getByRole('textbox'), {target:{value:'복습 순서가 궁금해요.'}})

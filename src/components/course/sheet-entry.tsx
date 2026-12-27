@@ -105,7 +105,7 @@ export function StudentList({rows:source}:{rows:SheetRow[]}) {
           const matches=rows.filter(r=>r.name.includes(text.trim())&&(group==='전체'||r.group===group))
           if(text.trim()&&matches.length===1)setSelection(matches[0].id)
           }}/>
-          <select aria-label="숙제 확인 상태" className="min-h-11 rounded-xl border bg-background px-2 text-sm font-medium" value={group} onChange={event=>setGroup(event.target.value)}>
+          <select aria-label="숙제 확인 상태" className="min-h-11 rounded-xl border bg-background px-2 text-base font-medium sm:text-sm" value={group} onChange={event=>setGroup(event.target.value)}>
             {groups.map(g=><option key={g} value={g}>{g} {g==='전체'?rows.length:rows.filter(row=>row.group===g).length}</option>)}
           </select>
         </div>

@@ -17,14 +17,14 @@ async function fetchDbStatus(): Promise<DbStatus> {
   const dbEnv = process.env.NEXT_PUBLIC_DB_ENV
   const isProd = dbEnv ? dbEnv === 'prod' : process.env.NODE_ENV === 'production'
 
-  const [{ data: { user } }, { count }] = await Promise.all([
+  const [{ data: { user } }, { count, error }] = await Promise.all([
     supabase.auth.getUser(),
     supabase.from('class').select('*', { count: 'exact', head: true }),
   ])
 
   return {
-    ok: true,
-    label: isProd ? '🔴 운영 DB' : '🟢 개발 DB',
+    ok: !error,
+    label: isProd ? '운영 DB' : '개발 DB',
     url,
     isProd,
     userEmail: user?.email ?? null,
@@ -59,25 +59,33 @@ export default function DevPage() {
   const [db, setDb] = useState<DbStatus | null>(null)
   const [tab, setTab] = useState<Tab>('개발 도구')
 
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
-    fetchDbStatus().then(setDb).catch(() => setDb({ ok: false, label: '연결 실패', url: '', isProd: false, userEmail: null, tableCount: null }))
-  }, [])
+    let active = true
+    fetchDbStatus().then(status => {
+      if (active) setDb(status)
+    }).catch(() => {
+      if (active) setDb({ ok: false, label: '', url: '', isProd: false, userEmail: null, tableCount: null })
+    })
+    return () => { active = false }
+  }, [attempt])
 
   return (
     <div className={isDark ? 'dark' : ''}>
-      <div className="min-h-screen bg-background p-6 text-foreground">
+      <div className="min-h-screen bg-background p-4 sm:p-6 text-foreground">
         {/* 헤더 */}
-        <div className="mb-6 flex items-center justify-between">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 className="text-lg font-bold">⚙ 개발자 도구</h1>
+            <h1 className="text-lg font-bold">개발자 도구</h1>
             <p className="text-xs text-muted-foreground">환경 확인 · 모델 비교 · OCR 테스트</p>
           </div>
           <div className="flex items-center gap-2">
             <button
+              aria-pressed={isDark}
               onClick={() => setIsDark(!isDark)}
-              className="rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-muted"
+              className="min-h-11 rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-muted"
             >
-              {isDark ? '☀ 라이트' : '☾ 다크'}
+              {isDark ? '라이트' : '다크'}
             </button>
           </div>
         </div>
@@ -87,8 +95,9 @@ export default function DevPage() {
           {TABS.map((t) => (
             <button
               key={t}
+              aria-pressed={tab === t}
               onClick={() => setTab(t)}
-              className={`rounded-lg px-4 py-1.5 text-xs font-medium transition-colors ${
+              className={`min-h-11 rounded-lg px-2 py-1.5 text-[13px] sm:px-4 font-medium transition-colors ${
                 tab === t
                   ? 'bg-background text-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground'
@@ -105,24 +114,32 @@ export default function DevPage() {
         {tab === '개발 도구' && <div className="grid gap-5">
 
           {/* DB 상태 */}
-          <Section title="🗄 DB · 세션 상태">
-            {db ? (
+          <Section title="DB · 세션 상태">
+            {db && !db.ok ? (
+              <div role="alert" className="space-y-3 text-sm">
+                <p>DB 상태를 확인하지 못했습니다. 로그인과 연결 상태를 확인해 주세요.</p>
+                <button className="min-h-11 rounded-xl border px-4" onClick={() => {
+                  setDb(null)
+                  setAttempt(value => value + 1)
+                }}>다시 확인</button>
+              </div>
+            ) : db ? (
               <div className="space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-3 [&>:first-child]:shrink-0">
                   <span className="text-xs text-muted-foreground">환경</span>
                   <Badge color={db.isProd ? 'red' : 'green'}>{db.label}</Badge>
                 </div>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-3 [&>:first-child]:shrink-0">
                   <span className="text-xs text-muted-foreground">URL</span>
-                  <code className="max-w-[240px] truncate text-[11px] text-foreground">{db.url}</code>
+                  <code className="min-w-0 text-right text-[13px] [overflow-wrap:anywhere] text-foreground">{db.url}</code>
                 </div>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-3 [&>:first-child]:shrink-0">
                   <span className="text-xs text-muted-foreground">로그인</span>
-                  <span className="text-xs font-medium text-foreground">{db.userEmail ?? '미로그인'}</span>
+                  <span className="min-w-0 text-right text-[13px] font-medium text-foreground [overflow-wrap:anywhere]">{db.userEmail ?? '미로그인'}</span>
                 </div>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-3 [&>:first-child]:shrink-0">
                   <span className="text-xs text-muted-foreground">class 테이블</span>
-                  <Badge color="gray">{db.tableCount ?? '-'}개</Badge>
+                  <Badge color="gray">{db.tableCount === null ? '미확인' : db.tableCount + '개'}</Badge>
                 </div>
                 {db.isProd && (
                   <p className="rounded-lg bg-red-50 p-2.5 text-xs text-red-600 dark:bg-red-900/20 dark:text-red-400">
@@ -131,12 +148,12 @@ export default function DevPage() {
                 )}
               </div>
             ) : (
-              <p className="text-xs text-muted-foreground">연결 확인 중...</p>
+              <p role="status" className="text-sm text-muted-foreground">연결 확인 중…</p>
             )}
           </Section>
         </div>}
 
-        <p className="mt-8 text-center text-[11px] text-muted-foreground">/dev — 개발용 페이지 (프로덕션 배포 시 접근 제한 권장)</p>
+        <p className="mt-8 text-center text-[13px] text-muted-foreground">개발 환경 전용 도구</p>
       </div>
     </div>
   )

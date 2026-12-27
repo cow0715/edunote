@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useMemo } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useNowTick } from '@/hooks/use-now-tick'
 import { isSchedulePast as isSchedulePastAt } from '@/lib/sms-schedule'
 import { MessageSquare, Copy, Check, Send, XCircle, Loader2, X, Sparkles, ChevronDown, ChevronUp, RotateCcw, Save } from 'lucide-react'
@@ -123,11 +124,15 @@ interface Props {
 }
 
 export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
+  const qc = useQueryClient()
   const [open, setOpen] = useState(false)
+  const [loadError, setLoadError] = useState('')
+  const [delivered, setDelivered] = useState<Record<string, RecipientKey[]>>({})
   const [loading, setLoading] = useState(false)
   const [messages, setMessages] = useState<SmsMessage[]>([])
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [selectedRecipients, setSelectedRecipients] = useState<Record<string, Set<RecipientKey>>>({})
+  const [scheduled, setScheduled] = useState<Record<string, boolean>>({})
   const [sendStatus, setSendStatus] = useState<Record<string, SendStatus>>({})
   const [sendError, setSendError] = useState<Record<string, string>>({})
   const [sendingAll, setSendingAll] = useState(false)
@@ -162,10 +167,8 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
   }
 
   async function generate() {
-    if (sentCount > 0) {
-      const ok = window.confirm(`이미 ${sentCount}명에게 발송됐습니다.\n재생성하면 발송 상태가 초기화됩니다. 계속할까요?`)
-      if (!ok) return
-    }
+    if (loading || messages.length) return
+    setLoadError('')
     await runWithLoading(setLoading, async () => {
       const res = await fetch(`/api/weeks/${weekId}/sms`, {
         method: 'POST',
@@ -188,7 +191,7 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
       setSelectedRecipients(defaults)
       setSendStatus({})
       setSendError({})
-    }, (e) => toast.error(errorMessage(e, 'SMS 생성에 실패했습니다')))
+    }, (e) => setLoadError(errorMessage(e, '문자 대상자를 불러오지 못했습니다.')))
   }
 
   function applyTemplate() {
@@ -202,7 +205,7 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
 
   async function generateWithAi() {
     if (sentCount > 0) {
-      const ok = window.confirm(`이미 ${sentCount}명에게 발송되었습니다.\nAI로 다시 적용하면 발송 상태가 초기화됩니다. 계속할까요?`)
+      const ok = window.confirm(`이미 ${sentCount}명에게 발송되었습니다.\n이미 처리한 학생은 제외하고 남은 학생의 문구를 바꿀까요?`)
       if (!ok) return
     }
     const text = templateMessage.trim()
@@ -227,16 +230,13 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
           ? m
           : { ...m, message: buildMessageFromTemplate(refinedText, m.student_name, m.student_data, smsMeta) }
       )))
-      setSendStatus({})
-      setSendError({})
       toast.success('AI로 다듬은 문구를 학생별 문자에 적용했습니다')
     }, (e) => toast.error(errorMessage(e, 'AI 문구 다듬기에 실패했습니다')))
   }
 
   function handleOpen(v: boolean) {
     setOpen(v)
-    if (v && messages.length === 0) generate()
-    if (!v) { setSendStatus({}); setSendError({}); setScheduleEnabled(false); const ns = getNearestSchedule(); setScheduleDate(ns.date); setScheduleTime(ns.time) }
+    if (v && messages.length === 0 && !loading) void generate()
   }
 
   function buildScheduledDate() {
@@ -273,6 +273,7 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
     for (const m of messages) {
       const phoneMap: Record<RecipientKey, string | null> = { mother: m.mother_phone, father: m.father_phone, student: m.phone }
       for (const key of (['mother', 'father', 'student'] as RecipientKey[])) {
+        if (sendStatus[m.student_id] === 'success' || delivered[m.student_id]?.includes(key)) continue
         if (phoneMap[key]) {
           stats[key].total++
           if (selectedRecipients[m.student_id]?.has(key)) stats[key].selected++
@@ -280,7 +281,7 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
       }
     }
     return stats
-  }, [messages, selectedRecipients])
+  }, [messages, selectedRecipients, delivered, sendStatus])
 
   function typeCheckState(key: RecipientKey): boolean | 'indeterminate' {
     const { total, selected } = typeStats[key]
@@ -295,6 +296,7 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
     setSelectedRecipients((prev) => {
       const next = { ...prev }
       for (const m of messages) {
+        if (sendStatus[m.student_id] === 'success' || delivered[m.student_id]?.includes(key)) continue
         const phone = key === 'mother' ? m.mother_phone : key === 'father' ? m.father_phone : m.phone
         if (!phone) continue
         const s = new Set(next[m.student_id] ?? [])
@@ -315,7 +317,7 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
 
   async function sendOne(m: SmsMessage) {
     // 확정 판정 — 화면 값(nowTick)은 최대 10초 뒤처지므로 보낼 때 다시 잰다
-    if (scheduleEnabled && isSchedulePastAt(scheduleDate, scheduleTime, Date.now())) {
+    if (scheduleEnabled && (!scheduleDate || !scheduleTime || isSchedulePastAt(scheduleDate, scheduleTime, Date.now()))) {
       toast.error('예약 시간은 현재 시간 이후로 설정해주세요')
       return
     }
@@ -347,25 +349,37 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
         body: JSON.stringify({ targets, weekId, scheduledDate: buildScheduledDate() }),
       })
       const results = await res.json()
+      if (!res.ok || !Array.isArray(results) || results.length !== targets.length ||
+          results.some(r => typeof r?.success !== 'boolean')) throw new Error()
       const allSuccess = results.every((r: { success: boolean }) => r.success)
 
       if (allSuccess) {
+        setScheduled(prev => ({...prev,[m.student_id]:scheduleEnabled}))
         setSendStatus((prev) => ({ ...prev, [m.student_id]: 'success' }))
+        qc.invalidateQueries({ queryKey: ['message-logs'] })
+        qc.invalidateQueries({ queryKey: ['message-logs-infinite'] })
       } else {
-        const failedResults = results.filter((r: { success: boolean; error?: string }) => !r.success)
+        const failedResults = results.filter(r => !r.success)
+        const sent = [...keys].filter(key => results.some(r => r.success && r.recipientLabel === RECIPIENT_LABEL[key]))
+        if (sent.length) {
+          void qc.invalidateQueries({queryKey: ['message-logs']})
+          void qc.invalidateQueries({queryKey: ['message-logs-infinite']})
+          setDelivered(prev => ({...prev,[m.student_id]:[...(prev[m.student_id] ?? []),...sent]}))
+          setSelectedRecipients(prev => ({...prev,[m.student_id]:new Set([...keys].filter(key => !sent.includes(key)))}))
+        }
         const errorMsg = failedResults[0]?.error ?? '발송 실패'
         setSendStatus((prev) => ({ ...prev, [m.student_id]: 'error' }))
         setSendError((prev) => ({ ...prev, [m.student_id]: errorMsg }))
       }
     }, () => {
       setSendStatus((prev) => ({ ...prev, [m.student_id]: 'error' }))
-      setSendError((prev) => ({ ...prev, [m.student_id]: '네트워크 오류' }))
+      setSendError((prev) => ({ ...prev, [m.student_id]: '처리 결과 미확인 · 재발송 전 문자 내역을 확인하세요.' }))
     })
   }
 
   async function sendAll() {
     // 확정 판정 — 화면 값(nowTick)은 최대 10초 뒤처지므로 보낼 때 다시 잰다
-    if (scheduleEnabled && isSchedulePastAt(scheduleDate, scheduleTime, Date.now())) {
+    if (scheduleEnabled && (!scheduleDate || !scheduleTime || isSchedulePastAt(scheduleDate, scheduleTime, Date.now()))) {
       toast.error('예약 시간은 현재 시간 이후로 설정해주세요')
       return
     }
@@ -391,35 +405,38 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
     <Sheet open={open} onOpenChange={value => { if (!value && (sending || aiGenerating)) return; void handleOpen(value) }}>
       <SheetTrigger asChild>
         {children ?? (
-          <Button variant="outline">
+          <Button className="min-h-11" variant="outline">
             <MessageSquare className="mr-2 h-4 w-4" />문자 발송
           </Button>
         )}
       </SheetTrigger>
 
-      <SheetContent className="w-full sm:max-w-lg flex flex-col gap-0 p-0" showCloseButton={false}>
+      <SheetContent className="admin-panel w-full sm:max-w-lg flex flex-col gap-0 p-0" showCloseButton={false}>
         {/* ── 헤더: 제목 + 재생성 + 프롬프트 ── */}
         <SheetHeader className="px-5 py-4 border-b shrink-0">
           <div className="flex items-center justify-between">
             <SheetTitle>{weekLabel ?? `${weekNumber}주차`} 문자 발송</SheetTitle>
             <div className="flex items-center gap-2">
               <SheetClose asChild>
-                <button disabled={sending || aiGenerating} aria-label="문자 발송 닫기" className="rounded p-1.5 hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600">
+                <button disabled={sending || aiGenerating} aria-label="문자 발송 닫기" className="grid size-11 place-items-center rounded-xl p-1.5 hover:bg-muted transition-colors text-muted-foreground hover:text-muted-foreground">
                   <X className="h-4 w-4" />
-                  <span className="sr-only">Close</span>
+                  <span className="sr-only">닫기</span>
                 </button>
               </SheetClose>
             </div>
           </div>
         </SheetHeader>
 
-        <fieldset disabled={sending} className="m-0 min-h-0 min-w-0 flex-1 overflow-y-auto border-0 p-0">
+        {loadError && <div role="alert" className="grid gap-3 p-5 text-sm">{loadError}
+          <Button variant="outline" onClick={generate}>다시 불러오기</Button>
+        </div>}
+        <fieldset disabled={sending || aiGenerating} className="m-0 min-h-0 min-w-0 flex-1 overflow-y-auto border-0 p-0">
         {messages.length > 0 && !loading && (
-          <div className="border-b bg-white px-5 py-4">
+          <div className="border-b bg-card px-5 py-4">
             <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-sm font-semibold text-gray-900">공통 문자 템플릿</p>
-                <p className="mt-0.5 text-xs text-gray-400">강사 메시지를 먼저 두고, 아래에 학생별 학습 데이터를 붙입니다.</p>
+                <p className="text-sm font-semibold text-foreground">공통 문자 템플릿</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">강사 메시지를 먼저 두고, 아래에 학생별 학습 데이터를 붙입니다.</p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <Button variant="outline" size="sm" onClick={applyTemplate} disabled={sending || !templateMessage.trim()} className="h-8 text-xs">학생별 문자에 적용</Button>
@@ -438,16 +455,16 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
               className="resize-none text-sm"
             />
             {templateStale && <p role="status" className="mt-2 text-xs text-[var(--share-red)]">공통 문구가 바뀌었습니다. 학생별 문자에 적용한 뒤 발송해 주세요.</p>}
-            <div className="mt-1.5 flex items-center justify-between gap-3 text-xs text-gray-400">
+            <div className="mt-1.5 flex items-center justify-between gap-3 text-xs text-muted-foreground">
               <span>적용하면 미발송 학생의 이름·날짜·개인 링크를 넣어 문자를 만듭니다.</span>
-              <span className={templateMessage.length > 90 ? 'text-amber-500' : ''}>{templateMessage.length}자</span>
+              <span style={{whiteSpace: 'nowrap'}} className={templateMessage.length > 90 ? 'text-amber-500' : ''}>{templateMessage.length}자</span>
             </div>
 
-            <div className="mt-3 overflow-hidden rounded-lg border border-gray-200 bg-white">
+            <div className="mt-3 overflow-hidden rounded-lg border border-gray-200 bg-card">
               <button
                 type="button"
                 onClick={() => setPromptOpen((v) => !v)}
-                className="flex w-full items-center justify-between px-3 py-2 text-xs text-gray-500 transition-colors hover:bg-[var(--control-bg)]"
+                className="flex w-full items-center justify-between px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-[var(--control-bg)]"
               >
                 <span className="flex flex-wrap items-center gap-1.5">
                   문자 프롬프트 수정
@@ -461,20 +478,20 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
               {promptOpen && (
                 <div className="border-t border-gray-200">
                   <div className="border-b border-gray-100 px-3 py-2">
-                    <p className="text-[11px] text-gray-400">AI로 다듬기부터 적용됩니다. 저장 후 바로 생성해도 최신 프롬프트를 사용합니다.</p>
+                    <p className="text-[11px] text-muted-foreground">AI로 다듬기부터 적용됩니다. 저장 후 바로 생성해도 최신 프롬프트를 사용합니다.</p>
                   </div>
                   <Textarea
                     value={promptText}
                     onChange={(e) => setPromptText(e.target.value)}
-                    className="min-h-[220px] resize-y rounded-none border-0 bg-gray-50 font-mono text-xs leading-relaxed focus-visible:ring-0"
+                    className="min-h-[220px] resize-y rounded-none border-0 bg-muted font-mono text-xs leading-relaxed focus-visible:ring-0"
                     spellCheck={false}
                   />
-                  <div className="sticky bottom-0 flex justify-between border-t border-gray-200 bg-white px-3 py-2">
+                  <div className="sticky bottom-0 flex justify-between border-t border-gray-200 bg-card px-3 py-2">
                     <Button
                       size="sm"
                       variant="ghost"
                       onClick={() => setPromptText(SMS_RULES)}
-                      className="h-7 text-xs text-gray-400 hover:text-gray-600"
+                      className="h-7 text-xs text-muted-foreground hover:text-muted-foreground"
                     >
                       <RotateCcw className="mr-1 h-3 w-3" />
                       기본값으로 되돌리기
@@ -497,27 +514,27 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
 
         {/* ── 예약 발송 토글 ── */}
         {messages.length > 0 && !loading && (
-          <div className="px-5 py-2.5 border-b bg-white shrink-0 space-y-2">
+          <div className="px-5 py-2.5 border-b bg-card shrink-0 space-y-2">
             <label className="flex items-center gap-2 cursor-pointer">
               <Checkbox
                 checked={scheduleEnabled}
                 onCheckedChange={(v) => setScheduleEnabled(!!v)}
               />
-              <span className="text-xs font-medium text-gray-700">예약 발송</span>
+              <span className="text-xs font-medium text-foreground">예약 발송</span>
             </label>
             {scheduleEnabled && (
-              <div className="flex gap-2 ml-6">
+              <div className="flex flex-wrap gap-2">
                 <input
-                  type="date"
+                  aria-label="예약 날짜" type="date"
                   value={scheduleDate}
                   min={new Date().toISOString().slice(0, 10)}
                   onChange={(e) => setScheduleDate(e.target.value)}
-                  className="flex-1 rounded-md border border-input bg-white px-3 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+                  className="flex-1 rounded-xl border border-input bg-card px-3 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
                 />
-                <select
+                <select aria-label="예약 시간"
                   value={scheduleTime}
                   onChange={(e) => setScheduleTime(e.target.value)}
-                  className="flex-1 rounded-md border border-input bg-white px-3 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+                  className="flex-1 rounded-xl border border-input bg-card px-3 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
                 >
                   {TIME_OPTIONS.map((t) => <option key={t} value={t}>{t}</option>)}
                 </select>
@@ -531,8 +548,8 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
 
         {/* ── 빠른 선택 (메시지 있을 때만) ── */}
         {messages.length > 0 && !loading && (
-          <div className="flex items-center gap-1.5 px-5 py-2.5 border-b bg-gray-50 shrink-0">
-            <span className="text-xs text-gray-400 mr-1 shrink-0">전체 선택</span>
+          <div className="flex items-center gap-1.5 px-5 py-2.5 border-b bg-muted shrink-0">
+            <span className="text-xs text-muted-foreground mr-1 shrink-0">전체 선택</span>
             {(['mother', 'father', 'student'] as RecipientKey[]).map((key) => {
               const { total } = typeStats[key]
               if (total === 0) return null
@@ -544,17 +561,17 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
                   className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
                     state === true ? 'border-primary bg-primary/10 text-primary'
                     : state === 'indeterminate' ? 'border-primary/50 bg-primary/5 text-primary/70'
-                    : 'border-gray-200 bg-white text-gray-500 hover:border-gray-300'
+                    : 'border-gray-200 bg-card text-muted-foreground hover:border-gray-300'
                   }`}
                 >
                   <span className={`flex h-3 w-3 items-center justify-center rounded-sm border ${
                     state === true ? 'border-primary bg-primary' : state === 'indeterminate' ? 'border-primary/50 bg-primary/10' : 'border-gray-300'
                   }`}>
-                    {state === true && <span className="block h-1.5 w-1.5 rounded-sm bg-white" />}
+                    {state === true && <span className="block h-1.5 w-1.5 rounded-sm bg-card" />}
                     {state === 'indeterminate' && <span className="block h-px w-2 bg-primary/70" />}
                   </span>
                   {RECIPIENT_LABEL[key]}
-                  <span className={state ? 'text-primary/60' : 'text-gray-400'}>{total}</span>
+                  <span className={state ? 'text-primary/60' : 'text-muted-foreground'}>{total}</span>
                 </button>
               )
             })}
@@ -564,12 +581,12 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
         {/* ── 메시지 목록 ── */}
         <div>
           {loading ? (
-            <div className="flex flex-col items-center justify-center gap-3 py-20 text-gray-400">
+            <div className="flex flex-col items-center justify-center gap-3 py-20 text-muted-foreground">
               <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
               <p className="text-sm">{aiGenerating ? 'AI가 학생 데이터로 문자를 작성하고 있습니다...' : '학생별 데이터를 불러오고 있습니다...'}</p>
             </div>
-          ) : messages.length === 0 ? (
-            <div className="flex items-center justify-center py-20 text-sm text-gray-400">채점 완료된 학생이 없습니다</div>
+          ) : loadError ? null : messages.length === 0 ? (
+            <div className="flex items-center justify-center py-20 text-sm text-muted-foreground">채점 완료된 학생이 없습니다</div>
           ) : (
             <div className="divide-y">
               {messages.map((m) => {
@@ -583,19 +600,19 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
                 ]
                 const available = PHONES.filter((p) => !!p.phone)
                 return (
-                  <div key={m.student_id} className={`px-5 py-4 space-y-2.5 ${status === 'success' ? 'bg-green-50/50' : status === 'error' ? 'bg-red-50/50' : ''}`}>
+                  <div key={m.student_id} className={`px-5 py-4 space-y-2.5 ${status === 'success' ? 'bg-muted' : status === 'error' ? 'bg-destructive/5' : ''}`}>
                     {/* 학생명 + 발송 상태 + 수신자 선택 */}
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="flex items-center gap-2 pt-0.5">
-                        <span className="font-medium text-gray-900 text-sm">{m.student_name}</span>
+                        <span className="font-medium text-foreground text-sm">{m.student_name}</span>
                         {status === 'success' && (
                           <span className="flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">
-                            <Check className="h-3 w-3" />발송완료
+                            <Check className="h-3 w-3" />{scheduled[m.student_id] ? '예약 완료' : '발송 완료'}
                           </span>
                         )}
                         {status === 'error' && (
                           <span className="flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-600">
-                            <XCircle className="h-3 w-3" />발송실패
+                            <XCircle className="h-3 w-3" />{delivered[m.student_id]?.length ? '일부 실패' : error?.startsWith('처리 결과 미확인') ? '확인 필요' : '발송 실패'}
                           </span>
                         )}
                       </div>
@@ -608,11 +625,11 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
                               <Checkbox
                                 checked={keys.has(p.key)}
                                 onCheckedChange={() => toggleRecipient(m.student_id, p.key)}
-                                disabled={status === 'success'}
+                                disabled={status === 'success' || delivered[m.student_id]?.includes(p.key)}
                                 className="h-3.5 w-3.5"
                               />
-                              <span className="text-xs font-medium text-gray-700">{RECIPIENT_LABEL[p.key]}</span>
-                              <span className="text-xs text-gray-400">{p.phone}</span>
+                              <span className="text-xs font-medium text-foreground">{RECIPIENT_LABEL[p.key]}</span>
+                              <span className="text-xs text-muted-foreground">{p.phone}{delivered[m.student_id]?.includes(p.key) ? ' · 처리 완료' : ''}</span>
                             </label>
                           ))}
                         </div>
@@ -628,18 +645,20 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
                       disabled={status === 'success'}
                     />
 
-                    <div className="flex items-center justify-between">
-                      <span className={`text-xs ${m.message.length > 90 ? 'text-amber-500' : 'text-gray-400'}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className={`text-xs ${m.message.length > 90 ? 'text-amber-500' : 'text-muted-foreground'}`}>
                         {m.message.length}자{m.message.length > 90 && ' (장문 LMS)'}
                       </span>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {error && <span className="text-xs text-red-400">{error}</span>}
+                        {error && <span role="alert" className="text-xs text-destructive">{error}</span>}
                         <Button size="sm" variant="outline" onClick={() => copyMessage(m.student_id, m.message)} className="h-7 text-xs" disabled={status === 'success'}>
                           {copiedId === m.student_id ? <><Check className="mr-1 h-3 w-3 text-green-600" />복사됨</> : <><Copy className="mr-1 h-3 w-3" />복사</>}
                         </Button>
                         <Button
                           size="sm"
-                          onClick={() => sendOne(m)}
+                          onClick={() => {
+                            if (window.confirm(m.student_name + ' 학생 관련 문자 ' + keys.size + '건을 ' + (scheduleEnabled ? scheduleDate + ' ' + scheduleTime + '에 예약' : '지금 발송') + '할까요?')) void sendOne(m)
+                          }}
                           variant="action"
                           disabled={templateStale || !m.message.trim() || keys.size === 0 || status === 'sending' || status === 'success' || (scheduleEnabled && (!scheduleDate || !scheduleTime || isSchedulePast))}
                           className={`h-7 text-xs ${status === 'success' ? 'bg-green-500 hover:bg-green-500 text-white' : ''}`}
@@ -647,7 +666,7 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
                           {status === 'sending' && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
                           {status === 'success' && <Check className="mr-1 h-3 w-3" />}
                           {(status === 'idle' || status === 'error') && <Send className="mr-1 h-3 w-3" />}
-                          {status === 'sending' ? '처리 중' : status === 'success' ? (scheduleEnabled ? '예약 완료' : '발송 완료') : scheduleEnabled ? '예약' : '발송'}
+                          {status === 'sending' ? '처리 중' : status === 'success' ? (scheduled[m.student_id] ? '예약 완료' : '발송 완료') : scheduleEnabled ? '예약' : '발송'}
                         </Button>
                       </div>
                     </div>
@@ -660,7 +679,7 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
         </fieldset>
         {messages.length > 0 && <footer aria-label="최종 발송" className="shrink-0 space-y-2 border-t border-border bg-background px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div className="flex items-center justify-between gap-3">
-            <div><p className="text-sm font-semibold">학생 {sendableMessages.length}명 · 수신자 {targetCount}건</p><p className="mt-1 text-xs text-muted-foreground">{scheduleEnabled ? `예약 ${scheduleDate} ${scheduleTime}` : '즉시 발송'}{sentCount > 0 ? ` · 발송 완료 ${sentCount}명 제외` : ''}</p></div>
+            <div><p className="text-sm font-semibold">학생 {sendableMessages.length}명 · 수신자 {targetCount}건</p><p className="mt-1 text-xs text-muted-foreground">{scheduleEnabled ? `예약 ${scheduleDate} ${scheduleTime}` : '즉시 발송'}{sentCount > 0 ? ` · 처리 완료 ${sentCount}명 제외` : ''}</p></div>
             <Button variant="action" onClick={sendAll} disabled={templateStale || !hasSendableMessage || loading || sending || aiGenerating || (scheduleEnabled && (!scheduleDate || !scheduleTime || isSchedulePast))}>{sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}{sending ? '발송 중…' : scheduleEnabled ? '예약 발송' : '전체 발송'}</Button>
           </div>
         </footer>}

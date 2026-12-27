@@ -64,8 +64,8 @@ export default function ReportCardDetailPage({ params }: { params: Promise<{ stu
     }
   }
 
-  if (isLoading) return <div className="p-6 text-sm text-gray-500">불러오는 중...</div>
-  if (error || !data) return <div className="p-6 text-sm text-red-500">성적표를 불러올 수 없습니다</div>
+  if (isLoading) return <div className="p-6 text-sm text-muted-foreground" role="status">성적표 불러오는 중…</div>
+  if (error || !data) return <div className="p-6 text-sm text-destructive" role="alert">성적표를 불러올 수 없습니다</div>
 
   const { card, student, metrics, previous, academy, classContext } = data
   const suggestedGrade = suggestGrade(metrics.overallAvg)
@@ -172,9 +172,9 @@ export default function ReportCardDetailPage({ params }: { params: Promise<{ stu
   return (
     <div className="report-card-root">
       {/* 상단 툴바 */}
-      <div className="print:hidden sticky top-0 z-10 -mx-4 -mt-4 md:-mx-6 md:-mt-6 mb-4 border-b bg-white px-4 md:px-6 py-3 flex items-center justify-between gap-3">
+      <div className="print:hidden sticky top-0 z-10 -mx-4 -mt-4 md:-mx-6 md:-mt-6 mb-4 border-b bg-white px-4 md:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
-          <Button variant="ghost" size="sm" onClick={() => router.push('/students')}>
+          <Button variant="ghost" size="sm" aria-label="학생 관리로 돌아가기" onClick={() => router.push('/students')}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div className="min-w-0">
@@ -191,7 +191,7 @@ export default function ReportCardDetailPage({ params }: { params: Promise<{ stu
             <p className="text-xs text-gray-400">{card.period_start} ~ {card.period_end}</p>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
           <Button variant="outline" size="sm" onClick={handleSave} disabled={update.isPending || !dirty}>
             <Save className="mr-1.5 h-4 w-4" />
             저장
@@ -214,7 +214,7 @@ export default function ReportCardDetailPage({ params }: { params: Promise<{ stu
       </div>
 
       <Dialog open={sendDialogOpen} onOpenChange={setSendDialogOpen}>
-        <DialogContent className="max-w-xl rounded-[24px] border-0 bg-white shadow-[0px_10px_40px_rgba(0,75,198,0.08)]">
+        <DialogContent className="max-w-xl rounded-[20px] border-0 bg-white">
           <DialogHeader>
             <DialogTitle className="text-xl font-extrabold text-[var(--legacy-ink)]">성적표 링크 전송 확인</DialogTitle>
             <DialogDescription>
@@ -282,8 +282,8 @@ export default function ReportCardDetailPage({ params }: { params: Promise<{ stu
         </DialogContent>
       </Dialog>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px] print:block">
-        <div className="print-area">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px] print:block">
+        <div className="print-area min-w-0 overflow-x-auto print:overflow-visible">
           <ReportCardPreview
             student={student}
             card={{

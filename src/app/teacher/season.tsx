@@ -91,7 +91,7 @@ export function SeasonSite({studentUrl}: {studentUrl?: string} = {}){
         </div>)}
       </nav>
       <a className="contact" href="/teacher#contact" onClick={close}>수강 문의 <ArrowUpRight size={17}/></a>
-      <button className="hamb" aria-label={mobile?'메뉴 닫기':'메뉴 열기'} onClick={()=>{setMobile(!mobile);setMenu(-1)}}>{mobile?<X/>:<Menu/>}</button>
+      <button className="hamb" aria-expanded={mobile} aria-label={mobile?'메뉴 닫기':'메뉴 열기'} onClick={()=>{setMobile(!mobile);setMenu(-1)}}>{mobile?<X/>:<Menu/>}</button>
     </div></header>
     {(menu>=0||mobile)&&<button className="shade" aria-label="메뉴 닫기" onClick={close}/>}
     {board?<SeasonBoard kind={board} params={params} notices={notices}/>:<main>

@@ -72,7 +72,7 @@ export function CourseExplanation({title, question, points, askHref}: {
     }
   }, [])
   return <dialog aria-label="문항 해설" ref={dialog} onCancel={event => { event.preventDefault(); if (event.target === event.currentTarget) close() }}
-    className="fixed inset-0 m-auto h-[100dvh] max-h-[100dvh] w-full max-w-[540px] flex-col overflow-hidden border-0 bg-[var(--share-canvas)] p-0 text-[var(--share-ink)] backdrop:bg-[var(--share-canvas)] open:flex">
+    className="learner-app fixed inset-0 m-auto h-[100dvh] max-h-[100dvh] w-full max-w-[540px] flex-col overflow-hidden border-0 bg-[var(--share-canvas)] p-0 text-[var(--share-ink)] backdrop:bg-[var(--share-canvas)] open:flex">
     <div className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-[var(--share-line)] px-4 pt-[env(safe-area-inset-top)]">
       <button type="button" onClick={close} className={`${PRESS} -ml-1 inline-flex min-h-11 shrink-0 items-center text-sm font-bold`}>
         <ChevronLeft size={18} aria-hidden="true"/>{overlay ? '돌아가기' : '내 수업'}
@@ -80,9 +80,12 @@ export function CourseExplanation({title, question, points, askHref}: {
       <span className="truncate text-[13px] text-[var(--share-body2)]">{title}</span>
       {askHref&&<Link prefetch={false} href={askHref} className="inline-flex min-h-11 shrink-0 items-center text-sm font-bold text-[var(--share-blue-deep)] active:opacity-60">이 문제 질문하기</Link>}
     </div>
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-t-[24px] bg-[var(--share-card)] px-5 py-6">
+      <div className="mb-5">
       <h1 className="text-[20px] font-extrabold">{question.number}번 · {question.typeName}</h1>
       <AnswerComparison mine={question.mine} correct={question.correct} points={points} marker={value=>question.markers?.[value-1] ?? String(value)}/>
+      </div>
+      <h2 className="mb-2 text-[18px] font-bold">풀이 해설</h2>
       {question.commentary}
       {!question.commentaryContainsPaper&&question.paper&&<details ref={paper} className="mt-6 border-t border-[var(--share-line)] pt-3">
         <summary className="min-h-11 cursor-pointer text-[15px] font-extrabold">문제 원문</summary>

@@ -228,8 +228,8 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
     if(studentHome&&course.studentHomeworkClasses.has(week.class_id)&&course.examWeeks.has(week.id)&&week.course_tasks?.length){
       const submitted=!!sheet?.submitted
       const remaining=submitted?sheet.remaining.length:0
-      if(submitted&&!remaining)return rows
       rows.push({id:'sheet-'+week.id,week:week.id,name:'과제',remaining,pending:!submitted||remaining>0,status:remaining?'homework':submitted?'done':'input',body:
+        submitted&&!remaining ? <TaskLine name="과제" indicator value={sheet.completed.length+'개 완료'} note="제출 완료"/> :
         <TaskLink task={{name:'과제',detail:submitted?sheet.completed.length+' / '+(sheet.completed.length+sheet.remaining.length)+' 완료':undefined,note:remaining?'제출됨 · 미완료 '+remaining+'개':'체크리스트 제출 전'}} href={'/course/task/homework/'+week.id}>{submitted?'남은 과제 체크하기':'과제 체크하기'}</TaskLink>
       })
     }else if (sheet && (sheet.submitted || current.has(week.id) || guardianHome)) {
@@ -238,6 +238,7 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
       const showItems = sheet.submitted && remaining>0
       const direct = !!overview && remaining === 1
       rows.push({id:'sheet-'+week.id,week:week.id,name:'숙제',remaining,pending:!complete,
+        homeworkProgress:complete&&total?done+' / '+total+' 완료':undefined,
         status:!sheet.submitted?'missing':complete?'done':'homework',body:<>
           <TaskLine name="숙제" indicator={studentHome && sheet.submitted ? complete : undefined}
             detail={showItems && direct ? '남은 범위 · '+sheet.remaining[0] : undefined}
@@ -308,7 +309,7 @@ export async function CourseSummary({ studentId, periodId, parent=false, view = 
       const list=view==='lessons'?[]:exams.filter(e=>e.week_id===week.id && attempts.some(a=>a.exam_id===e.id))
       const tasks=activities.filter(t=>t.week_id===week.id&&t.kind!=='question')
       if(!list.length&&!tasks.length)return null
-      return <WeekContent key={week.id} id={week.id}><div className="grid gap-3 border-t border-[var(--share-line)] pt-3"><b>{week.week_number}주차</b>
+      return <WeekContent key={week.id} id={week.id}><div className="grid gap-2 text-[13px] text-[var(--share-body2)] [&>a]:rounded-xl [&>a]:bg-[var(--share-box-on-card)] [&>a]:p-3 [&>a]:text-[var(--share-blue-deep)] [&>details]:rounded-xl [&>details]:bg-[var(--share-box-on-card)] [&>details]:px-3 [&_summary]:min-h-12 [&_summary]:cursor-pointer [&_summary]:content-center"><b>{week.week_number}주차</b>
         {list.map(exam=>{
           const items=exam.items as CourseItem[]
           const attempt=attempts.find(a=>a.exam_id===exam.id)

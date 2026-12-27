@@ -104,10 +104,11 @@ export function pendingNoticeLabel(kind: 'vocab' | 'homework') {
 type NoticeKey = { test_id: string; student_id: string }
 type Recipient = { phone: string; title: string; mistakes: number }
 
-export async function submitCourseAlimtalk(config: { key:string; secret:string; pfId:string; templateId:string }, phone:string, variables:Record<string,string>) {
+export async function submitCourseAlimtalk(config: { key:string; secret:string; pfId:string; templateId:string; attendanceFallback?:boolean }, phone:string, variables:Record<string,string>) {
   if(process.env.NODE_ENV==='development') throw Error('개발환경 실제 발송 보류')
-  const from = courseSmsEnabled() ? fallbackSender() : undefined
-  if ((courseSmsEnabled() && !from) || !allowedCourseRecipient(phone)) throw Error('발신·수신 번호 확인 필요')
+  const fallback = courseSmsEnabled() || (config.attendanceFallback===true && process.env.COURSE_ATTENDANCE_SMS_RELEASE==='approved' && process.env.VERCEL_ENV==='production')
+  const from = fallback ? fallbackSender() : undefined
+  if ((fallback && !from) || !allowedCourseRecipient(phone)) throw Error('발신·수신 번호 확인 필요')
   // Never retry an ambiguous POST or send a separate SMS.
   // SDK 5.x retries even POSTs on a connection reset. Submit just once so a lost
   // response cannot send the student a second copy.
@@ -119,7 +120,7 @@ export async function submitCourseAlimtalk(config: { key:string; secret:string; 
     headers: { 'Content-Type': 'application/json',
       Authorization: `HMAC-SHA256 apiKey=${config.key}, date=${date}, salt=${salt}, signature=${signature}` },
     body: JSON.stringify({ message: { type: 'ATA', from, to: koreanKakaoMobile(phone), kakaoOptions: {
-      pfId: config.pfId, templateId: config.templateId, disableSms: !courseSmsEnabled(),
+      pfId: config.pfId, templateId: config.templateId, disableSms: !fallback,
       variables,
     } } }),
   })

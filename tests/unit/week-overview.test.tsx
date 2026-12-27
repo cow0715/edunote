@@ -18,7 +18,7 @@ it('guides a mock-only lesson through attendance, submission and closing without
     mock:[{title:'하프 1회',assigned:true,score:'12 / 24점' as string|null,retry:null,answers:[]}]}))
   const guide=(mock:string,rows=people)=><LessonGuide {...props} rows={rows} policy={{mock,vocab:'closed',parent:'closed'}}/>
   const {rerender}=render(guide('closed',[]))
-  expect(screen.getByText('가입 QR 열기').getAttribute('href')).toContain('qrWeek=w')
+  expect(screen.getByText('출석·등록 QR 열기').getAttribute('href')).toContain('qrWeek=w')
   people[0].attendance=''
   rerender(guide('closed'))
   expect(screen.getByText('출결 미기록 1명')).toBeTruthy()
@@ -65,8 +65,8 @@ it('keeps exam management, disclosure controls and the detail hint discoverable'
   expect(screen.getByText(/점수를 눌러 상세 보기/)).toBeTruthy()
 })
 
-function open(attendance:'late'|'absent'='late'){
-  render(<WeekOverview policy={null} titles={['최신','단어']} classId="c" weekId="w" date="2026-12-10" rows={[{
+function open(attendance:'late'|'absent'='late',date='2026-12-10'){
+  render(<WeekOverview policy={null} titles={['최신','단어']} classId="c" weekId="w" date={date} rows={[{
     id:'s',homework:'미제출',name:'학생',attendance,note:'기존 메모',
     mock:[{title:'최신',assigned:true,score:'0 / 28점',retry:{label:'오답 복습률 50%',remaining:[1]},answers:[{answer:1,selected:2,type:'요지'}]},
       {title:'이전',assigned:true,score:null,retry:null,answers:[]}],
@@ -119,12 +119,28 @@ it('keeps one row and opens all exam attempts and vocabulary details on demand',
   expect(screen.getByText('틀린 문항 · 7번')).toBeTruthy()
 })
 
+it('opts into an arrival notice for a missed QR and supplies the actual time',()=>{
+  const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'})
+  open('absent',today)
+  fireEvent.click(screen.getByRole('button',{name:'학생 출결 수정'}))
+  fireEvent.click(screen.getByRole('button',{name:'지각'}))
+  const choice=screen.getByRole('checkbox',{name:/등원 알림톡 보내기/}) as HTMLInputElement
+  expect(choice.checked).toBe(false)
+  fireEvent.click(choice)
+  fireEvent.change(screen.getByLabelText('실제 등원 시각'),{target:{value:'00:00'}})
+  expect(mutate).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button',{name:'저장 및 알림 요청'}))
+  expect(mutate.mock.calls[0][0].records).toEqual([{student_id:'s',status:'late',note:'기존 메모',expected:'absent',notify:true,arrivalTime:'00:00'}])
+})
+
 it('updates only the selected student and retains the attendance note',()=>{
   open()
   fireEvent.click(screen.getByRole('button',{name:'학생 출결 수정'}))
   expect(mutate).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button',{name:'출석'}))
-  expect(mutate.mock.calls[0][0]).toEqual({date:'2026-12-10',records:[{student_id:'s',status:'present',note:'기존 메모'}]})
+  expect(mutate).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button',{name:'출결 저장'}))
+  expect(mutate.mock.calls[0][0]).toEqual({date:'2026-12-10',records:[{student_id:'s',status:'present',note:'기존 메모',expected:'late',notify:false}]})
 })
 
 it('filters homework and opens the correct record',()=>{

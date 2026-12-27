@@ -141,11 +141,11 @@ export function WrongAnswerCard({
     // 첫 스크롤에서 카드가 펼쳐지며 페이지가 튄다 (실측 범위 625~1230px).
     <article className="px-5 py-4 [content-visibility:auto] [contain-intrinsic-size:auto_780px]">
       <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 text-[12px] font-bold text-[var(--share-blue)]">
-          {weekLabel && <span className="mr-1.5 font-semibold text-[var(--share-muted2)]">{weekLabel}</span>}
+        <p className="min-w-0 text-[12px] font-bold text-[var(--share-blue-deep)]">
+          {weekLabel && <span className="mr-1.5 font-semibold text-[var(--share-muted)]">{weekLabel}</span>}
           {questionLabel(q, false)}
           {answers.length > 1 && (
-            <span className="ml-1.5 text-[11px] font-semibold text-[var(--share-muted2)]">
+            <span className="ml-1.5 text-[13px] font-semibold text-[var(--share-muted)]">
               소문항 {answers.length}개
             </span>
           )}
@@ -200,7 +200,7 @@ export function WrongAnswerCard({
               )}
               <div className="flex items-baseline gap-2">
                 {item.sub && (
-                  <span className="w-6 shrink-0 text-[11px] font-bold text-[var(--share-muted2)]">({item.sub})</span>
+                  <span className="w-6 shrink-0 text-[13px] font-bold text-[var(--share-muted)]">({item.sub})</span>
                 )}
                 <AnswerLine mine={item.mine} correct={item.correct} />
               </div>
@@ -250,20 +250,20 @@ export function WrongVocabRow({ answer }: { answer: VocabAnswer }) {
                 fill="student"
               />
               {vw.example_translation && (
-                <p className="mt-0.5 text-[11px] leading-4 text-[var(--share-muted2)]">{vw.example_translation}</p>
+                <p className="mt-0.5 text-[13px] leading-4 text-[var(--share-muted)]">{vw.example_translation}</p>
               )}
             </>
           ) : (
             <span className="text-[15px] font-extrabold">{answer.test_word ?? vw.english_word}</span>
           )}
           {answer.test_word && answer.test_word !== vw.english_word && !exampleSource && (
-            <span className="ml-2 text-[10px] font-medium text-[var(--share-muted2)]">원본 {vw.english_word}</span>
+            <span className="ml-2 text-[13px] font-medium text-[var(--share-muted)]">원본 {vw.english_word}</span>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {answer.retake_is_correct !== null && (
             <span
-              className="rounded-full px-2 py-0.5 text-[10px] font-bold"
+              className="rounded-full px-2 py-0.5 text-[13px] font-bold"
               style={retakeDone
                 ? { color: T.blue, background: T.blueBg }
                 : { color: T.muted, background: T.box }}
@@ -271,7 +271,7 @@ export function WrongVocabRow({ answer }: { answer: VocabAnswer }) {
               재시험 {retakeDone ? '✓' : '✗'}
             </span>
           )}
-          <span className="text-[11px] text-[var(--share-muted2)] tabular-nums">#{answer.test_number ?? vw.number}</span>
+          <span className="text-[13px] text-[var(--share-muted)] tabular-nums">#{answer.test_number ?? vw.number}</span>
         </div>
       </div>
 
@@ -353,8 +353,8 @@ export function WeekAccordionHeader({
     >
       <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <span className="truncate text-[15px] font-extrabold">{title}</span>
-        {date && <span className="text-[12px] text-[var(--share-muted2)]">{date}</span>}
-        <span className="rounded-full bg-[var(--share-box-on-card)] px-2 py-0.5 text-[11px] font-bold text-[var(--share-muted)] tabular-nums">
+        {date && <span className="text-[12px] text-[var(--share-muted)]">{date}</span>}
+        <span className="rounded-full bg-[var(--share-box-on-card)] px-2 py-0.5 text-[13px] font-bold text-[var(--share-muted)] tabular-nums">
           {count}{countLabel}
         </span>
       </span>
@@ -373,8 +373,8 @@ export function ReviewActionRow({ count, onStart }: { count: number; onStart: ()
       <button
         type="button"
         onClick={onStart}
-        className={`${PRESS_STRONG} flex w-full items-center justify-center gap-1.5 rounded-[14px] px-4 py-2.5 text-[13px] font-bold text-white`}
-        style={{ background: T.control, color: T.onControl }}
+        className={`${PRESS_STRONG} flex min-h-[52px] w-full items-center justify-center gap-1.5 rounded-[15px] px-4 py-2.5 text-base font-bold`}
+        style={{ background: T.blueSolid, color: T.onSolid }}
       >
         <RotateCcw className="h-3.5 w-3.5" />
         이 회차 {count}문항 다시 풀기
@@ -413,8 +413,8 @@ export function RetakeActionRow({
       <button
         type="button"
         onClick={onStart}
-        className={`${PRESS_STRONG} flex w-full items-center justify-center gap-1.5 rounded-[14px] px-4 py-2.5 text-[13px] font-bold text-white`}
-        style={{ background: T.control, color: T.onControl }}
+        className={`${PRESS_STRONG} flex min-h-[52px] w-full items-center justify-center gap-1.5 rounded-[15px] px-4 py-2.5 text-base font-bold`}
+        style={{ background: T.blueSolid, color: T.onSolid }}
       >
         <RotateCcw className="h-3.5 w-3.5" />
         재시험 보기 · {remaining}개{started ? ' 남음' : ''}

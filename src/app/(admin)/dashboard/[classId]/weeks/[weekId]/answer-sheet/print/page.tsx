@@ -1,3 +1,4 @@
+import { PrintPreview } from '@/components/grade/print-preview'
 import { AnswerSheetDocument, buildAnswerSheetPages, type PrintQuestion } from './answer-sheet-document'
 import { assertWeekOwner, getAuth, getTeacherId } from '@/lib/api'
 import { buildWeekDisplayMap, type ClassPeriod } from '@/lib/class-periods'
@@ -45,23 +46,25 @@ export default async function AnswerSheetPrintPage({
   const { pages, questionCount } = buildAnswerSheetPages(questions as PrintQuestion[])
 
   return (
-    <main className="answer-print bg-gray-100 py-6 print:bg-white print:py-0">
-      <div className="answer-print-controls mx-auto mb-4 flex max-w-[210mm] items-center justify-between gap-3 px-4 print:hidden">
+    <div className="answer-print bg-muted py-4 rounded-[20px] print:rounded-none print:bg-white print:py-0">
+      <div className="answer-print-controls mx-auto mb-4 flex max-w-[210mm] flex-wrap items-center justify-between gap-3 px-4 print:hidden">
         <div>
           <h1 className="text-lg font-bold text-gray-900">{weekLabel} 진단평가 답안지</h1>
           <p className="text-xs text-gray-500">{className ? `${className} · ` : ''}{questionCount}문항 · A4 {pages.length}페이지</p>
         </div>
         <PrintButton />
       </div>
-      <AnswerSheetDocument questions={questions as PrintQuestion[]} weekLabel={weekLabel} pages={pages} />
-    </main>
+      <PrintPreview>
+        <AnswerSheetDocument questions={questions as PrintQuestion[]} weekLabel={weekLabel} pages={pages} />
+      </PrintPreview>
+    </div>
   )
 }
 
 function PrintMessage({ message }: { message: string }) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-white p-8 text-sm text-gray-500">
+    <div role="alert" className="flex items-center justify-center p-8 text-sm text-muted-foreground">
       {message}
-    </main>
+    </div>
   )
 }

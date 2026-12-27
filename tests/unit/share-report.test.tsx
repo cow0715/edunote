@@ -45,6 +45,42 @@ function selectTab(name: string) {
   fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name }))
 }
 
+describe('학생과 학부모 메뉴',()=>{
+  it('학생은 전체에서 출결을 확인하고 전체로 돌아가며 질문과 자료실도 연다',()=>{
+    const onResources=vi.fn()
+    setup({audience:'student',initialTab:'menu',onResources,portalHome:{
+      readerKey:'',allowAuto:false,secondary:null,footer:null,clinic:<button>클리닉 신청</button>
+    }})
+    const nav=screen.getByRole('navigation',{name:'주요 메뉴'})
+    expect(within(nav).getAllByRole('button').map(b=>b.textContent)).toEqual(['홈','학습','기록','전체'])
+    expect(screen.getByText('클리닉 신청')).toBeTruthy()
+    expect(screen.getByRole('link',{name:'질문'}).getAttribute('href')).toBe('/course/questions')
+    fireEvent.click(screen.getByRole('button',{name:'자료실'}))
+    expect(onResources).toHaveBeenCalledOnce()
+    fireEvent.click(screen.getByRole('button',{name:'출결'}))
+    fireEvent.click(screen.getByRole('button',{name:'전체로 돌아가기'}))
+    expect(screen.getByText('클리닉 신청')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button',{name:'시험'}))
+    expect(screen.getByRole('heading',{level:1,name:'시험'})).toBeTruthy()
+  })
+  it('학부모 홈에서 주간기록과 출결로 바로 이동한다',()=>{
+    setup({audience:'parent',portalHome:{readerKey:'',allowAuto:false,secondary:null,footer:null,
+      weeks:[{value:'a',label:'1주차 · 2026-10-02',resources:false}]}})
+    fireEvent.click(screen.getByRole('button',{name:'주간기록 보기'}))
+    expect(screen.getByRole('heading',{level:1,name:'주간기록'})).toBeTruthy()
+    selectTab('홈')
+    fireEvent.click(screen.getByRole('button',{name:'출결 내역 보기'}))
+    expect(screen.getByRole('heading',{level:1,name:'출결'})).toBeTruthy()
+  })
+  it('학부모에게 학생 신청과 학습 메뉴를 표시하지 않는다',()=>{
+    setup({audience:'parent',portalHome:{readerKey:'',allowAuto:false,secondary:null,footer:null,clinic:<button>클리닉 신청</button>}})
+    expect(within(screen.getByRole('navigation',{name:'주요 메뉴'})).getAllByRole('button').map(b=>b.textContent))
+      .toEqual(['홈','주간기록','성적분석','출결'])
+    expect(screen.queryByText('클리닉 신청')).toBeNull()
+    expect(screen.queryByRole('link',{name:'질문'})).toBeNull()
+  })
+})
+
 describe('수능반 주간 기록', () => {
   it.each(['student', 'parent'] as const)('%s의 추이에서 고른 기록만 강조하고 즉시 포커스한다', audience => {
     const data = getShareDesignSample('october')
@@ -85,7 +121,8 @@ describe('수능반 주간 기록', () => {
       courseExam:{weekIds:[data.weeks[0].id],wrong:1},
       coursePanels:{analysis:<p>유형 리포트</p>, wrongnote:<p>시험 오답</p>}})
     const report = screen.getByRole('main')
-    expect(report.firstElementChild?.textContent).toBe('유형 리포트')
+    expect(screen.getByText('유형 리포트')).toBeTruthy()
+    if (audience==='parent') expect(report.firstElementChild?.textContent).toBe('유형 리포트')
     if (audience === 'student') {
       expect(screen.queryByText('기간별 학습 현황')).toBeNull()
       fireEvent.click(screen.getByRole('button', {name:'오답노트'}))
@@ -161,7 +198,7 @@ describe('수능반 주간 기록', () => {
     fireEvent.click(trigger)
     expect(screen.getByText('처음 틀린 문제 3개')).toBeTruthy()
     expect(screen.getAllByRole('link',{name:/문장 삽입 해설/})).toHaveLength(3)
-    fireEvent.click(screen.getByRole('button',{name:'분석으로 돌아가기'}))
+    fireEvent.click(screen.getByRole('button',{name:'기록으로 돌아가기'}))
     expect(document.activeElement).toBe(trigger)
     fireEvent.click(screen.getByRole('button',{name:'유형별'}))
     expect(screen.getByDisplayValue('삽입')).toBeTruthy()
@@ -180,6 +217,19 @@ describe('수능반 주간 기록', () => {
     expect(screen.getByRole('heading',{name:'시험 A'})).toBeTruthy()
     fireEvent.click(screen.getByRole('button',{name:'시험으로 돌아가기'}))
     expect(screen.getByText('성적 A')).toBeTruthy()
+  })
+
+  it('학부모 날짜별 기록에서 실제 등원 시각을 한국 시간으로 표시하고 결석 정정 시 숨긴다',()=>{
+    const data=structuredClone(getShareDesignSample('october'))
+    data.clinicAttendance=[]
+    const class_id=data.weeks[0].class_id
+    data.attendance=[
+      {id:'a',class_id,date:'2026-12-07',status:'late',scanned_at:'2026-12-07T09:10:00Z'},
+      {id:'b',class_id,date:'2026-12-08',status:'absent',scanned_at:'2026-12-08T09:15:00Z'},
+    ]
+    setup({data,audience:'parent',initialTab:'attendance'})
+    expect(screen.getByText('등원 18:10')).toBeTruthy()
+    expect(screen.queryByText('등원 18:15')).toBeNull()
   })
 
   it('여러 달의 출결을 월별로 선택해도 기간 전체 횟수를 유지한다',()=>{
@@ -204,7 +254,7 @@ describe('수능반 주간 기록', () => {
     expect(screen.getByText('단어 복습 목록')).toBeTruthy()
     expect(screen.getByRole('button',{name:/단어.*2/}).getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(screen.getByRole('button',{name:'시험으로 돌아가기'}))
-    expect(screen.getByRole('button',{name:'시험'}).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('button',{name:'학습'}).getAttribute('aria-current')).toBe('page')
   })
 
   it('학생에게 숙제만 있고 시험이 없으면 시험 탭의 빈 기록 안내를 유지한다',()=>{
@@ -214,16 +264,16 @@ describe('수능반 주간 기록', () => {
     expect(screen.getByText('아직 기록된 회차가 없어요.')).toBeTruthy()
   })
 
-  it('학생이 결석 안내로 들어가면 수업 탭에서 출결을 확인하고 다시 열 수 있다',()=>{
+  it('학생이 결석 안내로 들어가면 기록 탭에서 출결을 확인하고 다시 열 수 있다',()=>{
     const data = structuredClone(getShareDesignSample('october'))
     data.attendance = [{id:'a',class_id:data.weeks[0].class_id,date:'2026-12-14',status:'absent'}]
     setup({data,audience:'student',initialTab:noticeTab('absent',false)})
-    expect(screen.getByRole('heading',{name:'수업 출결'})).toBeTruthy()
+    expect(screen.getByRole('heading',{name:'수업·클리닉 출결'})).toBeTruthy()
     expect(screen.getByText('2026-12-14')).toBeTruthy()
-    expect(within(screen.getByRole('navigation')).getByRole('button',{name:'수업'}).getAttribute('aria-current')).toBe('page')
-    selectTab('수업')
-    fireEvent.click(screen.getByRole('button',{name:'출결 보기'}))
-    expect(screen.getByRole('heading',{name:'수업 출결'})).toBeTruthy()
+    expect(within(screen.getByRole('navigation')).getByRole('button',{name:'학습'}).getAttribute('aria-current')).toBe('page')
+    selectTab('기록')
+    fireEvent.click(screen.getByRole('button',{name:'출결'}))
+    expect(screen.getByRole('heading',{name:'수업·클리닉 출결'})).toBeTruthy()
   })
 })
 

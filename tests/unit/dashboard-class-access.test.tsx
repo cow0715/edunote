@@ -2,6 +2,7 @@
 import { act, Suspense } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { manageClassQr } from '@/components/course/class-qr-actions'
 import DashboardPage from '@/app/(admin)/dashboard/page'
 import ClassDetailPage from '@/app/(admin)/dashboard/[classId]/page'
 
@@ -18,7 +19,7 @@ vi.mock('@/components/classes/class-form-dialog', () => ({ ClassFormDialog: () =
 vi.mock('@/components/classes/class-period-controls', () => ({ ClassPeriodControls: () => null }))
 vi.mock('@/components/course/course-panel', () => ({ CourseDialog: () => null }))
 // Next replaces these server actions with RPC references in the browser.
-vi.mock('@/components/course/class-qr-actions', () => ({ manageClassQr: vi.fn() }))
+vi.mock('@/components/course/class-qr-actions', () => ({ manageClassQr: vi.fn(async()=>({ready:true})) }))
 vi.mock('@/lib/direct-portal', () => ({ get directPortalEnabled() { return portal.enabled } }))
 const portal = vi.hoisted(() => ({ enabled: false }))
 vi.mock('@/app/(admin)/assistants/actions', () => ({
@@ -70,12 +71,31 @@ async function showDetail() {
   return screen.getByRole('link', { name: /2024년 6월 2일 .*수업 열기/ })
 }
 
-it('반 화면에서 바로 학생 가입 QR을 열고 첫 수업을 기본 선택한다', async () => {
+it('반 화면에서 바로 출석·등록 QR을 열고 첫 수업을 기본 선택한다', async () => {
   portal.enabled = true
   await showDetail()
-  fireEvent.click(screen.getByRole('button', {name:'학생 가입 QR'}))
-  expect(screen.getByRole('dialog', {name:/영어 A · 학생 가입 QR/})).toBeTruthy()
-  expect((screen.getByRole('combobox', {name:/수강 시작 주차/}) as HTMLSelectElement).value).toBe('first')
+  fireEvent.click(screen.getByRole('button', {name:'출석·등록 QR'}))
+  expect(screen.getByRole('dialog', {name:/영어 A · 출석·등록 QR/})).toBeTruthy()
+  expect((await screen.findByRole('combobox', {name:/수강 시작 주차/}) as HTMLSelectElement).value).toBe('first')
+})
+
+it('QR 재발급은 저장된 설정만 사용하고 취소하면 요청하지 않는다', async () => {
+  portal.enabled = true
+  vi.mocked(manageClassQr).mockResolvedValueOnce({ready:true,url:'demo',week:'first',starts:'18:00',ends:'20:00'})
+  await showDetail()
+  fireEvent.click(screen.getByRole('button', {name:'출석·등록 QR'}))
+  fireEvent.click(await screen.findByText('신규 등록 및 출석 시간 설정'))
+  fireEvent.change(screen.getByLabelText(/수강 시작 주차/), {target:{value:'second'}})
+  fireEvent.change(screen.getByLabelText('수업 시작'), {target:{value:'19:00'}})
+  fireEvent.click(screen.getByText('QR 재발급 및 폐기'))
+  const rotate=screen.getByRole('button',{name:'재발급'}) as HTMLButtonElement
+  const settings=new FormData(rotate.form!)
+  expect(settings.get('week')).toBe('first')
+  expect(settings.get('starts')).toBe('18:00')
+  const confirm=vi.spyOn(window,'confirm').mockReturnValue(false)
+  fireEvent.click(rotate)
+  expect(confirm).toHaveBeenCalledTimes(1)
+  expect(manageClassQr).toHaveBeenCalledTimes(1)
 })
 
 it('검색을 지우면 현재 상태 필터를 유지하고 검색 입력에 포커스를 돌려준다', () => {

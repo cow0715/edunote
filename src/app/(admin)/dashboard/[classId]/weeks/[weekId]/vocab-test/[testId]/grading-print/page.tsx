@@ -1,6 +1,7 @@
 'use client'
 
-import { use, useEffect } from 'react'
+import { PrintPreview } from '@/components/grade/print-preview'
+import { use } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { VocabGradingPrintSheet, VocabGradingItem } from '@/components/grade/vocab-grading-print-sheet'
@@ -78,36 +79,33 @@ export default function VocabGradingPrintPage({
     answer: itemAnswer(item),
   }))
 
-  useEffect(() => {
-    document.body.classList.add('bg-white')
-    return () => document.body.classList.remove('bg-white')
-  }, [])
-
-  if (isLoading) return <div className="p-8 text-sm text-gray-500">시험지를 불러오는 중...</div>
-  if (error || !test) return <div className="p-8 text-sm text-red-500">시험지를 찾을 수 없습니다.</div>
+  if (isLoading) return <div role="status" className="p-6 text-sm text-muted-foreground">시험지를 불러오는 중...</div>
+  if (error || !test) return <div role="alert" className="p-6 text-sm text-destructive">시험지를 찾을 수 없습니다.</div>
 
   return (
-    <div className="min-h-screen bg-gray-100 py-6 print:bg-white print:py-0">
+    <div className="bg-muted py-4 rounded-[20px] print:rounded-none print:bg-white print:py-0">
       {!!test.uncheckedExamples && <p role="status" className="mx-auto mb-3 max-w-[210mm] px-2 text-sm text-amber-800 print:hidden">
         정답과 쓰임이 확인되지 않은 예문 {test.uncheckedExamples}문항이 있어요. 새로 배포할 시험이면 단어장 관리에서 예문을 확인하고 시험지를 다시 저장해 주세요.
       </p>}
-      <div className="mx-auto mb-4 flex w-[210mm] items-center justify-between print:hidden">
+      <div className="mx-auto mb-4 flex max-w-[210mm] flex-wrap items-center justify-between gap-3 px-4 print:hidden">
         <div>
           <h1 className="text-lg font-bold text-gray-900">{test.title}</h1>
           <p className="text-xs text-gray-500">{items.length}문항 · 채점용 인쇄</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
             onClick={() => window.location.href = `/dashboard/${classId}/weeks/${weekId}/vocab-test/${testId}/print`}
           >
             시험지 보기
           </Button>
-          <Button onClick={() => window.print()}>인쇄</Button>
+          <Button variant="action" onClick={() => window.print()}>인쇄</Button>
         </div>
       </div>
 
-      <VocabGradingPrintSheet items={items} />
+      <PrintPreview>
+        <VocabGradingPrintSheet items={items} />
+      </PrintPreview>
     </div>
   )
 }

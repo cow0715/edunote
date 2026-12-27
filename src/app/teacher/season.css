@@ -305,3 +305,16 @@
 .jhe .apps{grid-template-columns:1fr;max-width:min(72vw,268px)}
 .jhe .apps img{height:auto;aspect-ratio: .59;border-radius:20px;object-position:center}
 }
+
+.jhe header :is(.contact,.logo,.hamb), .jhe #contact p a { min-height:44px; align-items:center }
+.jhe header .hamb { min-width:44px }
+@media (max-width:360px) {
+  .jhe header .wrap { gap:4px }
+  .jhe header .logo { font-size:18px }
+  .jhe header .contact { padding-inline:7px }
+}
+@media (prefers-reduced-motion:reduce) {
+  .jhe *, .jhe *::before, .jhe *::after { animation:none!important; transition:none!important; scroll-behavior:auto!important }
+}
+
+.jhe #contact p a { display:inline-flex }

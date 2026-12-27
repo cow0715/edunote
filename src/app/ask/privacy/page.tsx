@@ -9,7 +9,7 @@ export default async function QuestionPrivacy() {
   await connection()
   const {contact,url}=askPrivacy()
   const board=process.env.NODE_ENV==='development'?'/teacher#questions':'https://chujihye.com/qna'
-  return <main className={s.page}>
+  return <main className={'learner-app '+s.page}>
     <div className={s.wrap}>
       <header><a href={board}><ArrowLeft size={18}/>Q&A</a></header>
       <h1>개인정보 처리 안내</h1>

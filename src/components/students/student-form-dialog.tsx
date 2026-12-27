@@ -151,13 +151,13 @@ export function StudentFormDialog({ onSaved,actions,removeAction,description,ros
     if(dirty)setClosing(true)
     else onClose()
   }
-  const panel='left-auto right-0 top-0 h-dvh max-w-full translate-x-0 translate-y-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-0 rounded-none border-y-0 border-r-0 p-0 sm:max-w-[480px] [&_[data-slot=dialog-close]]:size-11 [&_[data-slot=dialog-close]]:grid [&_[data-slot=dialog-close]]:place-items-center [&_button]:min-h-11 [&_input:not([type=checkbox])]:min-h-11 max-sm:[&_input]:text-base max-sm:[&_textarea]:text-base'
+  const panel='grid-cols-1 [overflow-wrap:anywhere] left-auto right-0 top-0 h-dvh max-w-full translate-x-0 translate-y-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-0 rounded-none border-y-0 border-r-0 p-0 sm:max-w-[480px] [&_[data-slot=dialog-close]]:size-11 [&_[data-slot=dialog-close]]:grid [&_[data-slot=dialog-close]]:place-items-center [&_button]:min-h-11 [&_input:not([type=checkbox])]:min-h-11 max-sm:[&_input]:text-base max-sm:[&_textarea]:text-base'
   const formId=isEdit?'student-edit-'+editTarget.id:'student-create'
   return (
     <Dialog open={open} onOpenChange={v=>{if(!v)close()}}>
       <DialogContent className={panel} onOpenAutoFocus={e=>{e.preventDefault();if(!isEdit)document.getElementById("name")?.focus()}}>
-        <DialogHeader className="border-b px-5 py-4 pr-16 text-left">
-          <DialogTitle className="break-words">{editTarget?.name??'학생 등록'}</DialogTitle>
+        <DialogHeader className="min-w-0 border-b px-5 py-4 pr-16 text-left">
+          <DialogTitle className="min-w-0 [overflow-wrap:anywhere]">{editTarget?.name??'학생 등록'}</DialogTitle>
           <DialogDescription className="line-clamp-2 break-words">{isEdit?description||'학생 정보 수정':'이름만 입력해도 등록할 수 있어요.'}</DialogDescription>
         </DialogHeader>
         <div className="min-w-0 space-y-5 overflow-y-auto overscroll-contain p-5">
@@ -396,7 +396,7 @@ export function StudentFormDialog({ onSaved,actions,removeAction,description,ros
             </div>}
           </>:<>
             {dirty&&<p className="mb-2 text-xs text-muted-foreground">{changedDate?'변경한 입원일은 수강 이력에서 날짜 저장을 눌러 주세요.':'저장 후 가입 안내를 열 수 있어요.'}</p>}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 [&_button]:whitespace-normal">
               <Button variant="secondary" className="flex-1" disabled={isPending} onClick={close}>{dirty?'취소':'닫기'}</Button>
               <Button type="submit" form={formId} className="flex-[2]" disabled={!modified||isPending||changedDate}>{updateStudent.isPending?'저장 중…':'변경사항 저장'}</Button>
             </div>

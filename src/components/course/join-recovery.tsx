@@ -1,3 +1,4 @@
+import { kakaoButton, KakaoSymbol } from './kakao-button'
 import {SignupLink} from './signup-progress'
 import {officialHomepage} from '@/lib/portal-urls'
 
@@ -33,8 +34,8 @@ export function JoinRecovery({ parent = false, reason, retry }: {
   }[reason]
 
   return (
-    <main className="grid min-h-dvh place-items-center break-keep bg-muted/40 px-4 py-6 text-foreground">
-      <section className="w-full max-w-[410px] rounded-[24px] border bg-card px-5 py-6 text-card-foreground shadow-sm">
+    <main className="learner-app grid min-h-dvh place-items-center break-keep bg-muted/40 px-4 py-6 text-foreground">
+      <section className="w-full max-w-[410px] px-1 py-8 text-foreground">
         <p className="mb-3 text-sm font-semibold text-muted-foreground">{parent ? '학부모 리포트' : '내 수업'}</p>
         <h1 className="text-[22px] font-bold tracking-tight">{title}</h1>
         <p className="mt-2 text-[15px] leading-6 text-muted-foreground">{description}</p>
@@ -46,8 +47,9 @@ export function JoinRecovery({ parent = false, reason, retry }: {
         </div>}
         {canRetry && (
           <SignupLink href={retry}
-            className="mt-5 flex min-h-12 w-full items-center justify-center rounded-2xl bg-[#fee500] px-3 py-3 text-center text-base font-bold text-black active:opacity-70"
+            className={kakaoButton+' mt-5'}
           >
+            <KakaoSymbol/>
             {connect ? '카카오로 회원가입' : phone ? '카카오로 다시 인증하기' : '다른 카카오계정으로 로그인'}
           </SignupLink>
         )}

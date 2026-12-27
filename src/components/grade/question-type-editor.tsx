@@ -55,7 +55,7 @@ function getQuestionDisplayText(questionText: string | null) {
 
 export function QuestionTypeEditor({ weekId }: Props) {
   const qc = useQueryClient()
-  const { data: questions = [], isLoading } = useQuery<ExamQuestion[]>({
+  const { data: questions = [], isLoading, isError, refetch } = useQuery<ExamQuestion[]>({
     queryKey: ['exam-questions', weekId],
     queryFn: async () => {
       const res = await fetch(`/api/weeks/${weekId}/questions`)
@@ -251,13 +251,19 @@ export function QuestionTypeEditor({ weekId }: Props) {
 
   useSettingsEditState('questions', dirty, save.isPending || generateSourceImage.isPending)
 
+  if (isError && !questions.length) {
+    return <div role="alert" className="flex flex-wrap items-center gap-3 rounded-[20px] bg-card p-4 text-sm">
+      문항을 불러오지 못했어요.
+      <Button variant="outline" onClick={() => void refetch()}>다시 시도</Button>
+    </div>
+  }
   if (isLoading) {
-    return <div className="h-40 animate-pulse rounded-[24px] bg-slate-100 dark:bg-slate-900/60" />
+    return <div role="status" aria-label="문항 불러오는 중" className="h-40 motion-safe:animate-pulse rounded-[20px] bg-slate-100 dark:bg-slate-900/60" />
   }
 
   if (readingQuestions.length === 0) {
     return (
-      <div className="rounded-[24px] border border-dashed border-slate-200 bg-card/70 px-6 py-14 text-center text-sm text-slate-400 dark:border-white/10 dark:bg-slate-900/60 dark:text-slate-500">
+      <div className="rounded-[20px] border border-dashed border-slate-200 bg-card/70 px-6 py-14 text-center text-sm text-slate-400 dark:border-white/10 dark:bg-slate-900/60 dark:text-slate-500">
         시험 자료 탭에서 PDF를 등록하고 정답을 확정하면 문항이 표시됩니다.
       </div>
     )
@@ -322,7 +328,7 @@ export function QuestionTypeEditor({ weekId }: Props) {
                       </span>
                     ) : null}
                     {allCorrectMap[q.id] ? (
-                      <span className="rounded-full bg-[var(--share-blue-bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--share-blue)] dark:bg-[var(--share-blue-solid)] dark:text-[var(--share-blue)]">
+                      <span className="rounded-full bg-[var(--share-blue-bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--share-blue)] dark:bg-[var(--share-blue-bg)] dark:text-[var(--share-blue)]">
                         전원 정답
                       </span>
                     ) : null}
@@ -334,7 +340,7 @@ export function QuestionTypeEditor({ weekId }: Props) {
                 <Button
                   type="button"
                   variant="outline"
-                  className="rounded-full border-0 bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  className="rounded-xl border-0 bg-muted text-foreground hover:bg-accent"
                   aria-expanded={expanded}
                   onClick={() => toggleExpanded(q.id)}
                 >
@@ -350,7 +356,7 @@ export function QuestionTypeEditor({ weekId }: Props) {
                   </div>
 
                   <div className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,0.65fr)]">
-                    <div className="space-y-4 rounded-[22px] bg-white p-4 shadow-none dark:border dark:border-white/5 dark:bg-slate-900/80">
+                    <div className="space-y-4 rounded-[20px] bg-white p-4 shadow-none dark:border dark:border-white/5 dark:bg-slate-900/80">
                       <div>
                         <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">문제와 해설</p>
                         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -358,10 +364,10 @@ export function QuestionTypeEditor({ weekId }: Props) {
                         </p>
                       </div>
                       <div className="space-y-1.5">
-                        <label className="text-xs font-medium text-slate-500 dark:text-slate-400">문제 전문</label>
-                        <Textarea
+                        <label className="text-xs font-medium text-slate-500 dark:text-slate-400" htmlFor={"question-text-"+q.id}>문제 전문</label>
+                        <Textarea id={"question-text-"+q.id}
                           rows={12}
-                          className="resize-y rounded-[18px] border-0 bg-slate-50/90 text-sm leading-6 shadow-none dark:bg-slate-950/40"
+                          className="resize-y rounded-xl border-0 bg-slate-50/90 text-sm leading-6 shadow-none dark:bg-slate-950/40"
                           value={editRow.question_text}
                           onChange={(event) => setField(q.id, 'question_text', event.target.value)}
                         />
@@ -381,17 +387,17 @@ export function QuestionTypeEditor({ weekId }: Props) {
                       ) : null}
 
                       <div className="space-y-1.5">
-                        <label className="text-xs font-medium text-slate-500 dark:text-slate-400">해설 / 오답 사유</label>
-                        <Textarea
+                        <label className="text-xs font-medium text-slate-500 dark:text-slate-400" htmlFor={"question-explanation-"+q.id}>해설 / 오답 사유</label>
+                        <Textarea id={"question-explanation-"+q.id}
                           rows={5}
-                          className="resize-y rounded-[18px] border-0 bg-slate-50/90 text-sm leading-6 shadow-none dark:bg-slate-950/40"
+                          className="resize-y rounded-xl border-0 bg-slate-50/90 text-sm leading-6 shadow-none dark:bg-slate-950/40"
                           value={editRow.explanation}
                           onChange={(event) => setField(q.id, 'explanation', event.target.value)}
                         />
                       </div>
                     </div>
 
-                    <div className="space-y-4 rounded-[22px] bg-white p-4 shadow-none dark:border dark:border-white/5 dark:bg-slate-900/80">
+                    <div className="space-y-4 rounded-[20px] bg-white p-4 shadow-none dark:border dark:border-white/5 dark:bg-slate-900/80">
                       <div>
                         <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">정답 설정</p>
                         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -401,12 +407,12 @@ export function QuestionTypeEditor({ weekId }: Props) {
 
                       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
                         <div className="space-y-1.5">
-                          <label className="text-xs font-medium text-slate-500 dark:text-slate-400">문항 형식</label>
+                          <label className="text-xs font-medium text-slate-500 dark:text-slate-400" htmlFor={"question-style-"+q.id}>문항 형식</label>
                           <Select
                             value={style}
                             onValueChange={(value) => setStyleMap((prev) => ({ ...prev, [q.id]: value }))}
                           >
-                            <SelectTrigger className="h-10 rounded-xl border-0 bg-slate-50 dark:bg-slate-900/70">
+                            <SelectTrigger id={"question-style-"+q.id} className="h-10 rounded-xl border-0 bg-slate-50 dark:bg-slate-900/70">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -425,9 +431,10 @@ export function QuestionTypeEditor({ weekId }: Props) {
                         <div className="flex flex-wrap gap-2 pt-6 sm:pt-0">
                           <button
                             type="button"
+                            aria-pressed={!!voidMap[q.id]}
                             onClick={() => setVoidMap((prev) => ({ ...prev, [q.id]: !(prev[q.id] ?? false) }))}
                             className={[
-                              'inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-medium transition-colors',
+                              'inline-flex min-h-11 items-center gap-1 rounded-xl px-3 py-2 text-xs font-medium transition-colors',
                               voidMap[q.id]
                                 ? 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300'
                                 : 'bg-slate-100 text-slate-500 hover:bg-red-50 hover:text-red-600 dark:bg-slate-800 dark:text-slate-300',
@@ -438,11 +445,12 @@ export function QuestionTypeEditor({ weekId }: Props) {
                           </button>
                           <button
                             type="button"
+                            aria-pressed={!!allCorrectMap[q.id]}
                             onClick={() => setAllCorrectMap((prev) => ({ ...prev, [q.id]: !(prev[q.id] ?? false) }))}
                             className={[
-                              'inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-medium transition-colors',
+                              'inline-flex min-h-11 items-center gap-1 rounded-xl px-3 py-2 text-xs font-medium transition-colors',
                               allCorrectMap[q.id]
-                                ? 'bg-[var(--share-blue-bg)] text-[var(--share-blue)] dark:bg-[var(--share-blue-solid)] dark:text-[var(--share-blue)]'
+                                ? 'bg-[var(--share-blue-bg)] text-[var(--share-blue)] dark:bg-[var(--share-blue-bg)] dark:text-[var(--share-blue)]'
                                 : 'bg-slate-100 text-slate-500 hover:bg-[var(--share-blue-bg)] hover:text-[var(--share-blue)] dark:bg-slate-800 dark:text-slate-300',
                             ].join(' ')}
                           >
@@ -463,13 +471,15 @@ export function QuestionTypeEditor({ weekId }: Props) {
                                 <button
                                   key={value}
                                   type="button"
+                                  aria-label={questionLabel(q) + " 정답 " + value + "번"}
+                                  aria-pressed={isPrimary || isExtra}
                                   onClick={() => toggleAnswer(q.id, value)}
                                   className={[
-                                    'flex h-9 w-9 items-center justify-center rounded-full text-sm font-semibold transition-colors',
+                                    'flex size-11 items-center justify-center rounded-xl text-sm font-semibold transition-colors sm:size-9',
                                     isPrimary
-                                      ? 'bg-blue-600 text-white'
+                                      ? 'bg-background text-foreground ring-2 ring-inset ring-foreground dark:bg-accent'
                                       : isExtra
-                                        ? 'bg-muted text-white'
+                                        ? 'bg-background text-foreground ring-1 ring-inset ring-foreground dark:bg-accent'
                                         : 'bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700',
                                   ].join(' ')}
                                 >
@@ -481,7 +491,8 @@ export function QuestionTypeEditor({ weekId }: Props) {
                         ) : (
                           <Textarea
                             rows={3}
-                            className="resize-y rounded-[18px] border-0 bg-slate-50/90 text-sm leading-6 shadow-none dark:bg-slate-950/40"
+                            className="resize-y rounded-xl border-0 bg-slate-50/90 text-sm leading-6 shadow-none dark:bg-slate-950/40"
+                            aria-label={questionLabel(q)+" 정답"}
                             placeholder={ANSWER_TEXT_LABEL[style] ?? '정답 텍스트'}
                             value={editRow.correct_answer_text}
                             onChange={(event) => setField(q.id, 'correct_answer_text', event.target.value)}
@@ -491,10 +502,10 @@ export function QuestionTypeEditor({ weekId }: Props) {
 
                       {style === 'subjective' ? (
                         <div className="space-y-1.5">
-                          <label className="text-xs font-medium text-slate-500 dark:text-slate-400">채점 기준</label>
-                          <Textarea
+                          <label className="text-xs font-medium text-slate-500 dark:text-slate-400" htmlFor={"question-criteria-"+q.id}>채점 기준</label>
+                          <Textarea id={"question-criteria-"+q.id}
                             rows={4}
-                            className="resize-y rounded-[18px] border-0 bg-slate-50/90 text-sm leading-6 shadow-none dark:bg-slate-950/40"
+                            className="resize-y rounded-xl border-0 bg-slate-50/90 text-sm leading-6 shadow-none dark:bg-slate-950/40"
                             value={editRow.grading_criteria}
                             onChange={(event) => setField(q.id, 'grading_criteria', event.target.value)}
                           />
@@ -515,7 +526,7 @@ export function QuestionTypeEditor({ weekId }: Props) {
                                 className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs text-blue-700 dark:border-blue-400/20 dark:bg-blue-500/15 dark:text-blue-300"
                               >
                                 {tag.name}
-                                <button type="button" onClick={() => removeTag(q.id, tagId)}>
+                                <button type="button" aria-label={tag.name+" 태그 삭제"} onClick={() => removeTag(q.id, tagId)}>
                                   <X className="h-3 w-3" />
                                 </button>
                               </span>
@@ -533,7 +544,7 @@ export function QuestionTypeEditor({ weekId }: Props) {
                               }))
                             }}
                           >
-                            <SelectTrigger className="h-10 rounded-xl border-0 bg-slate-50 dark:bg-slate-900/70">
+                            <SelectTrigger aria-label={questionLabel(q)+" 카테고리 선택"} className="h-10 rounded-xl border-0 bg-slate-50 dark:bg-slate-900/70">
                               <SelectValue placeholder="카테고리 선택" />
                             </SelectTrigger>
                             <SelectContent>
@@ -555,7 +566,7 @@ export function QuestionTypeEditor({ weekId }: Props) {
                               }))
                             }}
                           >
-                            <SelectTrigger className="h-10 rounded-xl border-0 bg-slate-50 dark:bg-slate-900/70">
+                            <SelectTrigger aria-label={questionLabel(q)+" 태그 선택"} className="h-10 rounded-xl border-0 bg-slate-50 dark:bg-slate-900/70">
                               <SelectValue placeholder="태그 선택" />
                             </SelectTrigger>
                             <SelectContent>

@@ -177,7 +177,7 @@ export function VocabTestPrintSheet({ items, answers, studentName }: { items: Vo
         const right = pageItems.slice(perColumn)
         const isLastPage = pageIndex === pageCount - 1
         return (
-          <section key={pageIndex} className="vocab-print-page bg-white shadow-sm print:shadow-none">
+          <section key={pageIndex} className="vocab-print-page bg-white">
             {/* 이름·점수는 헤더가 아니라 단어 표 바로 윗줄에 둔다 — 사진을 표만 타이트하게 찍어도
                 이 줄은 프레임에 들어오므로 일괄 채점 이름 매칭이 살아남는다. */}
             <header className="mb-5 flex items-end justify-between border-b-2 border-gray-900 pb-3">
@@ -266,14 +266,15 @@ export function VocabTestPrintSheet({ items, answers, studentName }: { items: Vo
           page-break-after: always;
         }
 
-        .vocab-print-page:last-child {
+        .vocab-print-page:last-of-type {
           page-break-after: auto;
         }
 
         @media print {
           html,
           body {
-            width: 210mm;
+            width: auto;
+            margin: 0;
             background: white !important;
           }
 

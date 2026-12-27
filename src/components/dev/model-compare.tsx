@@ -113,7 +113,7 @@ function formatTime(ts: number) {
 
 async function fetchHistory(): Promise<HistoryEntry[]> {
   const res = await fetch('/api/dev/history')
-  if (!res.ok) return []
+  if (!res.ok) throw new Error()
   const data = await res.json()
   return data.map((row: {
     id: string; created_at: string; fn_id: string; fn_label: string;
@@ -141,31 +141,24 @@ async function postHistory(entry: Omit<HistoryEntry, 'id' | 'timestamp'>): Promi
 }
 
 async function patchNote(id: string, note: string) {
-  await fetch(`/api/dev/history/${id}`, {
+  const response = await fetch(`/api/dev/history/${id}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ note }),
   })
-}
-
-async function deleteOne(id: string) {
-  await fetch(`/api/dev/history/${id}`, { method: 'DELETE' })
-}
-
-async function deleteAll() {
-  await fetch('/api/dev/history', { method: 'DELETE' })
+  if (!response.ok) throw new Error()
 }
 
 // ── 모델 셀 ──────────────────────────────────────────────────────────────
 
 function ModelCell({ r }: { r: RunResult | undefined }) {
-  if (!r) return <span className="text-gray-300 dark:text-slate-600">-</span>
+  if (!r) return <span className="text-muted-foreground">-</span>
   if (r.status === 'loading') return <Loader2 className="h-3 w-3 animate-spin text-blue-400" />
   if (r.status === 'error') return <XCircle className="h-3 w-3 text-red-400" />
   return (
     <div className="text-right">
       <p className="font-semibold text-blue-600 dark:text-blue-400">{formatCost(r.cost)}</p>
-      <p className="text-[10px] text-gray-400">{formatDuration(r.durationMs)}</p>
+      <p className="text-[13px] text-muted-foreground">{formatDuration(r.durationMs)}</p>
     </div>
   )
 }
@@ -174,12 +167,13 @@ function ModelCell({ r }: { r: RunResult | undefined }) {
 
 function HistoryRow({
   entry,
-  onDelete,
+  onDelete, deleting,
   onNoteChange,
 }: {
   entry: HistoryEntry
   onDelete: () => void
-  onNoteChange: (note: string) => void
+  deleting: boolean
+  onNoteChange: (note: string) => Promise<void>
 }) {
   const [expanded, setExpanded] = useState(false)
   const [editingNote, setEditingNote] = useState(false)
@@ -188,9 +182,20 @@ function HistoryRow({
 
   const doneResults = Object.entries(entry.results).filter(([, r]) => r?.status === 'done')
 
-  const commitNote = () => {
-    setEditingNote(false)
-    onNoteChange(noteVal)
+  const [saving, setSaving] = useState(false)
+  const [failed, setFailed] = useState(false)
+  async function commitNote() {
+    if (saving) return
+    setSaving(true)
+    setFailed(false)
+    try {
+      if (entry.note !== noteVal) await onNoteChange(noteVal)
+      setEditingNote(false)
+    } catch {
+      setFailed(true)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -222,19 +227,23 @@ function HistoryRow({
         {/* 메모 */}
         <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
           {editingNote ? (
-            <input
+            <>
+            <input aria-label="실행 메모" readOnly={saving}
               ref={noteRef}
               value={noteVal}
               onChange={(e) => setNoteVal(e.target.value)}
               onBlur={commitNote}
-              onKeyDown={(e) => e.key === 'Enter' && commitNote()}
+              onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur() }}
               className="w-full rounded-lg border border-blue-300 bg-white px-2 py-1 text-xs outline-none dark:bg-slate-700 dark:text-white"
               autoFocus
             />
+            {saving && <span role="status">저장 중…</span>}
+            {failed && <span role="alert">저장 실패 · 메모를 다시 편집해 주세요.</span>}
+            </>
           ) : (
             <button
               onClick={() => { setEditingNote(true); setTimeout(() => noteRef.current?.focus(), 0) }}
-              className="flex items-center gap-1 text-xs text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+              className="flex min-h-11 min-w-11 items-center gap-1 text-sm text-muted-foreground hover:text-gray-700 dark:hover:text-gray-200"
             >
               {entry.note || <span className="text-gray-300 dark:text-slate-600">메모 추가</span>}
               <Pencil className="h-2.5 w-2.5 opacity-0 group-hover:opacity-100" />
@@ -244,10 +253,10 @@ function HistoryRow({
         {/* 액션 */}
         <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
           <div className="flex items-center gap-1">
-            <button onClick={() => setExpanded((v) => !v)} className="rounded p-1 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
+            <button aria-label="결과 상세" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)} className="grid size-11 place-items-center rounded text-muted-foreground hover:text-gray-700 dark:hover:text-gray-200">
               {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
             </button>
-            <button onClick={onDelete} className="rounded p-1 text-gray-300 hover:text-red-500">
+            <button disabled={deleting || saving} aria-label="실행 기록 삭제" onClick={onDelete} className="grid size-11 place-items-center rounded text-muted-foreground hover:text-red-500">
               <Trash2 className="h-3 w-3" />
             </button>
           </div>
@@ -267,11 +276,11 @@ function HistoryRow({
                     <div className="mb-2 flex items-center gap-1.5">
                       <span className={cn('h-2 w-2 rounded-full', model.color)} />
                       <span className="text-xs font-semibold text-gray-700 dark:text-gray-200">{model.label}</span>
-                      <span className="ml-auto text-[10px] text-gray-400">
+                      <span className="ml-auto text-[13px] text-muted-foreground">
                         in {r.inputTokens?.toLocaleString() ?? '미확인'} / out {r.outputTokens?.toLocaleString() ?? '미확인'}
                       </span>
                     </div>
-                    <pre className="max-h-60 overflow-auto rounded-lg bg-gray-50 p-2 text-[10px] leading-relaxed text-gray-600 dark:bg-slate-900 dark:text-gray-300">
+                    <pre className="max-h-60 overflow-auto rounded-lg bg-gray-50 p-2 text-[13px] leading-relaxed text-gray-600 dark:bg-slate-900 dark:text-gray-300">
                       {JSON.stringify(r.result, null, 2)}
                     </pre>
                   </div>
@@ -299,9 +308,19 @@ export default function ModelCompare() {
   const [history, setHistory] = useState<HistoryEntry[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  const [deleting, setDeleting] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const [reading, setReading] = useState(true)
   useEffect(() => {
-    fetchHistory().then(setHistory)
-  }, [])
+    let active = true
+    fetchHistory().then(rows => {
+      if (active) setHistory(rows)
+    }).catch(() => {
+      if (active) setNotice('실행 기록을 불러오지 못했습니다.')
+    }).finally(() => { if (active) setReading(false) })
+    return () => { active = false }
+  }, [attempt])
 
   const currentFn = FUNCTIONS.find((f) => f.id === selectedFn)!
 
@@ -326,11 +345,12 @@ export default function ModelCompare() {
   }
 
   const run = async () => {
-    if (selectedModels.size === 0) return
+    if (isRunning || reading || deleting || selectedModels.size === 0) return
     if (currentFn.inputType === 'file' && !file) return
     if (currentFn.inputType === 'json' && !jsonInput.trim()) return
 
     setIsRunning(true)
+    setNotice('')
 
     const loadingState: Partial<Record<ModelId, RunResult>> = {}
     for (const m of selectedModels) {
@@ -376,8 +396,6 @@ export default function ModelCompare() {
     })
 
     await Promise.all(promises)
-    setIsRunning(false)
-
     // 히스토리 저장 (완료된 결과가 하나라도 있을 때)
     const hasDone = Object.values(finalResults).some((r) => r?.status === 'done')
     if (hasDone) {
@@ -387,7 +405,8 @@ export default function ModelCompare() {
         fileName: file?.name,
         results: finalResults,
         note: '',
-      })
+      }).catch(() => null)
+      if (!newId) setNotice('비교 결과는 아래에 있습니다. 실행 기록 저장을 확인하지 못했습니다.')
       if (newId) {
         const entry: HistoryEntry = {
           id: newId,
@@ -401,42 +420,54 @@ export default function ModelCompare() {
         setHistory((prev) => [entry, ...prev].slice(0, MAX_HISTORY))
       }
     }
+    setIsRunning(false)
   }
 
-  const deleteEntry = (id: string) => {
-    deleteOne(id)
-    setHistory((prev) => prev.filter((e) => e.id !== id))
+  async function deleteEntry(entry?: HistoryEntry) {
+    const target = entry ? entry.fnLabel + ' 실행 기록 하나를' : '화면에 보이지 않는 기록을 포함해 내 실행 기록 전체를'
+    if (deleting || isRunning || !window.confirm(target + ' 삭제할까요? 되돌릴 수 없습니다.')) return
+    setDeleting(true)
+    setNotice('')
+    try {
+      const res = await fetch('/api/dev/history' + (entry ? '/' + entry.id : ''), { method: 'DELETE' })
+      if (!res.ok) throw new Error()
+      setHistory(prev => entry ? prev.filter(row => row.id !== entry.id) : [])
+    } catch {
+      setNotice('삭제 결과를 확인할 수 없습니다. 기록을 다시 불러와 주세요.')
+    } finally {
+      setDeleting(false)
+    }
   }
 
-  const updateNote = (id: string, note: string) => {
-    patchNote(id, note)
+  const updateNote = async (id: string, note: string) => {
+    await patchNote(id, note)
     setHistory((prev) => prev.map((e) => e.id === id ? { ...e, note } : e))
   }
 
   const canRun =
     selectedModels.size > 0 &&
-    !isRunning &&
+    !isRunning && !reading && !deleting &&
     (currentFn.inputType === 'file' ? !!file : !!jsonInput.trim())
 
   return (
     <div className="space-y-6">
         {/* 함수 선택 */}
-        <div className="rounded-2xl bg-white p-5 shadow-sm dark:bg-slate-800">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-slate-400">API 함수</p>
+        <div className="rounded-2xl bg-card p-5">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">API 함수</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {FUNCTIONS.map((fn) => (
               <button
-                key={fn.id}
+                key={fn.id} disabled={isRunning} aria-pressed={selectedFn === fn.id}
                 onClick={() => { setSelectedFn(fn.id as FnId); setResults({}) }}
                 className={cn(
                   'rounded-xl px-3 py-3 text-left transition-all',
                   selectedFn === fn.id
-                    ? 'bg-blue-600 text-white shadow-md'
+                    ? 'bg-primary text-primary-foreground'
                     : 'bg-gray-50 text-gray-700 hover:bg-gray-100 dark:bg-slate-700 dark:text-gray-200 dark:hover:bg-slate-600'
                 )}
               >
                 <p className="text-sm font-semibold">{fn.label}</p>
-                <p className={cn('mt-0.5 text-[10px] leading-tight', selectedFn === fn.id ? 'text-blue-100' : 'text-gray-400 dark:text-slate-400')}>
+                <p className={cn('mt-0.5 text-[13px] leading-tight', selectedFn === fn.id ? 'text-primary-foreground' : 'text-muted-foreground')}>
                   {fn.desc}
                 </p>
               </button>
@@ -445,14 +476,15 @@ export default function ModelCompare() {
         </div>
 
         {/* 입력 + 모델 선택 */}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {/* 입력 */}
-          <div className="rounded-2xl bg-white p-5 shadow-sm dark:bg-slate-800">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-slate-400">입력</p>
+          <div className="rounded-2xl bg-card p-5">
+            <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">입력</p>
             {currentFn.inputType === 'file' ? (
-              <FileUpload label="분석 파일 선택" description="PDF 또는 이미지" accept={currentFn.accept ?? '.pdf,image/*'} inputRef={fileInputRef} fileName={file?.name} onChange={(e) => e.target.files?.[0] && setFile(e.target.files[0])} />
+              <fieldset disabled={isRunning} className="min-w-0"><FileUpload label="분석 파일 선택" description="PDF 또는 이미지" accept={currentFn.accept ?? '.pdf,image/*'} inputRef={fileInputRef} fileName={file?.name} onChange={(e) => e.target.files?.[0] && setFile(e.target.files[0])} /></fieldset>
             ) : (
               <textarea
+                aria-label="분석할 JSON" readOnly={isRunning}
                 value={jsonInput}
                 onChange={(e) => setJsonInput(e.target.value)}
                 placeholder={currentFn.placeholder}
@@ -462,24 +494,24 @@ export default function ModelCompare() {
           </div>
 
           {/* 모델 선택 */}
-          <div className="rounded-2xl bg-white p-5 shadow-sm dark:bg-slate-800">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-slate-400">모델 선택</p>
+          <div className="rounded-2xl bg-card p-5">
+            <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">모델 선택</p>
             <div className="space-y-2">
               {MODELS.map((model) => {
                 const selected = selectedModels.has(model.id)
                 return (
                   <button
-                    key={model.id}
+                    key={model.id} disabled={isRunning} aria-pressed={selected}
                     onClick={() => toggleModel(model.id)}
                     className={cn(
                       'flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left transition-all',
-                      selected ? 'bg-blue-50 dark:bg-blue-900/30' : 'bg-gray-50 opacity-50 dark:bg-slate-700'
+                      selected ? 'bg-blue-50 dark:bg-blue-900/30' : 'bg-muted'
                     )}
                   >
                     <span className={cn('h-3 w-3 rounded-full', model.color)} />
                     <div className="flex-1">
                       <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">{model.label}</p>
-                      <p className="text-[10px] text-gray-400">
+                      <p className="text-[13px] text-muted-foreground">
                         {model.pricing ? `in $${model.pricing.input} / out $${model.pricing.output} per 1M` : '요금 미확인'}
                       </p>
                     </div>
@@ -498,12 +530,12 @@ export default function ModelCompare() {
               <Button
                 onClick={run}
                 disabled={!canRun}
-                className="flex-1 gap-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700 active:scale-95 disabled:opacity-40"
+                className="min-h-11 flex-1 gap-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 active:scale-95 disabled:opacity-40"
               >
                 {isRunning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-                비교 실행
+                {isRunning ? '비교 중…' : '비교 실행'}
               </Button>
-              <Button variant="outline" onClick={reset} disabled={isRunning} className="rounded-xl">
+              <Button variant="outline" aria-label="입력 초기화" onClick={reset} disabled={isRunning} className="size-11 rounded-xl">
                 <RotateCcw className="h-4 w-4" />
               </Button>
             </div>
@@ -512,8 +544,8 @@ export default function ModelCompare() {
 
         {/* 현재 실행 결과 (로딩 중에만 표시) */}
         {isRunning && Object.keys(results).length > 0 && (
-          <div className="rounded-2xl bg-white p-5 shadow-sm dark:bg-slate-800">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-400">실행 중</p>
+          <div className="rounded-2xl bg-card p-5">
+            <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">실행 중</p>
             <div className="flex gap-4">
               {MODELS.filter((m) => selectedModels.has(m.id)).map((model) => {
                 const r = results[model.id]
@@ -531,16 +563,18 @@ export default function ModelCompare() {
           </div>
         )}
 
-        {/* 히스토리 테이블 */}
+        {(reading || deleting) && <p role="status">{reading ? '실행 기록 불러오는 중…' : '기록 삭제 중…'}</p>}
+        {notice && <div role="alert">{notice} <button className="min-h-11 px-3 underline" disabled={isRunning || reading || deleting}
+          onClick={() => {setReading(true); setNotice(''); setAttempt(n => n + 1)}}>기록 다시 불러오기</button></div>}
         {history.length > 0 && (
-          <div className="rounded-2xl bg-white shadow-sm dark:bg-slate-800">
+          <div className="rounded-2xl bg-card">
             <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4 dark:border-white/5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-slate-400">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 실행 히스토리 ({history.length})
               </p>
               <button
-                onClick={() => { deleteAll(); setHistory([]) }}
-                className="text-xs text-gray-400 hover:text-red-500"
+                disabled={deleting || isRunning || reading} onClick={() => deleteEntry()}
+                className="min-h-11 text-sm text-muted-foreground hover:text-destructive"
               >
                 전체 삭제
               </button>
@@ -549,18 +583,18 @@ export default function ModelCompare() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-gray-50 dark:border-white/5">
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-400">시간</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-400">함수</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-400">파일</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">시간</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">함수</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">파일</th>
                     {MODELS.map((m) => (
-                      <th key={m.id} className="px-4 py-3 text-right text-xs font-semibold text-gray-400">
+                      <th key={m.id} className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">
                         <div className="flex items-center justify-end gap-1">
                           <span className={cn('h-1.5 w-1.5 rounded-full', m.color)} />
                           {m.label}
                         </div>
                       </th>
                     ))}
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-400">메모</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">메모</th>
                     <th className="px-4 py-3" />
                   </tr>
                 </thead>
@@ -569,7 +603,7 @@ export default function ModelCompare() {
                     <HistoryRow
                       key={entry.id}
                       entry={entry}
-                      onDelete={() => deleteEntry(entry.id)}
+                      deleting={deleting || isRunning || reading} onDelete={() => deleteEntry(entry)}
                       onNoteChange={(note) => updateNote(entry.id, note)}
                     />
                   ))}

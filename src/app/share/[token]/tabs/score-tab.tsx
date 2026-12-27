@@ -68,15 +68,15 @@ export function ScoreTab({
 
   return (
     <>
-      {(showHistory || hasOtherPeriods) && <div className="flex items-end justify-between gap-3 px-1.5 pt-1">
+      {(showHistory || hasOtherPeriods) && <div className="flex flex-wrap items-end justify-between gap-3 px-1.5 pt-1">
         {showHistory && <div className="min-w-0">
           <h1 className="text-[22px] font-extrabold tracking-[-0.02em]">회차별 기록</h1>
-          <p className="mt-0.5 text-[13px] text-[var(--share-muted2)]">
+          <p className="mt-0.5 text-[13px] text-[var(--share-muted)]">
             {scope === 'all' ? '전체 기간' : periodLabel}{!waitingForAll && ` ${weekCount}회차`}
           </p>
         </div>}
         {hasOtherPeriods && (
-          <Segmented
+          <div className="max-w-full [&>div]:bg-[var(--share-card)]"><Segmented
             size="sm"
             value={scope}
             onChange={setScope}
@@ -84,7 +84,7 @@ export function ScoreTab({
               { value: 'period', label: periodLabel },
               { value: 'all', label: '전체 기간' },
             ]}
-          />
+          /></div>
         )}
       </div>}
 
@@ -95,7 +95,7 @@ export function ScoreTab({
         <div className="text-center">
           <EmptyState>전체 기간 기록을 불러오지 못했어요.</EmptyState>
           <button type="button" disabled={allScopeQuery.isFetching} onClick={() => void allScopeQuery.refetch()}
-            className="min-h-11 px-4 text-[13px] font-bold text-[var(--share-blue)]">
+            className="min-h-11 px-4 text-[13px] font-bold text-[var(--share-blue-deep)]">
             {allScopeQuery.isFetching ? '불러오는 중…' : '다시 시도'}
           </button>
         </div>
@@ -140,8 +140,8 @@ function HistoryGroupCard({ group, latestWeekId, showPeriodHeader, onOpenWrongNo
     <div className="flex flex-col gap-2">
       {showPeriodHeader && (
         <div className="flex items-baseline gap-2 px-1.5">
-          <span className="text-[13px] font-extrabold text-[var(--share-blue)]">{group.periodLabel}</span>
-          <span className="text-[11px] text-[var(--share-muted2)]">{group.rows.length}회차</span>
+          <span className="text-[13px] font-extrabold text-[var(--share-blue-deep)]">{group.periodLabel}</span>
+          <span className="text-[13px] text-[var(--share-muted)]">{group.rows.length}회차</span>
         </div>
       )}
       <Card noPad>
@@ -180,10 +180,10 @@ function HistoryRowView({ row, open, onToggle, onOpenWrongNoteWeek }: {
         <>
           <span className="flex flex-wrap items-center gap-2">
             <span className="text-[15px] font-extrabold">{row.weekLabel}</span>
-            {row.dateLabel && <span className="text-[12px] text-[var(--share-muted2)]">{row.dateLabel}</span>}
+            {row.dateLabel && <span className="text-[12px] text-[var(--share-muted)]">{row.dateLabel}</span>}
             {badge && row.attendance && (
               <span
-                className="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                className="rounded-full px-2 py-0.5 text-[13px] font-bold"
                 style={{ color: badge.color, background: badge.bg }}
               >
                 {ATT_LABEL[row.attendance]}
@@ -200,7 +200,7 @@ function HistoryRowView({ row, open, onToggle, onOpenWrongNoteWeek }: {
         <div className="flex flex-col gap-3">
           {row.wrongTypes.length > 0 && (
             <div>
-              <p className="mb-1.5 text-[11px] font-bold text-[var(--share-muted2)]">이번 회차 오답 유형</p>
+              <p className="mb-1.5 text-[13px] font-bold text-[var(--share-muted)]">이번 회차 오답 유형</p>
               <div className="flex flex-wrap gap-1.5">
                 {row.wrongTypes.map((t) => (
                   <Chip key={t.name} tone="red">{t.name} {t.count}</Chip>
@@ -211,7 +211,7 @@ function HistoryRowView({ row, open, onToggle, onOpenWrongNoteWeek }: {
 
           {row.memo && (
             <div className="rounded-[12px] bg-[var(--share-box-on-card)] px-3.5 py-3">
-              <p className="text-[10px] font-bold text-[var(--share-blue)]">선생님 코멘트</p>
+              <p className="text-[13px] font-bold text-[var(--share-blue-deep)]">선생님 코멘트</p>
               <p className="mt-1 text-[13px] leading-relaxed text-[var(--share-body)]">{row.memo}</p>
             </div>
           )}
@@ -235,7 +235,7 @@ function HistoryRowView({ row, open, onToggle, onOpenWrongNoteWeek }: {
           )}
         </div>
       ) : (
-        <p className="text-[12px] text-[var(--share-muted2)]">이 회차엔 오답·코멘트가 없어요.</p>
+        <p className="text-[12px] text-[var(--share-muted)]">이 회차엔 오답·코멘트가 없어요.</p>
       )}
     </AccordionRow>
   )
@@ -243,13 +243,13 @@ function HistoryRowView({ row, open, onToggle, onOpenWrongNoteWeek }: {
 
 function ScoreChip({ chip }: { chip: HistoryChip }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-[10px] bg-[var(--share-box-on-card)] px-2 py-1 text-[11px]">
+    <span className="inline-flex items-center gap-1 rounded-[10px] bg-[var(--share-box-on-card)] px-2 py-1 text-[13px]">
       <span className="text-[var(--share-muted)]">{chip.label}</span>
       <strong className="font-extrabold tabular-nums" style={{ color: chip.warn ? T.red : T.ink }}>
         {chip.value}
       </strong>
       {chip.classDiff !== null && (
-        <span className="text-[10px] font-bold" style={{ color: chip.classDiff >= 0 ? T.blue : T.red }}>
+        <span className="text-[13px] font-bold" style={{ color: chip.classDiff >= 0 ? T.blue : T.red }}>
           {fmtClassDiff(chip.classDiff)}
         </span>
       )}
@@ -262,7 +262,7 @@ function ActionButton({ label, onClick, primary }: { label: string; onClick: () 
     <button
       type="button"
       onClick={onClick}
-      className={`${PRESS_STRONG} flex-1 rounded-[14px] py-2.5 text-[13px] font-bold`}
+      className={`${PRESS_STRONG} min-h-11 flex-1 rounded-[14px] py-2.5 text-[14px] font-bold`}
       style={primary
         ? { background: T.control, color: T.onControl }
         : { background: 'var(--share-canvas)', color: T.body2 }}
@@ -320,11 +320,11 @@ function AttSummary({ label, present, total, accent }: {
 }) {
   return (
     <div className="rounded-[14px] bg-[var(--share-box-on-card)] px-3.5 py-3">
-      <p className="text-[11px] font-bold text-[var(--share-muted2)]">{label}</p>
+      <p className="text-[13px] font-bold text-[var(--share-muted)]">{label}</p>
       {total > 0 ? (
         <p className="mt-0.5 tabular-nums">
           <span className="text-[22px] font-black" style={{ color: accent ? T.blue : T.ink }}>{present}</span>
-          <span className="text-[12px] font-bold text-[var(--share-muted2)]">/{total}회</span>
+          <span className="text-[12px] font-bold text-[var(--share-muted)]">/{total}회</span>
         </p>
       ) : (
         <p className="mt-1.5 text-[13px] text-[var(--share-disabled)]">기록 없음</p>

@@ -37,7 +37,7 @@ export function WrongItem({exam, question, reviewHref, type = courseTypeLabel(qu
     className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center text-[13px] font-bold text-[var(--share-blue-deep)] active:opacity-60">질문</Link>
   if (!exam.package_name) return <p data-study-guide="answer" className="flex min-h-12 items-center gap-2 text-sm">{label}
     <span className="shrink-0">내 답 {question.selected || '미응답'} · 정답 {question.answer}</span>{ask}</p>
-  return <div className="flex min-h-14 items-center gap-1">
+  return <div className="flex min-h-14 flex-wrap items-center justify-end gap-1 py-2 [&>span:first-child]:basis-full">
     {label}
     <Link data-study-guide="practice" prefetch={false} scroll={false} aria-label={question.number+'번 '+type+' 연습하기'}
       className="inline-flex min-h-11 shrink-0 items-center rounded-xl px-2 text-[13px] font-bold text-[var(--share-blue-deep)] active:bg-[var(--share-box)]"

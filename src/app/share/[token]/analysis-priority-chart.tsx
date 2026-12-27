@@ -61,11 +61,11 @@ export function AnalysisPriorityChart({ types, onTagClick }: {
               </ResponsiveContainer>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] leading-[1.5]">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[13px] leading-[1.5]">
               <span id={evidenceId} className="tabular-nums" style={{ color: T.muted }}>{evidence}</span>
               {cumulative.wrong > 0 && <span className="flex shrink-0 items-center gap-1 font-semibold" style={{ color: T.body2 }}>오답 {cumulative.wrong}문항 보기 <ArrowRight size={12} aria-hidden="true" /></span>}
             </div>
-            {supporting && <p id={reasonId} className="mt-1 text-[11px] leading-[1.5]" style={{ color: recentConcern ? T.red : T.muted }}>{supporting}</p>}
+            {supporting && <p id={reasonId} className="mt-1 text-[13px] leading-[1.5]" style={{ color: recentConcern ? T.red : T.muted }}>{supporting}</p>}
           </>
         )
         const rowClass = `${index > 0 ? 'border-t ' : ''}py-3`

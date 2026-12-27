@@ -260,6 +260,11 @@ export interface StudentAnswer {
 }
 
 export interface Attendance {
+  manual_arrival?: boolean;
+  scanned_at?: string | null;
+  qr_partial?: boolean;
+  qr_notice?: string | null;
+  qr_review?: boolean;
   id: string;
   class_id: string;
   student_id: string;

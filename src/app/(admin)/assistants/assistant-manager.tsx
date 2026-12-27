@@ -40,9 +40,13 @@ export function AssistantDirectory({scope,initialClass}:{scope?:string;initialCl
   },{ok:false,message:''})
   const row=data?.rows.find(r=>r.auth_id===editing)
   const [show,setShow]=useState(false)
-  if(!data)return <p role="status" className="p-5">{isError?'조교 명단을 불러올 수 없어요.':'조교 명단을 불러오는 중…'}</p>
-  return <section className="grid max-h-full content-start gap-5 overflow-y-auto p-5">
-    <h2 className="text-xl font-bold">조교 관리</h2>
+  if(!data&&isError)return <div role="alert" className="flex flex-wrap items-center gap-3 p-5 text-sm">
+    조교 명단을 불러올 수 없어요.
+    <Button variant="outline" onClick={()=>void refetch()}>다시 시도</Button>
+  </div>
+  if(!data)return <p role="status" className="p-5">조교 명단을 불러오는 중…</p>
+  return <section className={scope?"grid max-h-full content-start gap-5 overflow-y-auto p-5":"grid gap-5"}>
+    {scope?<h2 className="text-xl font-bold">조교 관리</h2>:<h1 className="text-2xl font-bold">조교 관리</h1>}
     {editing===null?<><Button className="min-h-11 rounded-xl" disabled={!data.classes.length} onClick={()=>{setShow(false);setEditing('')}}>이메일 계정 발급</Button>
     {!data.classes.length&&<p>먼저 운영할 반을 등록해 주세요.</p>}
     {data.rows.map(r=><button key={r.auth_id} className="grid gap-1 rounded-[20px] border p-4 text-left hover:bg-muted" onClick={()=>{setShow(false);setEditing(r.auth_id)}}>
@@ -55,15 +59,15 @@ export function AssistantDirectory({scope,initialClass}:{scope?:string;initialCl
     {!(show&&!pending&&result.ok)&&<form key={editing} action={submit} onSubmit={()=>setShow(true)} className="grid gap-4">
       {row?<><input type="hidden" name="id" value={row.auth_id}/><input type="hidden" name="revision" value={row.revision}/>
       <strong>{row.name} · {row.email}</strong></>:<>
-      <label>조교 이름<Input name="name" required maxLength={40}/></label>
-      <label>로그인 이메일<Input type="email" name="email" required maxLength={254}/></label>
+      <label>조교 이름<Input className="min-h-11" name="name" required maxLength={40}/></label>
+      <label>로그인 이메일<Input className="min-h-11" type="email" name="email" required maxLength={254}/></label>
       <p className="text-sm text-muted-foreground">발급 후 초기 비밀번호를 직접 전달해 주세요. 메일은 발송되지 않아요.</p></>}
       <fieldset><legend className="font-semibold">담당 반</legend>
       {data.classes.map(c=><label key={c.id} className="flex min-h-11 items-center gap-3"><input className="size-5" type="checkbox" name="classId" value={c.id} defaultChecked={row?row.class_ids.includes(c.id):c.id===(scope??initialClass)}/>{c.name}</label>)}
       {row&&<p className="text-sm text-muted-foreground">모두 해제하면 수업에 접근할 수 없어요.</p>}</fieldset>
       <Button disabled={pending} className="min-h-11 rounded-xl">{pending?'저장 중…':row?'담당 반 저장':'계정 발급'}</Button>
     </form>}
-    <Button variant="outline" disabled={pending} onClick={()=>{setEditing(null);setShow(false)}}>목록으로</Button>
+    <Button className="min-h-11" variant="outline" disabled={pending} onClick={()=>{setEditing(null);setShow(false)}}>목록으로</Button>
     </>}
   </section>
 }

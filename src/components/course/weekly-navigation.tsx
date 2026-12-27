@@ -1,0 +1,53 @@
+'use client'
+
+import {CalendarDays,ChevronRight} from 'lucide-react'
+import type {CourseReportWeek} from './course-report-metrics'
+import {ReportPicker} from './report-picker'
+
+type Week = {value:string;label:string;status?:string;resources:boolean;date?:string;upcoming?:boolean}
+
+export function WeeklyNavigation({weeks,week,pick,attendance,parent,exam,metrics}:{
+  weeks:Week[];week:Week;pick:(id:string)=>void;attendance:()=>void;parent:boolean;exam:boolean;metrics?:CourseReportWeek
+}){
+  const ordered=[...weeks].sort((a,b)=>(a.date??a.label.split(" · ")[1]??"").localeCompare(b.date??b.label.split(" · ")[1]??""))
+  const position=ordered.indexOf(week)
+  const start=Math.max(0,Math.min(position-2,weeks.length-5))
+  const visible=ordered.slice(start,start+5)
+  const status=week.status==='present'?'출석':week.status==='absent'?'결석':week.status==='late'?'지각':'기록 없음'
+  return <section aria-label="주차별 탐색" className="learner-surface">
+    <div className="flex items-center justify-between gap-2">
+      <span className="flex shrink-0 items-center gap-1.5 pl-1 text-xs font-semibold text-[var(--share-body2)]"><CalendarDays size={16} aria-hidden/>{parent?'주간기록':exam?'시험 주차':'수업 주차'}</span>
+      <ReportPicker title="조회 주차 선택" value={week.value} options={weeks} className="max-w-[68%]" onPick={pick}/>
+    </div>
+    {weeks.length>1 && <div className="mt-3 grid grid-flow-col auto-cols-fr gap-1">
+      {visible.map(w=>{
+        const date=w.date??w.label.match(/\d{4}-\d{2}-\d{2}/)?.[0]
+        return <button key={w.value} type="button"
+          onClick={()=>pick(w.value)}
+          aria-pressed={w===week} aria-label={w.label}
+          className="min-h-16 min-w-0 rounded-[18px] bg-[var(--share-box)] px-0.5 text-[14px] font-bold tabular-nums aria-pressed:bg-[var(--share-blue-solid)] aria-pressed:text-[var(--share-on-solid)]">
+          <span className="block truncate">{w.label.split(' · ')[0]}</span>
+          {date&&<span className="block text-xs font-medium">{Number(date.slice(5,7))}/{Number(date.slice(8,10))}</span>}
+        </button>
+      })}
+    </div>}
+    {parent&&metrics&&(metrics.mock||metrics.vocab||metrics.homework)&&<div className="mt-6 px-1">
+      <h2 className="text-sm font-bold">{week.label.split(' · ')[0]} 학습 요약</h2>
+      <ol className="mt-2 grid gap-1">
+        {(['homework','mock','vocab'] as const).map(key=>{
+          const entry=metrics[key]
+          if(!entry||!entry.total)return null
+          const remaining=entry.total-entry.correct
+          return <li key={key} className="flex min-h-12 items-center gap-3 text-[15px]">
+            <span aria-hidden className="size-2 rounded-full" style={{background:key==="homework"?"#00b493":key==="mock"?"var(--share-blue)":"#9672ed"}}/>
+            <span>{{homework:'숙제',mock:'모의고사',vocab:'단어시험'}[key]}</span>
+            <b className="ml-auto tabular-nums">{key==='homework'?remaining?remaining+'개 미완료':'모두 완료':entry.correct+' / '+entry.total+' 정답'}</b>
+          </li>
+        })}
+      </ol>
+    </div>}
+    {!exam&&<button type="button" onClick={attendance} className="mt-4 flex min-h-12 w-full items-center justify-between gap-2 border-t border-[var(--share-line-strong)] px-1 pt-1 text-[13px] font-semibold">
+      수업 출결<span className="flex items-center gap-1 text-[var(--share-blue-deep)]">{week.upcoming?'수업 예정':status}<ChevronRight size={16} aria-hidden/></span>
+    </button>}
+  </section>
+}

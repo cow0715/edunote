@@ -1,18 +1,20 @@
 import {LoginForm} from './signup-progress'
 import { kakaoLogin, type Site } from '@/lib/portal-urls'
 import type { ReactNode } from 'react'
-import { GraduationCap, MessageCircle } from 'lucide-react'
+import { kakaoButton, KakaoSymbol } from './kakao-button'
+import { GraduationCap } from 'lucide-react'
 
-export function AccountShell({ title, description, children }: {
+export function AccountShell({ title, description, children, staff=false }: {
+  staff?: boolean
   title: string
   description?: string
   children: ReactNode
 }) {
   return (
-    <main className="flex min-h-dvh flex-col bg-muted/40 px-3 py-5 text-foreground sm:px-6 sm:py-12">
-      <div className="mx-auto my-auto w-full max-w-[440px] break-keep rounded-[24px] border bg-card px-5 py-6 text-card-foreground shadow-sm sm:p-8">
+    <main className={staff?"flex min-h-dvh flex-col bg-muted/40 px-3 py-5 text-foreground sm:px-6 sm:py-12":"learner-app flex min-h-dvh flex-col px-5 py-8"}>
+      <div className={staff?"mx-auto my-auto w-full max-w-[440px] break-keep rounded-[24px] border bg-card px-5 py-6 text-card-foreground shadow-sm sm:p-8":"mx-auto my-auto w-full max-w-[440px] min-w-0 py-8"}>
         <header className="mb-6">
-          <div className="mb-5 flex items-center gap-2 text-sm font-bold text-primary">
+          <div className="mb-7 flex items-center gap-2 text-sm font-bold text-[var(--share-blue-deep)]">
             <GraduationCap aria-hidden className="size-6" />추지혜영어
           </div>
           <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
@@ -39,8 +41,8 @@ export function KakaoLogin({site, switching, children, back, notice}: {
       {back && <input type="hidden" name="returnTo" value={back}/>}
       {notice && <input type="hidden" name="notice" value={notice}/>}
       {switching ? <button type="submit" className="flex min-h-14 w-full items-center gap-3 text-left font-medium hover:underline">{children}</button> :
-        <button type="submit" className="flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl bg-[#fee500] px-3 py-3 text-[15px] font-semibold text-black transition-colors hover:bg-[#f5dc00]">
-          <MessageCircle aria-hidden className="size-[18px] shrink-0" fill="currentColor" />
+        <button type="submit" className={kakaoButton}>
+          <KakaoSymbol/>
           카카오로 로그인
         </button>}
     </LoginForm>

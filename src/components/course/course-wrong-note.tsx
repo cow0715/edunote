@@ -43,7 +43,11 @@ export function CourseNoteList({exams, periodId}: {exams: NoteExam[]; periodId?:
       label: [exam.week != null ? exam.week + '주차' : null, exam.title, '오답 ' + exam.rows.length + '개'].filter(Boolean).join(' · '),
       content: <Card>
         <h3 data-study-guide="record" className="text-[15px] font-bold [overflow-wrap:anywhere]">{exam.title}</h3>
-        {exam.retry && <div className="mt-2">
+        {exam.retry && <div className="mt-3">
+          <p className="learner-summary mb-4">{exam.retry.remaining.length?<><span className="text-[var(--share-blue-deep)]">{exam.retry.remaining.length}문제</span> 남았어요</>:'복습을 모두 마쳤어요'}</p>
+          <div aria-hidden className="mb-3 h-2 overflow-hidden rounded-full bg-[var(--share-line-strong)]">
+            <div className="h-full rounded-full bg-[var(--share-blue)]" style={{width:(100-100*exam.retry.remaining.length/exam.rows.length)+'%'}}/>
+          </div>
           <p className="text-[13px] font-medium text-[var(--share-body2)]">
             최초 오답 {exam.rows.length}개 · {exam.retry.label}
           </p>
@@ -54,13 +58,12 @@ export function CourseNoteList({exams, periodId}: {exams: NoteExam[]; periodId?:
           {exam.practiceHref && <p className="mt-4 text-xs font-semibold text-[var(--share-body2)]">다시 풀어 맞히면 복습률에 반영돼요. 최초 점수는 그대로예요.</p>}
         </div>}
         {exam.practiceHref && exam.rows.length > 1 && <Link prefetch={false} scroll={false} href={exam.practiceHref}
-          className={`${PRESS} mt-2 flex min-h-12 items-center justify-center rounded-[14px] bg-[var(--share-blue-bg)] text-[14px] font-bold text-[var(--share-blue-deep)]`}>
+          className={`${PRESS} mt-1 flex min-h-12 items-center justify-center rounded-[14px] text-[14px] font-bold text-[var(--share-blue-deep)]`}>
           최초 오답 {exam.rows.length}개 연습하기
         </Link>}
-        {!!exam.retry?.remaining.length && <button type="button" aria-pressed={remainingOnly===exam.id}
-          onClick={()=>setRemainingOnly(remainingOnly===exam.id?null:exam.id)}
-          className="mt-2 min-h-11 rounded-xl bg-[var(--share-box-on-card)] px-3 text-[13px] font-bold aria-pressed:text-[var(--share-blue-deep)]">
-          {remainingOnly===exam.id?'전체 문제 보기':'남은 문제만 보기 · '+exam.retry.remaining.length+'개'}
+        {!!exam.retry?.remaining.length && <button type="button" aria-pressed={remainingOnly===exam.id} onClick={()=>setRemainingOnly(remainingOnly===exam.id?null:exam.id)}
+          className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--share-box-on-card)] px-3 text-[13px] font-bold aria-pressed:text-[var(--share-blue-deep)]">
+          <span aria-hidden>{remainingOnly===exam.id?'✓':'○'}</span>남은 문제만 보기 · {exam.retry.remaining.length}개
         </button>}
         <ul className="mt-2 divide-y divide-[var(--share-line)]">
           {exam.rows.filter(row=>remainingOnly!==exam.id||!exam.retry?.remaining.length||exam.retry.remaining.includes(row.number)).map(row => <li key={row.number}>{row.item}</li>)}

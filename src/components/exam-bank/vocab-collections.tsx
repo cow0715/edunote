@@ -122,6 +122,12 @@ function applySortDirection(value: number, direction: VocabSortDirection) {
   return direction === 'asc' ? value : -value
 }
 
+async function readCollectionData(path: string) {
+  const response = await fetch(path)
+  if (!response.ok) throw new Error('단어장 자료를 불러오지 못했어요.')
+  return response.json()
+}
+
 export function VocabCollections() {
   const queryClient = useQueryClient()
   const currentYear = new Date().getFullYear()
@@ -135,19 +141,19 @@ export function VocabCollections() {
   const [minFrequency, setMinFrequency] = useState('1')
   const [sortDirections, setSortDirections] = useState(DEFAULT_VOCAB_SORT_DIRECTIONS)
 
-  const { data: collections, isLoading } = useQuery<VocabCollection[]>({
+  const { data: collections, isLoading, isError: listError, refetch: reloadList } = useQuery<VocabCollection[]>({
     queryKey: ['vocab-collections'],
-    queryFn: () => fetch('/api/exam-bank/vocab-collections').then((r) => r.json()),
+    queryFn: () => readCollectionData('/api/exam-bank/vocab-collections'),
   })
 
   const { data: examsForYears } = useQuery<ExamBank[]>({
     queryKey: ['exam-bank'],
-    queryFn: () => fetch('/api/exam-bank').then((r) => r.json()),
+    queryFn: () => readCollectionData('/api/exam-bank'),
   })
 
-  const { data: detail, isFetching: detailLoading } = useQuery<VocabCollectionDetail>({
+  const { data: detail, isFetching: detailLoading, isError: detailError, refetch: reloadDetail } = useQuery<VocabCollectionDetail>({
     queryKey: ['vocab-collection', selectedId],
-    queryFn: () => fetch(`/api/exam-bank/vocab-collections/${selectedId}`).then((r) => r.json()),
+    queryFn: () => readCollectionData(`/api/exam-bank/vocab-collections/${selectedId}`),
     enabled: !!selectedId,
   })
 
@@ -279,7 +285,7 @@ export function VocabCollections() {
   return (
     <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
       <div className="space-y-3">
-        <div className="rounded-2xl bg-white p-4 shadow-[0px_4px_24px_rgba(0,75,198,0.06)] border border-gray-100/80">
+        <div className="rounded-[20px] bg-card p-4 border border-gray-100/80">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-gray-900">기출 어휘 생성</h2>
             <BookOpen className="h-4 w-4 text-blue-600" />
@@ -290,14 +296,14 @@ export function VocabCollections() {
               <p className="mb-1 text-[11px] font-medium text-gray-400 uppercase tracking-wide">시행년</p>
               <div className="flex items-center gap-1">
                 <Select value={yearFrom} onValueChange={setYearFrom}>
-                  <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="시행 시작년" className="h-9 text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {yearOptions.map((year) => <SelectItem key={year} value={String(year)}>{year}년</SelectItem>)}
                   </SelectContent>
                 </Select>
                 <span className="text-xs text-gray-300">~</span>
                 <Select value={yearTo} onValueChange={setYearTo}>
-                  <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="시행 종료년" className="h-9 text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {yearOptions.map((year) => <SelectItem key={year} value={String(year)}>{year}년</SelectItem>)}
                   </SelectContent>
@@ -309,7 +315,7 @@ export function VocabCollections() {
               <p className="mb-2 text-[11px] font-medium text-gray-400 uppercase tracking-wide">시험</p>
               <div className="grid grid-cols-3 gap-2">
                 {[6, 9, 11].map((month) => (
-                  <label key={month} className="flex h-9 items-center justify-center gap-1.5 rounded-lg bg-gray-50 text-xs font-medium text-gray-600">
+                  <label key={month} className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-gray-50 text-xs font-medium text-gray-600">
                     <Checkbox checked={months.includes(month)} onCheckedChange={() => toggleMonth(month)} />
                     {month === 11 ? '수능' : `${month}월`}
                   </label>
@@ -360,8 +366,13 @@ export function VocabCollections() {
           </div>
         </div>
 
-        <div className="rounded-2xl bg-white p-2 shadow-[0px_4px_24px_rgba(0,75,198,0.06)] border border-gray-100/80">
-          {isLoading ? (
+        <div className="rounded-[20px] bg-card p-2 border border-gray-100/80">
+          {listError && !collections ? (
+            <div role="alert" className="flex flex-wrap items-center gap-2 p-3 text-sm">
+              단어장 목록을 불러오지 못했어요.
+              <Button variant="outline" onClick={() => void reloadList()}>다시 시도</Button>
+            </div>
+          ) : isLoading ? (
             <p className="px-3 py-6 text-sm text-gray-400">단어장을 불러오는 중...</p>
           ) : !collections?.length ? (
             <p className="px-3 py-6 text-sm text-gray-400">생성된 단어장이 없습니다.</p>
@@ -375,14 +386,15 @@ export function VocabCollections() {
                   }`}
                 >
                   <div className="flex items-start gap-2">
-                    <button className="min-w-0 flex-1 text-left" onClick={() => setSelectedId(collection.id)}>
+                    <button className="min-h-11 min-w-0 flex-1 text-left" aria-pressed={selectedId===collection.id} onClick={() => setSelectedId(collection.id)}>
                       <p className="truncate text-sm font-semibold">{collection.title}</p>
                       <p className="mt-0.5 text-xs text-gray-400">
                         {collection.source_document_id ? '교재 어휘' : `${collection.year_from}-${collection.year_to}년`} · {collection.item_count}개
                       </p>
                     </button>
                     <button
-                      className="mt-0.5 rounded-md p-1 text-gray-300 transition-colors hover:bg-red-50 hover:text-red-500 disabled:opacity-40"
+                      aria-label={collection.title+" 단어장 삭제"}
+                      className="grid size-11 shrink-0 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-500 disabled:opacity-40"
                       disabled={deleteMutation.isPending}
                       title="단어장 삭제"
                       onClick={(event) => {
@@ -402,16 +414,23 @@ export function VocabCollections() {
         </div>
       </div>
 
-      <div className="rounded-2xl bg-white shadow-[0px_4px_24px_rgba(0,75,198,0.06)] border border-gray-100/80 overflow-hidden">
-        {!selectedCollection ? (
-          <div className="flex min-h-[360px] items-center justify-center text-sm text-gray-400">
+      <div className="rounded-[20px] bg-card border border-gray-100/80 overflow-hidden">
+        {selectedId && detailError && !selectedCollection ? (
+          <div role="alert" className="flex flex-wrap items-center gap-2 p-4 text-sm">
+            단어를 불러오지 못했어요.
+            <Button variant="outline" onClick={() => void reloadDetail()}>다시 시도</Button>
+          </div>
+        ) : selectedId && detailLoading && !selectedCollection ? (
+          <p role="status" className="p-4 text-sm text-muted-foreground">단어 불러오는 중…</p>
+        ) : !selectedCollection ? (
+          <div className="flex min-h-24 items-center justify-center text-sm text-muted-foreground lg:min-h-[360px]">
             단어장을 선택하거나 새로 생성하세요.
           </div>
         ) : (
           <>
-            <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-4 py-3">
               <div className="min-w-0">
-                <h2 className="truncate text-base font-bold text-gray-900">{selectedCollection.title}</h2>
+                <h2 className="break-all text-base font-bold text-foreground">{selectedCollection.title}</h2>
                 <p className="mt-0.5 text-xs text-gray-400">
                   {selectedCollection.source_document_id ? '교재 어휘 · 빈도는 공유 지문 묶음 기준' : `${selectedCollection.year_from}-${selectedCollection.year_to}년 · ${selectedCollection.months.map((m) => m === 11 ? '수능' : `${m}월`).join(', ')}`}
                   <span className="mx-1.5">·</span>
@@ -435,7 +454,7 @@ export function VocabCollections() {
                     <div>
                       <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-gray-400">주제</p>
                       <Select value={effectiveTopicFilter} onValueChange={setTopicFilter}>
-                        <SelectTrigger className="h-8 bg-white text-xs"><SelectValue /></SelectTrigger>
+                        <SelectTrigger aria-label="단어 주제" className="h-8 bg-white text-xs"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="all">전체 주제</SelectItem>
                           {topicOptions.map((option) => (
@@ -451,6 +470,7 @@ export function VocabCollections() {
                       <Input
                         type="number"
                         min={1}
+                        aria-label="최소 빈도"
                         value={minFrequency}
                         onChange={(e) => setMinFrequency(e.target.value)}
                         className="h-8 bg-white text-xs"
@@ -462,14 +482,14 @@ export function VocabCollections() {
                   </div>
                 </div>
 
-                <div className="max-h-[620px] overflow-auto">
+                <div role="region" aria-label="단어장 상세 목록" tabIndex={0} className="max-h-[620px] overflow-auto">
                 {displayedItems.length === 0 ? (
                   <div className="px-3 py-16 text-center text-sm text-gray-400">
                     표시할 단어가 없습니다.
                   </div>
                 ) : (
                   <table className="w-full min-w-[980px] text-left text-sm">
-                    <thead className="sticky top-0 z-10 bg-white shadow-[0_1px_0_rgba(15,23,42,0.06)]">
+                    <thead className="sticky top-0 z-10 bg-white">
                       <tr className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">
                         <th className="w-12 px-4 py-2">No</th>
                         <th className="w-36 px-3 py-2">

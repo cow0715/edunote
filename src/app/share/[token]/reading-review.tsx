@@ -169,7 +169,7 @@ export function ReadingReview({ questions, token, onClose, onGoWrongNote, onPrac
     return (
       <Screen onClose={onGoWrongNote}>
         <div ref={resultRef} tabIndex={-1} aria-label="복습 결과" className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 text-center outline-none">
-          <p className="text-[56px] font-black tabular-nums" style={{ color: T.blue }}>
+          <p className="text-[40px] font-bold tabular-nums" style={{ color: T.blueDeep }}>
             <CountUp value={rate} suffix="%" />
           </p>
           <p className="mt-2 text-[15px] font-bold text-[var(--share-body2)] tabular-nums">
@@ -230,12 +230,12 @@ export function ReadingReview({ questions, token, onClose, onGoWrongNote, onPrac
             {token ? '← 나가기' : '← 복습 종료'}
           </button>
           {question.typeName && (
-            <span className="min-w-0 flex-1 truncate text-center text-[12px] font-bold text-[var(--share-muted2)]">
+            <span className="min-w-0 flex-1 truncate text-center text-[12px] font-bold text-[var(--share-muted)]">
               {question.typeName}
             </span>
           )}
           <span className="ml-auto text-[13px] font-extrabold tabular-nums">
-            {qi + 1} <span className="text-[var(--share-disabled)]">/ {queue.length}</span>
+            {qi + 1} <span className="text-[var(--share-muted)]">/ {queue.length}</span>
           </span>
         </div>
         <div className="h-1 bg-[var(--share-box)]">
@@ -248,9 +248,9 @@ export function ReadingReview({ questions, token, onClose, onGoWrongNote, onPrac
 
       {/* 지문 + 선지 */}
       <div ref={scrollerRef} aria-label="문제와 해설" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-5 pb-6">
-        <div ref={stemRef} tabIndex={-1} className="mb-5 outline-none">
+        <div ref={stemRef} tabIndex={-1} className="mb-5 rounded-xl outline-none">
           {!token && qi === 0 && <p className="mb-3 text-[13px] font-medium text-[var(--share-muted)]">{onPractice ? '다시 풀어 맞히면 복습률에 반영돼요. 최초 점수는 그대로예요.' : '개인 복습이에요. 최초 점수는 그대로예요.'}</p>}
-          <p className="mb-2 text-[13px] font-bold text-[var(--share-blue)]">{question.numberLabel}</p>
+          <p className="mb-2 text-[13px] font-bold text-[var(--share-blue-deep)]">{question.numberLabel}</p>
           {question.inlineChoices ? <PaperSelection.Provider value={{selected,correct:question.correct,revealed,choose:n=>{if(!saving)setSelected(n)}}}>{question.paper}</PaperSelection.Provider> : question.paper ?? <FormattedQuestionText text={question.stem}
             className="text-left text-[17px] font-bold leading-[1.6] break-words text-[var(--share-ink)]" />}
         </div>
@@ -300,7 +300,7 @@ export function ReadingReview({ questions, token, onClose, onGoWrongNote, onPrac
                 }`}
                 style={{
                   borderColor: showAnswer ? T.blue : showWrong ? T.red : picked ? T.blue : T.line,
-                  background: showAnswer ? T.blueBg : showWrong ? T.redBg : 'var(--share-canvas)',
+                  background: showAnswer ? T.blueBg : showWrong ? T.redBg : T.card,
                   // 정답 확인 순간에만 튀거나 흔들린다 — 어떤 선지였는지 몸으로 기억하게
                   animation: showAnswer
                     ? 'share-pop .35s ease both'
@@ -309,7 +309,7 @@ export function ReadingReview({ questions, token, onClose, onGoWrongNote, onPrac
               >
                 <span
                   className={question.layout === 'markers' ? 'text-[20px] font-extrabold' : 'text-[16px] font-bold leading-[1.7]'}
-                  style={{ color: showAnswer ? T.blue : showWrong ? T.red : picked ? T.blue : T.muted }}
+                  style={{ color: showAnswer ? T.blueDeep : showWrong ? T.redDeep : picked ? T.blueDeep : T.muted }}
                 >
                   {markerOf(question, index)}
                 </span>
@@ -331,7 +331,7 @@ export function ReadingReview({ questions, token, onClose, onGoWrongNote, onPrac
             style={{ background: isCorrect ? T.blueBg : T.redBg }}
             role="status"
           >
-            <p className="text-[14px] font-extrabold" style={{ color: isCorrect ? T.blue : T.red }}>
+            <p className="text-[14px] font-extrabold" style={{ color: isCorrect ? T.blueDeep : T.redDeep }}>
               {isCorrect ? '정답이에요' : `오답 · 정답 ${markerOf(question, question.correct - 1)}`}
               {question.answerNote && (
                 <span className="ml-1.5 text-[12px] font-bold text-[var(--share-body2)]">{question.answerNote}</span>
@@ -391,7 +391,7 @@ function Screen({ children, onClose }: { children: React.ReactNode; onClose: () 
   }, [])
   return (
     <dialog ref={dialogRef} aria-label="문제 다시 풀기" onCancel={(event) => { event.preventDefault(); onClose() }}
-      className="fixed inset-0 m-auto h-[100dvh] max-h-[100dvh] w-full max-w-[430px] flex-col overflow-hidden border-0 bg-[var(--share-canvas)] p-0 text-[var(--share-ink)] backdrop:bg-[var(--share-canvas)] open:flex">
+      className="learner-app fixed inset-0 m-auto h-[100dvh] max-h-[100dvh] w-full max-w-[430px] flex-col overflow-hidden border-0 bg-[var(--share-canvas)] p-0 text-[var(--share-ink)] backdrop:bg-[var(--share-canvas)] open:flex">
       {children}
     </dialog>
   )
@@ -408,7 +408,7 @@ function PillButton({ label, onClick, primary, disabled }: {
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`${PRESS_STRONG} w-full rounded-full py-3.5 text-[15px] font-extrabold`}
+      className={`${PRESS_STRONG} min-h-[52px] w-full rounded-[15px] py-3.5 text-[16px] font-bold`}
       style={disabled
         ? { background: T.disabled2, color: T.onSolid }
         : primary

@@ -73,10 +73,10 @@ export function QuestionCenter({owner,classes,website,demo}:{owner:string;classe
       <h1 className="text-2xl font-bold tracking-tight">질문 관리</h1>
       <button className={control+' flex items-center gap-2'} disabled={locked||list.isFetching} onClick={()=>{void count.refetch();if(course)void list.refetch();drafts.refresh()}}><RefreshCw size={15}/>새로고침</button>
     </header>
-    <nav aria-label="질문 분류" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 sm:flex">
+    <nav aria-label="질문 분류" className="grid grid-cols-2 gap-1 rounded-[18px] bg-muted p-1 sm:flex">
       {['전체 미답변','수업 질문',...(website?['홈페이지 Q&A']:[]),'답변 완료'].map(label=>{
         const n=count.data&&(label==='전체 미답변'?count.data.course+(count.data.site??0):label==='수업 질문'?count.data.course:label==='홈페이지 Q&A'?count.data.site:null)
-        return <button key={label} aria-pressed={tab===label} disabled={locked} className="min-h-11 flex-1 rounded-lg px-1 text-sm font-semibold text-muted-foreground aria-pressed:bg-background aria-pressed:text-primary aria-pressed:shadow-sm" onClick={()=>{setTab(label);move(0);choose('');typeName('');filter('');notify('')}}>{label}{n!=null&&' '+n}</button>
+        return <button key={label} aria-pressed={tab===label} disabled={locked} className="min-h-11 flex-1 rounded-xl px-1 text-sm font-semibold text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground dark:aria-pressed:bg-accent" onClick={()=>{setTab(label);move(0);choose('');typeName('');filter('');notify('')}}>{label}{n!=null&&' '+n}</button>
       })}
     </nav>
     {count.isError&&<p role="alert">미답변 건수를 확인하지 못했습니다.</p>}

@@ -89,7 +89,7 @@ export function ExamList({ selectedId, onOpenBook, onRegister }: { selectedId?: 
         const isExpanded = expandedId === exam.id
         const qCount = exam.exam_bank_question?.[0]?.count ?? 0
         return (
-          <div key={exam.id} className="rounded-xl border bg-card overflow-hidden">
+          <div key={exam.id} className="rounded-[20px] border bg-card overflow-hidden">
             <div className="flex flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-[var(--control-bg)]">
               {/* 아이콘 */}
               <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-muted shrink-0">
@@ -102,7 +102,7 @@ export function ExamList({ selectedId, onOpenBook, onRegister }: { selectedId?: 
                 onClick={() => setExpandedId(isExpanded ? null : exam.id)}
               >
                 <div className="flex items-center gap-2">
-                  <span className="font-semibold text-foreground truncate">{exam.title}</span>
+                  <span className="font-semibold text-foreground [overflow-wrap:anywhere]">{exam.title}</span>
                   <span className="text-xs text-muted-foreground shrink-0">{exam.form_type}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 mt-0.5">
@@ -111,12 +111,12 @@ export function ExamList({ selectedId, onOpenBook, onRegister }: { selectedId?: 
                 </div>
               </button>
               {/* 액션 버튼 */}
-              <div className="flex w-full shrink-0 items-center justify-end gap-0.5 sm:w-auto">
+              <div className="flex w-full shrink-0 flex-wrap items-center justify-end gap-0.5 sm:w-auto">
                 {exam.material_kind === 'textbook' && onOpenBook && books.data?.documents.find((d) => d.exam_bank_id === exam.id) && <Button variant="ghost" size="sm" className="min-h-11" onClick={() => onOpenBook(books.data!.documents.find((d) => d.exam_bank_id === exam.id)!.id)}>분류·처리 상세</Button>}
                 <button
                   onClick={() => setExpandedId(isExpanded ? null : exam.id)}
                   aria-label={isExpanded ? `${exam.title} 접기` : `${exam.title} 문항 보기`}
-                  className="min-h-11 min-w-11 rounded-lg p-3 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  className="min-h-11 min-w-11 rounded-xl p-3 text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
                   {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                 </button>
@@ -124,7 +124,8 @@ export function ExamList({ selectedId, onOpenBook, onRegister }: { selectedId?: 
                 {exam.material_kind !== 'textbook' && (
                 <button
                   onClick={() => setExplanationTarget(exam.id)}
-                  className="min-h-11 min-w-11 rounded-lg p-3 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  className="min-h-11 min-w-11 rounded-xl p-3 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  aria-label={exam.title+" 해설 PDF 업로드"}
                   title="해설 PDF 업로드"
                 >
                   <BookOpen className="h-4 w-4" />
@@ -133,7 +134,7 @@ export function ExamList({ selectedId, onOpenBook, onRegister }: { selectedId?: 
                 <button
                   onClick={() => { if (confirm('이 자료와 모든 문항을 삭제하시겠습니까?')) deleteMutation.mutate(exam.id) }}
                   aria-label={`${exam.title} 삭제`}
-                  className="min-h-11 min-w-11 rounded-lg p-3 text-muted-foreground hover:bg-muted hover:text-destructive"
+                  className="min-h-11 min-w-11 rounded-xl p-3 text-muted-foreground hover:bg-muted hover:text-destructive"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>

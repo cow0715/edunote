@@ -1,3 +1,5 @@
+import { after } from 'next/server'
+import { refreshAttendanceReceipts } from '@/lib/attendance-receipts'
 import {ActionForm} from './action-form'
 import {summary} from '@/lib/homework-sheet'
 import { createServiceClient } from '@/lib/supabase/service'
@@ -22,7 +24,7 @@ export async function WeekStudentTable({classId,weekId,date,exams,recipients,att
   const db = createServiceClient()
   const [members,attendance,tests,scores,policy,sheets,questions] = await Promise.all([
     db.from('class_student').select('student_id,joined_at,left_at,created_at,student!inner(name,share_token)').eq('class_id',classId),
-    date ? db.from('attendance').select('student_id,status,note').eq('class_id',classId).eq('date',date) : {data:[],error:null},
+    date ? db.from('attendance').select('student_id,status,note,scanned_at,manual_arrival,qr_partial,qr_notice,qr_review').eq('class_id',classId).eq('date',date) : {data:[],error:null},
     db.from('vocab_test').select('id,title,is_active').eq('week_id',weekId).order('created_at',{ascending:false}),
     db.from('week_score').select('student_id').eq('week_id',weekId),
     db.from('week').select('course_policy').eq('id',weekId).single(),
@@ -32,6 +34,7 @@ export async function WeekStudentTable({classId,weekId,date,exams,recipients,att
   ])
   if(policy.error||sheets.error)throw new Error('수업 설정 조회 실패')
   if (members.error || attendance.error || tests.error || scores.error) throw new Error('수강 명단 조회 실패')
+  if(attendance.data.some(row=>['accepted','unknown'].includes(row.qr_notice)))after(refreshAttendanceReceipts)
   const checks = tests.data.length ? await db.from('course_vocab_check')
     .select('student_id,test_id,marked_items,online_rounds').in('test_id',tests.data.map(t=>t.id)) : {data:[],error:null}
   if (checks.error) throw checks.error
@@ -74,7 +77,7 @@ export async function WeekStudentTable({classId,weekId,date,exams,recipients,att
     const member=members.data.find(m=>m.student_id===id)
     const historical=!!member?.left_at
     const token=(member?.student as unknown as {share_token?:string})?.share_token
-    return {id,name,historical,token:historical?undefined:token,homework:sheet?summary(sheet).status:'미접수',attendance:record?.status??'',note:record?.note??null,mock,vocab}
+    return {id,name,historical,token:historical?undefined:token,homework:sheet?summary(sheet).status:'미접수',arrival:record,attendance:record?.status??'',note:record?.note??null,mock,vocab}
   })
   const late=members.data.filter(m=>!m.left_at&&date&&new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date(m.joined_at))>date)
   const grants=late.length?await db.from('course_week_extra').select('*').eq('week_id',weekId):{data:[],error:null}

@@ -16,9 +16,10 @@ export function VocabPaper({fields,items,initial}:{
     label="첫 시험 결과 저장" hideSubmit={!confirm}>
     <fieldset className="min-w-0 md:rounded-[20px] md:border md:px-5 md:pb-5" hidden={confirm}>
       <legend className="mb-3 text-sm md:mb-1 md:px-2 md:text-base md:font-semibold">첫 시험에서 틀린 번호만 눌러 주세요.</legend>
-      <div className="sticky top-0 z-10 mb-2 flex min-h-12 items-center justify-between border-b bg-background text-sm">
+      <div className="sticky top-0 z-10 mb-3 flex min-h-16 flex-wrap items-center justify-between gap-1 rounded-xl bg-muted p-3 text-sm">
         <b>오답 {numbers.length}개</b>
         <span>정답 {items.length-numbers.length} / {items.length}개</span>
+        <span className="h-1.5 w-full rounded-full bg-background"><span className="block h-full rounded-full bg-primary" style={{width:100*(items.length-numbers.length)/(items.length||1)+'%'}}/></span>
       </div>
       <div className="grid grid-cols-4 gap-2 md:grid-cols-8 md:gap-y-3">{items.map(i=><label key={i.id}
         className="flex min-h-12 cursor-pointer items-center justify-center gap-1 rounded-xl bg-secondary text-sm font-semibold has-[:checked]:bg-primary has-[:checked]:text-primary-foreground md:min-h-14 md:tabular-nums">
@@ -30,7 +31,7 @@ export function VocabPaper({fields,items,initial}:{
             setMissed(next)
           }}/>{i.test_number}번
       </label>)}</div>
-      <button type="button" className="mt-4 min-h-12 w-full rounded-xl bg-primary font-bold text-primary-foreground"
+      <button type="button" className="mt-4 min-h-[52px] w-full rounded-[15px] bg-primary font-bold text-primary-foreground"
         onClick={()=>setConfirm(true)}>{numbers.length?'오답 '+numbers.length+'개 확인':'모두 맞았어요'}</button>
     </fieldset>
     {confirm&&<>

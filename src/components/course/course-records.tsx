@@ -30,14 +30,14 @@ export function CourseRecords({title, entries, children}: {title: string; entrie
     target.onPick?.(id)
   }
   return <section className="grid min-w-0 grid-cols-1 gap-2">
-    <div className="flex min-h-11 items-center justify-between gap-2">
+    <div className="flex min-h-12 items-center justify-between gap-2 px-2">
       <h2 className="min-w-0 text-[15px] font-extrabold">{scoped?title.split(' · ')[0]:title}</h2>
       {available.length > 1 && <ReportPicker title={title + ' 선택'} compact className="max-w-[53%]"
         value={active.id} options={available.map(({ id, label }) => ({ value: id, label }))}
         onPick={pick} />}
     </div>
     <div className="min-w-0"><div key={active.id} className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150">{active.content}</div>
-      {children && <details className="mt-1 rounded-[14px] bg-[var(--share-card)] px-4 open:pb-3">
+      {children && <details className="mt-2 rounded-[20px] bg-[var(--share-card)] px-5 open:pb-4">
         <summary className="min-h-12 cursor-pointer content-center text-sm font-semibold text-[var(--share-blue-deep)]">오답 상세</summary>
         {active.extra}
         <CourseRecordTarget.Provider value={{id:active.id,onPick:pick,weekId:target.weekId}}>

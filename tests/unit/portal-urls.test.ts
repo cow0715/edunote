@@ -1,9 +1,15 @@
 import {afterEach,it,expect,vi} from 'vitest'
 import {NextRequest} from 'next/server'
-import {allowsLegacyOAuth,portalRoute,requestOrigin,siteFor,siteOrigin,pathTab,tabPath,registrationUrl,joinAction} from '@/lib/portal-urls'
+import {allowedReturn,allowsLegacyOAuth,portalRoute,requestOrigin,siteFor,siteOrigin,pathTab,tabPath,registrationUrl,joinAction} from '@/lib/portal-urls'
 import {proxy} from '@/proxy'
 
 afterEach(()=>vi.unstubAllEnvs())
+it('allows only an exact class QR return path on the student portal',()=>{
+  const path='/join/class?qr='+'a'.repeat(32)
+  expect(allowedReturn('student',path)).toBe(path)
+  for(const bad of [path+'&register=1',path+'|abc','//example.org'+path,path.slice(0,-1)])expect(allowedReturn('student',bad)).toBeUndefined()
+  expect(allowedReturn('parent',path)).toBeUndefined()
+})
 const domain='chujihye.com'
 it('is opt-in and never accepts lookalikes, unexpected ports or HTTP in production',()=>{
   vi.stubEnv('EDUNOTE_DOMAIN','')
@@ -22,7 +28,7 @@ it('only recognizes local portal aliases in development',()=>{
   expect(siteFor('http://student.edunote.localhost.invalid')).toBeNull()
 })
 it.each([
- ['student','/','/course','home'],['student','/lessons','/course','lessons'],
+ ['student','/menu','/course','menu'],['student','/','/course','home'],['student','/lessons','/course','lessons'],
  ['student','/exams','/course','score'],['student','/analysis','/course','analysis'],
  ['student','/review','/course','wrongnote'],['student','/vocabulary','/course','vocab'],
  ['parent','/','/share','home'],['parent','/weekly','/share','score'],

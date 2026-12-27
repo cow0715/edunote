@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "./theme-tokens.css";
 @import "./theme-compat.css";
+@import "./learner.css";
 
 @custom-variant dark (&:is(.dark *):not(:where(.print-surface, .print-surface *)));
 

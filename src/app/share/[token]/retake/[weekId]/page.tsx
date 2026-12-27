@@ -263,12 +263,13 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
   const totalTime = words.length * SECS_PER_WORD
   const timerPct = totalTime > 0 ? timeLeft / totalTime : 0
   // 남은 시간이 20초 밑으로 떨어지면 빨강 — 색은 "지금 서둘러야 한다" 한 가지 뜻으로만 쓴다
-  const timerColor = timeLeft <= 20 ? T.red : T.blue
+  const timerColor = timeLeft <= 20 ? 'var(--retake-warning)' : 'var(--retake-accent)'
 
   // ── Render ────────────────────────────────────────────────────────────────────
 
   if (phase === 'loading') return (
     <CenterScreen>
+      <span role="status" className="sr-only">재시험 불러오는 중…</span>
       <div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--share-blue)] border-t-transparent" />
     </CenterScreen>
   )
@@ -279,7 +280,7 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
       <button
         type="button"
         onClick={() => router.back()}
-        className={`${PRESS} mt-4 rounded-full bg-[var(--share-box)] px-5 py-2.5 text-[13px] font-bold text-[var(--share-body2)]`}
+        className={`${PRESS} mt-4 min-h-11 rounded-[15px] bg-[var(--share-box)] px-5 py-2.5 text-[13px] font-bold text-[var(--share-body2)]`}
       >
         돌아가기
       </button>
@@ -289,7 +290,7 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
   if (phase === 'grading') return (
     <CenterScreen>
       <div className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--share-blue)] border-t-transparent" />
-      <p className="mt-4 text-[13px] font-bold text-[var(--share-muted2)]">채점 중...</p>
+      <p className="mt-4 text-[13px] font-bold text-[var(--share-muted)]">채점 중...</p>
     </CenterScreen>
   )
 
@@ -305,7 +306,7 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
         : `NO. ${currentWord?.number}`
 
     return (
-      <div className="mx-auto flex min-h-[100dvh] max-w-[430px] flex-col bg-[var(--share-canvas)] text-[var(--share-ink)] select-none">
+      <div className="learner-app mx-auto flex min-h-[100dvh] max-w-[430px] flex-col bg-[var(--share-canvas)] text-[var(--share-ink)] select-none">
 
         {/* 상단 다크 헤더 — 집중 모드에서만 쓰는 패널 */}
         <div className="shrink-0" style={{ background: T.panel }}>
@@ -314,7 +315,7 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
               type="button"
               onClick={() => router.back()}
               aria-label="나가기"
-              className={`${PRESS} flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white`}
+              className={`${PRESS} flex size-11 items-center justify-center rounded-full bg-white/10 text-white`}
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
@@ -322,9 +323,9 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
               <span className="text-[20px] font-black tabular-nums" style={{ color: timerColor }}>
                 {formatTime(timeLeft)}
               </span>
-              <span className="text-[12px] font-medium tabular-nums text-white/40">/ {formatTime(totalTime)}</span>
+              <span className="text-[13px] font-medium tabular-nums text-white/75">/ {formatTime(totalTime)}</span>
             </div>
-            <span className="text-[13px] font-bold tabular-nums text-white/50">
+            <span className="text-[13px] font-bold tabular-nums text-white/75">
               <strong className="text-white">{currentIndex + 1}</strong> / {words.length}
             </span>
           </div>
@@ -374,12 +375,12 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
                 onClick={goPrev}
                 disabled={currentIndex === 0}
                 aria-label="이전 단어"
-                className="absolute top-1/2 left-3 -translate-y-1/2 text-white/20 transition-opacity disabled:opacity-0"
+                className="absolute top-1/2 left-1 grid size-11 -translate-y-1/2 place-items-center text-white/80 transition-opacity disabled:opacity-0"
               >
                 <ChevronLeft className="h-6 w-6" />
               </button>
 
-              <p className="mb-4 text-[11px] font-bold tracking-widest text-white/40">{kicker}</p>
+              <p aria-live="polite" className="mb-4 text-[13px] font-bold text-white/75">{kicker}</p>
 
               {currentWord?.kind === 'blank' && currentWord.prompt_text ? (
                 // 빈칸: 문장 속 빈칸 자리에 입력 중인 답을 실시간으로 보여준다
@@ -395,7 +396,7 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
                           className="inline-block min-w-[72px] border-b-2 px-1 text-center"
                           style={{
                             borderColor: typed ? T.blue : 'rgba(255,255,255,0.3)',
-                            color: typed ? '#8CC0FF' : undefined,
+                            color: typed ? 'var(--retake-accent)' : undefined,
                           }}
                         >
                           {typed || ' '}
@@ -428,7 +429,7 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
                 type="button"
                 onClick={goNext}
                 aria-label={isLast ? '제출' : '다음 단어'}
-                className="absolute top-1/2 right-3 -translate-y-1/2 text-white/20 transition-opacity"
+                className="absolute top-1/2 right-1 grid size-11 -translate-y-1/2 place-items-center text-white/80 transition-opacity"
               >
                 <ChevronRight className="h-6 w-6" />
               </button>
@@ -445,6 +446,7 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
                   return (
                     <button
                       key={option}
+                      aria-pressed={selected}
                       type="button"
                       onClick={() => setAnswers(p => ({ ...p, [currentWord.answer_id]: option }))}
                       className={`${PRESS_STRONG} rounded-[18px] border-2 px-4 py-4 text-[17px] font-bold`}
@@ -460,6 +462,7 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
             ) : (
               <input
                 ref={inputRef}
+                aria-label={currentWord?.kind === 'blank' ? '영어 단어' : '한글 뜻'}
                 type="text"
                 inputMode="text"
                 autoComplete="off"
@@ -469,15 +472,15 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
                 placeholder={currentWord?.kind === 'blank' ? '영어 단어를 입력하세요' : '한글 뜻을 입력하세요'}
                 value={answers[currentWord?.answer_id ?? ''] ?? ''}
                 onChange={e => setAnswers(p => ({ ...p, [currentWord.answer_id]: e.target.value }))}
-                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); goNext() } }}
-                className="w-full rounded-[22px] bg-[var(--share-box)] px-5 py-4 text-center text-[17px] font-semibold text-[var(--share-ink)] outline-none placeholder:text-[var(--share-disabled)]"
+                onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229 && !e.repeat) { e.preventDefault(); goNext() } }}
+                className="w-full rounded-[16px] bg-[var(--share-card)] px-5 py-4 text-center text-[17px] font-semibold text-[var(--share-ink)] outline-none placeholder:text-[var(--share-muted)]"
               />
             )}
 
             <button
               type="button"
               onClick={goNext}
-              className={`${PRESS_STRONG} mt-3 w-full rounded-full py-3.5 text-[15px] font-extrabold text-white`}
+              className={`${PRESS_STRONG} mt-3 w-full min-h-[52px] rounded-[15px] py-3.5 text-[16px] font-bold text-white`}
               style={{ background: T.blueSolid }}
             >
               {isLast ? '제출 →' : '다음 →'}
@@ -496,13 +499,13 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
       return (
         <CenterScreen>
           <p className="text-[20px] font-extrabold text-[var(--share-ink)]">모든 단어 완료!</p>
-          <p className="mt-1.5 text-[13px] text-[var(--share-muted2)]">
+          <p className="mt-1.5 text-[13px] text-[var(--share-muted)]">
             {data.week.class_name} {data.week.display_label ?? `${data.week.week_number}주차`} 단어를 모두 학습했어요
           </p>
           <button
             type="button"
             onClick={() => router.back()}
-            className={`${PRESS_STRONG} mt-6 w-full max-w-xs rounded-full py-3.5 text-[15px] font-extrabold text-white`}
+            className={`${PRESS_STRONG} mt-6 w-full max-w-xs min-h-[52px] rounded-[15px] py-3.5 text-[16px] font-bold text-white`}
             style={{ background: T.blueSolid }}
           >
             오답노트로
@@ -516,21 +519,21 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
     const allDone = remaining === 0
 
     return (
-      <div className="mx-auto min-h-screen max-w-[430px] bg-[var(--share-canvas)] pb-40 text-[var(--share-ink)]">
+      <div className="learner-app mx-auto min-h-screen max-w-[430px] bg-[var(--share-canvas)] pb-40 text-[var(--share-ink)]">
         <div className="flex flex-col gap-3 px-4 pt-5">
 
           {/* 점수 카드 — 다크 */}
           {phase === 'done' ? (
             <div className="rounded-[20px] px-6 py-8 text-center" style={{ background: T.panel }}>
-              <p className="text-[11px] font-bold tracking-widest text-white/40">이번 재시험</p>
-              <p className="mt-2 text-[56px] leading-none font-black tabular-nums" style={{ color: T.blue }}>
+              <p className="text-[13px] font-bold tracking-widest text-white/75">이번 재시험</p>
+              <p className="mt-2 text-[40px] leading-none font-bold tabular-nums" style={{ color: 'var(--retake-accent)' }}>
                 <CountUp value={pct} suffix="%" />
               </p>
               <p className="mt-2 text-[14px] tabular-nums text-white/70">
                 {retakeScore?.total}개 중 <strong className="text-white">{retakeScore?.correct}개</strong> 정답
               </p>
               {!allDone && remaining !== null && remaining > 0 && (
-                <p className="mt-1.5 text-[12px] text-white/40">아직 {remaining}개 남았어요</p>
+                <p className="mt-1.5 text-[13px] text-white/75">아직 {remaining}개 남았어요</p>
               )}
             </div>
           ) : (
@@ -550,10 +553,12 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
                 <div key={r.answer_id} className="overflow-hidden rounded-[18px] bg-[var(--share-card)]">
                   <button
                     type="button"
+                    disabled={!hasDetail}
+                    aria-expanded={hasDetail ? isExpanded : undefined}
                     onClick={() => hasDetail && toggleExpand(r.answer_id)}
                     className={`flex w-full items-center gap-3 px-4 py-3.5 text-left ${hasDetail ? PRESS : 'cursor-default'}`}
                   >
-                    <span className="shrink-0 text-[15px] font-black" style={{ color: r.is_correct ? T.blue : T.red }}>
+                    <span className="shrink-0 text-[15px] font-black" style={{ color: r.is_correct ? T.blueDeep : T.redDeep }}>
                       {r.is_correct ? '✓' : '✕'}
                     </span>
                     <div className="min-w-0 flex-1">
@@ -569,7 +574,7 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
                             fill="student"
                           />
                           {word.example_translation && (
-                            <p className="mt-0.5 text-[11px] leading-4 text-[var(--share-muted2)]">{word.example_translation}</p>
+                            <p className="mt-0.5 text-[13px] leading-4 text-[var(--share-muted)]">{word.example_translation}</p>
                           )}
                           {!r.is_correct && (
                             <p className="mt-1 text-[13px]">
@@ -584,9 +589,9 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
                                   )
                                 })
                               ) : (
-                                <><span className="mr-1 text-[11px] text-[var(--share-muted2)]">정답</span><span className={SHARE_RIGHT_CLASS}>{word.example_answer}</span></>
+                                <><span className="mr-1 text-[13px] text-[var(--share-muted)]">정답</span><span className={SHARE_RIGHT_CLASS}>{word.example_answer}</span></>
                               )}
-                              <span className="ml-3 text-[var(--share-muted)]"><span className="mr-1 text-[11px] text-[var(--share-muted2)]">{r.english_word}</span>{word.correct_answer}</span>
+                              <span className="ml-3 text-[var(--share-muted)]"><span className="mr-1 text-[13px] text-[var(--share-muted)]">{r.english_word}</span>{word.correct_answer}</span>
                             </p>
                           )}
                         </>
@@ -597,20 +602,20 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
                             <>
                               <ExampleSentenceInline source={word.test_source as ExampleSource} promptText={word.prompt_text} />
                               {word.example_translation && (
-                                <p className="mt-0.5 text-[11px] leading-4 text-[var(--share-muted2)]">{word.example_translation}</p>
+                                <p className="mt-0.5 text-[13px] leading-4 text-[var(--share-muted)]">{word.example_translation}</p>
                               )}
                             </>
                           ) : (
                             <p className="text-[15px] leading-tight font-extrabold">{r.english_word}</p>
                           )}
                           <p className="mt-1 text-[13px]">
-                            <span className="mr-1 text-[11px] text-[var(--share-muted2)]">내 답</span>
+                            <span className="mr-1 text-[13px] text-[var(--share-muted)]">내 답</span>
                             <span className={r.is_correct ? SHARE_RIGHT_CLASS : SHARE_WRONG_CLASS}>{r.retake_answer || '미작성'}</span>
                             {!r.is_correct && word?.correct_answer && (
-                              <><span className="mr-1 ml-3 text-[11px] text-[var(--share-muted2)]">정답</span><span className={SHARE_RIGHT_CLASS}>{word.correct_answer}</span></>
+                              <><span className="mr-1 ml-3 text-[13px] text-[var(--share-muted)]">정답</span><span className={SHARE_RIGHT_CLASS}>{word.correct_answer}</span></>
                             )}
                             {word?.prompt_text && (
-                              <span className="ml-3 text-[11px] text-[var(--share-muted2)]">{r.english_word}</span>
+                              <span className="ml-3 text-[13px] text-[var(--share-muted)]">{r.english_word}</span>
                             )}
                           </p>
                         </>
@@ -626,30 +631,30 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
                         <div className="flex flex-col gap-3 border-t border-[var(--share-line)] px-4 pt-3 pb-4">
                           {(word?.synonyms?.length ?? 0) > 0 && (
                             <div>
-                              <p className="mb-1.5 text-[10px] font-bold tracking-widest text-[var(--share-muted2)]">유의어</p>
+                              <p className="mb-1.5 text-[13px] font-bold tracking-widest text-[var(--share-muted)]">유의어</p>
                               <div className="flex flex-wrap gap-1.5">
                                 {word!.synonyms!.map(s => (
-                                  <span key={s} className="rounded-full bg-[var(--share-canvas)] px-2.5 py-1 text-[12px] font-medium text-[var(--share-body2)]">{s}</span>
+                                  <span key={s} className="rounded-full bg-[var(--share-canvas)] px-2.5 py-1 text-[13px] font-medium text-[var(--share-body2)]">{s}</span>
                                 ))}
                               </div>
                             </div>
                           )}
                           {(word?.antonyms?.length ?? 0) > 0 && (
                             <div>
-                              <p className="mb-1.5 text-[10px] font-bold tracking-widest text-[var(--share-muted2)]">반의어</p>
+                              <p className="mb-1.5 text-[13px] font-bold tracking-widest text-[var(--share-muted)]">반의어</p>
                               <div className="flex flex-wrap gap-1.5">
                                 {word!.antonyms!.map(a => (
-                                  <span key={a} className="rounded-full bg-[var(--share-canvas)] px-2.5 py-1 text-[12px] font-medium text-[var(--share-body2)]">{a}</span>
+                                  <span key={a} className="rounded-full bg-[var(--share-canvas)] px-2.5 py-1 text-[13px] font-medium text-[var(--share-body2)]">{a}</span>
                                 ))}
                               </div>
                             </div>
                           )}
                           {showExampleDetail && word?.example_sentence && (
                             <div>
-                              <p className="mb-1.5 text-[10px] font-bold tracking-widest text-[var(--share-muted2)]">예문</p>
+                              <p className="mb-1.5 text-[13px] font-bold tracking-widest text-[var(--share-muted)]">예문</p>
                               <p className="text-[13px] leading-relaxed text-[var(--share-body)] italic">{word.example_sentence}</p>
                               {word.example_translation && (
-                                <p className="mt-0.5 text-[12px] text-[var(--share-muted2)]">{word.example_translation}</p>
+                                <p className="mt-0.5 text-[13px] text-[var(--share-muted)]">{word.example_translation}</p>
                               )}
                             </div>
                           )}
@@ -671,12 +676,12 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
 
         {/* 하단 버튼 */}
         {phase === 'done' && (
-          <div className="fixed inset-x-0 bottom-0 mx-auto flex max-w-[430px] flex-col gap-2.5 bg-gradient-to-t from-white via-white/90 to-transparent px-4 pt-6 pb-8">
+          <div className="fixed inset-x-0 bottom-0 mx-auto flex max-w-[430px] flex-col gap-2.5 rounded-t-[26px] bg-[var(--share-card)] px-5 pt-5 pb-[max(24px,env(safe-area-inset-bottom))]">
             {!allDone && remaining !== null && remaining > 0 && (
               <button
                 type="button"
                 onClick={loadData}
-                className={`${PRESS_STRONG} w-full rounded-full py-3.5 text-[15px] font-extrabold text-white`}
+                className={`${PRESS_STRONG} w-full min-h-[52px] rounded-[15px] py-3.5 text-[16px] font-bold text-white`}
                 style={{ background: T.blueSolid }}
               >
                 남은 {remaining}개 다시 풀기
@@ -685,7 +690,7 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
             <button
               type="button"
               onClick={() => router.back()}
-              className={`${PRESS_STRONG} w-full rounded-full bg-[var(--share-box)] py-3.5 text-[15px] font-extrabold text-[var(--share-body2)]`}
+              className={`${PRESS_STRONG} w-full min-h-[52px] rounded-[15px] bg-[var(--share-box)] py-3.5 text-[16px] font-bold text-[var(--share-body2)]`}
             >
               오답노트로
             </button>
@@ -701,7 +706,7 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
 /** 로딩·오류·완료처럼 한 덩어리만 가운데 놓는 화면 */
 function CenterScreen({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto flex min-h-screen max-w-[430px] flex-col items-center justify-center bg-[var(--share-canvas)] px-6 text-center">
+    <div className="learner-app mx-auto flex min-h-screen max-w-[430px] flex-col items-center justify-center bg-[var(--share-canvas)] px-6 text-center">
       {children}
     </div>
   )

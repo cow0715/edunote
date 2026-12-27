@@ -75,15 +75,22 @@ function formatDateLabel(date: string) {
   return d.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' })
 }
 
-export function ClinicSmsSheet({ children, date: targetDate }: { children?: React.ReactNode; date?: string }) {
+export function ClinicSmsSheet({children, date = getToday()}: {children?: React.ReactNode; date?: string}) {
+  return <ClinicDaySheet key={date} date={date}>{children}</ClinicDaySheet>
+}
+
+function ClinicDaySheet({children, date}: {children?: React.ReactNode; date: string}) {
   const [open, setOpen] = useState(false)
+  const [loadError, setLoadError] = useState('')
+  const [edited, setEdited] = useState(false)
+  const [delivered, setDelivered] = useState<Record<string, RecipientKey[]>>({})
   const [loading, setLoading] = useState(false)
-  const date = targetDate ?? getToday()
   const relativeDateLabel = getRelativeDateLabel(date)
   const [slotLabel, setSlotLabel] = useState<string | null>(null)
   const [messages, setMessages] = useState<ClinicSmsMessage[]>([])
   const [templateMessage, setTemplateMessage] = useState('')
   const [selectedRecipients, setSelectedRecipients] = useState<Record<string, Set<RecipientKey>>>({})
+  const [scheduled, setScheduled] = useState<Record<string, boolean>>({})
   const [sendStatus, setSendStatus] = useState<Record<string, SendStatus>>({})
   const [sendError, setSendError] = useState<Record<string, string>>({})
   const [sendingAll, setSendingAll] = useState(false)
@@ -93,13 +100,20 @@ export function ClinicSmsSheet({ children, date: targetDate }: { children?: Reac
   const [scheduleTime, setScheduleTime] = useState(() => getNearestSchedule().time)
   const qc = useQueryClient()
 
-  const hasSendableMessage = messages.some((m) => m.message.trim() && sendStatus[m.student_id] !== 'success')
+  const busy = sendingAll || Object.values(sendStatus).includes('sending')
+  const pending = messages.filter(m => m.message.trim() && sendStatus[m.student_id] !== 'success' && selectedRecipients[m.student_id]?.size)
+  const scheduleInvalid = scheduleEnabled && (!scheduleDate || !scheduleTime)
+  const canDiscard = () => !edited || window.confirm('작성한 내용과 수신자 선택을 초기화할까요?')
 
   async function loadMessages() {
+    if (busy || loading || !canDiscard()) return
+    setLoadError('')
     await runWithLoading(setLoading, async () => {
       const res = await fetch(`/api/clinic/sms?date=${encodeURIComponent(date)}`)
       if (!res.ok) throw new Error((await res.json()).error ?? '클리닉 문자 대상을 불러오지 못했습니다')
       const data = await res.json() as ClinicSmsResponse
+      setEdited(false)
+      setTemplateMessage('')
       setSlotLabel(data.slot_label)
       setMessages(data.messages)
 
@@ -112,17 +126,25 @@ export function ClinicSmsSheet({ children, date: targetDate }: { children?: Reac
         defaults[m.student_id] = keys
       }
       setSelectedRecipients(defaults)
+      setDelivered({})
+      setScheduled({})
       setSendStatus({})
       setSendError({})
-    }, (e) => toast.error(errorMessage(e, '클리닉 문자 대상을 불러오지 못했습니다')))
+    }, (e) => setLoadError(errorMessage(e, '클리닉 문자 대상을 불러오지 못했습니다')))
   }
 
   function handleOpen(nextOpen: boolean) {
+    if (!nextOpen && (busy || !canDiscard())) return
     setOpen(nextOpen)
     if (nextOpen) void loadMessages()
     if (!nextOpen) {
+      setDelivered({})
       setSendStatus({})
       setSendError({})
+      setEdited(false)
+      setMessages([])
+      setSlotLabel(null)
+      setTemplateMessage('')
       setScheduleEnabled(false)
       const ns = getNearestSchedule()
       setScheduleDate(ns.date)
@@ -153,14 +175,14 @@ export function ClinicSmsSheet({ children, date: targetDate }: { children?: Reac
         student: m.phone,
       }
       for (const key of Object.keys(phoneMap) as RecipientKey[]) {
-        if (!phoneMap[key]) continue
+        if (!phoneMap[key] || sendStatus[m.student_id] === 'success' || delivered[m.student_id]?.includes(key)) continue
         stats[key].total++
         if (selectedRecipients[m.student_id]?.has(key)) stats[key].selected++
       }
     }
 
     return stats
-  }, [messages, selectedRecipients])
+  }, [messages, selectedRecipients, delivered, sendStatus])
 
   function typeCheckState(key: RecipientKey): boolean | 'indeterminate' {
     const { total, selected } = typeStats[key]
@@ -170,10 +192,12 @@ export function ClinicSmsSheet({ children, date: targetDate }: { children?: Reac
   }
 
   function toggleType(key: RecipientKey) {
+    setEdited(true)
     const allChecked = typeStats[key].selected === typeStats[key].total
     setSelectedRecipients((prev) => {
       const next = { ...prev }
       for (const m of messages) {
+        if (sendStatus[m.student_id] === 'success' || delivered[m.student_id]?.includes(key)) continue
         const phone = key === 'mother' ? m.mother_phone : key === 'father' ? m.father_phone : m.phone
         if (!phone) continue
         const selected = new Set(next[m.student_id] ?? [])
@@ -186,6 +210,7 @@ export function ClinicSmsSheet({ children, date: targetDate }: { children?: Reac
   }
 
   function toggleRecipient(studentId: string, key: RecipientKey) {
+    setEdited(true)
     setSelectedRecipients((prev) => {
       const next = { ...prev }
       const selected = new Set(next[studentId] ?? [])
@@ -197,6 +222,7 @@ export function ClinicSmsSheet({ children, date: targetDate }: { children?: Reac
   }
 
   function updateMessage(studentId: string, text: string) {
+    setEdited(true)
     setMessages((prev) => prev.map((m) => m.student_id === studentId ? { ...m, message: text } : m))
   }
 
@@ -208,6 +234,7 @@ export function ClinicSmsSheet({ children, date: targetDate }: { children?: Reac
     }
     const hasEditedMessages = messages.some((m) => m.message.trim() && sendStatus[m.student_id] !== 'success')
     if (hasEditedMessages && !window.confirm('작성된 학생별 문자를 공통 내용으로 덮어쓸까요?')) return
+    setEdited(true)
     setMessages((prev) => prev.map((m) => sendStatus[m.student_id] === 'success' ? m : { ...m, message: text }))
     toast.success(`${messages.length}명에게 공통 문자를 적용했습니다`)
   }
@@ -221,7 +248,7 @@ export function ClinicSmsSheet({ children, date: targetDate }: { children?: Reac
 
   async function sendOne(m: ClinicSmsMessage) {
     // 확정 판정 — 화면 값(nowTick)은 최대 10초 뒤처지므로 보낼 때 다시 잰다
-    if (scheduleEnabled && isSchedulePastAt(scheduleDate, scheduleTime, Date.now())) {
+    if (scheduleEnabled && (!scheduleDate || !scheduleTime || isSchedulePastAt(scheduleDate, scheduleTime, Date.now()))) {
       toast.error('예약 시간은 현재 시간 이후로 설정해주세요')
       return
     }
@@ -264,30 +291,40 @@ export function ClinicSmsSheet({ children, date: targetDate }: { children?: Reac
         body: JSON.stringify({ targets, scheduledDate: buildScheduledDate() }),
       })
       const results = await res.json()
+      if (!res.ok || !Array.isArray(results) || results.length !== targets.length ||
+          results.some(r => typeof r?.success !== 'boolean')) throw new Error()
       const allSuccess = results.every((r: { success: boolean }) => r.success)
 
       if (allSuccess) {
+        setScheduled(prev => ({...prev,[m.student_id]:scheduleEnabled}))
         setSendStatus((prev) => ({ ...prev, [m.student_id]: 'success' }))
         qc.invalidateQueries({ queryKey: ['message-logs'] })
         qc.invalidateQueries({ queryKey: ['message-logs-infinite'] })
       } else {
-        const failedResults = results.filter((r: { success: boolean; error?: string }) => !r.success)
+        const failedResults = results.filter(r => !r.success)
+        const sent = [...keys].filter(key => results.some(r => r.success && r.recipientLabel === RECIPIENT_LABEL[key]))
+        if (sent.length) {
+          setDelivered(prev => ({...prev,[m.student_id]:[...(prev[m.student_id] ?? []),...sent]}))
+          setSelectedRecipients(prev => ({...prev,[m.student_id]:new Set([...keys].filter(key => !sent.includes(key)))}))
+          void qc.invalidateQueries({ queryKey: ['message-logs'] })
+          void qc.invalidateQueries({ queryKey: ['message-logs-infinite'] })
+        }
         setSendStatus((prev) => ({ ...prev, [m.student_id]: 'error' }))
         setSendError((prev) => ({ ...prev, [m.student_id]: failedResults[0]?.error ?? '발송 실패' }))
       }
     }, () => {
       setSendStatus((prev) => ({ ...prev, [m.student_id]: 'error' }))
-      setSendError((prev) => ({ ...prev, [m.student_id]: '네트워크 오류' }))
+      setSendError((prev) => ({ ...prev, [m.student_id]: '처리 결과 미확인 · 재발송 전 문자 내역을 확인하세요.' }))
     })
   }
 
   async function sendAll() {
     // 확정 판정 — 화면 값(nowTick)은 최대 10초 뒤처지므로 보낼 때 다시 잰다
-    if (scheduleEnabled && isSchedulePastAt(scheduleDate, scheduleTime, Date.now())) {
+    if (scheduleEnabled && (!scheduleDate || !scheduleTime || isSchedulePastAt(scheduleDate, scheduleTime, Date.now()))) {
       toast.error('예약 시간은 현재 시간 이후로 설정해주세요')
       return
     }
-    const pending = messages.filter((m) => (sendStatus[m.student_id] ?? 'idle') !== 'success')
+    if (busy || scheduleInvalid) return
     if (pending.length === 0) return
     const totalTargets = pending.reduce((sum, m) => sum + (selectedRecipients[m.student_id]?.size ?? 0), 0)
     const confirmed = window.confirm(
@@ -306,84 +343,89 @@ export function ClinicSmsSheet({ children, date: targetDate }: { children?: Reac
     <Sheet open={open} onOpenChange={handleOpen}>
       <SheetTrigger asChild>
         {children ?? (
-          <Button variant="outline">
+          <Button variant="outline" className="min-h-11">
             <CalendarCheck className="mr-2 h-4 w-4" />클리닉 문자
           </Button>
         )}
       </SheetTrigger>
 
-      <SheetContent className="w-full sm:max-w-lg flex flex-col gap-0 p-0" showCloseButton={false}>
+      <SheetContent className="admin-panel w-full sm:max-w-lg flex flex-col gap-0 p-0" showCloseButton={false}>
         <SheetHeader className="px-5 py-4 border-b shrink-0">
-          <div className="flex items-center justify-between">
-            <div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 basis-44 grow">
               <SheetTitle>{relativeDateLabel} 클리닉 안내 문자</SheetTitle>
-              <p className="mt-1 text-xs text-gray-400">
+              <p className="mt-1 text-xs text-muted-foreground">
                 {formatDateLabel(date)}{slotLabel ? ` · ${slotLabel}` : ''}
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <Button size="sm" variant="ghost" onClick={loadMessages} disabled={loading || sendingAll} className="h-8 text-xs">
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="ghost" onClick={loadMessages} title="처리 완료된 문자가 있으면 중복 방지를 위해 새로고침을 제한합니다" disabled={loading || busy || Object.keys(delivered).length > 0 || Object.values(sendStatus).includes('success')} className="h-8 text-xs">
                 <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />새로고침
               </Button>
               {messages.length > 0 && (
-                <Button size="sm" onClick={sendAll} disabled={!hasSendableMessage || loading || sendingAll || (scheduleEnabled && isSchedulePast)} className="h-8 text-xs">
+                <Button size="sm" onClick={sendAll} disabled={!pending.length || loading || busy || scheduleInvalid || (scheduleEnabled && isSchedulePast)} className="h-8 text-xs">
                   {sendingAll ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Send className="mr-1.5 h-3.5 w-3.5" />}
-                  전체 발송
+                  {scheduleEnabled ? '전체 예약' : '전체 발송'}
                 </Button>
               )}
               <SheetClose asChild>
-                <button className="rounded p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600">
+                <button disabled={busy} className="grid size-11 place-items-center rounded-xl p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-muted-foreground">
                   <X className="h-4 w-4" />
-                  <span className="sr-only">Close</span>
+                  <span className="sr-only">닫기</span>
                 </button>
               </SheetClose>
             </div>
           </div>
         </SheetHeader>
+        {loadError && <div role="alert" className="grid shrink-0 gap-2 p-5 text-sm">
+          {loadError}
+          <Button variant="outline" onClick={loadMessages}>다시 불러오기</Button>
+        </div>}
+        <fieldset disabled={busy} className="min-w-0 shrink-0">
 
         {messages.length > 0 && !loading && (
-          <div className="shrink-0 border-b bg-white px-5 py-4">
+          <div className="shrink-0 border-b bg-card px-5 py-4">
             <div className="mb-2 flex items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-semibold text-gray-900">공통 문자</p>
-                <p className="mt-0.5 text-xs text-gray-400">{relativeDateLabel} 클리닉 대상 학생들에게 같은 내용을 적용합니다.</p>
+                <p className="text-sm font-semibold text-foreground">공통 문자</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">{relativeDateLabel} 클리닉 대상 학생들에게 같은 내용을 적용합니다.</p>
               </div>
               <Button size="sm" onClick={applyTemplateToAll} disabled={!templateMessage.trim()} className="h-8 text-xs">
                 <Check className="mr-1.5 h-3.5 w-3.5" />전체 적용
               </Button>
             </div>
             <Textarea
-              value={templateMessage}
-              onChange={(e) => setTemplateMessage(e.target.value)}
+              aria-label="공통 문자" value={templateMessage}
+              onChange={(e) => {setEdited(true); setTemplateMessage(e.target.value)}}
               placeholder={`예) ${relativeDateLabel} 클리닉은 예정대로 진행됩니다. 준비물 챙겨서 시간 맞춰 등원해주세요.`}
               rows={4}
               className="resize-none text-sm"
             />
-            <div className="mt-1.5 flex items-center justify-end text-xs text-gray-400">
+            <div className="mt-1.5 flex items-center justify-end text-xs text-muted-foreground">
               <span className={templateMessage.length > 90 ? 'text-amber-500' : ''}>{templateMessage.length}자</span>
             </div>
           </div>
         )}
 
         {messages.length > 0 && !loading && (
-          <div className="shrink-0 space-y-2 border-b bg-white px-5 py-2.5">
+          <div className="shrink-0 space-y-2 border-b bg-card px-5 py-2.5">
             <label className="flex cursor-pointer items-center gap-2">
               <Checkbox checked={scheduleEnabled} onCheckedChange={(v) => setScheduleEnabled(!!v)} />
-              <span className="text-xs font-medium text-gray-700">예약 발송</span>
+              <span className="text-xs font-medium text-foreground">예약 발송</span>
             </label>
             {scheduleEnabled && (
-              <div className="ml-6 flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <input
-                  type="date"
+                  aria-label="예약 날짜" type="date"
                   value={scheduleDate}
                   min={new Date().toISOString().slice(0, 10)}
                   onChange={(e) => setScheduleDate(e.target.value)}
-                  className="flex-1 rounded-md border border-input bg-white px-3 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+                  className="flex-1 rounded-xl border border-input bg-card px-3 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
                 />
-                <select
+                <select aria-label="예약 시간"
                   value={scheduleTime}
                   onChange={(e) => setScheduleTime(e.target.value)}
-                  className="flex-1 rounded-md border border-input bg-white px-3 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+                  className="flex-1 rounded-xl border border-input bg-card px-3 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
                 >
                   {TIME_OPTIONS.map((time) => <option key={time} value={time}>{time}</option>)}
                 </select>
@@ -396,8 +438,8 @@ export function ClinicSmsSheet({ children, date: targetDate }: { children?: Reac
         )}
 
         {messages.length > 0 && !loading && (
-          <div className="flex shrink-0 items-center gap-1.5 border-b bg-gray-50 px-5 py-2.5">
-            <span className="mr-1 shrink-0 text-xs text-gray-400">전체 선택</span>
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b bg-muted px-5 py-2.5">
+            <span className="mr-1 shrink-0 text-xs text-muted-foreground">전체 선택</span>
             {(['mother', 'father', 'student'] as RecipientKey[]).map((key) => {
               const { total } = typeStats[key]
               if (total === 0) return null
@@ -405,35 +447,36 @@ export function ClinicSmsSheet({ children, date: targetDate }: { children?: Reac
               return (
                 <button
                   key={key}
-                  onClick={() => toggleType(key)}
+                  aria-pressed={state === 'indeterminate' ? 'mixed' : state} onClick={() => toggleType(key)}
                   className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
                     state === true ? 'border-primary bg-primary/10 text-primary'
                     : state === 'indeterminate' ? 'border-primary/50 bg-primary/5 text-primary/70'
-                    : 'border-gray-200 bg-white text-gray-500 hover:border-gray-300'
+                    : 'border-gray-200 bg-card text-muted-foreground hover:border-gray-300'
                   }`}
                 >
                   <span className={`flex h-3 w-3 items-center justify-center rounded-sm border ${
                     state === true ? 'border-primary bg-primary' : state === 'indeterminate' ? 'border-primary/50 bg-primary/10' : 'border-gray-300'
                   }`}>
-                    {state === true && <span className="block h-1.5 w-1.5 rounded-sm bg-white" />}
+                    {state === true && <span className="block h-1.5 w-1.5 rounded-sm bg-card" />}
                     {state === 'indeterminate' && <span className="block h-px w-2 bg-primary/70" />}
                   </span>
                   {RECIPIENT_LABEL[key]}
-                  <span className={state ? 'text-primary/60' : 'text-gray-400'}>{total}</span>
+                  <span className={state ? 'text-primary/60' : 'text-muted-foreground'}>{total}</span>
                 </button>
               )
             })}
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto">
+        </fieldset>
+        <div className="shrink-0">
           {loading ? (
-            <div className="flex flex-col items-center justify-center gap-3 py-20 text-gray-400">
+            <div className="flex flex-col items-center justify-center gap-3 py-20 text-muted-foreground">
               <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
               <p className="text-sm">{relativeDateLabel} 클리닉 대상자를 불러오고 있습니다...</p>
             </div>
-          ) : messages.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-3 py-20 text-gray-400">
+          ) : loadError && !messages.length ? null : messages.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-3 py-20 text-muted-foreground">
               <CalendarCheck className="h-10 w-10 text-gray-200" />
               <p className="text-sm">{slotLabel === null ? `${relativeDateLabel} 운영 중인 클리닉이 없습니다` : `${relativeDateLabel} 클리닉 대상 학생이 없습니다`}</p>
             </div>
@@ -451,18 +494,18 @@ export function ClinicSmsSheet({ children, date: targetDate }: { children?: Reac
                 const available = phones.filter((phone) => !!phone.phone)
 
                 return (
-                  <div key={m.student_id} className={`space-y-2.5 px-5 py-4 ${status === 'success' ? 'bg-green-50/50' : status === 'error' ? 'bg-red-50/50' : ''}`}>
-                    <div className="flex items-start justify-between gap-3">
+                  <div key={m.student_id} className={`space-y-2.5 px-5 py-4 ${status === 'success' ? 'bg-muted' : status === 'error' ? 'bg-destructive/5' : ''}`}>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="flex items-center gap-2 pt-0.5">
-                        <span className="text-sm font-medium text-gray-900">{m.student_name}</span>
+                        <span className="text-sm font-medium text-foreground">{m.student_name}</span>
                         {status === 'success' && (
                           <span className="flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">
-                            <Check className="h-3 w-3" />발송완료
+                            <Check className="h-3 w-3" />{scheduled[m.student_id] ? '예약 완료' : '발송 완료'}
                           </span>
                         )}
                         {status === 'error' && (
                           <span className="flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-600">
-                            <XCircle className="h-3 w-3" />발송실패
+                            <XCircle className="h-3 w-3" />{delivered[m.student_id]?.length ? '일부 실패' : error?.startsWith('처리 결과 미확인') ? '확인 필요' : '발송 실패'}
                           </span>
                         )}
                       </div>
@@ -475,11 +518,11 @@ export function ClinicSmsSheet({ children, date: targetDate }: { children?: Reac
                               <Checkbox
                                 checked={keys.has(phone.key)}
                                 onCheckedChange={() => toggleRecipient(m.student_id, phone.key)}
-                                disabled={status === 'success'}
+                                disabled={busy || status === 'success' || delivered[m.student_id]?.includes(phone.key)}
                                 className="h-3.5 w-3.5"
                               />
-                              <span className="text-xs font-medium text-gray-700">{RECIPIENT_LABEL[phone.key]}</span>
-                              <span className="text-xs text-gray-400">{phone.phone}</span>
+                              <span className="text-xs font-medium text-foreground">{RECIPIENT_LABEL[phone.key]}</span>
+                              <span className="text-xs text-muted-foreground">{phone.phone}{delivered[m.student_id]?.includes(phone.key) ? ' · 처리 완료' : ''}</span>
                             </label>
                           ))}
                         </div>
@@ -487,32 +530,34 @@ export function ClinicSmsSheet({ children, date: targetDate }: { children?: Reac
                     </div>
 
                     <Textarea
-                      value={m.message}
+                      aria-label={m.student_name + ' 문자 내용'} value={m.message}
                       onChange={(e) => updateMessage(m.student_id, e.target.value)}
                       rows={5}
                       className="resize-none text-sm"
-                      disabled={status === 'success'}
+                      disabled={busy || status === 'success'}
                     />
 
-                    <div className="flex items-center justify-between">
-                      <span className={`text-xs ${m.message.length > 90 ? 'text-amber-500' : 'text-gray-400'}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className={`text-xs ${m.message.length > 90 ? 'text-amber-500' : 'text-muted-foreground'}`}>
                         {m.message.length}자{m.message.length > 90 && ' (장문 LMS)'}
                       </span>
-                      <div className="flex items-center gap-1.5">
-                        {error && <span className="text-xs text-red-400">{error}</span>}
-                        <Button size="sm" variant="outline" onClick={() => copyMessage(m.student_id, m.message)} className="h-7 text-xs" disabled={status === 'success'}>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {error && <span role="alert" className="text-xs text-destructive">{error}</span>}
+                        <Button size="sm" variant="outline" onClick={() => copyMessage(m.student_id, m.message)} className="h-7 text-xs" disabled={busy || status === 'success'}>
                           {copiedId === m.student_id ? <><Check className="mr-1 h-3 w-3 text-green-600" />복사됨</> : <><Copy className="mr-1 h-3 w-3" />복사</>}
                         </Button>
                         <Button
                           size="sm"
-                          onClick={() => sendOne(m)}
-                          disabled={!m.message.trim() || keys.size === 0 || status === 'sending' || status === 'success' || (scheduleEnabled && (!scheduleDate || !scheduleTime || isSchedulePast))}
+                          onClick={() => {
+                            if (window.confirm(m.student_name + ' 학생 관련 문자 ' + keys.size + '건을 ' + (scheduleEnabled ? scheduleDate + ' ' + scheduleTime + '에 예약' : '지금 발송') + '할까요?')) void sendOne(m)
+                          }}
+                          disabled={busy || !m.message.trim() || keys.size === 0 || status === 'sending' || status === 'success' || (scheduleEnabled && (!scheduleDate || !scheduleTime || isSchedulePast))}
                           className={`h-7 text-xs ${status === 'success' ? 'bg-green-500 text-white hover:bg-green-500' : ''}`}
                         >
                           {status === 'sending' && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
                           {status === 'success' && <Check className="mr-1 h-3 w-3" />}
                           {(status === 'idle' || status === 'error') && <Send className="mr-1 h-3 w-3" />}
-                          {status === 'sending' ? '처리 중' : status === 'success' ? (scheduleEnabled ? '예약 완료' : '발송 완료') : scheduleEnabled ? '예약' : '발송'}
+                          {status === 'sending' ? '처리 중' : status === 'success' ? (scheduled[m.student_id] ? '예약 완료' : '발송 완료') : scheduleEnabled ? '예약' : '발송'}
                         </Button>
                       </div>
                     </div>

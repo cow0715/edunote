@@ -1,5 +1,6 @@
 'use client'
 
+import { PrintPreview } from '@/components/grade/print-preview'
 import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { VocabTestPrintSheet } from '@/components/grade/vocab-test-print-sheet'
@@ -48,11 +49,6 @@ export function VocabClinicPrint({ mode }: { mode: 'student' | 'grading' }) {
     return () => window.clearTimeout(timer)
   }, [])
 
-  useEffect(() => {
-    document.body.classList.add('bg-white')
-    return () => document.body.classList.remove('bg-white')
-  }, [])
-
   const items = useMemo(
     () => (test?.items ?? []).slice().sort((a, b) => a.test_number - b.test_number),
     [test?.items]
@@ -78,34 +74,36 @@ export function VocabClinicPrint({ mode }: { mode: 'student' | 'grading' }) {
     window.location.href = url
   }
 
-  if (!loaded) return <div className="p-8 text-sm text-gray-500">시험지를 불러오는 중...</div>
+  if (!loaded) return <div role="status" className="p-6 text-sm text-muted-foreground">시험지를 불러오는 중...</div>
   if (!test || items.length === 0) {
-    return <div className="p-8 text-sm text-red-500">시험지 데이터를 찾을 수 없습니다. 설정 탭에서 다시 인쇄해 주세요.</div>
+    return <div role="alert" className="p-6 text-sm text-destructive">시험지 데이터를 찾을 수 없습니다. 설정 탭에서 다시 인쇄해 주세요.</div>
   }
 
   return (
-    <div className="min-h-screen bg-gray-100 py-6 print:bg-white print:py-0">
-      <div className="mx-auto mb-4 flex w-[210mm] items-center justify-between print:hidden">
+    <div className="bg-muted py-4 rounded-[20px] print:rounded-none print:bg-white print:py-0">
+      <div className="mx-auto mb-4 flex max-w-[210mm] flex-wrap items-center justify-between gap-3 px-4 print:hidden">
         <div>
           <h1 className="text-lg font-bold text-gray-900">{test.title}</h1>
           <p className="text-xs text-gray-500">
             {items.length}문항 · {isGrading ? '채점용 인쇄' : 'A4 인쇄 전용'}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
             onClick={() => switchMode(isGrading ? 'student' : 'grading')}
           >
             {isGrading ? '시험지 보기' : '정답지 보기'}
           </Button>
-          <Button onClick={() => window.print()}>인쇄</Button>
+          <Button variant="action" onClick={() => window.print()}>인쇄</Button>
         </div>
       </div>
 
-      {isGrading
-        ? <VocabGradingPrintSheet items={sheetItems} />
-        : <VocabTestPrintSheet items={sheetItems} />}
+      <PrintPreview>
+        {isGrading
+          ? <VocabGradingPrintSheet items={sheetItems} />
+          : <VocabTestPrintSheet items={sheetItems} />}
+      </PrintPreview>
     </div>
   )
 }

@@ -100,7 +100,7 @@ function StudentList() {
   const {data:roster,isError:accountError,refetch}=useQuery({queryKey:['students','accounts'],queryFn:()=>studentAccounts()})
   const classId=roster?.classes.find(c=>c.id===params.get('classId'))?.id??'all'
   const byId=useMemo(()=>new Map(roster?.students.map(s=>[s.id,s])),[roster])
-  const { data: students, isLoading } = useStudents()
+  const { data: students, isLoading, isError: studentsError, refetch: reloadStudents } = useStudents()
   const { data: classes = [] } = useClasses()
   const deleteStudent = useDeleteStudent()
 
@@ -160,7 +160,7 @@ function StudentList() {
     }))
   }, [listStateRestored, searchName, searchGrade, searchClass, searchStatus, sortKey, sortDir])
 
-  const { data: classStudents } = useClassStudents(searchClass)
+  const { data: classStudents, isLoading: classLoading, isError: classError, refetch: reloadClass } = useClassStudents(searchClass)
   const classStudentIds = useMemo(
     () => new Set((classStudents ?? []).map((cs: { student_id: string }) => cs.student_id)),
     [classStudents]
@@ -271,8 +271,8 @@ function StudentList() {
       <div className="flex flex-wrap gap-3 items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-foreground">{accounts?'카카오 가입 현황':'학생 관리'}</h1>
-          {!accounts&&<p className="mt-1 text-sm text-muted-foreground">
-            {isLoading?"학생 목록 불러오는 중…":"전체 "+students?.length+"명"}{hasFilter&&` · 검색 결과 ${filtered.length}명`}
+          {!accounts&&<p role="status" className="mt-1 text-sm text-muted-foreground">
+            {isLoading?"학생 목록 불러오는 중…":students?"전체 "+students.length+"명":""}{!studentsError&&!classLoading&&!classError&&hasFilter&&` · 검색 결과 ${filtered.length}명`}
           </p>}
         </div>
         {accounts?<Button asChild variant="ghost" className="min-h-11 px-2"><Link href="/students"><ArrowLeft/>학생 명부</Link></Button>:
@@ -284,11 +284,11 @@ function StudentList() {
       {accounts?roster?<InviteManager key={classId+':'+(params.get('studentId')??'roster')} {...roster} classId={classId}
         focusId={params.get('studentId')??undefined} refreshAccounts={()=>void refetch()} editMember={id=>{const s=students?.find(row=>row.id===id);if(s)handleEdit(s)}}/>:!accountError&&<p>가입 상태 확인 중…</p>:<>
       {roster&&!!students?.length&&<div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1">
-        <div role="group" aria-label="수강 중인 학생 가입 상태" className="grid flex-1 basis-80 grid-cols-3 gap-1 rounded-xl bg-muted p-1 sm:max-w-lg">
+        <div role="group" aria-label="수강 중인 학생 가입 상태" className="grid flex-1 basis-80 grid-cols-3 gap-1 rounded-[18px] bg-muted p-1 sm:max-w-lg">
         {([['attention','연락처 확인'],['student','학생 미가입'],['guardian','보호자 미가입']] as const).map(([key,label])=>{
           const active=connection===key
           return <button key={key} type="button" aria-pressed={active}
-            className={'flex min-h-11 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-xs font-medium sm:flex-row sm:gap-2 sm:text-sm '+(active?'bg-background text-primary':'text-muted-foreground hover:text-foreground')}
+            className={'flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-xs font-medium sm:flex-row sm:gap-2 sm:text-sm '+(active?'bg-[var(--control-selected)] font-bold text-[var(--control-on-selected)]':'text-muted-foreground hover:text-foreground')}
             onClick={()=>setConnection(active?'all':key)}>
             <span>{label}</span><b className="text-sm tabular-nums text-foreground">{segments[key].length}명</b>
           </button>
@@ -301,9 +301,9 @@ function StudentList() {
       {/* 검색 필터 */}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <div className="relative min-w-0 flex-1 basis-44">
-          <Search className="absolute left-3 top-3.5 size-4 text-muted-foreground" />
+          <Search className="pointer-events-none absolute left-3 top-4 size-4 text-muted-foreground" />
           <Input placeholder="이름, 학교, 반, 연락처 검색" aria-label="이름, 학교, 반, 연락처 검색"
-            value={searchName} onChange={e=>setSearchName(e.target.value)} className="min-h-11 pl-9 text-base"/>
+            value={searchName} onChange={e=>setSearchName(e.target.value)} className="min-h-12 border-transparent bg-card pl-9 text-base"/>
         </div>
         <Button className="min-h-11" variant="secondary" aria-expanded={showFilters} aria-controls="student-filters" onClick={()=>setShowFilters(!showFilters)}>필터·정렬{filtersUsed?' '+filtersUsed:''}</Button>
         {hasFilter&&<Button variant="ghost" className="min-h-11 px-2" onClick={resetFilters}>초기화</Button>}
@@ -343,14 +343,19 @@ function StudentList() {
       {!showFilters&&filtersUsed>0&&<p className="mt-2 break-words text-xs text-muted-foreground">{[searchStatus==='active'?'재원·미배정':searchStatus==='withdrawn'?'퇴원':'전체 재원 상태',searchGrade,classes.find(c=>c.id===searchClass)?.name].filter(Boolean).join(' · ')}</p>}
 
       <div className="mt-4">
-        {isLoading ? (
-          <div className="space-y-2">
+        {studentsError||(searchClass&&classError)?(
+          <div role="alert" className="flex flex-wrap items-center justify-center gap-3 rounded-[20px] bg-card p-6 text-sm">
+            {studentsError?'학생 목록을 불러오지 못했어요.':'선택한 반의 명단을 불러오지 못했어요.'}
+            <Button variant="outline" onClick={()=>void (studentsError?reloadStudents():reloadClass())}>다시 조회</Button>
+          </div>
+        ):isLoading || (searchClass&&classLoading) ? (
+          <div role="status" aria-label="학생 목록 조회 중" className="space-y-2">
             {[...Array(4)].map((_, i) => (
               <div key={i} className="h-12 rounded-xl bg-gray-100 animate-pulse" />
             ))}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-20 text-center">
+          <div className="flex flex-col items-center justify-center rounded-[20px] bg-card py-16 text-center">
             <Users className="mb-3 h-10 w-10 text-gray-300" />
             <p className="text-sm text-gray-500">
               {students?.length === 0 ? '등록된 학생이 없어요' : '검색 결과가 없어요'}
@@ -362,9 +367,9 @@ function StudentList() {
             )}
           </div>
         ) : (
-          <div className={styles.roster+" rounded-xl border bg-card"}>
+          <div className={styles.roster+" rounded-[20px] bg-card"}>
             <table className="w-full text-sm">
-              <thead className={'border-b border-gray-100 bg-gray-50/70 '+(showFilters?'':'max-lg:hidden!')}>
+              <thead className={'border-b bg-muted '+(showFilters?'':'max-lg:hidden!')}>
                 <tr>
                   <th className={thSortClass} aria-sort={sortKey === 'name' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
                     <button type="button" className="flex items-center focus-visible:outline-2 focus-visible:outline-ring" onClick={() => handleSort('name')}>
@@ -414,9 +419,9 @@ function StudentList() {
                   const member=byId.get(s.id)
                   const withdrawn = isWithdrawn(s)
                   return (
-                    <tr key={s.id} data-saved={saved===s.id} onAnimationEnd={()=>{if(saved===s.id)setSaved(undefined)}} data-expanded="false" onClick={e=>{if(!(e.target as HTMLElement).closest("button,a,input"))handleEdit(s)}} className="cursor-pointer hover:bg-[var(--control-bg)] transition-colors group">
+                    <tr key={s.id} data-saved={saved===s.id} onAnimationEnd={()=>{if(saved===s.id)setSaved(undefined)}} data-expanded="false" onClick={e=>{if(!(e.target as HTMLElement).closest("button,a,input"))handleEdit(s)}} className="cursor-pointer hover:bg-[var(--control-bg)] focus-within:bg-[var(--control-bg)] transition-colors group">
                       <td className="px-4 py-3 font-medium text-gray-900 whitespace-nowrap">
-                        <button className="inline-flex min-h-10 items-center gap-1 text-left font-semibold hover:underline" aria-label={`${s.name} 정보 수정`} title="학생 정보 수정" onClick={()=>handleEdit(s)}>
+                        <button className="inline-flex min-h-11 items-center gap-1 text-left font-semibold hover:underline" aria-label={`${s.name} 정보 수정`} title="학생 정보 수정" onClick={()=>handleEdit(s)}>
                           {s.name}
                         </button>
                         {member&&<div className="text-xs text-muted-foreground">학생 {member.linked?"가입 완료":member.status} · 보호자 {member.guardians.length?member.guardians.filter(g=>g.linked).length+'/'+member.guardians.length+'명 가입':'번호 없음'}</div>}
@@ -478,7 +483,7 @@ function StudentList() {
         description={isWithdrawn(detail)?'퇴원':getActiveClasses(detail)||'미배정'}
         onClose={()=>setDetailId(undefined)}
         actions={<>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 min-[375px]:grid-cols-2 [&_button]:whitespace-normal">
             <Button variant="secondary" onClick={()=>{setDetailId(undefined);setReportCardTarget(detail)}}><FileText/>성적표</Button>
             {!directPortalEnabled && <Button variant="secondary" onClick={()=>window.open('/share/'+detail.share_token,'_blank','noopener,noreferrer')}><ExternalLink/>학부모 리포트</Button>}
           </div>

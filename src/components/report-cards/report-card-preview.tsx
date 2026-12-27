@@ -334,7 +334,7 @@ export function ReportCardPreview({ student, card, metrics, previous, academy, c
 
   return (
     <div
-      className={`print-surface mx-auto w-full bg-white text-gray-900 ${isMobileDisplay ? 'rounded-[24px] p-5 shadow-[0px_10px_40px_rgba(0,75,198,0.03)] sm:p-7' : ''}`}
+      className={`mx-auto w-full ${isMobileDisplay ? 'learner-surface published-record' : 'print-surface bg-white text-gray-900'}`}
       style={{
         fontFamily: "'Plus Jakarta Sans', 'Pretendard', system-ui, sans-serif",
         maxWidth: isMobileDisplay ? '760px' : '210mm',
@@ -343,6 +343,37 @@ export function ReportCardPreview({ student, card, metrics, previous, academy, c
       }}
     >
       {/* ── 헤더 ─────────────────────────────────────────────── */}
+      {isMobileDisplay ? <header className="border-b border-[var(--share-line)] pb-5">
+        <p className="text-sm font-semibold text-[var(--share-blue-deep)]">{[academy.name,periodEvalLabel].filter(Boolean).join(' · ')}</p>
+        <h1 className="mt-2">{student.name} 학생의 학습 기록</h1>
+        <p className="mt-2 text-sm text-[var(--share-body2)]">{[className,studentInfo,academy.teacher_name&&`담당 ${academy.teacher_name} 선생님`].filter(Boolean).join(' · ')}</p>
+        <p className="mt-1 text-sm text-[var(--share-body2)]">{card.period_label}</p>
+        <dl className="mt-6 grid grid-cols-2 gap-4">
+          <div>
+            <dt className="text-sm text-[var(--share-body2)]">종합 점수</dt>
+            <dd className="mt-1 font-bold text-[var(--share-blue-deep)]">{overallAvg==null?'미집계':<><span className="text-[34px] leading-tight">{overallAvg}</span>점</>}</dd>
+          </div>
+          {card.overall_grade&&<div>
+            <dt className="text-sm text-[var(--share-body2)]">종합 등급</dt>
+            <dd className="mt-1 text-[34px] leading-tight font-bold">{card.overall_grade}</dd>
+          </div>}
+        </dl>
+        <dl className="mt-5 grid gap-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <dt className="text-sm text-[var(--share-body2)]">{previous?.label??'지난 기간'} 대비</dt>
+            <dd className="font-semibold">{overallDelta==null?'비교 자료 없음':overallDelta===0?'변화 없음':`${Math.abs(overallDelta)}점 ${overallDelta>0?'상승':'하락'}`}</dd>
+          </div>
+          {vsClassAvg!=null&&<div className="flex flex-wrap items-baseline justify-between gap-2">
+            <dt className="text-sm text-[var(--share-body2)]">반 평균 {classContext?.classAvgOverall}점 대비</dt>
+            <dd className="font-semibold">{vsClassAvg===0?'동일':`${Math.abs(vsClassAvg)}점 ${vsClassAvg>0?'높음':'낮음'}`}</dd>
+          </div>}
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <dt className="text-sm text-[var(--share-body2)]">출석률</dt>
+            <dd className="font-semibold">{attendRate==null?'출결 기록 없음':`${attendRate}%`}</dd>
+          </div>
+        </dl>
+        {attendanceTotal>0&&<p className="mt-1 text-xs text-[var(--share-body2)]">출석 {attendancePresent}회 · 지각 {attendanceLate}회 · 결석 {attendanceAbsent}회</p>}
+      </header> : <>
       <header className="pb-5 border-b-2 border-gray-900">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
@@ -421,9 +452,10 @@ export function ReportCardPreview({ student, card, metrics, previous, academy, c
         </div>
       </section>
 
+      </>}
       {/* ── 영역별 카드 (스파크라인 제거) ────────────────────────── */}
       <section className="mt-5">
-        <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide mb-2">영역별 성적 — 내 점수 vs 반 평균</p>
+        <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide mb-2">{isMobileDisplay&&!classContext?'영역별 성적':'영역별 성적 — 내 점수 vs 반 평균'}</p>
         <div className={`grid grid-cols-1 gap-2.5 ${avgWriting !== null ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
           <DomainCard
             icon={BookOpen} title="독해"
@@ -449,7 +481,7 @@ export function ReportCardPreview({ student, card, metrics, previous, academy, c
           />
         </div>
         <p className="text-[10px] text-gray-400 mt-1.5 text-right">
-          총 {totalCorrect}/{totalQuestions}문항 · {weekRows.length}주 데이터{classContext ? ' · 세로선 = 반 평균' : ''}
+          {isMobileDisplay&&totalQuestions===0?'문항별 기록 없음':<>총 {totalCorrect}/{totalQuestions}문항</>} · {weekRows.length}주 데이터{classContext ? ' · 세로선 = 반 평균' : ''}
         </p>
       </section>
 
@@ -460,7 +492,7 @@ export function ReportCardPreview({ student, card, metrics, previous, academy, c
         if (lines.length === 0 && !isEditable) return null
         return (
           <section className="mt-5">
-            <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide mb-2">이번 달 학습 포인트</p>
+            <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide mb-2">{isMobileDisplay?'이번 기간 학습 포인트':'이번 달 학습 포인트'}</p>
             <div className="rounded-xl border border-gray-100 divide-y divide-gray-50">
               {lines.map((line, i) => (
                 <div key={i} className="flex gap-3 px-4 py-3.5 group">
@@ -588,6 +620,7 @@ export function ReportCardPreview({ student, card, metrics, previous, academy, c
 
       {/* ── 푸터 ──────────────────────────────────────────────── */}
       <footer className="mt-8 pt-4 border-t border-gray-200">
+        {isMobileDisplay&&<p className="mb-3 text-xs text-[var(--share-body2)]">발급 {new Date(card.generated_at).toLocaleDateString('ko-KR')} · {reportNumber(card.id,card.generated_at)}</p>}
         <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <div className="text-[10px] text-gray-400 min-w-0">
             {academy.name && <p className="font-semibold text-gray-500">{academy.name}</p>}

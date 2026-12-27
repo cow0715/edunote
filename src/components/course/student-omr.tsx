@@ -135,6 +135,7 @@ function AnswerGrid({classId,weekId,exam,id,size,submitAction}:OmrProps){
       <b>{size-missing.length} / {size} 입력</b>
       <span className="text-xs text-muted-foreground">{stored?'이 탭에 임시 저장':'임시 저장 불가'}</span>
       {!confirm&&missing.length>0&&<button type="button" disabled={reading} className="min-h-11 px-1 font-bold text-primary" onClick={()=>jump(missing[0])}>빈칸 {missing.length}개</button>}
+      <span aria-hidden className="h-1.5 w-full overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-primary" style={{width:100*(size-missing.length)/size+'%'}}/></span>
     </p>
     {!confirm&&size>12&&<nav aria-label="문항 구간 이동" className="grid grid-cols-3 gap-2">
       {Array.from({length:Math.ceil(size/15)},(_,i)=>{
@@ -160,7 +161,7 @@ function AnswerGrid({classId,weekId,exam,id,size,submitAction}:OmrProps){
           </div>
         })}
       </div>
-      <button data-study-guide="check" type="button" onClick={()=>setConfirm(true)} className="min-h-12 rounded-xl bg-primary font-bold text-primary-foreground disabled:opacity-50">제출 전 확인</button>
+      <button data-study-guide="check" type="button" onClick={()=>setConfirm(true)} className="min-h-[52px] rounded-[15px] bg-primary font-bold text-primary-foreground disabled:opacity-50">제출 전 확인</button>
     </fieldset>:<>
       <h2 ref={heading} tabIndex={-1} className="text-lg font-bold">답안 확인</h2>
       <ActionForm submitAction={submitAction} disabled={flagged.length>0||editing!==null||missing.length===size}

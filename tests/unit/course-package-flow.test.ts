@@ -264,6 +264,20 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
     }
     expect(tables.get('course_activity')).toHaveLength(2)
   })
+  it('제출을 마친 학생 체크리스트는 완료 내역에 남고 다시 제출하라는 링크를 표시하지 않는다',async()=>{
+    const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
+    tables.set('class',[{id:'class',class_type:'regular',learning_mode:'csat'}])
+    tables.set('class_period',[])
+    tables.set('course_activity',[])
+    tables.set('week',[{...startedWeek,week_number:1,start_date:today,course_tasks:['Day 1']}])
+    tables.set('course_exam',[{id:'exam',week_id:'week',title:'독해',items:[]}])
+    tables.set('vocab_test',[])
+    const sheet={week_id:'week',submitted:true,remaining:[],completed:['Day 1'],checks:1,revision:0}
+    const html=renderToStaticMarkup(await CourseSummary({studentId:'student',view:'tasks',sheets:[sheet],overview:{attendance:[]}}))
+    expect(html).toContain('1 / 2 완료')
+    expect(html).toMatch(/완료 내역.*과제.*제출 완료/)
+    expect(html).not.toContain('/course/task/homework/')
+  })
   it('학생 홈은 이번 주 시험 두 건과 조교가 기록한 숙제만 집계하고 지난 미완료는 따로 표시한다',async()=>{
     const date=(days:number)=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(Date.now()+days*86400000)
     tables.set('class',[{id:'class',class_type:'regular'}])

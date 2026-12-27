@@ -1,5 +1,8 @@
 'use client'
 
+import { RosterSearch, searchRoster } from '../attendance/roster-search'
+import {NoticeChoice,ManualNotice,todayInKorea,validArrival} from '@/components/attendance/manual-notice'
+import {QrArrival,noticeKind,type Arrival} from '@/components/attendance/qr-arrival'
 import {Policy,WeekDialogHeader} from './weekly-controls'
 import {allowed,type WeekPolicy} from '@/lib/week-policy'
 import Link from 'next/link'
@@ -16,7 +19,7 @@ import {directPortalEnabled} from '@/lib/direct-portal'
 import {LessonGuide} from './lesson-guide'
 
 export type Student = {
-  id:string; historical?:boolean; token?:string; homework:string; name:string; attendance:string; note:string|null
+  id:string; historical?:boolean; token?:string; homework:string; name:string; arrival?:Arrival; attendance:string; note:string|null
   mock:{title:string;assigned:boolean;score:string|null;retry:ReturnType<typeof mockRetryProgress>;answers:{answer:number;selected:number;type:string}[]}[]
   vocab:{title:string;score:string|null;state:string;retry:boolean;missed:number[]
     rounds:{paper:boolean;total:number;correct:number;wrong:string[];pending:number}[]}[]
@@ -80,8 +83,17 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
   const selected=search.get('student')
   const opener=useRef<HTMLButtonElement|null>(null)
   const [detail,setDetail]=useState<{row:Student;part:Part}|null>(null)
+  const [choice,setChoice]=useState<'present'|'absent'|'late'>()
+  const [notify,setNotify]=useState(false)
+  const kind=noticeKind(detail?.row.arrival)
+  const [manualTime,setManualTime]=useState<string>()
   const save=useSaveAttendance(classId)
   const refresh=usePanelRefresh()
+  useEffect(()=>{
+    if(!refresh||detail||!date||date!==new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}))return
+    const timer=setInterval(()=>{if(!document.hidden)refresh()},15000)
+    return ()=>clearInterval(timer)
+  },[date,detail,refresh])
   const base='/dashboard/'+classId+'/weeks/'+weekId
   const present=rows.filter(r=>['present','late'].includes(r.attendance)).length
   const pending=(r:Student)=>!r.historical&&r.attendance!=='absent'&&((r.mock[0]?.assigned&&!r.mock[0].score)||(r.vocab[0]?.state==='미입력'))
@@ -106,7 +118,9 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
     window.history.replaceState(null,'',url)
   }
   const student=rows.find(r=>r.id===selected)
-  const queue=groups[filter]
+  const [query,setQuery]=useState('')
+  const [priority,setPriority]=useState(false)
+  const queue=searchRoster(groups[filter],query,r=>r.name,priority?r=>!r.historical&&!r.attendance:undefined)
   const index=queue.findIndex(r=>r.id===selected)
   const studentHeading=useRef<HTMLHeadingElement>(null)
   const anchor=search.get('returnTo')
@@ -191,7 +205,9 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
         출석 {present}명 · 미입력은 최근 시험 기준이며 결석자는 제외합니다. 재시험은 단어시험 전체 회차 기준입니다.
       </p>
       {unmatchedAttendance>0&&<p role="status" className="mx-3 rounded-xl bg-muted p-3 text-sm">이 반의 수강 이력과 연결되지 않은 출결 {unmatchedAttendance}건은 집계에서 제외했습니다. 학생 관리에서 반 배정 이력을 확인하세요.</p>}
-      <div role="group" aria-label="학생 현황 필터" className="flex flex-wrap gap-1 px-3 pb-3 [&_button]:min-h-10">
+      {(rows.length>=12||query)&&<div className="px-3 pb-3"><RosterSearch query={query} onChange={setQuery} count={queue.length}
+        priority={priority} onPriority={filter===5?undefined:setPriority}/></div>}
+      <div role="group" aria-label="학생 현황 필터" className="flex flex-wrap gap-1 px-3 pb-3 [&_button]:min-h-11">
         {labels.map((name,i)=>(
           <Button key={name} ref={i===0?allFilter:undefined} size="sm" aria-label={name+' '+groups[i].length}
           variant={filter===i?'secondary':'ghost'} aria-pressed={filter===i} onClick={()=>choose(i)}>
@@ -203,10 +219,10 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
         <thead className="bg-muted/60 text-xs text-muted-foreground"><tr>
           <th className="w-[18%] py-3 pl-3 text-left">학생</th><th>모의고사</th><th className="w-[20%]">단어 시험</th><th className="w-[13%]">출결</th><th>숙제</th><th>재시험</th>
         </tr></thead>
-        <tbody>{groups[filter].map(row=>{
+        <tbody>{queue.map(row=>{
           const exam=row.mock[0], word=row.vocab[0]
           const rowInfo=examInfoId+'-row-'+row.id
-          const open=(part:Part,button:HTMLButtonElement)=>{opener.current=button;save.reset();setDetail({row,part})}
+          const open=(part:Part,button:HTMLButtonElement)=>{opener.current=button;save.reset();setManualTime(undefined);setNotify(false);setChoice(undefined);setDetail({row,part})}
           return <tr id={'week-row-'+row.id} key={row.id} className="border-t hover:bg-muted/30 [&_button]:min-h-12 [&_button]:w-full [&_button]:hover:underline">
             <th scope="row" className="text-left font-semibold md:pl-3"><Link className="flex min-h-12 items-center [overflow-wrap:anywhere] hover:underline" href={studentUrl(row.id)}>{row.name}{row.historical&&<span className="ml-1 text-xs text-muted-foreground">이전 수강생</span>}<ChevronRight className="size-3 shrink-0 text-muted-foreground"/></Link></th>
             <td data-label="모의고사">{exam?<button aria-label={row.name+' 모의고사 상세'} aria-describedby={rowInfo+'-mock'} onClick={event=>open('mock',event.currentTarget)}>
@@ -222,17 +238,17 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
               </span>
             </button>:'—'}</td>
             <td data-label="출결"><button disabled={!date} aria-label={row.name+' 출결 수정'} aria-describedby={rowInfo+'-attendance'} onClick={event=>open('attendance',event.currentTarget)}>
-              <AttendanceStatus studentName={row.name} status={row.attendance} labelId={rowInfo+'-attendance'}/>
+              <AttendanceStatus studentName={row.name} status={row.attendance} labelId={rowInfo+'-attendance'}/><QrArrival row={row.arrival}/>
             </button></td>
             <td data-label="숙제">{row.historical?row.homework:<Link className="inline-flex min-h-11 min-w-11 items-center justify-center hover:underline" href={base+'/records?tab=work&sheet='+row.id}>{row.homework}</Link>}</td>
             <td data-label="재시험" className={retries(row)?"max-md:col-span-2 max-md:pb-2":"max-md:!hidden"}>{retries(row)?retries(row)+'건':'—'}</td>
           </tr>
         })}</tbody>
       </table></div>}
-      {!!rows.length&&!groups[filter].length&&<div className="flex flex-wrap items-center justify-center gap-x-3 px-4 py-3"><p role="status" className="text-sm text-muted-foreground">해당하는 학생이 없습니다.</p><Button className="min-h-11" variant="outline" onClick={()=>{choose(0);setShowCriteria(true);allFilter.current?.focus()}}>전체 보기</Button></div>}
+      {!!rows.length&&!queue.length&&<div className="flex flex-wrap items-center justify-center gap-x-3 px-4 py-3"><p role="status" className="text-sm text-muted-foreground">해당하는 학생이 없습니다.</p><Button className="min-h-11" variant="outline" onClick={()=>{setQuery('');choose(0);setShowCriteria(true);allFilter.current?.focus()}}>전체 보기</Button></div>}
       {!rows.length&&<p className="py-8 text-center text-muted-foreground">이 수업일에 등록된 학생이 없습니다.</p>}
     </section>
-    <Dialog open={!!detail} onOpenChange={open=>{if(!open&&!save.isPending)setDetail(null)}}>
+    <Dialog open={!!detail} onOpenChange={open=>{if(!open&&!save.isPending&&(((!choice||choice===detail?.row.attendance)&&manualTime===undefined&&!notify)||window.confirm('저장하지 않은 출결 변경을 닫을까요?')))setDetail(null)}}>
       {detail&&<DialogContent showCloseButton={false} onCloseAutoFocus={event=>{
         event.preventDefault()
         if(opener.current?.isConnected)opener.current.focus({preventScroll:true})
@@ -241,11 +257,32 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
         <WeekDialogHeader disabled={save.isPending}>{detail.row.name} · {names[detail.part]}</WeekDialogHeader>
         {detail.part==='attendance'?<>
           <p>{date} · 현재 <AttendanceStatus studentName={detail.row.name} status={detail.row.attendance}/></p>
-          <div className="grid grid-cols-3 gap-2">{(['present','late','absent'] as const).map((status,i)=>
-            <Button key={status} className="min-h-11" disabled={save.isPending||detail.row.attendance===status} variant="outline" onClick={()=>{
-              if(date)save.mutate({date,records:[{student_id:detail.row.id,status,note:detail.row.note}]},{onSuccess:()=>{setDetail(null);refresh?.()}})
-            }}>{['출석','지각','결석'][i]}</Button>)}</div>
-          <p role="status" className="text-xs text-muted-foreground">{save.isPending?'출결 저장 중…':'선택하면 바로 저장됩니다.'}</p>
+          <QrArrival row={detail.row.arrival}/>
+          <div role="group" aria-label="출결 상태" className="grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1">
+            {(['present','late','absent'] as const).map((status,i)=>
+              <button key={status} type="button" aria-pressed={(choice??detail.row.attendance)===status}
+                className="min-h-12 rounded-xl text-sm text-muted-foreground aria-pressed:bg-background aria-pressed:font-bold aria-pressed:text-foreground"
+                disabled={save.isPending} onClick={()=>{
+                  setChoice(status)
+                  if(status==='absent')setManualTime(undefined)
+                  setNotify(false)
+                }}>{['출석','지각','결석'][i]}</button>)}
+          </div>
+          {choice&&choice!=='absent'&&date===todayInKorea()&&!detail.row.historical&&!detail.row.arrival?.scanned_at&&
+            <ManualNotice name={detail.row.name} time={manualTime} onChange={setManualTime} disabled={save.isPending}/>}
+          {kind&&choice&&choice!==detail.row.attendance&&
+            <NoticeChoice name={detail.row.name} kind={kind} checked={notify} onChange={setNotify} disabled={save.isPending}/>}
+          <Button className="min-h-12" variant="action"
+            disabled={save.isPending||!choice||!validArrival(manualTime)||(choice===detail.row.attendance&&manualTime===undefined)}
+            onClick={()=>{
+              if(date&&choice)save.mutate({date,records:[{student_id:detail.row.id,status:choice,note:detail.row.note,expected:detail.row.attendance,notify:notify||manualTime!==undefined,arrivalTime:manualTime}]},{onSuccess:()=>{setDetail(null);refresh?.()}})
+            }}>{save.isPending?'저장 중…':notify||manualTime!==undefined?'저장 및 알림 요청':'출결 저장'}</Button>
+          {!choice&&date&&date===new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'})&&['failed','no_phone'].includes(detail.row.arrival?.qr_notice??'')&&
+            <Button variant="outline" className="min-h-11" disabled={save.isPending} onClick={()=>{
+              if(!window.confirm('미발송 번호에만 알림톡을 다시 요청할까요?'))return
+              save.mutate({date,records:[{student_id:detail.row.id,status:detail.row.attendance as 'present'|'late'|'absent',expected:detail.row.attendance,retry:true}]},{onSuccess:()=>{setDetail(null);refresh?.()}})
+            }}>알림톡 재시도</Button>}
+          {detail.row.arrival?.scanned_at&&choice==='absent'&&<p className="text-xs text-muted-foreground">등원을 취소해도 최초 등원 시각은 내부 기록에 남아요.</p>}
           {save.isError&&<p role="alert">출결을 저장하지 못했습니다. 다시 시도해 주세요.</p>}
         </>:<Scores row={detail.row} part={detail.part}/>}
       </DialogContent>}

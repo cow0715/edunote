@@ -1,10 +1,4 @@
-// TDS(토스 디자인 시스템) 기반 share 리포트 토큰.
-// design_handoff_share_report/README.md 의 "디자인 토큰" 표가 원본이다.
-//
-// 색 사용 원칙: 카테고리(시험/단어/과제)를 색으로 구분하지 않는다.
-//   파랑 = 선택/액션/긍정변화/출석, 빨강 = 주의(오답·결석·하락·60% 미만), 나머지는 그레이.
-// 라이트/다크 값은 src/app/theme-tokens.css에서 공통 관리한다.
-
+// 학생·학부모의 색상과 표면은 design.md 및 learner.css에서 정의한다.
 import type { CSSProperties } from 'react'
 
 export const T = {

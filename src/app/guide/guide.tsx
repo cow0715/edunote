@@ -23,7 +23,7 @@ const roles = [
   {value:'student', label:<><GraduationCap size={18} aria-hidden/>학생용</>},
   {value:'parent', label:<><Users size={17} aria-hidden/>학부모용</>},
 ]
-const studentTabs: TabId[] = ['home','score','analysis','attendance','lessons','vocab','wrongnote']
+const studentTabs: TabId[] = ['menu','home','score','analysis','attendance','lessons','vocab','wrongnote']
 const parentTabs: TabId[] = ['home','score','analysis','attendance']
 const reviewByWord: Record<string,boolean> = {}
 for (const item of vocabHistory[0].mistakes) {
@@ -41,7 +41,7 @@ function Lessons() {
     <h2 className="font-extrabold">주차별 수업 자료</h2>
     <LessonMaterials>
       {weeks.map(({value}) => <WeekContent key={value} id={value}>
-        <div className="grid gap-3 border-t border-[var(--share-line)] pt-3">
+        <div className="grid gap-2 text-[13px] text-[var(--share-body2)] [&>a]:rounded-xl [&>a]:bg-[var(--share-box-on-card)] [&>a]:p-3 [&>a]:text-[var(--share-blue-deep)] [&>details]:rounded-xl [&>details]:bg-[var(--share-box-on-card)] [&>details]:px-3 [&_summary]:min-h-12 [&_summary]:cursor-pointer [&_summary]:content-center">
           <b>{value}주차</b>
           <a href="#student/resources" className="flex min-h-11 items-center justify-between gap-3 text-sm font-semibold">
             <span>수업 자료 · {history[Number(value)-1].topic}</span><ChevronRight aria-hidden size={16}/>
@@ -104,12 +104,12 @@ export function Guide() {
     {!parent && section === 'practice'
       ? <GuideRetry left={left} rounds={rounds} onSubmit={setRounds}/>
       : <>
-        {!standalone && <nav aria-label="체험 메뉴" className="mx-auto flex w-full max-w-[430px] items-center gap-3 border-b border-[var(--share-line)] px-4 pb-2 pt-[max(8px,env(safe-area-inset-top))]">
-          <div className="min-w-0 flex-1">
+        {!standalone && <nav aria-label="체험 메뉴" className="mx-auto flex w-full max-w-[430px] flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--share-line)] px-4 pb-2 pt-[max(8px,env(safe-area-inset-top))]">
+          <div className="min-w-[min(100%,13rem)] flex-1 [&>div]:w-full [&_button]:flex [&_button]:min-h-11 [&_button]:items-center [&_button]:justify-center [&_button]:gap-1 [&_button]:px-1 [&_button]:text-sm">
             <Segmented equalWidth options={roles} value={audience}
               onChange={key=>{ if (key !== audience) window.location.hash = key+'/home' }}/>
           </div>
-          <a href={'#'+audience+'/join'} className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-[var(--share-blue-deep)]">가입 화면 보기<ChevronRight size={15} aria-hidden/></a>
+          <a href={'#'+audience+'/join'} className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-[var(--share-blue-deep)]">가입 화면<ChevronRight size={15} aria-hidden/></a>
         </nav>}
         <ShareReport key={audience} audience={audience} token="guide" data={report} historyAllData={report}
           activeTab={tab} onTabChange={move} onResources={()=>move('resources')}

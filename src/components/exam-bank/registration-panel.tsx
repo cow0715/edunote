@@ -41,8 +41,8 @@ export function RegistrationPanel({ documentId, materialId, showHistory, onOpenB
     </section>}
     <section hidden={currentView !== 'register'} className="min-w-0 space-y-5" aria-label="새 자료 등록">
     <div className="flex flex-wrap items-center justify-between gap-3">
-    <fieldset><legend className="sr-only">자료 종류</legend><div className="inline-flex rounded-lg bg-muted p-1">
-      {([['book', '교재'], ['exam', '기출']] as const).map(([value, label]) => <label key={value} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-4 text-sm font-medium ${kind === value ? 'bg-background text-foreground' : 'text-muted-foreground'}`}><input aria-label={label} type="radio" name="material-kind" value={value} checked={kind === value} onChange={() => select(value)} />{label}</label>)}
+    <fieldset><legend className="sr-only">자료 종류</legend><div className="inline-flex rounded-[18px] bg-muted p-1">
+      {([['book', '교재'], ['exam', '기출']] as const).map(([value, label]) => <label key={value} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-4 text-sm font-medium ${kind === value ? 'bg-background text-foreground dark:bg-accent' : 'text-muted-foreground'}`}><input aria-label={label} type="radio" name="material-kind" value={value} checked={kind === value} onChange={() => select(value)} />{label}</label>)}
     </div></fieldset></div>
     {/* Keep visited forms mounted so switching material kind preserves local selections. */}
     {opened.book && <div hidden={kind !== 'book'}><BookUploadForm onRegistered={openBook} onBundleAccepted={() => setView('history')} /></div>}

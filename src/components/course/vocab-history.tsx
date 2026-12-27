@@ -48,14 +48,17 @@ function ScoreTimeline({marks, rounds, showWords}:Pick<VocabHistoryEntry,'marks'
     :latest.correct===null?latest.name+' 응시 중'
     :(retries+1)+'차 재시험 대기'
   return <>
-    <div className="mt-3 grid grid-cols-2 gap-3 border-y border-[var(--share-line)] py-3">
+    <div className="mt-4 grid grid-cols-2 items-center gap-3 rounded-[18px] bg-[var(--share-box-on-card)] p-4">
       <div><p className="text-xs text-[var(--share-muted)]">첫 시험</p>
-        <p className="mt-1 text-xl font-extrabold tabular-nums">{original.correct} / {original.total}</p></div>
+        <p className="mt-1 text-[24px] font-bold tabular-nums">{original.correct} / {original.total}</p></div>
       <div><p className="text-xs text-[var(--share-muted)]">{passed?'결과':label}</p>
         <p className="mt-1 flex items-center gap-1 text-sm font-bold text-[var(--share-blue-deep)]">
           {passed?<><Check size={16} className="shrink-0" aria-hidden="true"/>{label}</>:latest.status==='조교 확인 중'?'판정 대기':latest.correct===null?left+'문항':('남은 오답 '+left+'개')}</p></div>
     </div>
-    {errors.size>0&&<p className="mt-2 text-xs font-semibold">단어 복습 · {Array.from(errors.values()).filter(item=>item.done).length}/{errors.size}개 완료</p>}
+    {errors.size>0&&<div className="mt-3 grid gap-2">
+      <span className="text-xs font-semibold">단어 복습 · {Array.from(errors.values()).filter(item=>item.done).length}/{errors.size}개 완료</span>
+      <progress aria-label="단어 복습 진행률" value={Array.from(errors.values()).filter(item=>item.done).length} max={errors.size} className="h-1.5 w-full accent-[var(--share-blue-solid)] [&::-webkit-progress-bar]:bg-[var(--share-line-strong)] [&::-webkit-progress-value]:bg-[var(--share-blue-solid)]"/>
+    </div>}
     {(steps.length>1 || errors.size>0)&&<details>
     <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-[var(--share-blue-deep)]">
       {steps.length>1 ? '응시 기록 · '+steps.length+'회' : '오답 보기'}{errors.size>0?' · 틀린 단어 '+errors.size+'개':''}

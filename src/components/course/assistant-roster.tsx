@@ -1,3 +1,4 @@
+import {AssistantRosterList} from './assistant-roster-list'
 import {staffClasses} from '@/lib/course-access'
 import {createServiceClient} from '@/lib/supabase/service'
 import {withTeacherTransaction,lockClass} from '@/lib/db/transaction'
@@ -88,14 +89,14 @@ export async function AssistantRoster({classId,result,weekId,fromTab,record}:{cl
   const save=assistantUpdate.bind(null,classId)
   return <main className="course-workspace mx-auto max-w-2xl space-y-4 p-4 text-sm [overflow-wrap:anywhere]">
     <a className="inline-flex min-h-11 items-center underline" href={'/course/manage?role=assistant&classId='+classId+'&'+back}>← 수업 운영</a>
-    <h1 className="text-xl font-bold">{classes[0].name} · 학생 관리 ({members.length}명)</h1>
+    <h1 className="text-2xl font-bold tracking-tight">{classes[0].name} · 학생 관리 ({members.length}명)</h1>
     <p>연락처 변경은 강사에게 요청하세요.</p>
     {result&&<p role="status">{result==='saved'?'학생 정보를 저장했습니다.':'저장하지 못했습니다. 번호 중복과 등록 상태를 확인하세요.'}</p>}
     <details className="rounded-xl border px-4"><summary className="cursor-pointer py-4 font-semibold">학생 등록</summary>
       <form action={save} className="space-y-3 pb-4">{fields}
         <input type="hidden" name="action" value="create"/>
-        {Object.entries({name:'이름',phone:'학생 휴대폰',mother_phone:'어머니 휴대폰 (선택)',father_phone:'아버지 휴대폰 (선택)'}).map(([key,label])=><label className="block" key={key}>{label}<Input className="h-11" name={key} type={key==='name'?'text':'tel'} required={key==='name'||key==='phone'}/></label>)}
-        <Button className="h-11">이 반에 등록</Button>
+        {Object.entries({name:'이름',phone:'학생 휴대폰',mother_phone:'어머니 휴대폰 (선택)',father_phone:'아버지 휴대폰 (선택)'}).map(([key,label])=><label className="block" key={key}>{label}<Input className="min-h-12 text-base" name={key} type={key==='name'?'text':'tel'} required={key==='name'||key==='phone'}/></label>)}
+        <Button className="min-h-12 w-full" variant="action">이 반에 등록</Button>
       </form>
     </details>
     <details className="rounded-xl border px-4"><summary className="cursor-pointer py-4 font-semibold">알림 예정 및 보류 이력</summary>
@@ -107,13 +108,13 @@ export async function AssistantRoster({classId,result,weekId,fromTab,record}:{cl
       {!history.data.length&&<p>보류 이력이 없습니다.</p>}
       {history.data.map(h=><p key={h.id} className="py-2">{new Date(h.created_at).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'})} · {members.find(m=>m.id===h.student_id)?.name??'이전 학생'} · {events[h.kind as Kind]?.[0]??'알림'}</p>)}
     </details>
-    <div className="divide-y">{members.map(m=><details key={m.id}>
-      <summary className="cursor-pointer py-4">{m.name} · {m.phone} · {m.linked?'가입 완료':'가입 확인 필요'}</summary>
+    <AssistantRosterList items={members.map(m=>({id:m.id,name:m.name,linked:!!m.linked,content:<details>
+      <summary className="cursor-pointer py-4"><span className="inline-flex max-w-[90%] flex-wrap items-center gap-x-3 gap-y-1 align-middle"><b className="text-base">{m.name}</b><span className="tabular-nums text-muted-foreground">{m.phone}</span><span className="text-[13px] font-medium">{m.linked?'가입 완료':'가입 확인 필요'}</span></span></summary>
       <form action={save} className="flex gap-2">{fields}
         <input type="hidden" name="id" value={m.id}/><input type="hidden" name="action" value="rename"/>
-        <Input className="h-11" name="name" aria-label="학생 이름" defaultValue={m.name} required/><Button className="h-11" variant="outline">이름 수정</Button>
+        <Input className="min-h-12 text-base" name="name" aria-label="학생 이름" defaultValue={m.name} required/><Button className="h-11" variant="outline">이름 수정</Button>
       </form>
       <AssistantInvite classId={classId} member={m} invitation={{student:config?.config?.rules?.invite?.text,parent:config?.config?.parentInvite}}/>
-    </details>)}</div>
+    </details>}))}/>
   </main>
 }

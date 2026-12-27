@@ -14,7 +14,7 @@ export function GuideJoin({ parent, standalone = false }: { parent: boolean; sta
     <Sheet>
       <JoinScreen parent={parent} action={props => <SheetTrigger {...props}/>}/>
       <SheetContent side="bottom" showCloseButton={false}
-        className="mx-auto max-h-[90dvh] max-w-[430px] gap-3 overflow-y-auto rounded-t-[20px] border-0 bg-[var(--share-canvas)] px-5 pt-4 pb-[max(24px,env(safe-area-inset-bottom))] text-[var(--share-ink)] shadow-none break-keep">
+        className="mx-auto max-h-[90dvh] max-w-[430px] gap-3 overflow-y-auto rounded-t-[26px] border-0 bg-[var(--share-canvas)] px-5 pt-4 pb-[max(24px,env(safe-area-inset-bottom))] text-[var(--share-ink)] shadow-none break-keep">
         <div className="flex items-center justify-between">
           <SheetTitle className="text-xl font-bold">카카오계정 연결 안내</SheetTitle>
           <SheetClose aria-label="닫기" className="-mr-2 grid size-11 place-items-center"><X size={20} aria-hidden/></SheetClose>
@@ -23,7 +23,7 @@ export function GuideJoin({ parent, standalone = false }: { parent: boolean; sta
           선생님이 보낸 가입 링크에서는 카카오 로그인과 동의 화면으로 이어져요. {parent ? '보호자' : '학생'} 본인의 카카오계정을 사용해 주세요.
           이 체험에서는 로그인하거나 전화번호를 제공할 필요가 없어요.
         </SheetDescription>
-        <SheetClose asChild><a href={home} className="mt-2 flex min-h-12 items-center justify-center rounded-[14px] bg-[var(--share-blue-solid)] text-[15px] font-bold text-[var(--share-on-solid)]">{parent ? '학부모 리포트' : '내 수업'} 체험하기</a></SheetClose>
+        <SheetClose asChild><a href={home} className="mt-2 flex min-h-[52px] items-center justify-center rounded-[14px] bg-[var(--share-blue-solid)] text-[15px] font-bold text-[var(--share-on-solid)]">{parent ? '학부모 리포트' : '내 수업'} 체험하기</a></SheetClose>
       </SheetContent>
     </Sheet>
   </div>

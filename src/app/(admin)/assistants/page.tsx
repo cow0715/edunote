@@ -6,7 +6,7 @@ export default async function AssistantsPage({searchParams}:{searchParams:Promis
   const {teacher}=await staffClasses()
   if(!teacher)redirect('/login')
   const {classId}=await searchParams
-  return <main className="course-workspace mx-auto w-full min-w-0 max-w-6xl pb-14">
+  return <div className="course-workspace mx-auto w-full min-w-0 max-w-6xl pb-14">
     <AssistantDirectory initialClass={classId}/>
-  </main>
+  </div>
 }

@@ -41,9 +41,9 @@ function BankContents() {
             자료 등록
           </Button>}
       </div>
-      {active > 0 && tab !== 'import' && <button onClick={() => navigate('import', undefined, undefined, true)} className="w-full rounded-xl bg-muted p-3 text-left text-sm">자료 {active}건 처리 중 · 등록·처리에서 확인</button>}
+      {active > 0 && tab !== 'import' && <button onClick={() => navigate('import', undefined, undefined, true)} className="min-h-12 w-full rounded-xl bg-muted p-3 text-left text-sm font-medium">자료 {active}건 처리 중 · 등록·처리에서 확인</button>}
       <Tabs value={tab} onValueChange={(value) => navigate(value as BankTab)}>
-        <TabsList className="grid h-auto min-h-[52px] w-full grid-cols-4 sm:inline-flex sm:w-auto">
+        <TabsList className="grid h-auto min-h-[52px] w-full grid-cols-2 min-[400px]:grid-cols-4 sm:inline-flex sm:w-auto">
           <TabsTrigger className="min-h-11 min-w-0 px-2 text-xs sm:px-3 sm:text-sm" value="search">문제 검색</TabsTrigger>
           <TabsTrigger className="min-h-11 min-w-0 px-2 text-xs sm:px-3 sm:text-sm" value="list">자료 목록</TabsTrigger>
           <TabsTrigger className="min-h-11 min-w-0 px-2 text-xs sm:px-3 sm:text-sm" value="vocab">단어장</TabsTrigger>

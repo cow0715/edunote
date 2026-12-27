@@ -60,32 +60,38 @@ export function BroadcastDialog() {
   const [sending, setSending] = useState(false)
   const [results, setResults] = useState<SendResult[]>([])
   const [classesWithStudents, setClassesWithStudents] = useState<ClassWithStudents[]>([])
+  const [loadFailed, setLoadFailed] = useState(false)
   const [loadingStudents, setLoadingStudents] = useState(false)
   const [scheduleEnabled, setScheduleEnabled] = useState(false)
   const [scheduleDate, setScheduleDate] = useState(() => getNearestSchedule().date)
   const [scheduleTime, setScheduleTime] = useState(() => getNearestSchedule().time)
 
-  const { data: classes = [] } = useClasses()
+  const { data: classes = [], isLoading: classesLoading, isError: classesFailed, refetch: reloadClasses } = useClasses()
   const qc = useQueryClient()
 
   async function handleOpen(v: boolean) {
+    if (!v && sending) return
+    if (!v && step !== 'result' && (message.trim() || selectedKeys.size) &&
+        !window.confirm('선택한 수신자와 작성한 문자를 지우고 닫을까요?')) return
     setOpen(v)
-    if (v) { reset(); await loadStudents() }
+    if (v) { reset(); if (!loadingStudents) await loadStudents() }
   }
 
   async function loadStudents() {
+    setLoadFailed(false)
+    setClassesWithStudents([])
     await runWithLoading(setLoadingStudents, async () => {
       const results = await Promise.all(
         classes.map(async (c) => {
           const res = await fetch(`/api/classes/${c.id}/students`)
+          if (!res.ok) throw new Error()
           const data = await res.json()
           const students: Student[] = data.map((cs: { student: Student }) => cs.student).filter(Boolean)
           return { id: c.id, name: c.name, students }
         })
       )
       setClassesWithStudents(results)
-      // 기존엔 catch 가 없어 에러가 조용히 unhandled rejection 으로 흘렀다 — 이제 toast 로 알린다
-    }, () => toast.error('학생 목록을 불러오지 못했습니다'))
+    }, () => setLoadFailed(true))
   }
 
   function reset() {
@@ -205,6 +211,8 @@ export function BroadcastDialog() {
       toast.error('예약 시간은 현재 시간 이후로 설정해주세요')
       return
     }
+    if (sending || !selectedRecipients.length || !message.trim()) return
+    if (!window.confirm(selectedRecipients.length + '건을 ' + (scheduleEnabled ? scheduleDate + ' ' + scheduleTime + '에 예약' : '지금 발송') + '할까요?')) return
     await runWithLoading(setSending, async () => {
       const targets = selectedRecipients.map((r) => {
         const s = allStudents.find((s) => s.id === r.studentId)!
@@ -217,22 +225,28 @@ export function BroadcastDialog() {
         body: JSON.stringify({ targets, scheduledDate }),
       })
       const data: SendResult[] = await res.json()
+      if (!res.ok || !Array.isArray(data) || data.length !== targets.length || data.some(r => typeof r?.success !== 'boolean')) throw new Error()
       setResults(data)
+      void qc.invalidateQueries({queryKey:['message-logs-infinite']})
       setStep('result')
       qc.invalidateQueries({ queryKey: ['message-logs'] })
-    }, () => toast.error('발송 중 오류가 발생했습니다'))
+    }, () => toast.error('발송 결과를 확인하지 못했습니다. 문자 내역을 확인한 후 다시 시도해 주세요.'))
   }
 
   const successCount = results.filter((r) => r.success).length
   const failCount = results.filter((r) => !r.success).length
 
+  if (classesFailed) return (
+    <Button variant="outline" className="min-h-11" onClick={() => void reloadClasses()}>공지 발송 · 반 목록 다시 불러오기</Button>
+  )
+
   return (
     <Dialog open={open} onOpenChange={handleOpen}>
       <DialogTrigger asChild>
-        <Button><Megaphone className="mr-2 h-4 w-4" />공지 발송</Button>
+        <Button disabled={classesLoading} className="min-h-11"><Megaphone className="mr-2 h-4 w-4" />공지 발송</Button>
       </DialogTrigger>
 
-      <DialogContent className="sm:max-w-lg p-0 gap-0 overflow-hidden">
+      <DialogContent className="admin-panel sm:max-w-lg p-0 gap-0">
         <DialogHeader className="px-6 pt-6 pb-4 border-b">
           <DialogTitle className="text-base font-semibold">
             {step === 'select' && '받는 사람 선택'}
@@ -245,10 +259,10 @@ export function BroadcastDialog() {
         {step === 'select' && (
           <>
             {/* 고정 필터 영역 */}
-            <div className="px-6 pt-4 pb-3 space-y-3 border-b bg-white">
+            <div className="px-6 pt-4 pb-3 space-y-3 border-b bg-card">
               {/* 반 셀렉트 */}
               <Select value={classFilter} onValueChange={setClassFilter}>
-                <SelectTrigger className="h-8 text-sm">
+                <SelectTrigger aria-label="수신 반" className="h-8 text-sm">
                   <SelectValue placeholder="반 선택" />
                 </SelectTrigger>
                 <SelectContent>
@@ -261,7 +275,7 @@ export function BroadcastDialog() {
 
               {/* 빠른 선택: 어머니/아버지/학생 전체 */}
               <div className="flex items-center gap-1.5">
-                <span className="text-xs text-gray-400 mr-1 shrink-0">전체 선택</span>
+                <span className="text-xs text-muted-foreground mr-1 shrink-0">전체 선택</span>
                 {(['mother', 'father', 'student'] as RecipientType[]).map((type) => {
                   const state = typeCheckState(type)
                   const count = typeCount[type]
@@ -275,25 +289,25 @@ export function BroadcastDialog() {
                           ? 'border-primary bg-primary/10 text-primary'
                           : state === 'indeterminate'
                           ? 'border-primary/50 bg-primary/5 text-primary/70'
-                          : 'border-gray-200 bg-white text-gray-500 hover:border-gray-300'
+                          : 'border-border bg-card text-muted-foreground hover:border-gray-300'
                       }`}
                     >
                       {/* button 중첩 방지: Checkbox 대신 시각적 표시 */}
                       <span className={`flex h-3 w-3 items-center justify-center rounded-sm border ${
                         state === true ? 'border-primary bg-primary' : state === 'indeterminate' ? 'border-primary/50 bg-primary/10' : 'border-gray-300'
                       }`}>
-                        {state === true && <span className="block h-1.5 w-1.5 rounded-sm bg-white" />}
+                        {state === true && <span className="block h-1.5 w-1.5 rounded-sm bg-card" />}
                         {state === 'indeterminate' && <span className="block h-px w-2 bg-primary/70" />}
                       </span>
                       {TYPE_LABEL[type]}
-                      <span className={`${state ? 'text-primary/60' : 'text-gray-400'}`}>{count}</span>
+                      <span className={`${state ? 'text-primary/60' : 'text-muted-foreground'}`}>{count}</span>
                     </button>
                   )
                 })}
                 {selectedKeys.size > 0 && (
                   <button
                     onClick={() => setSelectedKeys(new Set())}
-                    className="ml-auto flex items-center gap-1 text-xs text-gray-400 hover:text-gray-600"
+                    className="ml-auto flex items-center gap-1 text-xs text-muted-foreground hover:text-muted-foreground"
                   >
                     <X className="h-3 w-3" />초기화
                   </button>
@@ -303,20 +317,27 @@ export function BroadcastDialog() {
 
             {/* 학생 목록 */}
             <div className="overflow-y-auto max-h-[50vh]">
-              {loadingStudents ? (
-                <div className="flex items-center justify-center py-16">
-                  <Loader2 className="h-6 w-6 animate-spin text-gray-300" />
+              {loadFailed ? (
+                <div role="alert" className="grid justify-items-center gap-3 p-5 text-sm">
+                  학생 목록을 불러오지 못했습니다.
+                  <Button variant="outline" onClick={loadStudents}>다시 불러오기</Button>
                 </div>
+              ) : loadingStudents ? (
+                <div className="flex items-center justify-center py-16">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /><span role="status" className="sr-only">학생 목록 불러오는 중</span>
+                </div>
+              ) : !visibleStudents.length ? (
+                <p role="status" className="p-6 text-sm text-muted-foreground">이 목록에는 공지를 받을 학생이 없습니다.</p>
               ) : (
                 <>
                   {/* 목록 전체 선택 (현재 필터 기준) */}
-                  <div className="flex items-center gap-3 px-6 py-2.5 border-b bg-gray-50">
+                  <div className="flex min-h-11 items-center gap-3 px-6 py-2.5 border-b bg-muted">
                     <Checkbox
-                      checked={allVisibleChecked ? true : someVisibleChecked ? 'indeterminate' : false}
+                      aria-label="현재 목록 전체 선택" checked={allVisibleChecked ? true : someVisibleChecked ? 'indeterminate' : false}
                       onCheckedChange={toggleAllVisible}
                       disabled={visibleRecipients2.length === 0}
                     />
-                    <span className="text-xs text-gray-500">
+                    <span className="text-xs text-muted-foreground">
                       {classFilter === 'all' ? '전체' : classesWithStudents.find(c => c.id === classFilter)?.name} 전체 선택
                     </span>
                     <span className="ml-auto text-xs font-semibold text-primary">
@@ -332,17 +353,17 @@ export function BroadcastDialog() {
                       return (
                         <div key={s.id} className="px-6 py-3">
                           <div
-                            className="flex items-center gap-3 cursor-pointer mb-2"
+                            className="flex min-h-11 items-center gap-3 cursor-pointer"
                             onClick={() => recs.length > 0 && toggleStudent(s)}
                           >
                             <Checkbox
-                              checked={allChecked ? true : someChecked ? 'indeterminate' : false}
+                              aria-label={s.name + ' 수신자 전체 선택'} checked={allChecked ? true : someChecked ? 'indeterminate' : false}
                               disabled={recs.length === 0}
                               onCheckedChange={() => recs.length > 0 && toggleStudent(s)}
                               onClick={(e) => e.stopPropagation()}
                             />
-                            <span className="text-sm font-semibold text-gray-900">{s.name}</span>
-                            {recs.length === 0 && <span className="ml-auto text-xs text-gray-400">번호 없음</span>}
+                            <span className="text-sm font-semibold text-foreground">{s.name}</span>
+                            {recs.length === 0 && <span className="ml-auto text-xs text-muted-foreground">번호 없음</span>}
                           </div>
                           {recs.length > 0 && (
                             <div className="ml-7 flex flex-wrap gap-x-4 gap-y-1.5">
@@ -352,8 +373,8 @@ export function BroadcastDialog() {
                                     checked={selectedKeys.has(r.key)}
                                     onCheckedChange={() => toggleRecipient(r.key)}
                                   />
-                                  <span className="text-xs font-medium text-gray-700">{r.label}</span>
-                                  <span className="text-xs text-gray-400">{r.phone}</span>
+                                  <span className="text-xs font-medium text-foreground">{r.label}</span>
+                                  <span className="text-xs text-muted-foreground">{r.phone}</span>
                                 </label>
                               ))}
                             </div>
@@ -366,11 +387,11 @@ export function BroadcastDialog() {
               )}
             </div>
 
-            <div className="px-6 py-4 border-t bg-gray-50 flex items-center justify-between">
+            <div className="px-6 py-4 border-t bg-muted flex items-center justify-between">
               <span className="text-sm">
                 {selectedKeys.size > 0
-                  ? <><span className="font-semibold text-primary">{selectedKeys.size}건</span><span className="text-gray-500"> 선택됨</span></>
-                  : <span className="text-gray-400">선택된 수신자 없음</span>}
+                  ? <><span className="font-semibold text-primary">{selectedKeys.size}건</span><span className="text-muted-foreground"> 선택됨</span></>
+                  : <span className="text-muted-foreground">선택된 수신자 없음</span>}
               </span>
               <Button onClick={() => setStep('compose')} disabled={selectedKeys.size === 0} size="sm">
                 다음 <ChevronRight className="ml-1 h-4 w-4" />
@@ -384,7 +405,7 @@ export function BroadcastDialog() {
           <>
             <div className="overflow-y-auto max-h-[60vh] px-6 py-4 space-y-4">
               <div>
-                <p className="text-xs text-gray-400 mb-2">받는 사람 ({selectedRecipients.length}건)</p>
+                <p className="text-xs text-muted-foreground mb-2">받는 사람 ({selectedRecipients.length}건)</p>
                 <div className="flex flex-wrap gap-1.5">
                   {selectedByStudent.map((g, i) => (
                     <span key={i} className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
@@ -398,8 +419,8 @@ export function BroadcastDialog() {
               </div>
 
               <div>
-                <p className="text-xs text-gray-400 mb-2">메시지</p>
-                <Textarea
+                <p className="text-xs text-muted-foreground mb-2">메시지</p>
+                <Textarea aria-label="공지 문자 내용" readOnly={sending}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="보낼 메시지를 입력하세요"
@@ -412,23 +433,23 @@ export function BroadcastDialog() {
                     {message.length > 90
                       ? <span className="text-amber-500">장문(LMS) — 건당 25.2원</span>
                       : message.length > 0
-                      ? <span className="text-gray-400">단문(SMS) — 건당 8.4원</span>
+                      ? <span className="text-muted-foreground">단문(SMS) — 건당 8.4원</span>
                       : null}
                   </span>
-                  <span className={`text-xs ${message.length > 90 ? 'text-amber-500' : 'text-gray-400'}`}>
+                  <span className={`text-xs ${message.length > 90 ? 'text-amber-500' : 'text-muted-foreground'}`}>
                     {message.length}자
                   </span>
                 </div>
               </div>
 
               {message.length > 0 && (
-                <div className="rounded-xl bg-gray-50 px-4 py-3">
-                  <p className="text-xs text-gray-500">
+                <div className="rounded-xl bg-muted px-4 py-3">
+                  <p className="text-xs text-muted-foreground">
                     예상 발송 비용:{' '}
                     <span className="font-semibold text-gray-800">
                       {(selectedRecipients.length * (message.length > 90 ? 25.2 : 8.4)).toFixed(0)}원
                     </span>
-                    <span className="text-gray-400"> ({selectedRecipients.length}건)</span>
+                    <span className="text-muted-foreground"> ({selectedRecipients.length}건)</span>
                   </p>
                 </div>
               )}
@@ -437,24 +458,24 @@ export function BroadcastDialog() {
               <div className="rounded-xl border px-4 py-3 space-y-2.5">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <Checkbox
-                    checked={scheduleEnabled}
+                    disabled={sending} checked={scheduleEnabled}
                     onCheckedChange={(v) => setScheduleEnabled(!!v)}
                   />
-                  <span className="text-sm font-medium text-gray-700">예약 발송</span>
+                  <span className="text-sm font-medium text-foreground">예약 발송</span>
                 </label>
                 {scheduleEnabled && (
-                  <div className="flex gap-2 ml-6">
+                  <div className="flex flex-wrap gap-2">
                     <input
-                      type="date"
-                      value={scheduleDate}
+                      aria-label="예약 날짜" type="date"
+                      disabled={sending} value={scheduleDate}
                       min={new Date().toISOString().slice(0, 10)}
                       onChange={(e) => setScheduleDate(e.target.value)}
-                      className="flex-1 rounded-md border border-input bg-white px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+                      className="flex-1 rounded-xl border border-input bg-card px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
                     />
-                    <select
-                      value={scheduleTime}
+                    <select aria-label="예약 시간"
+                      disabled={sending} value={scheduleTime}
                       onChange={(e) => setScheduleTime(e.target.value)}
-                      className="flex-1 rounded-md border border-input bg-white px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+                      className="flex-1 rounded-xl border border-input bg-card px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
                     >
                       {TIME_OPTIONS.map((t) => <option key={t} value={t}>{t}</option>)}
                     </select>
@@ -466,8 +487,8 @@ export function BroadcastDialog() {
               </div>
             </div>
 
-            <div className="px-6 py-4 border-t bg-gray-50 flex items-center justify-between">
-              <Button variant="ghost" size="sm" onClick={() => setStep('select')}>
+            <div className="px-6 py-4 border-t bg-muted flex items-center justify-between">
+              <Button variant="ghost" size="sm" disabled={sending} onClick={() => setStep('select')}>
                 <ChevronLeft className="mr-1 h-4 w-4" />이전
               </Button>
               <Button
@@ -505,19 +526,29 @@ export function BroadcastDialog() {
               </div>
               <div className="divide-y">
                 {results.map((r, i) => (
-                  <div key={i} className="flex items-center gap-3 px-6 py-3">
+                  <div key={i} className="flex flex-wrap items-center gap-2 px-5 py-3">
                     {r.success
                       ? <CheckCircle2 className="h-4 w-4 shrink-0 text-green-500" />
                       : <XCircle className="h-4 w-4 shrink-0 text-red-400" />}
-                    <span className="text-sm font-medium text-gray-900">{r.studentName}</span>
-                    <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">{r.recipientLabel}</span>
-                    <span className="text-xs text-gray-400">{r.phone}</span>
+                    <span className="text-sm font-medium text-foreground">{r.studentName}</span>
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{r.recipientLabel}</span>
+                    <span className="text-xs text-muted-foreground">{r.phone}</span>
                     {!r.success && <span className="ml-auto text-xs text-red-400">{r.error}</span>}
                   </div>
                 ))}
               </div>
             </div>
-            <div className="px-6 py-4 border-t bg-gray-50 flex justify-end">
+            <div className="flex flex-wrap justify-end gap-2 border-t bg-muted px-5 py-4">
+              {failCount > 0 && <Button variant="outline" onClick={() => {
+                const failed = selectedRecipients.filter(r => results.some(result =>
+                  !result.success && result.studentId === r.studentId && result.recipientLabel === r.label && result.phone === r.phone))
+                if (failed.length !== failCount) {
+                  toast.error('수신자 정보가 일치하지 않습니다. 문자 내역을 확인해 주세요.')
+                  return
+                }
+                setSelectedKeys(new Set(failed.map(r => r.key)))
+                setStep('compose')
+              }}>실패한 {failCount}건 다시 선택</Button>}
               <Button onClick={() => setOpen(false)} size="sm">확인</Button>
             </div>
           </>

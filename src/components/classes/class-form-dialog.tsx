@@ -45,12 +45,12 @@ export function ClassFormDialog({ open, onClose, editTarget }: Props) {
   const [scheduleDays, setScheduleDays] = useState<string[]>([])
   const [classType, setClassType] = useState<'regular' | 'special'>('regular')
 
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<FormValues>()
+  const { register, handleSubmit, reset, formState: { errors, isDirty } } = useForm<FormValues>()
 
   // 다이얼로그가 열리거나 대상이 바뀌면 로컬 state 를 초기화한다.
   // 렌더 중 조정(React 공식 패턴) — effect 로 하면 이전 수업의 요일/유형이 한 프레임 보인다.
   const targetKey = `${open}:${editTarget?.id ?? 'new'}`
-  const [syncedKey, setSyncedKey] = useState(targetKey)
+  const [syncedKey, setSyncedKey] = useState<string | null>(null)
   if (syncedKey !== targetKey) {
     setSyncedKey(targetKey)
     if (open) {
@@ -83,25 +83,33 @@ export function ClassFormDialog({ open, onClose, editTarget }: Props) {
     )
   }
 
-  async function onSubmit(values: FormValues) {
+  function onSubmit(values: FormValues) {
+    if (isPending) return
     if (isEdit && editTarget) {
-      await updateClass.mutateAsync({ id: editTarget.id, ...values, schedule_days: scheduleDays, class_type: classType })
+      updateClass.mutate({ id: editTarget.id, ...values, schedule_days: scheduleDays, class_type: classType }, { onSuccess: () => onClose() })
     } else {
-      await createClass.mutateAsync({ ...values, schedule_days: scheduleDays, class_type: classType, learning_mode: 'csat', period_label: '수능 과정' })
+      createClass.mutate({ ...values, schedule_days: scheduleDays, class_type: classType, learning_mode: 'csat', period_label: '수능 과정' }, { onSuccess: () => onClose() })
     }
-    onClose()
   }
 
   const isPending = createClass.isPending || updateClass.isPending
 
+  function close() {
+    if (isPending) return
+    const changed = isDirty || classType !== (editTarget?.class_type ?? 'regular') ||
+      [...scheduleDays].sort().join() !== [...(editTarget?.schedule_days ?? [])].sort().join()
+    if (!changed || window.confirm('저장하지 않은 수업 정보를 버리고 닫을까요?')) onClose()
+  }
+
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="sm:max-w-md">
+    <Dialog open={open} onOpenChange={v => { if (!v) close() }}>
+      <DialogContent className="admin-panel grid-cols-1 scroll-pb-24 sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{isEdit ? '수업 수정' : '수업 생성'}</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-2">
+        <form onSubmit={handleSubmit(onSubmit)} className="min-w-0">
+          <fieldset disabled={isPending} className="grid min-w-0 grid-cols-1 gap-4 pt-2">
           <div className="space-y-2">
             <Label htmlFor="name">수업명 *</Label>
             <Input
@@ -114,17 +122,17 @@ export function ClassFormDialog({ open, onClose, editTarget }: Props) {
 
           <div className="space-y-2">
             <Label>수업 구분</Label>
-            <div className="flex gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
               {([['regular', '정규반'], ['special', '특강반']] as const).map(([key, label]) => (
                 <button
                   key={key}
                   type="button"
                   aria-pressed={classType === key}
                   onClick={() => setClassType(key)}
-                  className={`${hoverStyles.choice} rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors
+                  className={`${hoverStyles.choice} rounded-xl border px-3 py-1.5 text-sm font-medium transition-colors
                     ${classType === key
                       ? 'bg-[var(--control-selected)] text-[var(--control-on-selected)] border-ring'
-                      : 'bg-white text-gray-500 border-gray-200 hover:border-gray-300'
+                      : 'bg-card text-muted-foreground border-border hover:bg-muted'
                     }`}
                 >
                   {label}
@@ -132,7 +140,7 @@ export function ClassFormDialog({ open, onClose, editTarget }: Props) {
               ))}
             </div>
             {classType === 'special' && (
-              <p className="text-xs text-gray-400">특강반 성적은 정규반과 분리되어 계산·발송됩니다</p>
+              <p className="text-xs text-muted-foreground">특강반 성적은 정규반과 분리되어 계산·발송됩니다</p>
             )}
           </div>
 
@@ -146,7 +154,7 @@ export function ClassFormDialog({ open, onClose, editTarget }: Props) {
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 max-sm:[&>div:nth-child(2)]:order-last max-sm:[&>div:nth-child(2)]:col-span-2">
             <div className="space-y-2">
               <Label htmlFor="academic_year">학년도</Label>
               <Input
@@ -177,7 +185,7 @@ export function ClassFormDialog({ open, onClose, editTarget }: Props) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 min-[410px]:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="start_date">시작일 *</Label>
               <Input
@@ -200,17 +208,17 @@ export function ClassFormDialog({ open, onClose, editTarget }: Props) {
 
           <div className="space-y-2">
             <Label>수업 요일</Label>
-            <div className="flex gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
               {DAYS.map(({ key, label }) => (
                 <button
                   key={key}
                   type="button"
                   aria-pressed={scheduleDays.includes(key)}
                   onClick={() => toggleDay(key)}
-                  className={`${hoverStyles.choice} flex h-9 w-9 items-center justify-center rounded-lg text-sm font-medium transition-colors border
+                  className={`${hoverStyles.choice} flex size-11 items-center justify-center rounded-xl text-sm font-medium transition-colors border
                     ${scheduleDays.includes(key)
                       ? 'bg-[var(--control-selected)] text-[var(--control-on-selected)] border-ring'
-                      : 'bg-white text-gray-500 border-gray-200 hover:border-gray-300'
+                      : 'bg-card text-muted-foreground border-border hover:bg-muted'
                     }`}
                 >
                   {label}
@@ -218,20 +226,21 @@ export function ClassFormDialog({ open, onClose, editTarget }: Props) {
               ))}
             </div>
             {scheduleDays.length > 0 && (
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-muted-foreground">
                 주 {scheduleDays.length}회 · 선택된 요일로 주차가 자동 생성됩니다
               </p>
             )}
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>
+          <div className="sticky -bottom-6 -mx-6 -mb-6 flex justify-end gap-2 border-t bg-popover px-6 py-3">
+            <Button type="button" variant="outline" onClick={close} disabled={isPending}>
               취소
             </Button>
             <Button type="submit" disabled={isPending}>
               {isPending ? '저장 중...' : isEdit ? '수정' : '생성'}
             </Button>
           </div>
+          </fieldset>
         </form>
       </DialogContent>
     </Dialog>

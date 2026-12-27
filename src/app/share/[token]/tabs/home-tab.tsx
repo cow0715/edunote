@@ -81,12 +81,12 @@ export function ThisWeekCard({ report, periodLabel, compact = false }: {
   return (
     <div className="rounded-[20px] bg-[var(--share-card)] px-[22px] pt-[22px] pb-5" style={riseStyle(0)}>
       <div className="mb-3.5 flex items-center justify-between gap-3">
-        <span className="min-w-0 truncate text-[11px] font-bold tracking-[0.08em] text-[var(--share-blue)]">
+        <span className="min-w-0 truncate text-[13px] font-bold tracking-[0.08em] text-[var(--share-blue-deep)]">
           최근 수업 · {eyebrowLabel}
           {week.start_date && ` · ${fmtShortDate(week.start_date)}`}
         </span>
         {attendanceStatus && (
-          <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-[var(--share-muted2)]">
+          <span className="flex shrink-0 items-center gap-1.5 text-[13px] text-[var(--share-muted)]">
             <span className="h-[7px] w-[7px] rounded-full" style={{ background: ATT_DOT[attendanceStatus] }} />
             {ATT_LABEL_KO[attendanceStatus]}
           </span>
@@ -120,8 +120,8 @@ export function CommentCard({ memo, date, older }: {
   return (
     <div className="rounded-[20px] bg-[var(--share-card)] px-[22px] py-5" style={riseStyle(1)}>
       <div className="mb-2.5 flex items-center justify-between">
-        <span className="text-[11px] font-bold tracking-[0.08em] text-[var(--share-muted2)]">선생님 코멘트</span>
-        {date && <span className="text-[11px] text-[var(--share-muted2)]">{fmtShortDate(date)}</span>}
+        <span className="text-[13px] font-bold tracking-[0.08em] text-[var(--share-muted)]">선생님 코멘트</span>
+        {date && <span className="text-[13px] text-[var(--share-muted)]">{fmtShortDate(date)}</span>}
       </div>
       <p className="whitespace-pre-line text-[15px] font-medium leading-[1.6] [overflow-wrap:anywhere] text-[var(--share-body)]">{memo}</p>
 
@@ -130,7 +130,7 @@ export function CommentCard({ memo, date, older }: {
           <div className="mt-3.5 flex flex-col gap-3 border-t border-[var(--share-line-strong)] pt-3.5">
             {older.map(({ week, memo: text }) => (
               <div key={week.id}>
-                <p className="text-[11px] text-[var(--share-muted2)]">
+                <p className="text-[13px] text-[var(--share-muted)]">
                   {getWeekLabel(week)}{week.start_date && ` · ${fmtShortDate(week.start_date)}`}
                 </p>
                 <p className="mt-1 whitespace-pre-line text-[13px] leading-relaxed [overflow-wrap:anywhere] text-[var(--share-body2)]">{text}</p>
@@ -142,7 +142,7 @@ export function CommentCard({ memo, date, older }: {
           type="button"
           aria-expanded={open}
           onClick={() => setOpen(value => !value)}
-          className={`${PRESS} -mb-3 mt-1 min-h-11 text-[13px] font-bold text-[var(--share-blue)]`}
+          className={`${PRESS} -mb-3 mt-1 min-h-11 text-[13px] font-bold text-[var(--share-blue-deep)]`}
         >
           {open ? '이전 코멘트 접기' : `이전 코멘트 ${older.length}개`}
         </button>
@@ -191,9 +191,9 @@ function TodoRow({ title, hint, action, onClick }: {
     <button type="button" onClick={onClick} className={`${PRESS_ROW} flex items-center gap-3 px-[22px] py-3.5 text-left`}>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-bold">{title}</span>
-        <span className="mt-0.5 block text-[12px] text-[var(--share-muted2)]">{hint}</span>
+        <span className="mt-0.5 block text-[12px] text-[var(--share-muted)]">{hint}</span>
       </span>
-      <span className="flex shrink-0 items-center gap-0.5 text-[13px] font-bold text-[var(--share-blue)]">
+      <span className="flex shrink-0 items-center gap-0.5 text-[13px] font-bold text-[var(--share-blue-deep)]">
         {action}
         <ChevronRight className="h-3.5 w-3.5" />
       </span>
@@ -253,7 +253,7 @@ export function PeriodSummaryCard({
               onSelectWeek={weekId => onGoHistoryWeek(weekId, metric!)}
             />
           ) : (
-            <p className="text-[12px] text-[var(--share-muted2)]">
+            <p className="text-[12px] text-[var(--share-muted)]">
               {labels[metric!]} 기록이 두 번 쌓이면 변화가 그래프로 보여요.
             </p>
           )}
@@ -284,9 +284,9 @@ function SummaryRow({ label, metric, selected, onClick }: {
         <span className="text-[20px] font-bold">
           <CountUp value={metric.mean} />
         </span>
-        <span className="ml-0.5 text-[12px] text-[var(--share-muted2)]">% · 기간 평균</span>
+        <span className="ml-0.5 text-[12px] text-[var(--share-muted)]">% · 기간 평균</span>
       </span>
-      <span className="text-[11px] font-semibold text-[var(--share-blue)]">{selected ? '선택됨' : '추이 보기'}</span>
+      <span className="text-[13px] font-semibold text-[var(--share-blue-deep)]">{selected ? '선택됨' : '추이 보기'}</span>
       <span className="flex w-full flex-wrap gap-x-3 gap-y-1 text-[12px] font-semibold tabular-nums empty:hidden">
         {metric.delta !== null && <span style={{ color: deltaColor(metric.delta) }}>직전 회차 대비 {fmtDelta(metric.delta)}</span>}
         {metric.classDiff !== null && <span style={{ color: deltaColor(metric.classDiff) }}>기간 비교 · {fmtClassDiff(metric.classDiff)}</span>}
@@ -304,7 +304,7 @@ function AttendanceRow({ streak, absentCount, onClick }: {
       <span className="w-16 shrink-0 text-[13px] font-bold text-[var(--share-body2)]">출석</span>
       <span className="flex-1 tabular-nums">
         <span className="text-[20px] font-bold">{fmtCount(streak)}</span>
-        <span className="ml-0.5 text-[12px] text-[var(--share-muted2)]">회 연속</span>
+        <span className="ml-0.5 text-[12px] text-[var(--share-muted)]">회 연속</span>
       </span>
       <span
         className="shrink-0 text-[12px] font-semibold tabular-nums"

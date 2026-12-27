@@ -30,6 +30,8 @@ export default function DashboardPage() {
     (filter === 'all' || (filter === 'archived' ? !!cls.archived_at : !cls.archived_at)) &&
     (!query || `${cls.name} ${cls.description ?? ''}`.toLocaleLowerCase('ko').includes(query))
   )
+  const activeCount = allClasses?.filter(cls=>!cls.archived_at).length ?? 0
+  const archiveCount = (allClasses?.length ?? 0) - activeCount
   const deleteClass = useDeleteClass()
   const archiveClass = useArchiveClass()
 
@@ -59,21 +61,22 @@ export default function DashboardPage() {
 
   return (
     <div className="course-workspace">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-3">
         <div>
-          <h1 className="text-[23px] leading-[1.32] font-bold tracking-[-0.025em] text-foreground">수업 목록</h1>
-          <p className="mt-1 text-sm text-muted-foreground">수업을 선택하면 상세 내용을 확인할 수 있습니다</p>
+          <h1 className="text-2xl leading-tight font-bold tracking-tight text-foreground">수업 목록</h1>
+          {allClasses&&<p className="mt-1 text-sm tabular-nums text-muted-foreground">운영 중 {activeCount}개 · 보관 {archiveCount}개</p>}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1">
           <AdminTour page="list"/>
-          <Button data-admin-tour="create" className="min-h-11" onClick={handleCreate}>
-            <Plus className="mr-2 h-4 w-4" />
+          <Button data-admin-tour="create" className="min-h-12 bg-card px-3 font-semibold hover:bg-accent" onClick={handleCreate}>
+            <Plus className="size-4" />
             수업 생성
           </Button>
         </div>
       </div>
 
-      <div className="relative mt-5 w-full sm:max-w-xs">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="relative w-full min-w-0 flex-[1_0_16rem] max-w-full sm:max-w-sm">
         <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           ref={searchField}
@@ -82,27 +85,28 @@ export default function DashboardPage() {
           placeholder="수업 이름·설명 검색"
           value={search}
           onChange={event => setSearch(event.target.value)}
-          className="min-h-11 pr-12 pl-9 text-base sm:text-sm"
+          className="min-h-12 border-transparent bg-card pr-12 pl-9 text-base sm:text-sm"
         />
         {search && (
-          <Button variant="ghost" size="icon" className="absolute top-0 right-0 size-11" aria-label="검색어 지우기" onClick={clearSearch}>
+          <Button variant="ghost" size="icon" className="absolute top-0 right-0 size-12" aria-label="검색어 지우기" onClick={clearSearch}>
             <X aria-hidden="true" />
           </Button>
         )}
       </div>
-      <div className={`mt-3 flex w-fit max-w-full flex-wrap gap-1 rounded-2xl p-1 ${styles.statusFilter}`} role="group" aria-label="수업 상태">
+      <div className={`flex w-fit max-w-full flex-wrap gap-1 rounded-[18px] p-1 max-sm:w-full max-sm:[&_button]:flex-1 ${styles.statusFilter}`} role="group" aria-label="수업 상태">
         {([['active', '운영 중'], ['archived', '보관된 반'], ['all', '전체']] as const).map(([value, label]) => (
           <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className={`inline-flex h-11 items-center justify-center rounded-xl px-3 text-sm font-medium sm:px-4 ${styles.statusButton}`}>{label}</button>
         ))}
       </div>
+      </div>
       {filter === 'archived' && <p className="mt-3 text-sm text-muted-foreground">보관한 수업의 기록을 확인하거나 운영 중으로 복원할 수 있어요.</p>}
 
-      <p className="sr-only" role="status">{!isError && !isLoading && `수업 ${classes?.length ?? 0}개`}</p>
-      <div className="mt-6">
+      <p className={query?"mt-3 text-sm text-muted-foreground":"sr-only"} role="status">{!isError && !isLoading && `수업 ${classes?.length ?? 0}개`}</p>
+      <div className="mt-4">
         {isError ? (
           <div className="rounded-2xl bg-[var(--share-card)] p-8 text-center"><p className="text-sm">수업을 불러오지 못했어요.</p><Button className="mt-3 min-h-11" variant="outline" onClick={() => void refetch()}>다시 시도</Button></div>
         ) : isLoading ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {[...Array(3)].map((_, i) => (
               <div key={i} className="h-40 rounded-[20px] bg-card animate-pulse motion-reduce:animate-none" />
             ))}
@@ -116,12 +120,12 @@ export default function DashboardPage() {
             </Button>
           </div>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {classes?.map((cls) => (
-              <Card key={cls.id} className={`relative rounded-[20px] border-0 shadow-none ${styles.classCard}`}>
+              <Card key={cls.id} className={`relative min-w-0 gap-4 rounded-[20px] border-0 py-5 shadow-none ${styles.classCard}`}>
                 <Link data-admin-tour="open" href={`/dashboard/${cls.id}`} className="absolute inset-0 z-0 cursor-pointer rounded-[20px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-accent" aria-label={`${cls.name} 수업 열기`} />
-                <CardHeader className="pointer-events-none pb-2">
-                  <CardTitle className="flex flex-wrap items-center gap-2 text-base leading-snug">
+                <CardHeader className="pointer-events-none gap-1 px-5 pr-16">
+                  <CardTitle className="flex flex-wrap items-center gap-2 text-lg leading-snug">
                     <span className="min-w-0 wrap-anywhere">{cls.name}</span>
                     {cls.class_type === 'special' && (
                       <span className="rounded-full bg-[var(--share-box)] px-2 py-0.5 text-[10px] font-medium text-[var(--share-body2)]">
@@ -135,15 +139,15 @@ export default function DashboardPage() {
                     )}
                   </CardTitle>
                   {cls.description && (
-                    <p className="line-clamp-1 text-xs wrap-anywhere text-muted-foreground">{cls.description}</p>
+                    <p className="line-clamp-2 text-sm wrap-anywhere text-muted-foreground">{cls.description}</p>
                   )}
                 </CardHeader>
-                <CardContent className="pointer-events-none">
+                <CardContent className="pointer-events-none mt-auto px-5">
                   <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Calendar className="h-3.5 w-3.5" />
+                    <Calendar aria-hidden className="size-4 shrink-0" />
                     <span>{formatDate(cls.start_date)} ~ {formatDate(cls.end_date)}</span>
                   </div>
-                  <div className="relative z-10 mt-3 flex justify-end">
+                  <div className="absolute top-2 right-2 z-10">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild><Button variant="ghost" className="pointer-events-auto h-11 w-11 cursor-pointer rounded-xl hover:bg-[var(--control-selected)] dark:hover:bg-[var(--control-selected)] data-[state=open]:bg-[var(--control-selected)]" aria-label={`${cls.name} 관리`}><MoreHorizontal className="h-5 w-5" /></Button></DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="shadow-none">

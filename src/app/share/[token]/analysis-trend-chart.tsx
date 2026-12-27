@@ -55,7 +55,7 @@ export function AnalysisTrendChart({ types, allTypes, weeks, onTagClick, improve
 
   return (
     <div className="min-w-0">
-      <p className="mb-2 text-[11px]" style={{ color: T.muted }}>유형 분류 · 선택 기간 누적 기준</p>
+      <p className="mb-2 text-[13px]" style={{ color: T.muted }}>유형 분류 · 선택 기간 누적 기준</p>
       {availableTypes.length > 3 ? (
         <select
           aria-label="정답률 그래프 유형 선택" value={selected.id} onChange={(event) => setSelectedId(event.target.value)}
@@ -77,15 +77,15 @@ export function AnalysisTrendChart({ types, allTypes, weeks, onTagClick, improve
           label: (
             <span className="block max-w-[90px]" title={type.name}>
               <span className="block truncate">{type.name}</span>
-              {type.id === improvementId && <span aria-hidden="true" className="block text-[10px] font-semibold" style={{ color: T.muted }}>개선 ↑</span>}
-              {type.id === strengthId && <span aria-hidden="true" className="block text-[10px] font-semibold" style={{ color: T.muted }}>강점</span>}
+              {type.id === improvementId && <span aria-hidden="true" className="block text-[13px] font-semibold" style={{ color: T.muted }}>개선 ↑</span>}
+              {type.id === strengthId && <span aria-hidden="true" className="block text-[13px] font-semibold" style={{ color: T.muted }}>강점</span>}
             </span>
           ),
         }))} />
       </div>}
 
       <div className="mt-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-[11px]" style={{ color: T.muted }}>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-[13px]" style={{ color: T.muted }}>
           <p>최근 {recentCount}회 합산 정답률</p>
           {showRole && <p className="font-semibold">{role}</p>}
         </div>
@@ -93,14 +93,14 @@ export function AnalysisTrendChart({ types, allTypes, weeks, onTagClick, improve
           <strong className="text-[20px] font-extrabold" style={{ color: T.ink }}>{selected.recent.rate}%</strong>
           <span className="text-[12px]" style={{ color: T.body }}>{selected.recent.correct}/{selected.recent.total}문항 정답</span>
           {canCompare && (
-            <span className="text-[11px]" style={{ color: deltaColor(selected.change) }}>
+            <span className="text-[13px]" style={{ color: deltaColor(selected.change) }}>
               직전 {previousCount}회 대비 {selected.change! > 0 ? '+' : ''}{selected.change}%p
             </span>
           )}
         </div>
       </div>
 
-      <p className="mt-3 text-[11px]" style={{ color: T.muted }}>
+      <p className="mt-3 text-[13px]" style={{ color: T.muted }}>
         {'회차별 정답률 · '}
         {selected.points.length > VISIBLE_APPEARANCES ? `최근 ${VISIBLE_APPEARANCES}회 출제 · 전체 ${selected.points.length}회` : `${selected.points.length}회 출제`}
       </p>
@@ -161,7 +161,7 @@ export function AnalysisTrendChart({ types, allTypes, weeks, onTagClick, improve
         </ResponsiveContainer>
       </div>
 
-      <p className="mt-2 text-[11px] leading-relaxed" style={{ color: T.muted }}>
+      <p className="mt-2 text-[13px] leading-relaxed" style={{ color: T.muted }}>
         {!canCompare
           ? `변화 비교는 최근·직전 묶음이 각각 ${ANALYSIS_MIN_APPEARANCES}회·${ANALYSIS_MIN_QUESTIONS}문항 이상일 때 보여드려요.`
           : points.some((point) => point.total <= SMALL_SAMPLE_MAX)
@@ -169,7 +169,7 @@ export function AnalysisTrendChart({ types, allTypes, weeks, onTagClick, improve
           : '회차마다 출제 수와 난도가 다를 수 있어요.'}
       </p>
 
-      <details className="mt-3 text-[11px]" style={{ color: T.muted }}>
+      <details className="mt-3 text-[13px]" style={{ color: T.muted }}>
         <summary className={`${PRESS} min-h-11 cursor-pointer py-3 font-semibold`}>회차별 수치 보기</summary>
         <ul className="mt-2 space-y-2">
           {selected.points.map((point, index) => (

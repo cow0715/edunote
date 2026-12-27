@@ -7,12 +7,12 @@ import { CHART_VISIBLE_COUNT } from './share-utils'
 import { ATT_DOT, CARD_CLASS, PRESS, T, riseStyle } from './share-tokens'
 
 // ── 공통 표면 ──────────────────────────────────────────────────────────────
-// 카드는 배경색 차이로만 구분한다. 테두리·그림자 없음, 라운드 20px.
+// 카드는 배경색 차이로만 구분한다. 테두리·그림자 없음, 라운드 24px.
 export const SURFACE_CLASS = CARD_CLASS
 
 export function EmptyState({ children }: { children: ReactNode }) {
   return (
-    <div className={`${SURFACE_CLASS} px-6 py-10 text-center text-[13px] text-[var(--share-muted2)]`}>
+    <div className={`${SURFACE_CLASS} px-6 py-9 text-center text-[15px] leading-relaxed text-[var(--share-body2)]`}>
       {children}
     </div>
   )
@@ -22,8 +22,8 @@ export function EmptyState({ children }: { children: ReactNode }) {
 export function EmptyNote({ title, hint }: { title: string; hint?: string }) {
   return (
     <div className={`${SURFACE_CLASS} px-6 py-9 text-center`}>
-      <p className="text-[14px] font-bold text-[var(--share-ink)]">{title}</p>
-      {hint && <p className="mt-1.5 text-[12px] leading-relaxed text-[var(--share-muted2)]">{hint}</p>}
+      <p className="text-base font-semibold text-[var(--share-ink)]">{title}</p>
+      {hint && <p className="mt-1.5 text-sm leading-relaxed text-[var(--share-body2)]">{hint}</p>}
     </div>
   )
 }
@@ -32,7 +32,7 @@ export function EmptyNote({ title, hint }: { title: string; hint?: string }) {
 export function Card({ title, subtitle, aside, children, noPad, id, riseIndex }: {
   title?: string
   subtitle?: string
-  /** 타이틀 오른쪽 보조 정보 (11px 회색) */
+  /** 타이틀 오른쪽 보조 정보 */
   aside?: ReactNode
   children: ReactNode
   noPad?: boolean
@@ -42,12 +42,12 @@ export function Card({ title, subtitle, aside, children, noPad, id, riseIndex }:
   return (
     <div id={id} className={`${SURFACE_CLASS} scroll-mt-4`} style={riseIndex === undefined ? undefined : riseStyle(riseIndex)}>
       {title && (
-        <div className="flex items-center justify-between gap-3 px-[22px] pt-5 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-[22px] pt-5 pb-3">
           <div className="min-w-0">
-            <h2 className="text-[15px] font-extrabold tracking-[-0.01em] text-[var(--share-ink)]">{title}</h2>
-            {subtitle && <p className="mt-0.5 text-[12px] text-[var(--share-muted2)]">{subtitle}</p>}
+            <h2 className="text-lg font-bold tracking-tight text-[var(--share-ink)]">{title}</h2>
+            {subtitle && <p className="mt-1 text-[13px] text-[var(--share-body2)]">{subtitle}</p>}
           </div>
-          {aside && <span className="shrink-0 text-[11px] text-[var(--share-muted2)]">{aside}</span>}
+          {aside && <span className="min-w-0 text-[13px] text-[var(--share-body2)]">{aside}</span>}
         </div>
       )}
       <div className={noPad ? '' : `px-[22px] pb-5 ${title ? '' : 'pt-5'}`}>{children}</div>
@@ -62,27 +62,19 @@ export function AttendanceCalendar({
   attendance,
   variant = 'regular',
   externalMonth = false,
-  selectedDate, onDate,
 }: {
   attendance: AttendanceCalendarRecord[]
-  variant?: 'regular' | 'clinic' | 'both'
-  selectedDate?:string
-  onDate?:(date:string)=>void
+  variant?: 'regular' | 'clinic'
   externalMonth?: boolean
 }) {
   const months = [...new Set(attendance.map((a) => a.date.substring(0, 7)))].sort()
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null)
 
   if (attendance.length === 0) return (
-    <p className="py-6 text-center text-[12px] text-[var(--share-muted2)]">출결 기록이 없어요</p>
+    <p className="py-6 text-center text-[15px] text-[var(--share-body2)]">출결 기록이 없어요</p>
   )
 
-  const attMap = new Map<string,AttendanceCalendarRecord[]>()
-  for(const row of attendance) {
-    const entries=attMap.get(row.date)??[]
-    entries.push(row)
-    attMap.set(row.date,entries)
-  }
+  const attMap = new Map(attendance.map((a) => [a.date, a.status]))
   const DOW = ['일', '월', '화', '수', '목', '금', '토']
   const legend: [string, string][] = variant === 'clinic'
     ? [[T.blue, '출석'], [T.red, '결석']]
@@ -127,36 +119,24 @@ export function AttendanceCalendar({
         </button>
       </div>}
 
-      <div role="group" aria-label={(variant==='clinic'?'클리닉':variant==='both'?'수업·클리닉':'수업')+' 출결 달력 · '+year+'년 '+month+'월'} className="grid grid-cols-7 gap-y-1 text-center">
+      <div role="group" aria-label={(variant==='clinic'?'클리닉':'수업')+' 출결 달력 · '+year+'년 '+month+'월'} className="grid grid-cols-7 gap-y-1 text-center">
         {DOW.map((d) => (
-          <div key={d} className="pb-1 text-[10px] font-bold text-[var(--share-muted2)]">{d}</div>
+          <div key={d} className="pb-1 text-[13px] font-bold text-[var(--share-muted)]">{d}</div>
         ))}
         {cells.map((d, i) => {
           if (!d) return <div key={`e${i}`} />
-          const date=toDateStr(d)
-          const records=attMap.get(date)??[]
-          const status=records.at(-1)?.status
-          if(onDate&&status) {
-            const label=records.map(r=>('clinic_slot_id' in r?'클리닉':'수업')+' '+({present:'출석',late:'지각',absent:'결석'})[r.status]).join(', ')
-            return <button type="button" key={d} aria-label={date+' · '+label} aria-pressed={selectedDate===date}
-              onClick={()=>onDate(date)} className="grid min-h-11 place-items-center rounded-xl aria-pressed:ring-2 aria-pressed:ring-inset aria-pressed:ring-[var(--share-blue)]">
-              <span className="grid size-[26px] place-items-center rounded-full text-[11px] font-bold tabular-nums"
-                style={{background:status==='absent'?T.redBg:status==='present'?T.blueBg:T.box,color:ATT_DOT[status]}}>{d}</span>
-              {variant==='both'&&<span className="flex gap-1">{records.map(r=><span key={('clinic_slot_id' in r?'c':'r')+r.id}
-                className={'size-1.5 '+('clinic_slot_id' in r?'rounded-sm':'rounded-full')} style={{background:ATT_DOT[r.status]}}/>)}</span>}
-            </button>
-          }
+          const status = attMap.get(toDateStr(d))
           return (
             <div key={d} className="flex items-center justify-center py-0.5">
               {status ? (
                 <span
-                  className="flex h-[26px] w-[26px] items-center justify-center rounded-full text-[11px] font-bold tabular-nums"
+                  className="flex h-[26px] w-[26px] items-center justify-center rounded-full text-[13px] font-bold tabular-nums"
                   style={{ background: status === 'absent' ? T.redBg : status === 'present' ? T.blueBg : T.box, color: ATT_DOT[status] }}
                 >
                   {d}
                 </span>
               ) : (
-                <span className="text-[11px] tabular-nums text-[var(--share-disabled)]">{d}</span>
+                <span className="text-[13px] tabular-nums text-[var(--share-disabled)]">{d}</span>
               )}
             </div>
           )
@@ -167,7 +147,7 @@ export function AttendanceCalendar({
         {legend.map(([color, label]) => (
           <div key={label} className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full" style={{ background: color }} />
-            <span className="text-[11px] text-[var(--share-muted2)]">{label}</span>
+            <span className="text-[13px] text-[var(--share-muted)]">{label}</span>
           </div>
         ))}
       </div>

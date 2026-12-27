@@ -2,11 +2,13 @@ import {SignupLink} from '@/components/course/signup-progress'
 import Link from 'next/link'
 import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
-import { AccountShell } from '@/components/course/account-shell'
+import { ClassScreen, RegistrationLink } from './class-screen'
+import { AttendanceLogin } from '@/components/course/kakao-button'
 import { createServiceClient } from '@/lib/supabase/service'
 import { StudentInstall } from '@/components/course/student-install'
 import { hashToken, activeClasses, studentAccount } from '@/lib/course-access'
-import { siteFor } from '@/lib/portal-urls'
+import { QrCheck } from './qr-check'
+import { kakaoLogin, siteFor } from '@/lib/portal-urls'
 import { classSignupDraft, classSignupInfo } from '@/lib/course-class-signup'
 import { ClassSignupForm } from './form'
 
@@ -18,7 +20,7 @@ const messages: Record<string, string> = {
   retry: '카카오 연결을 완료하지 못했어요. 다시 시도해 주세요.',
 }
 
-export default async function ClassSignupPage({ searchParams }: { searchParams: Promise<{ qr?: string; error?: string; done?: string }> }) {
+export default async function ClassSignupPage({ searchParams }: { searchParams: Promise<{ qr?: string; error?: string; done?: string; register?:string }> }) {
   const host = (await headers()).get('host')
   if (!host || (siteFor('https://' + host) !== 'student' && siteFor('http://' + host) !== 'student')) notFound()
   const query = await searchParams
@@ -26,24 +28,46 @@ export default async function ClassSignupPage({ searchParams }: { searchParams: 
     const student = await studentAccount()
     if (student && (await activeClasses(student)).includes(query.done)) {
       const { data } = await createServiceClient().from('class').select('name').eq('id', query.done).maybeSingle()
-      return <AccountShell title={(data?.name ?? '수업') + ' 등록이 완료됐어요'}>
+      return <ClassScreen title={(data?.name ?? '수업') + ' 등록이 완료됐어요'}>
+        {typeof query.qr==='string'&&await matchesRegistration(query.qr,query.done)&&<QrCheck qr={query.qr}/>}
         <StudentInstall inline studentKey={hashToken('install:'+student).slice(0,20)}/>
-        <SignupLink home href="/" className="flex min-h-12 items-center justify-center rounded-xl bg-primary font-semibold text-primary-foreground">내 수업으로 가기</SignupLink>
-      </AccountShell>
+        <SignupLink home href="/" className="flex min-h-13 items-center justify-center rounded-xl bg-primary font-semibold text-primary-foreground">내 수업으로 가기</SignupLink>
+      </ClassScreen>
     }
   }
 
   const draft = await classSignupDraft()
   const qr = typeof query.qr === 'string' ? query.qr : draft?.qr_token ?? ''
   const info = await classSignupInfo(qr)
-  if (!info) return <AccountShell title="가입 QR을 확인해 주세요" description="QR이 만료됐거나 가입이 닫혔어요. 선생님께 새 QR을 요청해 주세요."><Link href="/login">학생 로그인</Link></AccountShell>
+  if (!info) return <ClassScreen title="QR을 확인해 주세요" description="사용할 수 없는 QR이에요. 선생님께 현재 반의 QR을 요청해 주세요."><Link className="flex min-h-[52px] items-center justify-center rounded-[15px] bg-[var(--share-blue-solid)] font-bold text-[var(--share-on-solid)]" href="/login">학생 로그인</Link></ClassScreen>
+  if(info.fixed&&!query.error&&query.register!=='1'){
+    const student=await studentAccount()
+    const path='/join/class?qr='+qr
+    if(!student)return <ClassScreen title={info.name} description="로그인하면 오늘 수업의 출석을 확인해요.">
+      <AttendanceLogin href={kakaoLogin+'?returnTo='+encodeURIComponent(path)}/>
+      {info.date&&<RegistrationLink href={path+'&register=1'}/>}
+    </ClassScreen>
+    if((await activeClasses(student)).includes(info.classId))return <ClassScreen title={info.name}>
+      <QrCheck qr={qr}/>
+      <Link className="flex min-h-13 items-center justify-center rounded-2xl bg-card text-base font-semibold" href="/">내 수업으로 이동</Link>
+    </ClassScreen>
+    return <ClassScreen title={info.name} description="이 반의 수강생이 아니에요. 반을 확인해 주세요.">
+      {info.date&&<RegistrationLink href={path+'&register=1'}/>}
+    </ClassScreen>
+  }
+  if(!info.date)return <ClassScreen title="신규 등록이 닫혀 있어요" description="담당 선생님께 문의해 주세요."><Link className="flex min-h-[52px] items-center justify-center rounded-[15px] bg-[var(--share-blue-solid)] font-bold text-[var(--share-on-solid)]" href="/login">학생 로그인</Link></ClassScreen>
   const form = draft && draft.qr_token === qr ? {
     name: draft.name, school: draft.school,
     mother_phone: draft.mother_phone ?? (draft.relation === 'mother' ? draft.guardian_phone : null),
     father_phone: draft.father_phone ?? (draft.relation === 'father' ? draft.guardian_phone : null),
   } : undefined
-  return <AccountShell title={info.name + ' 수업 등록'} description={'수강 시작일 · '+info.date}>
+  return <ClassScreen compact title="신규 수강생 등록" description={<><span className="font-semibold text-foreground">{info.name}</span><br/>수강 시작일 · {info.date}</>}>
     {typeof query.error === 'string' && Object.hasOwn(messages, query.error) && <p role="alert">{messages[query.error]}</p>}
     <ClassSignupForm qr={qr} draft={form}/>
-  </AccountShell>
+  </ClassScreen>
+}
+
+async function matchesRegistration(qr:string,id:string){
+  const info=await classSignupInfo(qr)
+  return info?.fixed&&info.classId===id
 }

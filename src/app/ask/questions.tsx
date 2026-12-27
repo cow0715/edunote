@@ -99,6 +99,13 @@ function selectedPhoto(file: File): Photo {
   return { name: file.name, url: error ? '' : URL.createObjectURL(file), error }
 }
 
+function hasDraft(form: HTMLFormElement | null) {
+  if (!form) return false
+  const data = new FormData(form)
+  const photo = data.get('photo')
+  return Boolean(data.get('title') || data.get('body') || (photo instanceof File && photo.size))
+}
+
 function QuestionForm({ busy, onCreate }: { busy: boolean; onCreate: (form: HTMLFormElement) => void }) {
   const [category, setCategory] = useState('수업')
   const [visible, setVisible] = useState(false)
@@ -184,6 +191,23 @@ export function Questions({ privacy = { contact: '', url: '' }, initialView, can
   const nonce = session?.nonce || guest?.logoutNonce
   const request = useRef<AbortController | null>(null)
   const title = useRef<HTMLHeadingElement>(null)
+  const editor = useRef<HTMLElement>(null)
+  const draft = () => hasDraft(editor.current?.querySelector('form') ?? null)
+
+  useEffect(() => {
+    if (!write) return
+    function warn(event: BeforeUnloadEvent) {
+      if (!draft()) return
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [write])
+
+  function canLeave() {
+    return !busy && (!write || !draft() || window.confirm('작성한 질문이 사라집니다. 작성을 그만둘까요?'))
+  }
 
   function refresh(target: Position = page) {
     request.current?.abort()
@@ -194,6 +218,7 @@ export function Questions({ privacy = { contact: '', url: '' }, initialView, can
 
   function goTo(cursors: string[]) {
     setMessage('')
+    title.current?.focus({ preventScroll: true })
     title.current?.scrollIntoView?.()
     refresh({ cursors, account: session?.nonce })
   }
@@ -303,19 +328,22 @@ export function Questions({ privacy = { contact: '', url: '' }, initialView, can
     }
   }
 
-  return <main className={s.page}>
+  return <main className={'learner-app '+s.page}>
     <div className={s.wrap}>
       <header>
         <a href={board}><ArrowLeft size={18} />추지혜 영어</a>
         {nonce && !checking && !failed && <button type="button" disabled={busy} aria-label="질문 게시판 로그아웃"
-          title="질문 게시판 로그아웃" onClick={() => submit({ kind: 'logout' })}>
+          title="질문 게시판 로그아웃" onClick={() => { if (canLeave()) void submit({ kind: 'logout' }) }}>
           <LogOut size={20} aria-hidden="true" />
         </button>}
       </header>
-      <h1 ref={title}>질문과 답변</h1>
+      <h1 ref={title} tabIndex={-1}>질문과 답변</h1>
       <nav aria-label="내 질문 메뉴">
-        <Link href="/ask?view=mine" aria-current={!write ? 'page' : undefined} onClick={() => setMessage('')}>내 질문</Link>
-        <Link href={compose} aria-current={write ? 'page' : undefined} onClick={() => setMessage('')}>질문하기</Link>
+        <Link href={mine} aria-current={!write ? 'page' : undefined} onClick={event => {
+          if (!write || !canLeave()) event.preventDefault()
+          else setMessage('')
+        }}>내 질문</Link>
+        <Link href={compose} aria-current={write ? 'page' : undefined} onClick={event => { if (write || busy) event.preventDefault(); else setMessage('') }}>질문하기</Link>
       </nav>
       {message && <p role="status" className={s.status}>{message}</p>}
       {checking && <p className={s.status} role="status">로그인 확인 중…</p>}
@@ -348,7 +376,7 @@ export function Questions({ privacy = { contact: '', url: '' }, initialView, can
               }}><ArrowRight size={19} aria-hidden="true" /></button>
             </div>}
           </section>
-          <section hidden={!write}>
+          <section ref={editor} hidden={!write}>
             {session.canSubmit === false ? <IntakePaused mine={mine} /> :
               <QuestionForm busy={busy} onCreate={form => void submit({kind:'create', form})} />}
           </section>

@@ -24,9 +24,9 @@ export function WordPractice({items,review,busy}:{items:VocabStudyItem[];review:
       return meaning?[{word:word.english_word,meaning,example:word.example_sentence}]:[]
     })
     if(!cards.length)return null
-    return <section className="grid gap-3 rounded-[20px] bg-[var(--share-card)] p-4">
+    return <section className="learner-surface grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-1">
-        <h2 className="text-[15px] font-bold">뜻 가리고 외우기</h2>
+        <h2 className="learner-summary">뜻 가리고 외우기</h2>
         {!!pending&&<span className="text-sm font-semibold text-[var(--share-blue-deep)]">재시험 남음 {pending}개</span>}
       </div>
       <button type="button" disabled={busy} className={button} onClick={()=>start(cards)}>단어 학습 시작 · {cards.length}개</button>
@@ -40,8 +40,8 @@ export function WordPractice({items,review,busy}:{items:VocabStudyItem[];review:
       <button type="button" className="min-h-11 px-2" onClick={()=>setRound(null)}>연습 종료</button>
     </div>
     <progress className="h-1.5 w-full accent-[var(--share-blue-solid)] [&::-webkit-progress-bar]:bg-[var(--share-line-strong)] [&::-webkit-progress-value]:bg-[var(--share-blue-solid)]" aria-label="단어 학습 진행률" value={round.total-round.queue.length} max={round.total}/>
-    <div aria-live="polite" className="grid min-h-36 content-center gap-2 rounded-2xl bg-[var(--share-box-on-card)] p-4 text-center">
-      {card?<><b className="text-[23px]">{card.word}</b>
+    <div aria-live="polite" className="grid min-h-52 content-center gap-2 rounded-2xl bg-[var(--share-box-on-card)] p-4 text-center">
+      {card?<><b className="text-[32px]">{card.word}</b>
         {round.revealed&&<><p>{card.meaning}</p><p className="text-sm text-[var(--share-body2)]">{card.example}</p></>}
       </>:<><b>알아요 {round.total-round.again.length}개</b><p>다시 볼 단어 {round.again.length}개</p></>}
     </div>

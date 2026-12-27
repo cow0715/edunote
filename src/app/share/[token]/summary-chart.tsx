@@ -186,14 +186,14 @@ function Series({points, caption, onSelectWeek, selectedWeekId, drawLine, compac
                 </svg>
                 <span className="flex min-h-11 flex-col items-center justify-center gap-0.5 whitespace-nowrap tabular-nums">
                   <span className="text-[12px] font-bold" style={{ color: active ? T.blueDeep : T.ink }}>{p.valueLabel ?? p.rate}</span>
-                  <span className="text-[11px] text-[var(--share-muted)]">{p.date}</span>
+                  <span className="text-[13px] text-[var(--share-muted)]">{p.date}</span>
                 </span>
               </button>
             )
           })}
         </div>
       </div>
-      {!compact && <p className="mt-2 text-[11px] text-[var(--share-muted)]">{caption}</p>}
+      {!compact && <p className="mt-2 text-[13px] text-[var(--share-muted)]">{caption}</p>}
     </div>
   )
 }

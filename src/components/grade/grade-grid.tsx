@@ -472,7 +472,7 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [sheetView, navigateSheet])
 
-  if (isLoading) return <div className="h-40 animate-pulse rounded-lg bg-gray-100" />
+  if (isLoading) return <div role="status" aria-label="성적표 조회 중" className="h-40 motion-safe:animate-pulse rounded-[20px] bg-muted" />
 
   if (isError && !data) return <div role="alert" className="rounded-[20px] bg-card p-6 text-sm"><p>채점 데이터를 불러오지 못했습니다.</p><Button variant="outline" className="mt-3" onClick={() => void refetch()}>다시 시도</Button></div>
 
@@ -552,7 +552,7 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
         <p role="alert" className="text-sm text-[var(--share-red)]">다른 저장과 겹친 편집이 있습니다. 입력 내용은 유지됩니다. 변경 내용을 확인한 뒤 다시 불러와 주세요.</p>
       )}
       {questions.length === 0 && (
-        <p className="text-xs text-gray-400 bg-gray-50 rounded-lg px-3 py-2">
+        <p className="text-[13px] text-muted-foreground bg-card rounded-xl px-3 py-2">
           진단평가 채점 칸은 설정 → 해설지 탭에서 PDF를 올리면 자동으로 생성됩니다.
         </p>
       )}
@@ -566,10 +566,10 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
         }} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg text-left enabled:cursor-pointer enabled:hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"><span className="text-xs font-medium text-muted-foreground">검토 필요</span><span className={cn('text-xl font-bold leading-tight tracking-tight', reviewCount > 0 ? 'text-[var(--share-red)]' : 'text-foreground')}>{reviewCount}<span className="ml-1 text-xs font-medium text-muted-foreground">건</span></span></button>
       </div>
 
-      {attendanceQuery.isError && <p role="alert" className="text-xs text-[var(--share-red)]">출결 조회 실패 · <button onClick={()=>void attendanceQuery.refetch()}>다시 조회</button></p>}
+      {attendanceQuery.isError && <p role="alert" className="text-sm text-[var(--share-red-deep)]">출결 조회 실패 · <button className="min-h-11 px-2 font-semibold underline" onClick={()=>void attendanceQuery.refetch()}>다시 조회</button></p>}
       {/* 일괄 사진 처리 */}
         <div className="grid grid-cols-2 items-center gap-2 pt-2 sm:flex sm:flex-wrap sm:justify-end">
-          <div className="col-span-2 mr-auto flex items-baseline gap-2"><h2 className="text-[15px] font-bold text-foreground">학생별 성적</h2></div>
+          <div className="col-span-2 mr-auto flex items-baseline gap-2"><h2 className="text-base font-bold text-foreground">학생별 성적</h2></div>
 
           {onOpenAttendance && <Button className="h-12 gap-2 text-sm sm:h-10" variant="outline" onClick={onOpenAttendance} disabled={entryBusy || pendingDrafts > 0}><CalendarCheck2 aria-hidden="true" className="size-4" />출결 관리</Button>}
           {questions.length > 0 && (
@@ -840,21 +840,21 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
           {sheetRow && sheetView && (
             <>
               {/* 헤더: 학생명 + 이전/다음 */}
-              <div className="flex items-center justify-between px-4 py-3 border-b sticky top-0 bg-background z-10 gap-2">
-                <div className="flex items-center gap-2">
-                  <h3 className="text-base font-semibold">{sheetRow.student_name}</h3>
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b sticky top-0 bg-background z-10 px-3 py-2 sm:px-4">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <h3 className="max-w-full break-all text-base font-semibold">{sheetRow.student_name}</h3>
                   <span className="text-xs text-gray-400">{sheetIndex + 1}/{rows.length}</span>
-                  <div className="flex rounded-lg bg-muted p-0.5" aria-label="채점 과목">
-                    {([{type:'vocab',label:'단어',visible:showVocab},{type:'exam',label:'독해',visible:showExam}] as const).filter(item=>item.visible).map(item=><button key={item.type} type="button" aria-pressed={sheetView.type===item.type} disabled={saving || workspaceBusy} onClick={()=>changeSheet({type:item.type,studentId:sheetRow.student_id})} className={cn('rounded-md px-3 py-1.5 text-xs font-semibold',sheetView.type===item.type?'bg-background text-[var(--share-blue)]':'text-muted-foreground')}>{item.label}</button>)}
+                  <div className="flex rounded-[18px] bg-muted p-0.5" role="group" aria-label="채점 과목">
+                    {([{type:'vocab',label:'단어',visible:showVocab},{type:'exam',label:'독해',visible:showExam}] as const).filter(item=>item.visible).map(item=><button key={item.type} type="button" aria-pressed={sheetView.type===item.type} disabled={saving || workspaceBusy} onClick={()=>changeSheet({type:item.type,studentId:sheetRow.student_id})} className={cn('min-h-11 rounded-xl px-3 text-xs font-semibold sm:min-h-9',sheetView.type===item.type?'bg-background text-foreground dark:bg-accent':'text-muted-foreground')}>{item.label}</button>)}
                   </div>
                 </div>
-                <div className="flex items-center gap-0.5">
+                <div className="ml-auto flex items-center gap-0.5">
                   <button
                     type="button"
                     aria-label="이전 학생"
                     onClick={() => navigateSheet(-1)}
                     disabled={saving || workspaceBusy || sheetIndex === 0}
-                    className="flex size-9 items-center justify-center rounded-lg hover:bg-muted disabled:opacity-30 transition-colors"
+                    className="flex size-11 sm:size-9 items-center justify-center rounded-xl hover:bg-muted disabled:opacity-30 transition-colors"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -863,7 +863,7 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
                     aria-label="다음 학생"
                     onClick={() => navigateSheet(1)}
                     disabled={saving || workspaceBusy || sheetIndex === rows.length - 1}
-                    className="flex size-9 items-center justify-center rounded-lg hover:bg-muted disabled:opacity-30 transition-colors"
+                    className="flex size-11 sm:size-9 items-center justify-center rounded-xl hover:bg-muted disabled:opacity-30 transition-colors"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -872,7 +872,7 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
                     aria-label="답안 닫기"
                     disabled={saving || workspaceBusy}
                     onClick={() => changeSheet(null)}
-                    className="flex size-9 items-center justify-center rounded-lg hover:bg-muted transition-colors ml-1"
+                    className="flex size-11 sm:size-9 items-center justify-center rounded-xl hover:bg-muted transition-colors ml-1"
                   >
                     <X className="h-4 w-4 text-gray-400" />
                   </button>

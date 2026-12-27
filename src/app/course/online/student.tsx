@@ -29,7 +29,7 @@ export function Waiting({id,failed}:{id:string;failed:boolean}){
     const warn=setTimeout(()=>setLate(true),20000)
     return ()=>{stop=true;clearTimeout(timer);clearTimeout(warn)}
   },[id,failed,router])
-  return <main className="mx-auto grid max-w-md gap-4 px-5 py-16 text-center">
+  return <main className="learner-app mx-auto grid max-w-md gap-4 px-5 py-16 text-center">
     <Check className="mx-auto size-12 rounded-full bg-primary/10 p-2 text-primary" aria-hidden/>
     <h1 className="text-xl font-bold">답안 제출 완료</h1>
     <p role="status" className="break-keep text-sm leading-6 text-muted-foreground">{failed?'답안은 안전하게 저장됐어요. 채점에 문제가 있어 선생님 확인이 필요해요.':late?'채점이 길어지고 있어요. 내 수업에서 나중에 결과를 확인할 수 있어요.':'채점하고 있어요. 화면을 닫아도 채점은 계속됩니다.'}</p>
@@ -115,10 +115,10 @@ export function OnlineTest({id,title,items,initial}:Props){
   }
   if(sent)return <Waiting id={id} failed={false}/>
   const blank=q.source==='example'
-  return <main className="mx-auto min-h-dvh w-full max-w-xl px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-8">
-    <header className="mb-5">
+  return <main className="learner-app mx-auto min-h-dvh w-full max-w-xl px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-8">
+    <header className="mb-5 rounded-[20px] bg-card px-4 pb-4 pt-2">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="min-w-0 truncate text-base font-semibold">{title}</h1>
+        <h1 className="min-w-0 text-lg font-bold [overflow-wrap:anywhere]">{title}</h1>
         <Button variant="ghost" className="min-h-12 shrink-0" onClick={()=>go(review?index:items.length)} disabled={sending}><LayoutGrid/>{review?'문제로':'전체'}</Button>
       </div>
       <div className="my-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{width:count/items.length*100+'%'}}/></div>
@@ -140,21 +140,21 @@ export function OnlineTest({id,title,items,initial}:Props){
       <p className="text-sm leading-6 text-muted-foreground">번호를 누르면 답을 바꿀 수 있어요. 빈 답은 오답으로 처리되고 제출 후에는 수정할 수 없어요.</p>
       <div className="sticky bottom-0 grid gap-2 bg-background py-3">
         {!!remaining.length&&<Button variant="outline" className="min-h-12" disabled={sending} onClick={()=>go(remaining[0])}>첫 미입력 문제로</Button>}
-        <Button variant="action" disabled={locked||!count} className="min-h-12" onClick={()=>{
+        <Button variant="action" disabled={locked||!count} className="min-h-[52px] rounded-[15px] text-base" onClick={()=>{
           if(submitLock.current)return
           submitLock.current=true;setSending(true);persist(true)
         }}>{sending?<WriteStatus>답안 제출 중…</WriteStatus>:remaining.length?'미입력 '+remaining.length+'개 포함해 제출':'최종 제출'}</Button>
       </div>
     </section>:<section>
-      <div className="mb-4 rounded-[20px] bg-muted/60 p-5">
+      <div className="mb-4 rounded-[20px] bg-card p-5">
         <p className="text-sm text-muted-foreground">{index+1}번 · {blank?'빈칸에 맞는 영어 표현':q.source==='example_choice'?'문맥에 맞는 영어 표현':q.source==='example_meaning'?'괄호 안 표현의 뜻':'단어의 뜻'}{q.options.length?'을 고르세요':'을 쓰세요'}</p>
-        <h2 lang="en" className={'mt-3 break-words font-semibold '+(q.source.startsWith('example')?'text-xl leading-8':'text-3xl leading-tight')}>
+        <h2 lang="en" className={'mt-3 break-words font-semibold '+(q.source.startsWith('example')?'text-xl leading-[1.7]':'text-3xl leading-tight')}>
           {q.prompt.split(/(\([^)]+\))/).map((t,i)=>i%2?<span key={i} className="text-primary">{t}</span>:t)}
         </h2>
       </div>
       {q.options.length?<div className="grid gap-2" role="group" aria-label="보기">{q.options.map((v,k)=>{
         const selected=answers[index]===String(k+1)
-        return <button disabled={locked} key={k} aria-pressed={selected} className="flex min-h-12 items-center gap-3 rounded-xl border px-4 py-3 text-left aria-pressed:border-primary aria-pressed:bg-primary/5 aria-pressed:text-primary" onClick={()=>write(String(k+1))}>
+        return <button disabled={locked} key={k} aria-pressed={selected} className="flex min-h-12 items-center gap-3 rounded-2xl border border-transparent bg-card px-4 py-3 text-left text-base leading-[1.7] aria-pressed:border-primary aria-pressed:bg-[var(--share-blue-bg)] aria-pressed:text-[var(--share-blue-deep)]" onClick={()=>write(String(k+1))}>
           <span className="tabular-nums">{k+1}</span>{v}{selected&&<Check className="ml-auto size-4"/>}
         </button>
       })}</div>:<Input ref={field} aria-label={(index+1)+'번 답안'} lang={blank?'en':'ko'} disabled={locked} value={answers[index]} maxLength={120}
@@ -164,9 +164,9 @@ export function OnlineTest({id,title,items,initial}:Props){
         onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing&&e.keyCode!==229&&!e.repeat){e.preventDefault();go(index+1)}}}/>}
       <div className="mt-4 flex gap-2">
         <Button variant="outline" className="min-h-12" disabled={!index||sending} onMouseDown={e=>e.preventDefault()} onClick={()=>go(index-1)}><ChevronLeft/>이전</Button>
-        <Button variant="action" className="min-h-12 flex-1" disabled={sending} onMouseDown={e=>e.preventDefault()} onClick={()=>go(index+1)}>{index===items.length-1?'제출 전 확인':answers[index].trim()?'다음':'건너뛰기'}<ChevronRight/></Button>
+        <Button variant="action" className="min-h-[52px] flex-1 rounded-[15px] text-base" disabled={sending} onMouseDown={e=>e.preventDefault()} onClick={()=>go(index+1)}>{index===items.length-1?'제출 전 확인':answers[index].trim()?'다음':'건너뛰기'}<ChevronRight/></Button>
       </div>
-      <div className="mt-3 flex items-center justify-between text-sm">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-1 text-sm">
         {saving==='saved'?<Link href="/course" className="inline-flex min-h-12 items-center text-muted-foreground">내 수업</Link>:
           <Button variant="ghost" className="min-h-12" disabled={locked||saving==='saving'} onClick={()=>persist()}>{saving==='saving'?'저장 중…':'답안 저장'}</Button>}
         <Button variant="ghost" className="min-h-12" onClick={()=>go(items.length)}>미입력 {remaining.length}개 · 답안 확인</Button>

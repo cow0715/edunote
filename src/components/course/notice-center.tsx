@@ -244,7 +244,7 @@ export function NoticeCenter({lessonsEnabled=false,showHistory,smsError,canRead=
     {tab===1&&<section className={panel+' grid min-w-0 items-start gap-5 sm:grid-cols-[200px_minmax(0,1fr)]'}>
         <div className="hidden space-y-1 sm:block">
           {(['vocab','weekly','makeup','absent','homework','check','again','overdue','answer','invite','guardian'] as const).map(k=>
-            <button disabled={pending} key={k} aria-pressed={designKey===k} onClick={()=>choose(k)} className={'flex min-h-10 w-full flex-wrap items-center justify-between gap-1 rounded-lg px-3 py-2 text-left text-sm '+(designKey===k?'bg-primary/10 font-bold text-primary':'hover:bg-muted')}>
+            <button disabled={pending} key={k} aria-pressed={designKey===k} onClick={()=>choose(k)} className={'flex min-h-11 w-full flex-wrap items-center justify-between gap-1 rounded-lg px-3 py-2 text-left text-sm '+(designKey===k?'bg-primary/10 font-bold text-primary':'hover:bg-muted')}>
               {k==='guardian'?'보호자 가입 안내':k==='invite'?'학생 가입 안내':events[k][0]}<span className="text-xs font-normal text-muted-foreground">{reviewStatus(k)}</span>
             </button>)}
         </div>
@@ -386,7 +386,7 @@ export function NoticeCenter({lessonsEnabled=false,showHistory,smsError,canRead=
         <p className="mt-4">카카오 · SOLAPI 발신 채널 및 API 키 · {connected?'환경변수 등록됨':'설정 필요'} / 수업 알림은 카카오 가입 학생 본인에게만 발송</p>
       </details>
       <Link className="text-primary" href="/settings/costs">월별 비용 관리 →</Link></section>}
-    <Dialog open={!!dialog} onOpenChange={v=>{if(!v&&!pending)setDialog(null)}}><DialogContent className="max-h-[90dvh] overflow-auto">
+    <Dialog open={!!dialog} onOpenChange={v=>{if(!v&&!pending)setDialog(null)}}><DialogContent className="admin-panel max-h-[90dvh] overflow-auto">
       <DialogTitle>알림톡 · {events[kind][0]} 미리보기</DialogTitle>
       <DialogDescription>이 화면에서 설정을 저장해도 즉시 발송되지 않습니다.</DialogDescription>
         {unedited&&<p className={muted}>추천 시안 · 저장 전 예시</p>}

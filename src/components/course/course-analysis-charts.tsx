@@ -70,42 +70,17 @@ function accuracy(row: Series) {
 }
 
 // A small stationery illustration, in the same ink and paper colors as the report.
-function StudyMark() {
-  return <svg aria-hidden="true" className="w-[29%] max-w-28 shrink-0" viewBox="0 0 116 110" fill="none">
-    <circle cx="59" cy="55" r="46" fill={T.blueBg}/>
-    <g transform="rotate(-11 54 57)">
-      <rect x="23" y="19" width="62" height="79" rx="9" fill={T.blueDeep}/>
-      <rect x="28" y="24" width="55" height="70" rx="6" fill={T.canvas}/>
-      <rect x="23" y="15" width="60" height="75" rx="7" fill={T.blue}/>
-      <path d="M33 15v75" stroke={T.blueDeep} strokeWidth="2"/>
-      <rect x="40" y="28" width="34" height="25" rx="4" fill={T.onSolid}/>
-      <path d="M47 36h19m-19 8h12" stroke={T.blueDeep} strokeWidth="3" strokeLinecap="round"/>
-      <path d="M47 90v13l6-4 6 4V90" fill={T.blueDeep}/>
-    </g>
-    <g transform="rotate(32 85 65)">
-      <path d="M77 39h14v48l-7 13-7-13z" fill={T.ink}/>
-      <path d="M77 87h14l-7 13z" fill={T.muted2}/>
-      <path d="M81 94h6l-3 6z" fill={T.ink}/>
-      <rect x="77" y="31" width="14" height="14" rx="5" fill={T.blueDeep}/>
-      <path d="M77 42h14" stroke={T.onSolid} strokeWidth="5"/>
-      <path d="M81 48v36" stroke={T.muted2} strokeWidth="2" strokeLinecap="round"/>
-    </g>
-    <path d="M89 6q0 11 11 11-11 0-11 11 0-11-11-11 11 0 11-11M12 46q0 8 8 8-8 0-8 8 0-8-8-8 8 0 8-8" fill={T.blue}/>
-    <circle cx="105" cy="31" r="3" fill={T.blue}/>
-  </svg>
-}
-
-function ReportLead({focus, examCount, perfect, recovered, parent, early, total, missed}: {
+function ReportLead({trend,focus, examCount, perfect, recovered, parent, early, total, missed}: {
   parent: boolean
-  focus?: Series; examCount: number; perfect: boolean; early: boolean; total: number; missed: number; recovered?: Series
+  trend:number[]; focus?: Series; examCount: number; perfect: boolean; early: boolean; total: number; missed: number; recovered?: Series
 }) {
   let title: ReactNode
   let tip: string
   if (focus) {
     title = parent
-      ? <>집중할 유형은<br/><span style={{color:T.blueDeep}}>{focus.name}</span></>
-      : <><span style={{color:T.blueDeep}}>{focus.name}</span>부터<br/>복습해요</>
-    if (early && parent) title = <>오답이 가장 많은 유형<br/><span style={{color:T.blueDeep}}>{focus.name}</span></>
+      ? <>집중할 유형은 <span style={{color:T.blueDeep}}>{focus.name}</span></>
+      : <><span style={{color:T.blueDeep}}>{focus.name}</span>부터 복습해요</>
+    if (early && parent) title = <>오답이 가장 많은 유형 <span style={{color:T.blueDeep}}>{focus.name}</span></>
     const skill = hintKey(focus)
     if (!parent) tip = practiceTip(skill)
     else if (skill.includes('순서')) tip = '대명사와 연결어를 단서로 문단 사이의 흐름을 파악하는 연습이 도움이 돼요.'
@@ -113,33 +88,44 @@ function ReportLead({focus, examCount, perfect, recovered, parent, early, total,
     else if (skill.includes('삽입')) tip = '주어진 문장의 지시어와 앞 문장의 연결을 확인하는 연습이 도움이 돼요.'
     else tip = '틀린 문제에서 어떤 단서를 놓쳤는지 확인하고 비슷한 문제를 다시 풀어 보는 단계예요.'
   } else if (perfect) {
-    title = <>모든 문제를<br/><span style={{color:T.blueDeep}}>맞혔어요</span></>
+    title = <>모든 문제를 <span style={{color:T.blueDeep}}>맞혔어요</span></>
     tip = parent ? '선택한 기간에 제출한 모의고사에서 모든 문항에 정확히 답했어요.' : '헷갈렸던 문제도 정답의 근거를 설명할 수 있는지 확인해 보세요.'
   } else if (recovered) {
-    title = <><span style={{color:T.blueDeep}}>{recovered.name}</span><br/>최근에 잘 풀고 있어요</>
+    title = <><span style={{color:T.blueDeep}}>{recovered.name}</span> 최근에 잘 풀고 있어요</>
     tip = `최근 ${ANALYSIS_RECENT_APPEARANCES}회 출제된 ${recovered.recentTotal}문제 중 ${recovered.recentCorrect}문제를 맞혔어요.`
   } else {
-    title = <>잘 풀고 있는<br/><span style={{color:T.blueDeep}}>유형이 있어요</span></>
+    title = <>잘 풀고 있는 <span style={{color:T.blueDeep}}>유형이 있어요</span></>
     tip = parent ? '정답률이 높은 유형은 유지하고, 놓친 문제는 풀이 근거를 다시 확인하면 좋아요.' : '잘 풀었던 문제와 틀린 문제에서 어떤 단서를 다르게 봤는지 비교해 보세요.'
   }
-  return <header className="px-1.5 pb-2 pt-3" style={riseStyle()}>
-    <div className="flex items-center justify-between gap-2">
-      <div className="min-w-0">
-        <p className="mb-2 text-xs font-bold text-[var(--share-muted)]">{examCount === 1 ? '첫 모의고사 분석' : `모의고사 ${examCount}회 누적 분석`}</p>
-        <h2 className="break-keep text-[23px] font-extrabold leading-[1.32] tracking-[-0.025em] [overflow-wrap:anywhere]">{title}</h2>
+  const delta=trend.length>=2?trend[trend.length-1]-trend[trend.length-2]:null
+  const rate=total?Math.round((total-missed)*100/total):0
+  return <header className="learner-surface grid gap-5" style={riseStyle()}>
+    <div>
+      <p className="text-xs font-bold text-[var(--share-muted)]">{examCount===1?'첫 모의고사 분석':'모의고사 '+examCount+'회 누적 분석'}</p>
+      <div className="mt-2 flex flex-wrap items-baseline justify-between gap-1 tabular-nums">
+        <b className="text-[28px] tracking-[-0.04em] text-[var(--share-ink)]">정답률 {rate}%</b>
+        <span className="text-[13px] font-semibold">{early?total+'문제 중 '+(total-missed)+'문제 정답':'총 '+total+'문제 · 정답 '+(total-missed)+'개'}</span>
       </div>
-      <StudyMark/>
+      <div aria-hidden className={trend.length>1?"hidden":"mt-2 h-2 overflow-hidden rounded-full bg-[var(--share-line-strong)]"}>
+        <div className="h-full rounded-full bg-[var(--share-blue)]" style={{width:rate+'%'}}/>
+      </div>
     </div>
-    {early && <div className="mt-4">
-      <div className="flex items-center justify-between text-sm font-semibold">
-        <span>{total}문제 중 {total - missed}문제 정답</span>
-        <b style={{color:T.blueDeep}}>정답률 {Math.round((total-missed)*100/total)}%</b>
-      </div>
-      <div aria-hidden="true" className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--share-box-on-card)]">
-        <div className="h-full rounded-full" style={{background:T.blue,width:(total-missed)*100/total+'%'}}/>
+    {delta!==null&&<div>
+      <p className="text-[13px] font-bold">최근 정답률 · {delta===0?'직전과 같아요':'직전보다 '+Math.abs(delta)+'%p '+(delta>0?'올랐어요':'내렸어요')}</p>
+      <div role="img" aria-label={'시험별 정답률 · 과거부터 최근 순 '+trend.join('%, ')+'%'} className="mt-2 flex items-end gap-2">
+        {trend.map((point,i)=><div key={i} className="flex-1 text-center text-xs tabular-nums">
+          <span>{point}<span>%</span></span>
+          <div className="mt-2 flex h-20 items-end justify-center">
+            <div className={'w-[56%] max-w-12 rounded-t-[10px] '+(i===trend.length-1?'bg-[var(--share-blue)]':'bg-[var(--share-line-strong)]')} style={{height:point+'%'}}/>
+          </div>
+          <span className="block border-t border-[var(--share-line-strong)] pt-1">{i===trend.length-1?'최근':(trend.length-1-i)+'회 전'}</span>
+        </div>)}
       </div>
     </div>}
-    <p className="mt-3 break-keep text-pretty text-[14px] font-medium leading-relaxed text-[var(--share-body2)]">{tip}</p>
+    <div className="rounded-[18px] bg-[var(--share-blue-bg)] p-4">
+      <h2 className="break-keep text-[20px] font-bold leading-[1.32] tracking-[-0.025em] [overflow-wrap:anywhere]">{title}</h2>
+      <p className="mt-2 text-sm leading-relaxed text-[var(--share-body2)]">{tip}</p>
+    </div>
   </header>
 }
 
@@ -180,16 +166,17 @@ function Strengths({rows}: {rows: Series[]}) {
       <h3 className="text-[15px] font-extrabold">잘하는 유형</h3>
       <span className="ml-auto text-xs font-medium text-[var(--share-muted)]">정답률</span>
     </div>
-    <ul className="flex divide-x divide-[var(--share-line-strong)]">
-      {rows.map(r => <li key={r.id} className="min-w-0 flex-1 px-1 text-center">
-        <b className="block text-[20px] font-bold tabular-nums tracking-tight text-[var(--share-blue-deep)]">{accuracy(r)}%</b>
+    <ul className="grid gap-3">
+      {rows.map(r => <li key={r.id} className="grid min-w-0 grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1">
+        <b className="col-start-2 row-start-1 font-bold tabular-nums text-[var(--share-blue-deep)]">{accuracy(r)}%</b>
         <span className="mt-1 block break-keep text-[13px] font-semibold text-[var(--share-body2)] [overflow-wrap:anywhere]">{r.name}</span>
+        <span aria-hidden className="col-span-2 h-1.5 rounded-full bg-[var(--share-line-strong)]"><span className="block h-full rounded-full bg-[var(--share-blue)]" style={{width:accuracy(r)+'%'}}/></span>
       </li>)}
     </ul>
   </div>
 }
 
-export function CourseAnalysisCharts({series, examCount, parent, trend=[]}: {trend?:number[];series: Series[]; examCount: number; parent: boolean}) {
+export function CourseAnalysisCharts({series, examCount, parent,trend=[]}: {trend?:number[];series: Series[]; examCount: number; parent: boolean}) {
   const note = useContext(CourseNoteContext)
   if (!series.length) return null
   const sorted = sortByWeakness(series.map(r => ({...r, wrong:r.misses})))
@@ -202,18 +189,13 @@ export function CourseAnalysisCharts({series, examCount, parent, trend=[]}: {tre
     .sort((a,b) => b.misses-a.misses || accuracy(a)-accuracy(b))
   const review = (priorities.length ? priorities : initial).slice(0,3)
   const total = series.reduce((n,r)=>n+r.total,0)
-  const delta=trend.length>=2?trend[trend.length-1]-trend[trend.length-2]:null
   const missed = series.reduce((n,r)=>n+r.misses,0)
   const correctAreas = early ? courseDomainScores(series).filter(d=>d.total && d.correct===d.total)
     .sort((a,b)=>b.total-a.total).slice(0,3) : []
   const perfect = !series.some(r => r.misses > 0)
   return <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 md:items-start md:gap-5">
     <div className="grid min-w-0 grid-cols-1 gap-3">
-      <ReportLead parent={parent} focus={early ? review[0] : priorities[0]} examCount={examCount} perfect={perfect} early={early} total={total} missed={missed} recovered={recovered}/>
-      {delta!==null&&<details className="px-1.5 text-[13px] text-[var(--share-body2)]">
-        <summary className="min-h-11 cursor-pointer content-center font-semibold">최근 정답률 · {delta===0?'직전과 같아요':'직전보다 '+Math.abs(delta)+'%p '+(delta>0?'올랐어요':'내렸어요')}</summary>
-        최근 {trend.length}회 정답률 (과거부터) · {trend.join('% → ')}%
-      </details>}
+      <ReportLead trend={trend} parent={parent} focus={early ? review[0] : priorities[0]} examCount={examCount} perfect={perfect} early={early} total={total} missed={missed} recovered={recovered}/>
       {review.length > 0 && <div className={`${SURFACE_CLASS} px-5 pb-2 pt-5`} style={riseStyle(1)}>
         <div className="mb-1 flex items-center gap-2 max-[359px]:[&>svg]:hidden">
           {early ? <BookOpen size={18} color={T.body2} aria-hidden="true"/> : <Target size={18} color={T.redDeep} aria-hidden="true"/>}

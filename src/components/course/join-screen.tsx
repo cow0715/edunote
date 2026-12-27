@@ -1,5 +1,6 @@
+import { LearningSymbol } from './learning-symbol'
 import type { ReactNode } from 'react'
-import { MessageCircle } from 'lucide-react'
+import { kakaoButton, KakaoSymbol } from './kakao-button'
 
 type JoinScreenProps = {
   parent: boolean
@@ -10,11 +11,12 @@ type JoinScreenProps = {
 // The invitation page owns its OAuth URL. The public guide supplies a local trigger instead.
 export function JoinScreen({ parent, action, alternateHref }: JoinScreenProps) {
   const button = {
-    className: 'flex min-h-13 items-center justify-center gap-2 rounded-2xl bg-[#fee500] p-4 font-bold text-black',
-    children: <><MessageCircle size={19} fill="currentColor" aria-hidden/>카카오로 회원가입</>,
+    className: kakaoButton,
+    children: <><KakaoSymbol/>카카오로 회원가입</>,
   }
-  return <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 break-keep px-6 py-10 text-[var(--share-ink)]">
+  return <main className="learner-app mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 break-keep px-6 py-10 text-[var(--share-ink)]">
     <header>
+      <LearningSymbol family={parent}/>
       <h1 className="text-2xl font-bold">{parent ? '학부모 회원가입' : '학생 회원가입'}</h1>
       <p className="mt-2 text-[15px] leading-6 text-[var(--share-body2)]">
         {parent
@@ -38,6 +40,6 @@ export function JoinScreen({ parent, action, alternateHref }: JoinScreenProps) {
     >
       개인정보 처리방침
     </a>
-    {alternateHref && <a className="text-center text-sm underline" href={alternateHref}>{parent ? '학생' : '학부모'} 가입 안내 보기</a>}
+    {alternateHref && <a className="flex min-h-11 items-center justify-center text-sm underline" href={alternateHref}>{parent ? '학생' : '학부모'} 가입 안내 보기</a>}
   </main>
 }

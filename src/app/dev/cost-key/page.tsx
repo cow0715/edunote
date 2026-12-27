@@ -9,14 +9,27 @@ export default function CostKeySetup() {
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
   async function save(event: FormEvent) {
-    event.preventDefault(); setSaving(true); setMessage('')
+    event.preventDefault()
+    if (saving) return
+    setSaving(true)
+    setMessage('')
     try {
       const response = await fetch('/api/admin/costs/local-key', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) })
       const result = await response.json()
-      if (!response.ok) throw new Error(result.error)
+      if (!response.ok) { setMessage(result.error || '저장하지 못했습니다.'); return }
       setKey(''); setMessage('서버에 저장했습니다. 키는 화면에 다시 표시하지 않습니다.')
-    } catch (error) { setMessage(error instanceof Error ? error.message : '저장하지 못했습니다.') }
+    } catch { setMessage('저장 결과를 확인할 수 없습니다. 서버 연결과 설정을 확인해 주세요.') }
     finally { setSaving(false) }
   }
-  return <main className="mx-auto max-w-lg space-y-4 p-6 text-[var(--share-ink)]"><h1 className="text-[23px] font-bold">Claude 비용 조회 설정</h1><p className="text-sm text-[var(--share-muted)]">로컬 개발 서버의 관리자만 저장할 수 있습니다. 키는 서버의 비공개 환경변수 파일에 저장합니다.</p><form className="space-y-4" onSubmit={save}><label className="grid gap-2 text-sm">Claude 관리자 키<Input type="password" autoComplete="off" required value={key} onChange={event => setKey(event.target.value)} /></label><Button disabled={saving || !key} type="submit">{saving ? '저장 중…' : '서버에 저장'}</Button></form><p role="status">{message}</p></main>
+  return <main className="mx-auto max-w-lg space-y-4 p-6">
+    <h1 className="text-[23px] font-bold">Claude 비용 조회 설정</h1>
+    <p className="text-sm text-muted-foreground">로컬 개발 서버의 관리자만 저장할 수 있습니다. 키는 서버의 비공개 환경변수 파일에 저장합니다.</p>
+    <form className="space-y-4" onSubmit={save}>
+      <label className="grid gap-2 text-sm">Claude 관리자 키
+        <Input className="min-h-11" readOnly={saving} type="password" autoComplete="off" required value={key} onChange={event => setKey(event.target.value)} />
+      </label>
+      <Button className="min-h-11 w-full sm:w-auto" disabled={saving || !key} type="submit">{saving ? '저장 중…' : '서버에 저장'}</Button>
+    </form>
+    <p role="status">{message}</p>
+  </main>
 }

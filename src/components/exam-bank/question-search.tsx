@@ -114,7 +114,11 @@ export function QuestionSearch() {
 
   const { data: examsForYears } = useQuery<ExamBank[]>({
     queryKey: ['exam-bank'],
-    queryFn: () => fetch('/api/exam-bank').then((r) => r.json()),
+    queryFn: async () => {
+      const response = await fetch('/api/exam-bank')
+      if (!response.ok) throw new Error('시험 목록을 불러오지 못했어요.')
+      return response.json()
+    },
   })
 
   const set = (key: keyof typeof EMPTY_FILTERS) => (v: string) =>
@@ -185,6 +189,8 @@ export function QuestionSearch() {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isError,
+    refetch,
     isLoading,
     isFetching,
   } = useInfiniteQuery({
@@ -211,7 +217,7 @@ export function QuestionSearch() {
   const sentinelRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     const el = sentinelRef.current
-    if (!el || !hasNextPage) return
+    if (!el || !hasNextPage || isError) return
     const io = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting && !isFetchingNextPage) fetchNextPage()
@@ -220,7 +226,7 @@ export function QuestionSearch() {
     )
     io.observe(el)
     return () => io.disconnect()
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage])
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, isError])
 
   const handleReset = () => {
     setFilters(EMPTY_FILTERS)
@@ -314,7 +320,7 @@ export function QuestionSearch() {
   return (
     <div className="space-y-4">
       {/* ── 상단 필터 패널 ── */}
-      <div className="rounded-xl bg-card border border-border p-4 sticky top-4 z-10 space-y-3">
+      <div className="rounded-[20px] bg-card border border-border p-4 space-y-3">
 
         {/* 키워드 검색 */}
         <div className="relative">
@@ -328,17 +334,18 @@ export function QuestionSearch() {
                 runSearch()
               }
             }}
-            placeholder="지문/발문에서 키워드 검색 (예: vaccine effective). Enter 또는 검색 버튼으로 실행"
-            className="pl-9 pr-9 h-9"
+            aria-label="지문 또는 발문 검색"
+            placeholder="지문·발문 검색"
+            className="pl-9 pr-12 h-9"
           />
-          <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+          <div className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center gap-1">
             {isFetching && !isFetchingNextPage && (
               <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-500" />
             )}
             {filters.q && (
               <button
                 onClick={() => setFilters((f) => ({ ...f, q: '' }))}
-                className="h-6 w-6 flex items-center justify-center rounded text-gray-400 hover:text-gray-600 hover:bg-gray-100"
+                className="size-11 flex items-center justify-center rounded-xl text-muted-foreground hover:text-gray-600 hover:bg-gray-100"
                 aria-label="검색어 지우기"
               >
                 <XCircle className="h-3.5 w-3.5" />
@@ -351,9 +358,9 @@ export function QuestionSearch() {
 
           {/* 유형 */}
           <div className="min-w-[120px]">
-            <p className="mb-1 text-[11px] font-medium text-gray-400 uppercase tracking-wide">유형</p>
+            <p className="mb-1 text-[11px] font-medium text-muted-foreground">유형</p>
             <Select value={filters.type || 'all'} onValueChange={set('type')}>
-              <SelectTrigger className="h-8 text-xs w-full"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="문항 유형" className="h-8 text-xs w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">전체 유형</SelectItem>
                 {Object.entries(QUESTION_TYPE_LABELS).map(([k, v]) => (
@@ -365,7 +372,7 @@ export function QuestionSearch() {
 
           {filters.kind === '교재' && <>
             <label className="min-w-48 text-xs text-muted-foreground">교재
-              <select aria-label="교재 필터" className="mt-1 h-11 w-full rounded-lg border bg-background px-2 text-sm" value={filters.book_code} onChange={(e) => setFilters((f) => ({ ...f, book_code: e.target.value }))}>
+              <select aria-label="교재 필터" className="mt-1 h-11 w-full rounded-xl border bg-background px-2 text-sm" value={filters.book_code} onChange={(e) => setFilters((f) => ({ ...f, book_code: e.target.value }))}>
                 <option value="">전체 교재</option>{BOOK_CATALOG.map((book) => <option key={book.code} value={book.code}>{book.label}</option>)}
               </select>
             </label>
@@ -376,9 +383,9 @@ export function QuestionSearch() {
           {filters.kind !== '교재' && <>
           {/* 학년 */}
           <div className="min-w-[72px]">
-            <p className="mb-1 text-[11px] font-medium text-gray-400 uppercase tracking-wide">학년</p>
+            <p className="mb-1 text-[11px] font-medium text-muted-foreground">학년</p>
             <Select value={filters.grade || 'all'} onValueChange={set('grade')}>
-              <SelectTrigger className="h-8 text-xs w-full"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="학년" className="h-8 text-xs w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {[['all','전체'],['1','고1'],['2','고2'],['3','고3']].map(([v,l]) => (
                   <SelectItem key={v} value={v}>{l}</SelectItem>
@@ -390,9 +397,9 @@ export function QuestionSearch() {
           </>}
           {/* 구분 */}
           <div className="min-w-[88px]">
-            <p className="mb-1 text-[11px] font-medium text-gray-400 uppercase tracking-wide">구분</p>
+            <p className="mb-1 text-[11px] font-medium text-muted-foreground">구분</p>
             <Select value={filters.kind || 'all'} onValueChange={set('kind')}>
-              <SelectTrigger className="h-8 text-xs w-full"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="자료 구분" className="h-8 text-xs w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {[['all','전체'],['수능','수능'],['모의고사','모의고사'],['교재','교재']].map(([v,l]) => (
                   <SelectItem key={v} value={v}>{l}</SelectItem>
@@ -404,24 +411,25 @@ export function QuestionSearch() {
           {filters.kind !== '교재' && <>
           {/* 월 */}
           <div className="min-w-[132px]">
-            <p className="mb-1 text-[11px] font-medium text-gray-400 uppercase tracking-wide">월</p>
+            <p className="mb-1 text-[11px] font-medium text-muted-foreground">월</p>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-8 w-full justify-between rounded-lg border-gray-200 bg-white px-3 text-xs font-normal text-gray-700 hover:bg-[var(--control-bg)]"
+                  aria-label={"시행 월 "+monthFilterLabel}
+                  className="h-8 w-full justify-between rounded-xl border-gray-200 bg-white px-3 text-xs font-normal text-gray-700 hover:bg-[var(--control-bg)]"
                 >
                   <span className="truncate">{monthFilterLabel}</span>
                   <ChevronDown className="ml-2 h-3.5 w-3.5 shrink-0 text-gray-400" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-40 rounded-xl border-gray-100 bg-white p-1.5 shadow-[0px_12px_36px_rgba(0,75,198,0.10)]">
+              <DropdownMenuContent align="start" className="w-40 rounded-xl border-gray-100 bg-white p-1.5">
                 <DropdownMenuCheckboxItem
                   checked={filters.months.length === 0}
                   onCheckedChange={() => setFilters((f) => ({ ...f, months: [] }))}
                   onSelect={(e) => e.preventDefault()}
-                  className="rounded-lg text-xs"
+                  className="rounded-xl text-xs"
                 >
                   전체 월
                 </DropdownMenuCheckboxItem>
@@ -431,7 +439,7 @@ export function QuestionSearch() {
                     checked={filters.months.includes(String(month))}
                     onCheckedChange={() => toggleMonthFilter(month)}
                     onSelect={(e) => e.preventDefault()}
-                    className="rounded-lg text-xs"
+                    className="rounded-xl text-xs"
                   >
                     {month}월
                   </DropdownMenuCheckboxItem>
@@ -443,7 +451,7 @@ export function QuestionSearch() {
           </>}
           {/* 시행년 */}
           <div>
-            <p className="mb-1 text-[11px] font-medium text-gray-400 uppercase tracking-wide">{filters.kind === '교재' ? '학년도' : '시행년'}</p>
+            <p className="mb-1 text-[11px] font-medium text-muted-foreground">{filters.kind === '교재' ? '학년도' : '시행년'}</p>
             <div className="flex items-center gap-1">
               <Select value={filters.year_from || 'all'} onValueChange={set('year_from')}>
                 <SelectTrigger aria-label="시행 시작년" className="h-8 text-xs w-[88px]"><SelectValue placeholder="시작" /></SelectTrigger>
@@ -469,16 +477,17 @@ export function QuestionSearch() {
           {filters.kind !== '교재' && <>
           {/* 배점 */}
           <div>
-            <p className="mb-1 text-[11px] font-medium text-gray-400 uppercase tracking-wide">배점</p>
-            <div className="flex gap-1">
+            <p className="mb-1 text-[11px] font-medium text-muted-foreground">배점</p>
+            <div className="flex flex-wrap gap-1">
               {[['', '전체'], ['2', '2점'], ['3', '3점']].map(([v, l]) => (
                 <button
                   key={v}
+                  aria-pressed={filters.points === v}
                   onClick={() => setFilters((f) => ({ ...f, points: f.points === v ? '' : v }))}
-                  className={`h-8 px-3 rounded-lg text-xs font-medium transition-colors ${
+                  className={`h-11 sm:h-8 px-3 rounded-xl text-xs font-medium transition-colors ${
                     filters.points === v
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                      ? 'bg-background text-foreground ring-1 ring-inset ring-foreground dark:bg-accent'
+                      : 'bg-muted text-muted-foreground hover:bg-accent'
                   }`}
                 >
                   {l}
@@ -490,7 +499,7 @@ export function QuestionSearch() {
           {/* 난이도 */}
           <div>
             <div className="mb-1 flex items-center gap-1">
-              <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wide">난이도</p>
+              <p className="text-[11px] font-medium text-muted-foreground">난이도</p>
               <div className="group relative inline-flex">
                 <button
                   type="button"
@@ -499,7 +508,7 @@ export function QuestionSearch() {
                 >
                   <Info className="h-3.5 w-3.5" />
                 </button>
-                <div className="pointer-events-none absolute left-1/2 top-6 z-20 hidden w-[280px] -translate-x-1/2 rounded-xl border border-gray-100 bg-white p-3 text-left shadow-[0px_12px_36px_rgba(0,75,198,0.12)] group-hover:block group-focus-within:block">
+                <div className="pointer-events-none absolute -left-8 top-7 z-20 hidden w-[min(280px,calc(100vw-6rem))] sm:left-1/2 sm:-translate-x-1/2 rounded-xl border border-gray-100 bg-white p-3 text-left group-hover:block group-focus-within:block">
                   <p className="mb-2 text-[11px] font-semibold text-gray-500">메가스터디 정답률 기준</p>
                   <div className="grid grid-cols-2 gap-1.5">
                     {DIFFICULTY_CRITERIA.map(([level, range]) => {
@@ -518,15 +527,16 @@ export function QuestionSearch() {
                 </div>
               </div>
             </div>
-            <div className="flex gap-1">
+            <div className="flex flex-wrap gap-1">
               {DIFFICULTY_OPTIONS.map((d) => {
                 const s = DIFFICULTY_STYLE[d]
                 const active = filters.difficulties.includes(d)
                 return (
                   <button
                     key={d}
+                    aria-pressed={active}
                     onClick={() => toggleDifficulty(d)}
-                    className={`h-8 px-2.5 rounded-lg text-xs font-medium transition-colors ${
+                    className={`h-11 sm:h-8 px-2.5 rounded-xl text-xs font-medium transition-colors ${
                       active ? `${s.bg} ${s.text} ring-1 ring-current` : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
                     }`}
                   >
@@ -539,9 +549,9 @@ export function QuestionSearch() {
 
           {/* 정답률 */}
           <div className="min-w-[96px]">
-            <p className="mb-1 text-[11px] font-medium text-gray-400 uppercase tracking-wide">정답률 이하</p>
+            <p className="mb-1 text-[11px] font-medium text-muted-foreground">정답률 이하</p>
             <Select value={filters.max_correct_rate || 'all'} onValueChange={set('max_correct_rate')}>
-              <SelectTrigger className="h-8 text-xs w-full"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="정답률 이하" className="h-8 text-xs w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">전체</SelectItem>
                 <SelectItem value="30">~30%</SelectItem>
@@ -558,7 +568,7 @@ export function QuestionSearch() {
           {hasFilter && (
             <button
               onClick={handleReset}
-              className="h-8 px-3 rounded-lg text-xs text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors self-end"
+              className="h-11 sm:h-8 px-3 rounded-xl text-xs text-muted-foreground hover:text-gray-600 hover:bg-gray-100 transition-colors self-end"
             >
               초기화
             </button>
@@ -567,10 +577,10 @@ export function QuestionSearch() {
           {/* 검색 버튼 */}
           <button
             onClick={runSearch}
-            className={`h-8 px-4 rounded-lg text-xs font-medium transition-colors self-end inline-flex items-center gap-1.5 ${
+            className={`h-11 sm:h-8 px-4 rounded-xl text-xs font-medium transition-colors self-end inline-flex items-center gap-1.5 ${
               hasPendingChanges
-                ? 'bg-blue-600 text-white hover:bg-blue-700 ring-2 ring-blue-200'
-                : 'bg-blue-600 text-white hover:bg-blue-700'
+                ? 'bg-[var(--share-blue-solid)] text-white hover:opacity-90 ring-2 ring-blue-200'
+                : 'bg-[var(--share-blue-solid)] text-white hover:opacity-90'
             }`}
           >
             <Search className="h-3.5 w-3.5" />
@@ -582,12 +592,16 @@ export function QuestionSearch() {
 
       {/* ── 결과 ── */}
       {searching && (
-        <div className="flex items-center justify-center py-12">
+        <div role="status" aria-label="문항 검색 중" className="flex items-center justify-center py-12">
           <Loader2 className="h-5 w-5 animate-spin text-blue-500" />
         </div>
       )}
 
-      {!searching && (
+      {isError && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-[20px] bg-card p-4 text-sm">
+        문항을 불러오지 못했어요.
+        <Button variant="outline" onClick={() => void refetch()}>다시 시도</Button>
+      </div>}
+      {!searching && (!isError || results.length > 0) && (
         <>
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <p className="text-sm text-gray-500 flex items-center gap-1.5">
@@ -599,7 +613,7 @@ export function QuestionSearch() {
               )}
             </p>
             {total > 0 && (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {selectedIds.size > 0 && (
                   <>
                     <Button size="sm" variant="ghost" onClick={clearSelection}>

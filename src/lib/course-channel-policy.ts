@@ -1,5 +1,5 @@
-// One policy for course signup, verification and notification delivery.
-// No environment variable can turn SMS back on while the policy is paused.
+// General course SMS stays paused. Attendance has a separate, explicit
+// production-only gate for provider fallback on its approved templates.
 export function courseSmsEnabled(): boolean {
   return false
 }

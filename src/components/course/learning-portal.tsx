@@ -101,11 +101,12 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
           status:report?.attendance.find(a=>a.class_id===w.class_id&&a.date===w.start_date)?.status,
           resources:course.activities.some(t=>t.week_id===w.id&&t.kind!=='question')
         })).sort((a,b)=>Number(a.upcoming)-Number(b.upcoming)||b.date.localeCompare(a.date)),
+        clinic:student&&!periodId?<StudentClinic/>:null,
         pendingExams:student?<CourseSummary {...props} view="allTasks"/>:null,
         focusWeek:homeworkLink?destination?.target:videos[0]?.week_id??metrics.find(row=>destination?.target&&(row.mock?.recordId===destination.target||row.vocab?.recordId===destination.target))?.weekId,
         readerKey:hashToken(JSON.stringify(['board',audience,id,guardianSession])),
         allowAuto:!notice&&!periodId,
-        secondary:student&&!periodId?<StudentClinic/>:null,
+        secondary:student&&id&&!periodId?<EarlierHomework id={id} visible={course?.weekIds??[]}/>:null,
         footer:<>
           {authenticatedParent&&!cleanUrls&&<form action={async()=>{
             'use server'
@@ -121,7 +122,6 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
       }:undefined}
       coursePanels={id?{
         home:<>
-          {!parent&&!periodId&&<EarlierHomework id={id} visible={course?.weekIds??[]}/>}
           <CourseSummary {...props} view="tasks" sheets={student?homework:undefined}
             overview={{attendance:report?.attendance ?? [], familySheets:parent?homework:undefined}}/>
         </>,

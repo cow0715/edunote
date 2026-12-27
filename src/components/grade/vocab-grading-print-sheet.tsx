@@ -92,7 +92,7 @@ export function VocabGradingPrintSheet({ items }: { items: VocabGradingItem[] })
         const isLastPage = pageIndex === pageCount - 1
         const showExamples = isLastPage && exampleItems.length > 0
         return (
-          <section key={pageIndex} className="vocab-print-page bg-white shadow-sm print:shadow-none">
+          <section key={pageIndex} className="vocab-print-page bg-white">
             <header className="mb-5 flex items-end justify-between border-b-2 border-gray-900 pb-3">
               <div>
                 <p className="text-[10px] font-bold tracking-[0.24em] text-gray-500">추지혜 영어</p>
@@ -148,7 +148,7 @@ export function VocabGradingPrintSheet({ items }: { items: VocabGradingItem[] })
         )
       })}
 
-      <style jsx global>{`
+      <style>{`
         @page {
           size: A4 portrait;
           margin: 10mm;
@@ -162,14 +162,15 @@ export function VocabGradingPrintSheet({ items }: { items: VocabGradingItem[] })
           page-break-after: always;
         }
 
-        .vocab-print-page:last-child {
+        .vocab-print-page:last-of-type {
           page-break-after: auto;
         }
 
         @media print {
           html,
           body {
-            width: 210mm;
+            width: auto;
+            margin: 0;
             background: white !important;
           }
 

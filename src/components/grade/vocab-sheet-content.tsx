@@ -142,7 +142,7 @@ export function VocabSheetContent({ row, weekId, weekScoreId, vocabAnswers, voca
                   type="button"
                   onClick={regrade}
                   disabled={regrading || saving}
-                  className="text-[11px] px-2 py-0.5 rounded bg-[var(--share-blue-bg)] text-[var(--share-blue)] hover:bg-[var(--share-blue-bg)] disabled:opacity-50 font-medium"
+                  className="min-h-11 text-xs px-3 rounded-xl bg-[var(--share-blue-bg)] text-[var(--share-blue)] hover:bg-[var(--share-blue-bg)] disabled:opacity-50 font-medium"
                 >
                   {regrading ? '채점 중…' : `재채점 (${regradeCount}개)`}
                 </button>
@@ -160,8 +160,9 @@ export function VocabSheetContent({ row, weekId, weekScoreId, vocabAnswers, voca
             const renderAnswerControls = (a: VocabAnswerRow, inputClass: string) => (
               <>
                 <input
+                  aria-label={a.number+"번 단어 답안"}
                   className={cn(
-                    'min-w-0 border-b border-gray-200 bg-transparent text-base sm:text-sm outline-none focus:border-[var(--share-blue)] px-0.5',
+                    'min-h-11 min-w-0 border-b border-border bg-transparent text-base sm:min-h-8 sm:text-sm outline-none focus:border-[var(--share-blue)] px-0.5',
                     // 정오에 맞춰 학생 답 텍스트 색 — ✓✗ 아이콘만으로는 훑기 느림
                     a.is_correct ? 'text-emerald-700' : 'text-rose-500',
                     inputClass,
@@ -182,9 +183,13 @@ export function VocabSheetContent({ row, weekId, weekScoreId, vocabAnswers, voca
                 {a.teacher_locked && (
                   <Lock className="shrink-0 h-2.5 w-2.5 text-blue-400" />
                 )}
+                <span id={'vocab-verdict-'+a.id} className="sr-only">
+                  {a.number}번 {a.is_correct ? '정답' : '오답'} 판정 변경
+                </span>
                 <button
                   type="button"
                   disabled={regrading || saving}
+                  aria-describedby={'vocab-verdict-'+a.id}
                   title={a.teacher_locked ? '교사 확정 (클릭해서 해제)' : '클릭해서 정오 전환 (교사 확정)'}
                   onClick={async () => {
                     if (!dirtyIds.size) setEditVersion(queue.resolve(row.grade_version))
@@ -200,7 +205,7 @@ export function VocabSheetContent({ row, weekId, weekScoreId, vocabAnswers, voca
                       await queryClient.refetchQueries({ queryKey: ['grade', weekId] })
                     }
                   }}
-                  className={cn('shrink-0 w-5 text-center font-bold', a.is_correct ? 'text-green-500' : 'text-red-400')}
+                  className={cn('size-11 shrink-0 rounded-xl text-center font-bold hover:bg-muted sm:size-8', a.is_correct ? 'text-emerald-700 dark:text-emerald-300' : 'text-destructive')}
                 >
                   {a.is_correct ? '✓' : '✗'}
                 </button>
@@ -218,7 +223,7 @@ export function VocabSheetContent({ row, weekId, weekScoreId, vocabAnswers, voca
                       {meaningRows.map((a) => (
                         <div key={a.id} className={cn('flex items-center gap-1 text-sm min-w-0 py-2 break-inside-avoid rounded px-0.5', rowBg(a))}>
                           <span className="text-gray-300 w-5 shrink-0 text-right">{a.number}.</span>
-                          <span className="font-mono text-gray-600 w-28 shrink-0 break-words whitespace-normal">{a.test_word ?? a.english_word}</span>
+                          <span className="font-mono text-gray-600 w-20 min-[380px]:w-28 shrink-0 break-words whitespace-normal">{a.test_word ?? a.english_word}</span>
                           <span className="text-gray-300 shrink-0">→</span>
                           {renderAnswerControls(a, 'flex-1')}
                         </div>

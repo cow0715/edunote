@@ -19,7 +19,7 @@ const SOURCE_LABEL: Record<string, string> = {
   example_choice: '예문 선택',
 }
 
-const GRAY_BADGE = 'rounded-full bg-[var(--share-box)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--share-muted)]'
+const GRAY_BADGE = 'rounded-full bg-[var(--share-box)] px-1.5 py-0.5 text-[13px] font-bold text-[var(--share-muted)]'
 
 export const VocabStudyWordCard = memo(function VocabStudyWordCard({
   item,
@@ -52,7 +52,7 @@ export const VocabStudyWordCard = memo(function VocabStudyWordCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] font-bold text-[var(--share-disabled)] tabular-nums">#{word.number}</span>
+            <span className="text-[13px] font-bold text-[var(--share-disabled)] tabular-nums">#{word.number}</span>
             <p className="break-words text-base font-extrabold leading-tight [overflow-wrap:anywhere]">{word.english_word}</p>
             {sourceLabel && (
               <span className={GRAY_BADGE}>{sourceLabel}{testWord ? ` · ${testWord}` : ''}</span>
@@ -68,7 +68,7 @@ export const VocabStudyWordCard = memo(function VocabStudyWordCard({
 
         {(wrongAnswer || completed !== undefined) && (
           <span
-            className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold"
+            className="shrink-0 rounded-full px-2 py-0.5 text-[13px] font-bold"
             style={isRetakeDone
               ? { color: T.blue, background: T.blueBg }
               : isRetakePending
@@ -100,7 +100,7 @@ export const VocabStudyWordCard = memo(function VocabStudyWordCard({
 
       {word.derivatives && (
         <div className="mt-2 rounded-[12px] bg-[var(--share-box-on-card)] px-3 py-2 text-[12px] leading-relaxed text-[var(--share-body2)]">
-          <span className="mr-1 font-bold text-[var(--share-muted2)]">파생/변형</span>
+          <span className="mr-1 font-bold text-[var(--share-muted)]">파생/변형</span>
           {word.derivatives}
         </div>
       )}

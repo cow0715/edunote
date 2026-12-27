@@ -90,7 +90,7 @@ export function WrongNoteTab({
             >
               {label}
               <span
-                className="rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums"
+                className="rounded-full px-1.5 py-0.5 text-[13px] font-bold tabular-nums"
                 style={active
                   ? { background: T.blueBg, color: T.blueDeep }
                   : { background: 'var(--share-canvas)', color: T.muted }}
@@ -223,7 +223,7 @@ export function WrongNoteTab({
                           <button
                             type="button"
                             onClick={() => onOpenVocabList(week.id, 'all')}
-                            className={`${PRESS} flex w-full items-center justify-center gap-1 border-t border-[var(--share-line)] px-5 py-3 text-[12px] font-bold text-[var(--share-blue)]`}
+                            className={`${PRESS} flex w-full items-center justify-center gap-1 border-t border-[var(--share-line)] px-5 py-3 text-[12px] font-bold text-[var(--share-blue-deep)]`}
                           >
                             이 주차 단어장 전체 보기
                             <ChevronRight className="h-3.5 w-3.5" />

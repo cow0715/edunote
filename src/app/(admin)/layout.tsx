@@ -1,3 +1,4 @@
+import './workspace.css'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getTeacherAccess } from '@/lib/api'
@@ -24,34 +25,34 @@ export default async function AdminLayout({
     const isBlocked = teacher?.approval_status === 'blocked'
 
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-[var(--legacy-wash)] to-white px-4">
-        <div className="w-full max-w-md rounded-3xl bg-white p-8 text-center shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
-          <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-xl font-bold text-[var(--legacy-blue)]">
+      <div className="flex min-h-screen items-center justify-center bg-background px-4">
+        <div className="w-full max-w-md rounded-[20px] bg-card p-8 text-center">
+          <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-muted text-xl font-bold text-foreground">
             EN
           </div>
-          <h1 className="text-2xl font-bold text-[var(--legacy-ink)]">
+          <h1 className="text-2xl font-bold text-foreground">
             {isBlocked ? '사용이 제한된 계정입니다' : '관리자 승인 대기 중입니다'}
           </h1>
-          <p className="mt-3 text-sm leading-6 text-[var(--legacy-muted)]">
+          <p className="mt-3 text-sm leading-6 text-muted-foreground">
             {isBlocked
               ? '이 계정은 현재 EduNote 사용 권한이 없습니다. 관리자에게 문의해 주세요.'
               : '가입 신청은 완료되었습니다. 관리자가 계정을 승인하면 서비스를 사용할 수 있습니다.'}
           </p>
-          <p className="mt-6 text-xs text-[var(--legacy-muted)]">{user.email}</p>
+          <p className="mt-6 text-xs text-muted-foreground">{user.email}</p>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="flex h-screen flex-col bg-background print:block print:h-auto print:bg-white md:flex-row">
+    <div className="admin-workspace flex h-dvh flex-col bg-background print:block print:h-auto print:bg-white md:flex-row">
       <a href="#admin-content" className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-2 focus-visible:left-2 focus-visible:z-50 focus-visible:rounded-xl focus-visible:bg-background focus-visible:p-3 focus-visible:ring-2">본문 바로가기</a>
-      <div className="print:hidden">
+      <div className="shrink-0 print:hidden">
         <Sidebar />
         <MobileNav />
       </div>
-      <main data-tour-reader={user.id} id="admin-content" tabIndex={-1} className="flex-1 overflow-auto print:block print:overflow-visible">
-        <div className="p-4 print:p-0 md:p-6 md:pb-24">{children}</div>
+      <main data-tour-reader={user.id} id="admin-content" tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-auto print:block print:overflow-visible">
+        <div className="min-w-0 p-4 pb-[max(2rem,env(safe-area-inset-bottom))] print:p-0 md:p-6 md:pb-24 xl:px-8">{children}</div>
       </main>
     </div>
   )

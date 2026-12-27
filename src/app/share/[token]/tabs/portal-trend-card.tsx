@@ -37,7 +37,7 @@ export function PortalTrendCard({summary, onSelect}: {
     <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 tabular-nums">
       <p className="flex items-baseline gap-2 text-[13px] font-semibold text-[var(--share-body2)]">
         {available.length === 1 && labels[field] + ' · '}최근 {homework ? '완료율' : '정답률'}
-        <span className="text-[20px] font-bold" style={{color: rateColor(latest)}}>
+        <span className="text-[30px] font-bold tracking-tight" style={{color: rateColor(latest)}}>
           {latest}%
         </span>
       </p>

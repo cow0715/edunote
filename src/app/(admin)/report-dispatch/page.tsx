@@ -344,18 +344,17 @@ export default function ReportDispatchPage() {
   }
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-[var(--legacy-wash)] to-white p-4 md:p-8">
+    <div className="min-w-0">
       <div className="mx-auto max-w-7xl space-y-5">
-        <section className="rounded-[24px] bg-white p-6 shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+        <section>
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <p className="text-sm font-extrabold text-[var(--legacy-blue)]">Report Dispatch</p>
-              <h1 className="mt-2 text-2xl font-extrabold text-[var(--legacy-ink)]">성적표 발송</h1>
-              <p className="mt-2 text-sm font-medium text-[var(--legacy-muted)]">
+              <h1 className="text-2xl font-bold text-foreground">성적표 발송</h1>
+              <p className="mt-2 text-sm font-medium text-muted-foreground">
                 월별 성적표와 모의고사 성적표를 같은 흐름으로 검수하고 링크 문자로 일괄 전송합니다.
               </p>
             </div>
-            <div className="flex rounded-full bg-slate-100 p-1">
+            <div className="grid grid-cols-2 gap-1 rounded-[18px] bg-muted p-1">
               {[
                 { value: 'monthly' as const, label: '월별 성적표' },
                 { value: 'mock' as const, label: '모의고사 성적표' },
@@ -366,8 +365,8 @@ export default function ReportDispatchPage() {
                   aria-pressed={kind === tab.value}
                   onClick={() => changeKind(tab.value)}
                   className={cn(
-                    'rounded-full px-4 py-2 text-sm font-extrabold transition', hoverStyles.choice, hoverStyles.compactChoice,
-                    kind === tab.value ? 'bg-[#2463EB] text-white dark:bg-accent dark:text-accent-foreground' : 'text-slate-500 hover:text-[var(--legacy-blue)]',
+                    'min-h-11 rounded-xl px-2 py-2 text-sm font-semibold transition', hoverStyles.choice, hoverStyles.compactChoice,
+                    kind === tab.value ? 'bg-background text-foreground dark:bg-accent dark:text-accent-foreground' : 'text-slate-500 hover:text-[var(--legacy-blue)]',
                   )}
                 >
                   {tab.label}
@@ -377,8 +376,8 @@ export default function ReportDispatchPage() {
           </div>
         </section>
 
-        <section className="grid gap-5 xl:grid-cols-[360px_1fr]">
-          <Card className="rounded-[24px] border-0 bg-white shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+        <section className="grid min-w-0 gap-5 xl:grid-cols-[360px_minmax(0,1fr)]">
+          <Card className="min-w-0 rounded-[20px] border-0 bg-card">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
                 <FileText className="h-5 w-5 text-[var(--legacy-blue)]" />
@@ -389,13 +388,13 @@ export default function ReportDispatchPage() {
               {kind === 'monthly' ? (
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
-                    <Label>연도</Label>
-                    <Input value={year} onChange={(event) => setYear(event.target.value)} />
+                    <Label htmlFor="dispatch-year">연도</Label>
+                    <Input id="dispatch-year" value={year} onChange={(event) => setYear(event.target.value)} />
                   </div>
                   <div className="space-y-2">
-                    <Label>월</Label>
+                    <Label htmlFor="dispatch-month">월</Label>
                     <Select value={month} onValueChange={setMonth}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger id="dispatch-month"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {Array.from({ length: 12 }, (_, index) => String(index + 1)).map((value) => (
                           <SelectItem key={value} value={value}>{value}월</SelectItem>
@@ -404,9 +403,9 @@ export default function ReportDispatchPage() {
                     </Select>
                   </div>
                   <div className="col-span-2 space-y-2">
-                    <Label>반</Label>
+                    <Label htmlFor="dispatch-class">반</Label>
                     <Select value={classId} onValueChange={setClassId}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger id="dispatch-class"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">전체 반</SelectItem>
                         {classes.filter((c) => !c.archived_at).map((c) => (
@@ -419,9 +418,9 @@ export default function ReportDispatchPage() {
               ) : (
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <Label>모의고사</Label>
+                    <Label htmlFor="dispatch-exam">모의고사</Label>
                     <Select value={mockExamId} onValueChange={setMockExamId}>
-                      <SelectTrigger><SelectValue placeholder="시험 선택" /></SelectTrigger>
+                      <SelectTrigger id="dispatch-exam"><SelectValue placeholder="시험 선택" /></SelectTrigger>
                       <SelectContent>
                         {mockExams.map((exam) => (
                           <SelectItem key={exam.id} value={exam.id}>
@@ -432,9 +431,9 @@ export default function ReportDispatchPage() {
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label>반</Label>
+                    <Label htmlFor="dispatch-class">반</Label>
                     <Select value={classId} onValueChange={setClassId}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger id="dispatch-class"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">전체 반</SelectItem>
                         {classes.filter((c) => !c.archived_at).map((c) => (
@@ -447,8 +446,8 @@ export default function ReportDispatchPage() {
               )}
 
               <div className="space-y-2">
-                <Label>수신자</Label>
-                <div className="flex flex-wrap gap-2">
+                <span id="dispatch-recipients" className="text-sm font-medium">수신자</span>
+                <div role="group" aria-labelledby="dispatch-recipients" className="flex flex-wrap gap-2">
                   {(Object.keys(recipientLabels) as RecipientKey[]).map((recipient) => (
                     <button
                       key={recipient}
@@ -456,8 +455,8 @@ export default function ReportDispatchPage() {
                       aria-pressed={recipients[recipient]}
                       onClick={() => setRecipients((prev) => ({ ...prev, [recipient]: !prev[recipient] }))}
                       className={cn(
-                        'rounded-full px-3 py-2 text-sm font-extrabold transition', hoverStyles.choice, hoverStyles.compactChoice,
-                        recipients[recipient] ? 'bg-[#2463EB] text-white dark:bg-accent dark:text-accent-foreground' : 'bg-slate-100 text-slate-500 hover:bg-blue-50',
+                        'min-h-11 rounded-xl px-3 py-2 text-sm font-semibold transition', hoverStyles.choice, hoverStyles.compactChoice,
+                        recipients[recipient] ? 'bg-background text-foreground ring-2 ring-inset ring-foreground dark:bg-accent' : 'bg-slate-100 text-slate-500 hover:bg-blue-50',
                       )}
                     >
                       {recipientLabels[recipient]}
@@ -468,26 +467,26 @@ export default function ReportDispatchPage() {
 
               <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-3">
                 <div>
-                  <p className="text-sm font-bold text-[var(--legacy-ink)]">재전송 포함</p>
-                  <p className="text-xs font-medium text-[var(--legacy-muted)]">이미 보낸 성적표도 다시 전송</p>
+                  <p className="text-sm font-bold text-foreground">재전송 포함</p>
+                  <p className="text-xs font-medium text-muted-foreground">이미 보낸 성적표도 다시 전송</p>
                 </div>
-                <Switch checked={includeResend} onCheckedChange={setIncludeResend} />
+                <Switch aria-label="재전송 포함" checked={includeResend} onCheckedChange={setIncludeResend} />
               </div>
 
               <div className="space-y-2">
-                <Label>문자 문구</Label>
-                <Textarea
+                <Label htmlFor="dispatch-message">문자 문구</Label>
+                <Textarea id="dispatch-message"
                   value={messageTemplate}
                   onChange={(event) => setMessageTemplate(event.target.value)}
-                  className="min-h-32 resize-none rounded-2xl"
+                  className="min-h-32 resize-none rounded-xl"
                 />
-                <p className="text-xs font-medium text-[var(--legacy-muted)]">
+                <p className="text-xs font-medium text-muted-foreground">
                   {'{성적표링크}'}는 발송할 때 학생별 링크로 자동 치환됩니다.
                   {kind === 'monthly' && ' 월간 성적표는 반별로 각각 발송되며 {수업명}이 반 이름으로 치환됩니다.'}
                 </p>
               </div>
 
-              <Button className="w-full rounded-full" onClick={loadPreview} disabled={loading}>
+              <Button className="w-full rounded-xl" onClick={loadPreview} disabled={loading}>
                 {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
                 대상 불러오기
               </Button>
@@ -495,53 +494,53 @@ export default function ReportDispatchPage() {
           </Card>
 
           <div className="space-y-5">
-            <Card className="rounded-[24px] border-0 bg-white shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+            <Card className="min-w-0 rounded-[20px] border-0 bg-card">
               <CardContent className="p-5">
-                <div className="grid gap-3 md:grid-cols-4">
-                  <div className="rounded-2xl bg-blue-50 p-4">
-                    <p className="text-xs font-bold text-[var(--legacy-muted)]">조회 대상</p>
-                    <p className="mt-1 text-2xl font-extrabold text-[var(--legacy-blue)]">{preview?.items.length ?? 0}명</p>
+                <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+                  <div className="rounded-2xl bg-muted p-3">
+                    <p className="text-xs font-bold text-muted-foreground">조회 대상</p>
+                    <p className="mt-1 text-2xl font-extrabold text-foreground">{preview?.items.length ?? 0}명</p>
                   </div>
-                  <div className="rounded-2xl bg-slate-50 p-4">
-                    <p className="text-xs font-bold text-[var(--legacy-muted)]">체크한 학생</p>
+                  <div className="rounded-2xl bg-muted p-3">
+                    <p className="text-xs font-bold text-muted-foreground">체크한 학생</p>
                     <p className="mt-1 text-2xl font-extrabold">{selectedItems.length}명</p>
                   </div>
-                  <div className="rounded-2xl bg-slate-50 p-4">
-                    <p className="text-xs font-bold text-[var(--legacy-muted)]">체크 발송 건수</p>
+                  <div className="rounded-2xl bg-muted p-3">
+                    <p className="text-xs font-bold text-muted-foreground">체크 발송 건수</p>
                     <p className="mt-1 text-2xl font-extrabold">{targetCount}건</p>
                   </div>
-                  <div className="rounded-2xl bg-slate-50 p-4">
-                    <p className="text-xs font-bold text-[var(--legacy-muted)]">생성 필요 / 전송됨</p>
+                  <div className="rounded-2xl bg-muted p-3">
+                    <p className="text-xs font-bold text-muted-foreground">생성 필요 / 전송됨</p>
                     <p className="mt-1 text-2xl font-extrabold">{missingReportCount} / {sentSelectedCount}</p>
                   </div>
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="rounded-[24px] border-0 bg-white shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+            <Card className="min-w-0 rounded-[20px] border-0 bg-card">
               <CardHeader className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                   <CardTitle className="flex items-center gap-2 text-lg">
                     <Users className="h-5 w-5 text-[var(--legacy-blue)]" />
                     발송 대상 검수
                   </CardTitle>
-                  <p className="mt-1 text-sm font-medium text-[var(--legacy-muted)]">
+                  <p className="mt-1 text-sm font-medium text-muted-foreground">
                     체크된 학생에게만 성적표 링크를 전송합니다. 미체크 학생은 전송 대상에서 제외됩니다.
                   </p>
                 </div>
                 <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-end">
                   <div className="relative w-full sm:w-48">
                     <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                    <Input className="w-full pl-9" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="학생 검색" />
+                    <Input className="w-full pl-9" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="발송 대상 학생 검색" placeholder="학생 검색" />
                   </div>
-                  <Button variant="outline" className="w-full rounded-full sm:w-auto" onClick={toggleAllVisible} disabled={!preview}>
+                  <Button variant="outline" className="w-full rounded-xl sm:w-auto" onClick={toggleAllVisible} disabled={!preview}>
                     보낼 수 있는 학생 체크
                   </Button>
-                  <Button variant="outline" className="w-full rounded-full sm:w-auto" onClick={generateSelectedReports} disabled={!preview || selectedItems.length === 0 || generating}>
+                  <Button variant="outline" className="w-full rounded-xl sm:w-auto" onClick={generateSelectedReports} disabled={!preview || selectedItems.length === 0 || generating}>
                     {generating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
                     체크 성적표 생성/확정
                   </Button>
-                  <Button variant="action" className="w-full rounded-full bg-[var(--share-blue-solid)] text-white hover:bg-[var(--share-blue-solid)]/90 sm:w-auto" onClick={sendSelected} disabled={!preview || sendableSelectedItems.length === 0 || sending}>
+                  <Button variant="action" className="w-full rounded-xl bg-[var(--share-blue-solid)] text-white hover:bg-[var(--share-blue-solid)]/90 sm:w-auto" onClick={sendSelected} disabled={!preview || sendableSelectedItems.length === 0 || sending}>
                     {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
                     체크한 학생에게 바로 보내기
                   </Button>
@@ -583,7 +582,7 @@ export default function ReportDispatchPage() {
                           />
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-extrabold text-[var(--legacy-ink)]">{student?.name ?? '학생 정보 없음'}</span>
+                              <span className="font-extrabold text-foreground">{student?.name ?? '학생 정보 없음'}</span>
                               {kind === 'monthly' && 'class' in item && (
                                 <Badge variant="outline" className={item.class.class_type === 'special' ? 'border-violet-200 bg-violet-50 text-violet-700' : ''}>
                                   {item.class.name}{item.class.class_type === 'special' ? ' · 특강' : ''}
@@ -595,7 +594,7 @@ export default function ReportDispatchPage() {
                               {itemSentCount(item) > 0 && <Badge variant="outline">전송 {itemSentCount(item)}회</Badge>}
                               {kind === 'mock' && 'raw_score' in item && <Badge variant="outline">{item.raw_score ?? '-'}점</Badge>}
                             </div>
-                            <div className="mt-1 flex flex-wrap gap-2 text-xs font-medium text-[var(--legacy-muted)]">
+                            <div className="mt-1 flex flex-wrap gap-2 text-xs font-medium text-muted-foreground">
                               <span>{schoolLabel(student?.school) ?? '학교 미입력'}</span>
                               {phones.length > 0 ? phones.map((entry) => (
                                 <span key={entry.recipient}>{recipientLabels[entry.recipient]} {entry.phone}</span>
@@ -621,6 +620,6 @@ export default function ReportDispatchPage() {
         </section>
 
       </div>
-    </main>
+    </div>
   )
 }

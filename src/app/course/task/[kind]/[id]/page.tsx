@@ -99,7 +99,7 @@ export default async function StudentTaskPage({params}:{params:Promise<{kind:str
   if(online&&!online.published_at&&!check)return <TaskScreen title={test.title} week={week.week_number} kind="단어시험"><p>선생님이 시험을 준비하고 있어요.</p></TaskScreen>
   const response=online?.published_at?await myAttempt(id,studentId):null
   if(response&&response.status!=='draft'&&response.status!=='graded')return <Waiting id={id} failed={response.status==='failed'}/>
-  if(!check&&!allowed(week.course_policy,'vocab'))return <p>단어시험 응시 기간이 아닙니다.</p>
+  if(!check&&!allowed(week.course_policy,'vocab'))return <TaskScreen title={test.title} week={week.week_number} kind="답안 입력 불가"><p>단어시험 응시 기간이 아닙니다.</p></TaskScreen>
   if(!check && !await canStartExam(studentId,week.class_id,week.start_date,week.id,'vocab')) notFound()
   if(online?.published_at&&!check){
     if(response?.status==='graded')return <Waiting id={id} failed={false}/>

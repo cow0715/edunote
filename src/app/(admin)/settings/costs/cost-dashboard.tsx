@@ -12,7 +12,7 @@ const kindLabels = { actual: '확정 청구액', estimate: '예상 사용액', t
 const environmentLabels = { production: '운영', development: '개발', test: '테스트' }
 const money = (value: number, currency: string) => new Intl.NumberFormat('ko-KR', { style: 'currency', currency, maximumFractionDigits: currency === 'KRW' ? 0 : 2 }).format(value)
 const surface = 'rounded-[20px] bg-[var(--share-card)] p-5'
-const selectStyle = 'h-9 rounded-md border bg-background px-3 text-sm'
+const selectStyle = 'h-9 min-w-0 rounded-xl border bg-background px-3 text-sm'
 
 export function CostDashboard() {
   const queryClient = useQueryClient()

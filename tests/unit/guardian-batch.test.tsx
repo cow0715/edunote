@@ -23,7 +23,7 @@ it('requires explicit review and sends once per number, continuing after a faile
   fireEvent.click(screen.getByText('보호자 가입 안내 일괄 발송'))
   fireEvent.click(screen.getByText(/전체 선택/))
   fireEvent.click(screen.getByText('선택한 2건 확인'))
-  fireEvent.click(screen.getByRole('button',{name:'Close'}))
+  fireEvent.click(screen.getByRole('button',{name:'창 닫기'}))
   expect(screen.queryByRole('dialog')).toBeNull()
   fireEvent.click(screen.getByText('보호자 가입 안내 일괄 발송'))
   fireEvent.click(screen.getByText(/전체 선택/))

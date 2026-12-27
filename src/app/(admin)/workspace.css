@@ -1,0 +1,101 @@
+/* The admin layout remains mounted between lessons. Keep these rules off
+   learner routes, document previews and physical printouts. */
+@media screen {
+  .admin-workspace {
+    --admin-label: color-mix(in srgb, var(--muted-foreground) 66%, var(--foreground));
+    font-variant-numeric: tabular-nums;
+  }
+  .admin-workspace #admin-content {
+    scroll-padding-block: 4.5rem 6rem;
+    overscroll-behavior: contain;
+  }
+  .admin-workspace :where(a, button, summary, select, [tabindex="0"]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .admin-workspace :where(button:enabled, summary, select:enabled) {
+    cursor: pointer;
+  }
+  .admin-workspace :where(h1, h2, h3, [role="status"], [role="alert"]) {
+    overflow-wrap: anywhere;
+  }
+  .admin-workspace :where(h1) {
+    text-wrap: balance;
+    letter-spacing: -.03em;
+  }
+  .admin-workspace :where(nav, aside) {
+    scrollbar-width: thin;
+  }
+  .admin-workspace :where([data-slot="tabs-list"]) {
+    border-radius: 18px;
+  }
+  .admin-workspace :where([data-slot="tabs-trigger"]) {
+    border-radius: 12px;
+  }
+  .admin-workspace :where(th[aria-sort] button) {
+    min-height: 44px;
+  }
+  .admin-workspace :where(th[aria-sort="ascending"],th[aria-sort="descending"]) {
+    color: var(--foreground);
+    font-weight: 700;
+  }
+  .admin-workspace :where([data-slot="input"])::placeholder {
+    color: var(--admin-label);
+  }
+  .admin-workspace :where([role="alert"]) {
+    line-height: 1.55;
+  }
+}
+
+@media screen and (max-width: 767px) {
+  .admin-workspace :where([data-slot="input"], [data-slot="select-trigger"], select, textarea) {
+    min-height: 44px;
+    font-size: 1rem;
+  }
+  .admin-workspace :where([data-slot="tabs-trigger"]) {
+    min-height: 44px;
+    white-space: normal;
+    text-align: center;
+  }
+  .admin-workspace :where([data-slot="tabs-list"]) {
+    height: auto;
+    max-width: 100%;
+  }
+  .admin-workspace :where([data-slot="button"]:not([data-size^="icon"])) {
+    min-height: 44px;
+  }
+}
+
+/* Portals are rendered outside .admin-workspace. */
+@media screen {
+  .admin-panel {
+    max-height: calc(100dvh - 1.5rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+    scroll-padding-block: 1rem;
+  }
+  .admin-panel[data-slot="sheet-content"] {
+    max-height: 100dvh;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .admin-panel [data-slot="dialog-close"] {
+    inset: 8px 8px auto auto;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+  }
+  .admin-panel [data-slot="dialog-title"] { padding-right: 32px }
+  .admin-panel :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px }
+  .admin-panel :is(button,select,input,textarea) { max-width:100% }
+  @media (max-width: 767px) {
+    .admin-panel :is(button:not([role="checkbox"]), select, input:not([type="checkbox"]), label:has([role="checkbox"])) {
+      min-height:44px;
+    }
+    .admin-panel :is(textarea,input,select) { font-size:16px }
+    .admin-panel button:not([role="checkbox"]) { white-space:normal; height:auto }
+    .admin-panel label:has([role="checkbox"]) { display:flex; align-items:center }
+  }
+}

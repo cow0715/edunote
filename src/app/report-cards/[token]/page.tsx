@@ -209,7 +209,7 @@ export default async function PublicReportCardPage({ params }: { params: Promise
   } : null
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-[#EBF3FF] to-white px-3 py-4 sm:px-4 sm:py-6">
+    <main className="learner-app min-h-dvh px-3 pt-4 pb-[max(24px,env(safe-area-inset-bottom))] sm:px-5 sm:pt-8">
       <ReportCardPreview
         student={studentForReport}
         card={card}

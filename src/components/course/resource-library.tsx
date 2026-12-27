@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight, Search } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Search, FileText, ImageIcon, Link2 } from 'lucide-react'
 import { CARD_CLASS, PRESS_ROW } from '@/app/share/[token]/share-tokens'
 import { resourceWeek, type NoticeInfo } from './board-preferences'
 import { PublicResourcesLink } from './homepage-links'
@@ -52,16 +52,34 @@ export function ResourceLibrary({posts, showPublicResources = false, feedback, m
   // Mount only one detail. In particular, phones should not fetch hidden images.
   const active = visible.find(item => item.post.id === selected)?.post ?? (wide ? visible[0]?.post : undefined)
 
-  return <main className="mx-auto min-h-dvh w-full max-w-[430px] bg-[var(--share-canvas)] px-4 pt-[max(8px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] text-sm text-[var(--share-ink)] [overflow-wrap:anywhere] md:max-w-[980px] md:px-6">
-    <header className="mb-3 flex min-h-12 items-center gap-1">
+  return <main className="learner-app mx-auto min-h-dvh w-full max-w-[430px] bg-[var(--share-canvas)] px-4 pt-[max(8px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] text-sm text-[var(--share-ink)] [overflow-wrap:anywhere] md:max-w-[980px] md:px-6">
+    <header className="mb-5 flex min-h-14 items-center gap-1">
       <button type="button" aria-label="뒤로가기" className={PRESS_ROW+' -ml-3 grid size-11 place-items-center rounded-full'} onClick={onBack}>
         <ChevronLeft size={24} aria-hidden/>
       </button>
       <h1 className="text-[22px] font-extrabold tracking-tight">자료실</h1>
     </header>
     {feedback ?? (!rows.length ? <p className="py-6 text-center text-[var(--share-muted)]">등록된 자료가 없어요.</p> : <>
+      {kinds.length===1&&weeks.length>1&&<div role="group" aria-label="최근 주차 자료" className="mb-4 grid grid-cols-3 gap-2">
+        {weeks.filter(w=>w!==null).slice(-3).map(w=><button type="button" key={w} aria-pressed={week===String(w)}
+          onClick={()=>setWeek(week===String(w)?'':String(w))}
+          className="grid gap-1 rounded-[20px] bg-[var(--share-card)] p-4 text-left text-[15px] aria-pressed:bg-[var(--share-blue-solid)] aria-pressed:text-[var(--share-on-solid)]">
+          <FileText size={18} aria-hidden/><strong>{w}주차</strong><span className="text-xs">자료 {rows.filter(r=>r.week===w).length}개</span>
+        </button>)}
+      </div>}
+      {kinds.length>1&&<div role="group" aria-label="종류별 자료" className="mb-4 grid grid-cols-3 gap-2 md:grid-cols-5">
+        {kinds.map(type=>{
+          const Icon=type==='링크'?Link2:type==='이미지'?ImageIcon:FileText
+          return <button key={type} type="button" aria-pressed={type===kind}
+            className="grid gap-1 rounded-[20px] bg-[var(--share-card)] p-4 text-left text-[15px] aria-pressed:bg-[var(--share-blue-solid)] aria-pressed:text-[var(--share-on-solid)]"
+            onClick={()=>setKind(type===kind?'':type)}>
+            <Icon size={18} aria-hidden/><strong>{type}</strong>
+            <span className="text-xs">전체 {rows.filter(r=>r.kind===type).length}개</span>
+          </button>
+        })}
+      </div>}
       <div className="grid grid-cols-2 gap-2 md:grid-cols-[1fr_144px_144px]">
-        <label className="col-span-2 flex min-h-12 items-center gap-2 rounded-xl bg-[var(--share-card)] px-3 focus-within:ring-2 focus-within:ring-[var(--share-blue)] md:col-span-1">
+        <label className="col-span-2 flex min-h-14 items-center gap-2 rounded-2xl bg-[var(--share-card)] px-3 focus-within:ring-2 focus-within:ring-[var(--share-blue)] md:col-span-1">
           <Search size={18} className="shrink-0 text-[var(--share-muted)]" aria-hidden/>
           <input type="search" aria-label="자료 검색" placeholder="제목, 파일명, 내용 검색" className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none"
             value={query} onChange={e => setQuery(e.target.value)}/>
@@ -83,18 +101,21 @@ export function ResourceLibrary({posts, showPublicResources = false, feedback, m
       {message && <p role="alert" className="sticky top-0 z-10 mb-3 rounded-xl bg-[var(--share-red-bg)] p-3 text-[var(--share-red-deep)]">{message}</p>}
       {!visible.length ? <p className="py-6 text-center text-[var(--share-muted)]">조건에 맞는 자료가 없어요.</p> :
         <div className="grid items-start gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <ul aria-label="자료 목록" className="min-w-0 divide-y divide-[var(--share-line)]">
+          <ul aria-label="자료 목록" className="min-w-0 divide-y divide-[var(--share-line-strong)] rounded-[20px] bg-[var(--share-card)] px-3 py-4">
             {visible.map(({post, week: number, kind: type}) => {
               const open = active?.id === post.id
               return <li key={post.id} className="min-w-0 py-3 first:pt-0">
                 <button type="button" aria-label={post.title} aria-expanded={wide ? undefined : open} aria-pressed={wide ? open : undefined}
                   className={PRESS_ROW+' flex min-h-12 w-full items-center justify-between gap-2 rounded-xl px-2 py-2 text-left aria-pressed:bg-[var(--share-blue-bg)]'}
                   onClick={() => setSelected(!wide && open ? '' : post.id)}>
-                  <span className="min-w-0">
+                  <span className="learner-icon" data-tone={type==='링크'?'time':type==='이미지'?'words':'study'} aria-hidden>
+                    {type==='링크'?<Link2 size={20}/>:type==='이미지'?<ImageIcon size={20}/>:<FileText size={20}/>}
+                  </span>
+                  <span className="min-w-0 flex-1">
                     <span className="mb-1 block text-xs text-[var(--share-muted)]">
                       {[number && number+'주차', type, post.date].filter(Boolean).join(' · ')}
                     </span>
-                    <strong className={open ? 'text-[15px] text-[var(--share-blue-deep)]' : 'text-[15px]'}>{post.title}</strong>
+                    <strong className={open ? 'text-[16px] text-[var(--share-blue-deep)]' : 'text-[16px]'}>{post.title}</strong>
                   </span>
                   {wide ? <ChevronRight aria-hidden size={17} className="shrink-0"/> :
                     <ChevronDown aria-hidden size={17} className={open ? 'shrink-0 rotate-180' : 'shrink-0'}/>}

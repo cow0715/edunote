@@ -11,13 +11,13 @@ export async function classSignupInfo(token: string) {
   if (!classSignupToken.test(token)) return null
   const db = createServiceClient()
   const { data, error } = await db.from('course_class_qr')
-    .select('token, class!inner(name, learning_mode, archived_at), week!inner(start_date)')
+    .select('token,class_id,expires_at, class!inner(name, learning_mode, archived_at), week(start_date)')
     .eq('token', token).gt('expires_at', new Date().toISOString())
     .eq('class.learning_mode', 'csat').is('class.archived_at', null).maybeSingle()
   if (error) throw error
   const group = data?.class as unknown as { name: string } | undefined
   const week = data?.week as unknown as { start_date: string } | undefined
-  return group && week ? { name: group.name, date: week.start_date } : null
+  return group ? { name: group.name, date: week?.start_date, classId:data!.class_id, fixed:data!.expires_at==='infinity' } : null
 }
 
 export async function classSignupDraft() {

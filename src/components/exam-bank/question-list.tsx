@@ -195,7 +195,7 @@ export const QuestionCard = memo(function QuestionCard({
   const hasChoiceRates = q.choice_rates && q.choice_rates.some((r) => r != null)
 
   return (
-    <div className="rounded-2xl bg-white shadow-[0px_4px_24px_rgba(0,75,198,0.06)] border border-gray-100/80 overflow-hidden">
+    <div className="rounded-[20px] bg-card border border-gray-100/80 overflow-hidden">
       {/* 헤더 */}
       <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-2">
         <div className="flex items-center gap-2 flex-wrap">
@@ -244,7 +244,7 @@ export const QuestionCard = memo(function QuestionCard({
           {/* 복사 드롭다운 */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button aria-label="문항 복사" className="flex items-center gap-0.5 p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors">
+              <button aria-label="문항 복사" className="flex items-center gap-0.5 p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors">
                 <Copy className="h-3.5 w-3.5" />
                 <ChevronRight className="h-2.5 w-2.5 rotate-90" />
               </button>
@@ -260,12 +260,12 @@ export const QuestionCard = memo(function QuestionCard({
             </DropdownMenuContent>
           </DropdownMenu>
           {onEdit && (
-            <button onClick={onEdit} className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors">
+            <button onClick={onEdit} className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors">
               <Pencil className="h-3.5 w-3.5" />
             </button>
           )}
           {onDelete && (
-            <button onClick={onDelete} className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors">
+            <button onClick={onDelete} className="p-1.5 rounded-xl text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors">
               <Trash2 className="h-3.5 w-3.5" />
             </button>
           )}
@@ -297,7 +297,7 @@ export const QuestionCard = memo(function QuestionCard({
               return (
                 <div
                   key={i}
-                  className={`flex items-start gap-2 rounded-lg px-3 py-1.5 text-sm transition-colors ${
+                  className={`flex items-start gap-2 rounded-xl px-3 py-1.5 text-sm transition-colors ${
                     isAnswer ? 'bg-blue-50 text-blue-700 font-medium' : 'text-gray-600'
                   }`}
                 >
@@ -348,7 +348,7 @@ export const QuestionCard = memo(function QuestionCard({
                   <div key={key}>
                     <span className="text-[11px] font-semibold text-amber-700 uppercase tracking-wide">{label}</span>
                     <textarea
-                      className="mt-0.5 w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm text-gray-700 leading-relaxed resize-y focus:outline-none focus:ring-1 focus:ring-amber-400"
+                      className="mt-0.5 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm text-gray-700 leading-relaxed resize-y focus:outline-none focus:ring-1 focus:ring-amber-400"
                       rows={key === 'translation' ? 6 : key === 'vocabulary' ? 3 : 3}
                       value={expDraft[key as keyof typeof expDraft]}
                       onChange={(e) => setExpDraft((d) => ({ ...d, [key]: e.target.value }))}
@@ -359,7 +359,7 @@ export const QuestionCard = memo(function QuestionCard({
                   <button
                     onClick={saveExplanation}
                     disabled={expSaving}
-                    className="flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-600 disabled:opacity-50 transition-colors"
+                    className="flex items-center gap-1.5 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-600 disabled:opacity-50 transition-colors"
                   >
                     {expSaving ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
                     저장
@@ -367,7 +367,7 @@ export const QuestionCard = memo(function QuestionCard({
                   <button
                     onClick={() => setEditingExplanation(false)}
                     disabled={expSaving}
-                    className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs text-gray-500 hover:bg-[var(--control-bg)] transition-colors"
+                    className="rounded-xl border border-gray-200 px-3 py-1.5 text-xs text-gray-500 hover:bg-[var(--control-bg)] transition-colors"
                   >
                     취소
                   </button>

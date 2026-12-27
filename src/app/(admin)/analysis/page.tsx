@@ -644,10 +644,10 @@ export default function AnalysisPage() {
               aria-pressed={selectedClassId === cls.id}
               onClick={() => handleClassSelect(cls.id)}
               className={cn(
-                'px-4 py-2 rounded-lg text-sm font-medium transition-colors border', hoverStyles.choice,
+                'min-h-11 max-w-full wrap-anywhere px-4 py-2 rounded-xl text-sm font-medium transition-colors border', hoverStyles.choice,
                 selectedClassId === cls.id
-                  ? 'bg-indigo-600 text-white border-indigo-600 dark:bg-accent dark:text-accent-foreground dark:border-accent-foreground/30'
-                  : 'bg-white text-gray-600 border-gray-200 hover:border-[var(--share-line-strong)]'
+                  ? 'bg-[var(--control-selected)] font-bold text-foreground border-foreground'
+                  : 'bg-muted text-muted-foreground border-transparent hover:border-[var(--share-line-strong)]'
               )}
             >
               {cls.name}

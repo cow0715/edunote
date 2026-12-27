@@ -10,6 +10,7 @@
 }
 
 .statusButton[aria-pressed='true'] {
+  font-weight: 700;
   color: var(--control-on-selected);
   background-color: var(--control-selected);
 }
@@ -35,7 +36,7 @@
   }
 
   .classCard:hover {
-    background-color: var(--share-box);
+    outline: 1px solid var(--border);
   }
 }
 

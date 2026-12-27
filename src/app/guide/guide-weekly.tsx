@@ -14,6 +14,7 @@ function homeworkRow(index: number, own: boolean): WorkRow {
   const complete = remaining === 0
   return {
     id: 'sheet-' + week, week, name: '숙제', pending: !complete, remaining,
+    homeworkProgress:complete?done+' / 5 완료':undefined,
     status: complete ? 'done' : 'homework',
     body: <>
       <TaskLine name="숙제" indicator={own ? complete : undefined} value={done + ' / 5 완료'}

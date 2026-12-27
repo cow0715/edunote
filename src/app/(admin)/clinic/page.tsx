@@ -131,7 +131,7 @@ export default function ClinicPage() {
   const [classFilter, setClassFilter] = useState('all')
   const [savingStudentId, setSavingStudentId] = useState<string | null>(null)
 
-  const { data, isLoading } = useClinic()
+  const { data, isLoading, isError, refetch } = useClinic()
   const saveSlots = useSaveClinicSlots()
   const saveEnrollment = useSaveClinicEnrollment()
   const { data: attendanceData, isLoading: attendanceLoading } = useClinicAttendance(selectedDate)
@@ -251,7 +251,13 @@ export default function ClinicPage() {
     setAttendanceDraft(null)
   }
 
-  if (isLoading) return <div className="h-8 w-48 animate-pulse rounded bg-gray-100" />
+  if (isLoading) return <div role="status" aria-label="보충수업 불러오는 중" className="h-8 w-48 motion-safe:animate-pulse rounded-xl bg-muted" />
+  if (isError && !data) return (
+    <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+      보충수업을 불러오지 못했어요.
+      <Button variant="outline" onClick={() => void refetch()}>다시 시도</Button>
+    </div>
+  )
 
   return (
     <>
@@ -270,7 +276,7 @@ export default function ClinicPage() {
       </div>
 
       <div className="grid gap-3 md:grid-cols-3">
-        <section className="rounded-2xl bg-white p-4 shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+        <section className="min-w-0 rounded-[20px] bg-card p-4">
           <div className="flex items-center gap-2 text-sm font-bold text-gray-900">
             <CalendarCheck className="h-4 w-4 text-blue-600" />
             다음 보충수업
@@ -284,7 +290,7 @@ export default function ClinicPage() {
               : '활성화된 보충수업 요일이 없습니다'}
           </p>
         </section>
-        <section className="rounded-2xl bg-white p-4 shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+        <section className="min-w-0 rounded-[20px] bg-card p-4">
           <div className="flex items-center gap-2 text-sm font-bold text-gray-900">
             <Users className="h-4 w-4 text-blue-600" />
             신청 학생
@@ -292,7 +298,7 @@ export default function ClinicPage() {
           <p className="mt-3 text-2xl font-black text-gray-950">{assignedStudentCount}명</p>
           <p className="mt-1 text-xs text-gray-500">재원 학생 {students.length}명 · 요일 배정 {assignedEnrollmentCount}건</p>
         </section>
-        <section className="rounded-2xl bg-white p-4 shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+        <section className="min-w-0 rounded-[20px] bg-card p-4">
           <div className="flex items-center gap-2 text-sm font-bold text-gray-900">
             <Clock className="h-4 w-4 text-blue-600" />
             운영 요일
@@ -306,7 +312,7 @@ export default function ClinicPage() {
         </section>
       </div>
 
-      <section className="rounded-2xl bg-white p-4 shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+      <section className="min-w-0 rounded-[20px] bg-card p-4">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-gray-950">요일 설정</h2>
@@ -343,6 +349,7 @@ export default function ClinicPage() {
                   {WEEKDAYS.find((day) => day.key === slot.weekday)?.label}
                 </span>
                 <Switch
+                  aria-label={WEEKDAYS.find(day => day.key === slot.weekday)?.label + " 운영"}
                   checked={slot.is_active}
                   onCheckedChange={(checked) => updateSlotDraft(slot.weekday, { is_active: checked })}
                 />
@@ -350,12 +357,14 @@ export default function ClinicPage() {
               <div className="mt-3 space-y-1.5">
                 <Input
                   type="time"
+                  aria-label={WEEKDAYS.find(day => day.key === slot.weekday)?.label + " 시작 시각"}
                   value={slot.starts_at}
                   onChange={(e) => updateSlotDraft(slot.weekday, { starts_at: e.target.value })}
                   className="h-9 bg-white text-sm"
                 />
                 <Input
                   type="time"
+                  aria-label={WEEKDAYS.find(day => day.key === slot.weekday)?.label + " 종료 시각"}
                   value={slot.ends_at}
                   onChange={(e) => updateSlotDraft(slot.weekday, { ends_at: e.target.value })}
                   className="h-9 bg-white text-sm"
@@ -370,7 +379,7 @@ export default function ClinicPage() {
       </section>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(420px,0.9fr)]">
-        <section className="rounded-2xl bg-white p-4 shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+        <section className="min-w-0 rounded-[20px] bg-card p-4">
           <div className="mb-4">
             <h2 className="text-base font-bold text-gray-950">학생 배정</h2>
             <p className="mt-0.5 text-[13px] leading-relaxed text-gray-500">재원 학생별로 여러 보충수업 요일을 선택합니다.</p>
@@ -386,6 +395,7 @@ export default function ClinicPage() {
               <Input
                 value={studentSearch}
                 onChange={(e) => setStudentSearch(e.target.value)}
+                aria-label="보충수업 학생 검색"
                 placeholder="학생 이름, 학교, 반 검색"
                 className="h-10 bg-white pl-9 pr-9"
               />
@@ -393,7 +403,7 @@ export default function ClinicPage() {
                 <button
                   type="button"
                   onClick={() => setStudentSearch('')}
-                  className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+                  className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-gray-700"
                   aria-label="검색어 지우기"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -503,7 +513,7 @@ export default function ClinicPage() {
           </div>
         </section>
 
-        <section className="rounded-2xl bg-white p-4 shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+        <section className="min-w-0 rounded-[20px] bg-card p-4">
           <Tabs defaultValue="check" className="gap-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -527,16 +537,16 @@ export default function ClinicPage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={() => moveClinicDate(-1)} disabled={activeWeekdays.size === 0}>
+                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label="이전 보충수업 날짜" onClick={() => moveClinicDate(-1)} disabled={activeWeekdays.size === 0}>
                     <ChevronLeft className="h-4 w-4" />
                   </Button>
                   <Input
-                    type="date"
+                    type="date" aria-label="보충수업 출결 날짜"
                     value={selectedDate}
                     onChange={(e) => { setSelectedDate(e.target.value); setAttendanceDraft(null) }}
                     className="h-8 w-36 text-xs"
                   />
-                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={() => moveClinicDate(1)} disabled={activeWeekdays.size === 0}>
+                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label="다음 보충수업 날짜" onClick={() => moveClinicDate(1)} disabled={activeWeekdays.size === 0}>
                     <ChevronRight className="h-4 w-4" />
                   </Button>
                 </div>

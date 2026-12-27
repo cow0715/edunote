@@ -72,8 +72,10 @@ it('keeps course questions separate from account history and links to the studen
   expect(screen.queryByText('다른 질문')).toBeNull()
   expect(screen.getByText('질문 작성')).toBeTruthy()
   expect(screen.queryByRole('link',{name:'홈페이지 질문 내역'})).toBeNull()
-  expect(screen.getByRole('link',{name:'시험'}).getAttribute('href')).toBe('/course?tab=score')
-  expect(screen.getByRole('link',{name:'질문'}).getAttribute('aria-current')).toBe('page')
+  expect(screen.getByRole('link',{name:'학습'}).getAttribute('href')).toBe('/course?tab=lessons')
+  expect(screen.getByRole('link',{name:'기록'}).getAttribute('href')).toBe('/course?tab=analysis')
+  expect(screen.getByRole('link',{name:'전체'}).getAttribute('href')).toBe('/course?tab=menu')
+  expect(screen.getByRole('link',{name:'전체'}).getAttribute('aria-current')).toBe('page')
 })
 
 it('retains the separate same-tab homepage history on the account screen',()=>{

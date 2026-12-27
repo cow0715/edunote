@@ -358,7 +358,13 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
     queryKey: ['class', classId],
     queryFn: () => fetchClass(classId),
   })
-  const { data: classStudents = [] } = useClassStudents(classId)
+  const { data: classStudents = [],isError:studentsError,isLoading:studentsLoading,refetch:reloadStudents } = useClassStudents(classId)
+  const [rosterOpen,setRosterOpen]=useState(false)
+  const [rosterName,setRosterName]=useState('')
+  const largeRoster=classStudents.length>12
+  const rosterTerm=largeRoster?rosterName.replace(/\s/g,'').toLowerCase():''
+  const visibleRoster=(classStudents as ClassStudent[]).filter(row=>!rosterTerm||row.student?.name?.replace(/\s/g,'').toLowerCase().includes(rosterTerm))
+
   const { data: allStudents = [] } = useStudents()
   const { data: weeks = [] } = useWeeks(classId)
   const { data: periods = [], isLoading: periodsLoading, isError: periodsError, refetch: refetchPeriods } = useClassPeriods(classId)
@@ -653,7 +659,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
   return (
     <div className="course-workspace [&_[data-slot=select-trigger]]:min-h-11">
       {/* 헤더 */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <Button variant="ghost" size="sm" className="min-h-11" asChild>
           <Link href="/dashboard">
             <ChevronLeft className="h-4 w-4" />
@@ -663,7 +669,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
         {!cls.archived_at&&<ClassAssistants classId={classId} name={cls.name}/>}
       </div>
 
-      <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 wrap-anywhere">
           <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold text-foreground">{cls.name}</h1><AdminTour page="classroom"/></div>
           {cls.description && <p className="mt-1 text-sm text-muted-foreground">{cls.description}</p>}
@@ -701,10 +707,10 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
       />
 
       {/* 학생 섹션 */}
-      <div className="mb-6 rounded-[20px] bg-card p-4">
+      <div className="mb-4 rounded-[20px] bg-card p-4 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">
-            학생 <span className="font-normal text-muted-foreground">({classStudents.length})</span>
+          <h2 className="text-base font-bold">
+            학생 {!studentsLoading&&!studentsError&&<span className="text-sm font-medium text-muted-foreground">{classStudents.length}명</span>}
           </h2>
           <div className="flex flex-wrap gap-2 [&_button]:min-h-11">
             {directPortalEnabled && !cls.archived_at && cls.learning_mode === 'csat' &&
@@ -717,13 +723,24 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
           </div>
         </div>
 
-        {classStudents.length === 0 ? (
+        {studentsError?<div role="alert" className="flex flex-wrap items-center gap-2 text-sm">수강생 명단을 불러오지 못했어요.<Button variant="outline" onClick={()=>void reloadStudents()}>다시 조회</Button></div>
+          :studentsLoading?<p role="status" className="py-3 text-sm text-muted-foreground">수강생을 확인하고 있어요…</p>
+          :classStudents.length === 0 ? (
           <p className="py-3 text-center text-sm text-muted-foreground">수강 학생이 없어요</p>
         ) : (
-          <div className="flex flex-wrap gap-2">
-            {(classStudents as ClassStudent[]).map((cs) => (
-              <div key={cs.id} className="flex max-w-full items-center gap-1.5 rounded-full border bg-muted/40 pl-2 text-sm">
-                <div aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+          <>
+          {largeRoster&&<div className="mb-3 flex flex-wrap items-center gap-2">
+            <input type="search" value={rosterName} onChange={event=>setRosterName(event.target.value)} aria-label="수강생 이름 검색" placeholder="수강생 이름 검색"
+              className="min-h-11 min-w-0 flex-1 basis-36 rounded-xl bg-[var(--share-box-on-card)] px-3 text-base sm:max-w-xs sm:text-sm"/>
+            {rosterTerm?<span role="status" className="text-sm text-muted-foreground">검색 결과 {visibleRoster.length}명</span>:
+              <Button variant="ghost" aria-expanded={rosterOpen} aria-controls="class-members" className="min-h-11 px-3" onClick={()=>setRosterOpen(!rosterOpen)}>
+                {rosterOpen?'명단 접기':'전체 명단 보기'}
+              </Button>}
+          </div>}
+          <div id="class-members" className="flex flex-wrap gap-2">
+            {(largeRoster&&!rosterTerm&&!rosterOpen?visibleRoster.slice(0,6):visibleRoster).map((cs) => (
+              <div key={cs.id} className="flex max-w-full items-center gap-1.5 rounded-xl bg-[var(--share-box-on-card)] pl-2 text-sm">
+                <div aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground">
                   {cs.student?.name[0]}
                 </div>
                 <span className="min-w-0 font-medium wrap-anywhere">{cs.student?.name || '이름 없음'}</span>
@@ -760,13 +777,14 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
               </div>
             ))}
           </div>
+          </>
         )}
       </div>
 
       {/* 달력 섹션 */}
       <div className="rounded-[20px] bg-card p-4">
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <h2 data-admin-tour="calendar" className="mr-auto text-sm font-semibold">수업 일정</h2>
+          <h2 data-admin-tour="calendar" className="mr-auto text-base font-bold">수업 일정</h2>
           {scheduledWeeks.length > 0 && (
             <Dialog
               open={!!moveDraft}

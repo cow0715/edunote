@@ -144,15 +144,15 @@ export default function PdfExtractPage() {
   const isImage = files.length > 0 && IMAGE_TYPES.includes(files[0].type)
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-6">
+    <div className="mx-auto min-w-0 max-w-4xl space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">PDF 텍스트 추출</h1>
+        <h1 className="text-2xl font-bold text-foreground">PDF 텍스트 추출</h1>
         <p className="mt-1 text-sm text-gray-600">
           시험지 PDF 또는 이미지(JPG·PNG·WEBP)를 업로드하면 텍스트로 변환합니다.
         </p>
       </div>
 
-      <Card className="p-6">
+      <Card className="gap-4 p-4 sm:p-6">
         <FileUpload label="텍스트 추출 파일 선택" description="PDF 1개 또는 JPG·PNG·WEBP 여러 장" accept="application/pdf,image/jpeg,image/png,image/webp" multiple inputRef={inputRef} disabled={loading}
           fileName={files.length ? (isImage ? '이미지 ' + files.length + '장 선택됨' : files[0].name) : undefined} onClear={clearFiles} onChange={(e) => pickFiles(e.target.files)}
           preview={isImage && files.length > 0 ? <ul className="space-y-1 text-xs text-muted-foreground">{files.map((file, i) => <li className="break-all" key={i}>{i + 1}. {file.name}</li>)}</ul> : undefined} />
@@ -161,7 +161,7 @@ export default function PdfExtractPage() {
           {loading && status && (
             <span className="text-sm text-gray-500">{status}</span>
           )}
-          <Button onClick={handleExtract} disabled={files.length === 0 || loading}>
+          <Button variant="action" className="min-h-12" onClick={handleExtract} disabled={files.length === 0 || loading}>
             {loading ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -175,7 +175,7 @@ export default function PdfExtractPage() {
       </Card>
 
       {(result || loading) && (
-        <Card className="p-6">
+        <Card className="gap-4 p-4 sm:p-6">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="font-semibold text-gray-900">추출 결과</h2>
             <Button variant="outline" size="sm" onClick={handleCopy} disabled={!result}>

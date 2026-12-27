@@ -29,7 +29,7 @@ interface Props {
 
 export function ReportCardListDialog({ open, onClose, studentId, studentName }: Props) {
   const router = useRouter()
-  const { data: cards = [], isLoading } = useReportCards(open ? studentId : undefined)
+  const { data: cards = [], isLoading, isError, refetch } = useReportCards(open ? studentId : undefined)
   const { data: enrollments = [] } = useStudentEnrollments(open ? studentId : undefined)
   const createCard = useCreateReportCard()
   const deleteCard = useDeleteReportCard()
@@ -62,17 +62,16 @@ export function ReportCardListDialog({ open, onClose, studentId, studentName }: 
     return getSemesterPeriod(year, semester)
   }, [periodType, year, month, quarter, semester])
 
-  async function handleCreate() {
-    const card = await createCard.mutateAsync({
+  function handleCreate() {
+    if (createCard.isPending) return
+    createCard.mutate({
       student_id: studentId,
       class_id: effectiveClassId || null,
       period_type: periodType,
       period_start: preview.start,
       period_end: preview.end,
       period_label: preview.label,
-    })
-    onClose()
-    router.push(`/students/${studentId}/report-cards/${card.id}`)
+    }, { onSuccess: card => handleOpen(card.id) })
   }
 
   function handleOpen(cardId: string) {
@@ -81,7 +80,8 @@ export function ReportCardListDialog({ open, onClose, studentId, studentName }: 
   }
 
   function handleDelete(cardId: string) {
-    if (!confirm('삭제하시겠습니까?')) return
+    const target = cards.find(card => card.id === cardId)
+    if (!target || !confirm(studentName + ' 학생의 ' + target.period_label + ' 성적표를 삭제할까요? 되돌릴 수 없습니다.')) return
     deleteCard.mutate({ id: cardId, studentId })
   }
 
@@ -89,10 +89,10 @@ export function ReportCardListDialog({ open, onClose, studentId, studentName }: 
   const yearOptions = [currentYear + 1, currentYear, currentYear - 1, currentYear - 2]
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="sm:max-w-lg">
+    <Dialog open={open} onOpenChange={(v) => !v && !createCard.isPending && onClose()}>
+      <DialogContent className="admin-panel sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+          <DialogTitle className="flex flex-wrap items-center gap-2">
             <FileText className="h-5 w-5" />
             {studentName} 성적표
           </DialogTitle>
@@ -105,14 +105,16 @@ export function ReportCardListDialog({ open, onClose, studentId, studentName }: 
               새 성적표 발급
             </Button>
 
-            {isLoading ? (
+            {isError ? (
+              <div role="alert" className="grid gap-2 text-sm">성적표를 불러오지 못했습니다.<Button variant="outline" onClick={() => void refetch()}>다시 불러오기</Button></div>
+            ) : isLoading ? (
               <div className="space-y-2">
                 {[0, 1].map((i) => (
-                  <div key={i} className="h-14 rounded-lg bg-gray-100 animate-pulse" />
+                  <div key={i} className="h-14 rounded-lg bg-muted animate-pulse" />
                 ))}
               </div>
             ) : cards.length === 0 ? (
-              <div className="rounded-lg border border-dashed py-10 text-center text-sm text-gray-400">
+              <div className="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">
                 발급된 성적표가 없습니다
               </div>
             ) : (
@@ -120,38 +122,38 @@ export function ReportCardListDialog({ open, onClose, studentId, studentName }: 
                 {cards.map((c) => (
                   <div
                     key={c.id}
-                    className="group flex items-center justify-between rounded-lg border border-gray-200 bg-white px-3 py-2.5 hover:border-primary/40 hover:shadow-sm transition"
+                    className="flex flex-wrap items-center gap-2 justify-between rounded-lg border border-border bg-card px-3 py-2.5 hover:border-primary/40 transition"
                   >
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-gray-900">{c.period_label}</span>
+                    <div className="min-w-0 basis-48 grow">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-foreground">{c.period_label}</span>
                         {c.class_id && (
-                          <Badge className="text-[10px] bg-gray-50 text-gray-600 border-gray-200" variant="secondary">
+                          <Badge className="text-xs whitespace-normal bg-muted text-muted-foreground border-border" variant="secondary">
                             {classNameById.get(c.class_id) || '반 정보 없음'}
                           </Badge>
                         )}
                         {c.status === 'published' ? (
-                          <Badge className="text-[10px] bg-blue-50 text-blue-600 border-blue-200" variant="secondary">
+                          <Badge className="text-xs whitespace-normal bg-blue-50 text-blue-600 border-blue-200" variant="secondary">
                             발급 완료
                           </Badge>
                         ) : (
-                          <Badge className="text-[10px] bg-gray-100 text-gray-500" variant="secondary">
+                          <Badge className="text-xs whitespace-normal bg-muted text-muted-foreground" variant="secondary">
                             임시저장
                           </Badge>
                         )}
                       </div>
-                      <p className="text-xs text-gray-400 mt-0.5">
+                      <p className="text-xs text-muted-foreground mt-0.5">
                         {c.period_start} ~ {c.period_end}
                       </p>
                     </div>
-                    <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition">
-                      <Button size="sm" variant="outline" className="h-7 px-2" onClick={() => handleOpen(c.id)}>
+                    <div className="ml-auto flex gap-2">
+                      <Button size="sm" variant="outline" className="size-11" aria-label={c.period_label + ' 성적표 열기'} onClick={() => handleOpen(c.id)}>
                         <ExternalLink className="h-3.5 w-3.5" />
                       </Button>
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 px-2 text-red-500 hover:text-red-600"
+                        className="size-11 text-destructive" aria-label={c.period_label + ' 성적표 삭제'}
                         disabled={deleteCard.isPending}
                         onClick={() => handleDelete(c.id)}
                       >
@@ -173,11 +175,11 @@ export function ReportCardListDialog({ open, onClose, studentId, studentName }: 
                     <button
                       key={cls.id}
                       type="button"
-                      onClick={() => setSelectedClassId(cls.id)}
-                      className={`rounded-md border px-3 py-2 text-sm transition ${
+                      aria-pressed={effectiveClassId === cls.id} onClick={() => setSelectedClassId(cls.id)}
+                      className={`rounded-xl border px-3 py-2 text-sm transition ${
                         effectiveClassId === cls.id
                           ? 'border-primary bg-primary/5 text-primary font-medium'
-                          : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                          : 'border-border text-muted-foreground hover:border-gray-300'
                       }`}
                     >
                       {cls.name}{cls.class_type === 'special' ? ' · 특강' : ''}
@@ -198,11 +200,11 @@ export function ReportCardListDialog({ open, onClose, studentId, studentName }: 
                   <button
                     key={o.v}
                     type="button"
-                    onClick={() => setPeriodType(o.v)}
-                    className={`rounded-md border px-3 py-2 text-sm transition ${
+                    aria-pressed={periodType === o.v} onClick={() => setPeriodType(o.v)}
+                    className={`rounded-xl border px-3 py-2 text-sm transition ${
                       periodType === o.v
                         ? 'border-primary bg-primary/5 text-primary font-medium'
-                        : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                        : 'border-border text-muted-foreground hover:border-gray-300'
                     }`}
                   >
                     {o.label}
@@ -214,10 +216,10 @@ export function ReportCardListDialog({ open, onClose, studentId, studentName }: 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label>연도</Label>
-                <select
+                <select aria-label="연도"
                   value={year}
                   onChange={(e) => setYear(Number(e.target.value))}
-                  className="w-full rounded-md border border-input bg-white px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm"
                 >
                   {yearOptions.map((y) => (
                     <option key={y} value={y}>{y}년</option>
@@ -227,10 +229,10 @@ export function ReportCardListDialog({ open, onClose, studentId, studentName }: 
               <div className="space-y-2">
                 <Label>{periodType === 'monthly' ? '월' : periodType === 'quarterly' ? '분기' : '학기'}</Label>
                 {periodType === 'monthly' && (
-                  <select
+                  <select aria-label="월"
                     value={month}
                     onChange={(e) => setMonth(Number(e.target.value))}
-                    className="w-full rounded-md border border-input bg-white px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm"
                   >
                     {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                       <option key={m} value={m}>{m}월</option>
@@ -238,10 +240,10 @@ export function ReportCardListDialog({ open, onClose, studentId, studentName }: 
                   </select>
                 )}
                 {periodType === 'quarterly' && (
-                  <select
+                  <select aria-label="분기"
                     value={quarter}
                     onChange={(e) => setQuarter(Number(e.target.value) as 1 | 2 | 3 | 4)}
-                    className="w-full rounded-md border border-input bg-white px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm"
                   >
                     {[1, 2, 3, 4].map((q) => (
                       <option key={q} value={q}>{q}분기</option>
@@ -249,10 +251,10 @@ export function ReportCardListDialog({ open, onClose, studentId, studentName }: 
                   </select>
                 )}
                 {periodType === 'semester' && (
-                  <select
+                  <select aria-label="학기"
                     value={semester}
                     onChange={(e) => setSemester(Number(e.target.value) as 1 | 2)}
-                    className="w-full rounded-md border border-input bg-white px-3 py-2 text-sm"
+                    className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm"
                   >
                     <option value={1}>1학기</option>
                     <option value={2}>2학기</option>
@@ -261,12 +263,12 @@ export function ReportCardListDialog({ open, onClose, studentId, studentName }: 
               </div>
             </div>
 
-            <div className="rounded-lg bg-gray-50 px-3 py-2.5">
-              <p className="text-xs text-gray-500">발급 기간</p>
-              <p className="text-sm font-medium text-gray-900 mt-0.5">
+            <div className="rounded-lg bg-muted px-3 py-2.5">
+              <p className="text-xs text-muted-foreground">발급 기간</p>
+              <p className="text-sm font-medium text-foreground mt-0.5">
                 {preview.label}
               </p>
-              <p className="text-xs text-gray-400 mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 {preview.start} ~ {preview.end}
               </p>
             </div>

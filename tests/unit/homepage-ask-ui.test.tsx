@@ -235,3 +235,20 @@ it('clears the draft on a stale nonce and rechecks access before enabling submis
   expect((await screen.findByLabelText('제목') as HTMLInputElement).value).toBe('')
   expect(nav.replace).not.toHaveBeenCalled()
 })
+
+it('keeps the question draft when leaving is cancelled and warns on reload', async () => {
+  nav.search = 'view=write'
+  fetcher.mockResolvedValue(reply(session))
+  vi.stubGlobal('confirm', vi.fn(() => false))
+  render(<Questions canonical />)
+  const title = await screen.findByLabelText('제목')
+  fireEvent.change(title, {target: {value:'작성 중인 질문'}})
+  const link = screen.getByRole('link', {name:'내 질문'})
+  expect(link.getAttribute('href')).toBe('/ask/mine')
+  expect(fireEvent.click(link)).toBe(false)
+  expect(window.confirm).toHaveBeenCalledTimes(1)
+  expect(window.dispatchEvent(new Event('beforeunload', {cancelable:true}))).toBe(false)
+  expect(screen.getByDisplayValue('작성 중인 질문')).toBeTruthy()
+  fireEvent.change(title, {target: {value:''}})
+  expect(window.dispatchEvent(new Event('beforeunload', {cancelable:true}))).toBe(true)
+})

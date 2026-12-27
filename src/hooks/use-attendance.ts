@@ -9,6 +9,7 @@ export function useAttendance(classId: string, date: string) {
       if (!res.ok) throw new Error('출결 조회 실패')
       return res.json()
     },
+    refetchInterval: 10000,
     enabled: !!classId && !!date,
   })
 }
@@ -18,7 +19,7 @@ export function useSaveAttendance(classId: string) {
   return useMutation({
     mutationFn: async (payload: {
       date: string
-      records: { student_id: string; status: 'present' | 'late' | 'absent'; note?: string | null }[]
+      records: { student_id: string; status: 'present' | 'late' | 'absent'; arrivalTime?:string; retry?:boolean; expected?:string; notify?:boolean; note?: string | null }[]
     }) => {
       const res = await fetch(`/api/classes/${classId}/attendance`, {
         method: 'POST',

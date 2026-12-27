@@ -1,3 +1,4 @@
+import { ChevronRight, GraduationCap } from 'lucide-react'
 import Link from 'next/link'
 import {AccountShell, KakaoLogin} from '@/components/course/account-shell'
 import {JoinRecovery} from '@/components/course/join-recovery'
@@ -47,7 +48,11 @@ export async function DirectParent({query}: {query:Query}) {
   const selected = query.child ? children.find(child=>child.student_id===query.child) : children.length===1 ? children[0] : undefined
   if (!selected) return <AccountShell title="자녀 선택" description="확인할 자녀의 리포트를 선택해 주세요.">
     {children.map(child=><Link key={child.student_id} href={'/?child='+child.student_id+suffix}
-      className="flex min-h-12 items-center rounded-2xl border px-4 font-semibold">{child.name}</Link>)}
+      className="flex min-h-16 items-center gap-3 rounded-2xl bg-[var(--share-box)] px-4 py-3 text-base font-semibold hover:bg-[var(--share-blue-bg)]">
+      <GraduationCap className="size-5 shrink-0 text-[var(--share-blue-deep)]" aria-hidden/>
+      {child.name}
+      <ChevronRight className="ml-auto size-5 shrink-0 text-[var(--share-muted)]" aria-hidden/>
+    </Link>)}
   </AccountShell>
   return <>
     <LearningPortal switchChild={children.length>1 ? <Link href="/" className="flex min-h-12 items-center text-sm font-semibold text-[var(--share-blue-deep)]">자녀 바꾸기</Link> : null} key={selected.student_id} cleanUrls

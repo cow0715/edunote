@@ -31,7 +31,7 @@ export default async function CourseLogin({searchParams}:{searchParams:Promise<{
   const start=site?kakaoLogin:'/api/auth/course/login'
   const admin=siteOrigin('admin',origin)??''
   const tab=query.tab
-  const back=allowedReturn(site,query.returnTo)??(site==='student'&&(tab==='score'||tab==='lessons'||tab==='analysis'||tab==='wrongnote'||tab==='vocab'||tab==='attendance')?tabPath('student',tab):undefined)
+  const back=allowedReturn(site,query.returnTo)??(site==='student'&&(tab==='menu'||tab==='score'||tab==='lessons'||tab==='analysis'||tab==='wrongnote'||tab==='vocab'||tab==='attendance')?tabPath('student',tab):undefined)
   const destination=readNotice(query.notice)
   const account=await courseIdentity()
   const scopeError = query.login === 'scope'

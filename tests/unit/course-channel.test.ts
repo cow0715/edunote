@@ -48,6 +48,19 @@ it.each(['student','mother','father'] as const)('limits signup SMS to one allowe
   expect(sms).toHaveBeenCalledTimes(2)
   expect(network).not.toHaveBeenCalled()
 })
+it('only opts attendance into provider fallback with separate production approval',async()=>{
+  vi.stubEnv('SOLAPI_SENDER','0212345678')
+  vi.stubEnv('VERCEL_ENV','production')
+  vi.stubEnv('COURSE_ATTENDANCE_SMS_RELEASE','approved')
+  const provider=vi.fn(async (_url:string,request:RequestInit)=>Response.json(JSON.parse(String(request.body))))
+  vi.stubGlobal('fetch',provider)
+  const config={pfId:'test',templateId:'attendance',key:'k',secret:'s'}
+  const send=async(attendanceFallback:boolean)=>(await (await submitCourseAlimtalk({...config,attendanceFallback},row.mother_phone,{})).json()).message
+  expect(await send(true)).toMatchObject({from:'0212345678',kakaoOptions:{disableSms:false}})
+  expect(await send(false)).toMatchObject({kakaoOptions:{disableSms:true}})
+  vi.stubEnv('COURSE_ATTENDANCE_SMS_RELEASE','')
+  expect(await send(true)).toMatchObject({kakaoOptions:{disableSms:true}})
+})
 it.each(['student','mother','father'] as const)('never falls back to SMS for %s',async role=>{
   vi.stubEnv('SOLAPI_SENDER','02-1234-5678')
   const to=invitationRecipient(row,role).phone!

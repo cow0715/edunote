@@ -585,65 +585,61 @@ export default function MockExamsPage() {
   ]
 
   return (
-    <div className="min-h-full bg-gradient-to-b from-[var(--legacy-wash)] to-white pb-10 text-[var(--legacy-ink)]">
+    <div className="min-h-full pb-10 text-foreground">
       <div className="mx-auto max-w-7xl space-y-5">
-        <section className="flex flex-col gap-4 rounded-[24px] bg-white p-5 shadow-[0px_10px_40px_rgba(0,75,198,0.03)] lg:flex-row lg:items-center lg:justify-between">
+        <section className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <div className="flex items-center gap-2 text-sm font-bold text-[var(--legacy-blue)]">
-              <CheckCircle2 className="h-4 w-4" />
-              학년별 모의고사 운영
-            </div>
-            <h1 className="mt-2 text-3xl font-extrabold">모의고사 성적표</h1>
+            <h1 className="text-2xl font-bold">모의고사 성적표</h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-full bg-slate-100 p-1">
+            <div className="flex max-w-full flex-wrap rounded-[18px] bg-muted p-1">
               {gradeTabs.map((item) => (
                 <button
                   key={item.value}
                   aria-pressed={grade === item.value}
                   onClick={() => changeGrade(item.value)}
                   className={cn(
-                    'rounded-full px-4 py-2 text-sm font-bold transition', hoverStyles.choice, hoverStyles.compactChoice,
-                    grade === item.value ? 'bg-[#2463EB] text-white dark:bg-accent dark:text-accent-foreground shadow-sm' : 'text-slate-500 hover:text-slate-900',
+                    'min-h-11 rounded-xl px-4 py-2 text-sm font-semibold transition-colors', hoverStyles.choice, hoverStyles.compactChoice,
+                    grade === item.value ? 'bg-[var(--control-selected)] text-foreground' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
                   {item.label}
                 </button>
               ))}
             </div>
-            <Button className="rounded-full " onClick={handleCreate} disabled={createExam.isPending}>
+            <Button className="min-h-12" onClick={handleCreate} disabled={createExam.isPending}>
               <Plus className="mr-2 h-4 w-4" />
               시험 생성
             </Button>
           </div>
         </section>
 
-        <section className="grid gap-5 lg:grid-cols-[320px_1fr]">
-          <Card className="min-w-0 rounded-[24px] border-0 bg-white shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+        <section className="grid gap-4 xl:grid-cols-[300px_minmax(0,1fr)]">
+          <Card className="min-w-0 rounded-[20px] border-0 bg-card">
             <CardHeader className="pb-3">
               <CardTitle className="text-lg">시험</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <Label className="text-xs text-[var(--legacy-muted)]">연도</Label>
+                  <Label className="text-xs text-muted-foreground">연도</Label>
                   <Input value={form.exam_year} onChange={(event) => setForm({ ...form, exam_year: event.target.value })} />
                 </div>
                 <div>
-                  <Label className="text-xs text-[var(--legacy-muted)]">월</Label>
+                  <Label className="text-xs text-muted-foreground">월</Label>
                   <Input value={form.exam_month} onChange={(event) => setForm({ ...form, exam_month: event.target.value })} />
                 </div>
                 <div className="col-span-2">
-                  <Label className="text-xs text-[var(--legacy-muted)]">시험명</Label>
+                  <Label className="text-xs text-muted-foreground">시험명</Label>
                   <Input value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
                 </div>
                 <div>
-                  <Label className="text-xs text-[var(--legacy-muted)]">출처</Label>
+                  <Label className="text-xs text-muted-foreground">출처</Label>
                   <Input value={form.source} onChange={(event) => setForm({ ...form, source: event.target.value })} />
                 </div>
                 <div>
-                  <Label className="text-xs text-[var(--legacy-muted)]">응시일</Label>
+                  <Label className="text-xs text-muted-foreground">응시일</Label>
                   <Input type="date" value={form.exam_date} onChange={(event) => setForm({ ...form, exam_date: event.target.value })} />
                 </div>
               </div>
@@ -652,7 +648,7 @@ export default function MockExamsPage() {
                 {examsLoading ? (
                   <div className="h-24 animate-pulse rounded-2xl bg-slate-100" />
                 ) : gradeExams.length === 0 ? (
-                  <div className="rounded-2xl bg-slate-50 p-4 text-sm text-[var(--legacy-muted)]">고{grade} 시험이 없습니다.</div>
+                  <div className="rounded-2xl bg-slate-50 p-4 text-sm text-muted-foreground">고{grade} 시험이 없습니다.</div>
                 ) : gradeExams.map((exam) => (
                   <div
                     key={exam.id}
@@ -661,17 +657,17 @@ export default function MockExamsPage() {
                     aria-pressed={effectiveExamId === exam.id}
                     onClick={() => handleSelectExam(exam.id)}
                     onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') handleSelectExam(exam.id)
+                      if (event.currentTarget===event.target&&(event.key === 'Enter' || event.key === ' ')) {event.preventDefault();handleSelectExam(exam.id)}
                     }}
                     className={cn(
                       'w-full rounded-2xl p-4 text-left transition', hoverStyles.choice,
-                      effectiveExamId === exam.id ? 'bg-[#2463EB] text-white dark:bg-accent dark:text-accent-foreground' : 'bg-slate-50 text-slate-700 hover:bg-blue-50',
+                      effectiveExamId === exam.id ? 'bg-[var(--control-selected)] text-foreground ring-1 ring-foreground' : 'bg-muted text-foreground hover:bg-accent',
                     )}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="truncate font-bold">{exam.title}</div>
-                        <div className={cn('mt-1 text-xs', effectiveExamId === exam.id ? 'text-blue-100' : 'text-slate-400')}>
+                        <div className="mt-1 text-[13px] text-muted-foreground">
                           {exam.exam_year}년 {exam.exam_month}월 · 채점 {exam.result_count ?? 0}명
                         </div>
                       </div>
@@ -680,9 +676,9 @@ export default function MockExamsPage() {
                         size="sm"
                         variant="ghost"
                         className={cn(
-                          'h-8 shrink-0 rounded-full px-2',
+                          'size-11 shrink-0 px-2',
                           effectiveExamId === exam.id
-                            ? 'text-white dark:text-muted-foreground hover:bg-[var(--share-red-bg)] hover:text-[var(--share-red)]'
+                            ? 'text-muted-foreground hover:bg-[var(--share-red-bg)] hover:text-[var(--share-red)]'
                             : 'text-slate-400 hover:bg-red-50 hover:text-red-500',
                         )}
                         onClick={(event) => {
@@ -701,10 +697,10 @@ export default function MockExamsPage() {
           </Card>
 
           <div className="space-y-5">
-            <Card className="min-w-0 rounded-[24px] border-0 bg-white shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+            <Card className="min-w-0 rounded-[20px] border-0 bg-card">
               <CardContent className="p-5">
                 {!selectedExam ? (
-                  <div className="rounded-2xl bg-slate-50 p-8 text-center text-sm font-medium text-[var(--legacy-muted)]">
+                  <div className="rounded-2xl bg-slate-50 p-8 text-center text-sm font-medium text-muted-foreground">
                     고{grade} 시험을 생성하거나 선택하세요.
                   </div>
                 ) : (
@@ -716,7 +712,7 @@ export default function MockExamsPage() {
                           {incompleteAnswerKeyCount === 0 ? '채점 가능' : `정답 ${incompleteAnswerKeyCount}개 필요`}
                         </Badge>
                       </div>
-                      <div className="mt-2 flex flex-wrap gap-3 text-sm text-[var(--legacy-muted)]">
+                      <div className="mt-2 flex flex-wrap gap-3 text-sm text-muted-foreground">
                         <span>문항 {readyQuestionCount}/45</span>
                         <span>유형 {typeCount}개</span>
                         <span>학생 {gradeStudents.length}명</span>
@@ -731,7 +727,7 @@ export default function MockExamsPage() {
                           onClick={() => setMode(value)}
                           className={cn(
                             'flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition',
-                            mode === value ? 'bg-white text-[var(--legacy-blue)] shadow-sm' : 'text-slate-500 hover:text-slate-900',
+                            mode === value ? 'bg-background text-foreground' : 'text-slate-500 hover:text-slate-900',
                           )}
                         >
                           <Icon className="h-4 w-4" />
@@ -745,7 +741,7 @@ export default function MockExamsPage() {
             </Card>
 
             {selectedExam && mode === 'setup' && (
-              <Card className="min-w-0 rounded-[24px] border-0 bg-white shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+              <Card className="min-w-0 rounded-[20px] border-0 bg-card">
                 <CardHeader className="flex flex-row items-center justify-between">
                   <CardTitle className="text-lg">시험지 / 메타데이터</CardTitle>
                   <Button size="sm" variant="outline" className="rounded-full" onClick={openAnswerSheet}>
@@ -756,25 +752,25 @@ export default function MockExamsPage() {
                 <CardContent className="space-y-5">
                   <div className="grid gap-3 md:grid-cols-3">
                     <FileUpload label="문제지·답안지 선택" description="PDF 또는 이미지 · 여러 파일 선택 가능" inputRef={metadataInputRef} accept="application/pdf,image/*" multiple onChange={handleMetadataFile} loading={importMetadata.isPending} />
-                    <div className="rounded-[24px] bg-slate-50 p-5">
-                      <div className="text-sm text-[var(--legacy-muted)]">정답 준비</div>
+                    <div className="rounded-[20px] bg-slate-50 p-5">
+                      <div className="text-sm text-muted-foreground">정답 준비</div>
                       <div className="mt-2 text-3xl font-extrabold text-[var(--legacy-blue)]">{readyQuestionCount}</div>
-                      <div className="text-sm text-[var(--legacy-muted)]">/ 45문항</div>
+                      <div className="text-sm text-muted-foreground">/ 45문항</div>
                     </div>
-                    <div className="rounded-[24px] bg-slate-50 p-5">
-                      <div className="text-sm text-[var(--legacy-muted)]">총 배점</div>
+                    <div className="rounded-[20px] bg-slate-50 p-5">
+                      <div className="text-sm text-muted-foreground">총 배점</div>
                       <div className="mt-2 text-3xl font-extrabold text-[var(--legacy-ink)]">
                         {activeQuestions.reduce((sum, question) => sum + (question.is_void ? 0 : Number(question.points ?? 0)), 0)}
                       </div>
-                      <div className="text-sm text-[var(--legacy-muted)]">점</div>
+                      <div className="text-sm text-muted-foreground">점</div>
                     </div>
                   </div>
 
-                  <details className="rounded-[24px] bg-slate-50 p-4">
+                  <details className="rounded-[20px] bg-slate-50 p-4">
                     <summary className="cursor-pointer text-sm font-bold text-slate-700">문항 메타데이터 검수</summary>
                     <div className="mt-4 max-h-[420px] overflow-auto rounded-2xl bg-white">
                       <table className="w-full min-w-[760px] text-sm">
-                        <thead className="sticky top-0 bg-white text-xs text-[var(--legacy-muted)]">
+                        <thead className="sticky top-0 bg-white text-xs text-muted-foreground">
                           <tr>
                             <th className="px-3 py-2 text-left">번호</th>
                             <th className="px-3 py-2 text-left">정답</th>
@@ -833,7 +829,7 @@ export default function MockExamsPage() {
 
             {selectedExam && mode === 'grading' && (
               <section className="grid gap-5 2xl:grid-cols-[320px_minmax(0,1fr)]">
-                <Card className="rounded-[24px] border-0 bg-white shadow-[0px_10px_40px_rgba(0,75,198,0.03)] 2xl:col-span-2">
+                <Card className="rounded-[20px] border-0 bg-card 2xl:col-span-2">
                   <CardContent className="p-5">
                     <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                       <div className="min-w-0">
@@ -841,7 +837,7 @@ export default function MockExamsPage() {
                           <Camera className="h-4 w-4" />
                           OMR 일괄 채점
                         </div>
-                        <p className="mt-1 text-sm font-medium text-[var(--legacy-muted)]">
+                        <p className="mt-1 text-sm font-medium text-muted-foreground">
                           수능형 OMR PDF를 한 번에 올리면 페이지별 이름과 1~45번 마킹을 읽고, 확실한 학생은 자동 저장합니다.
                         </p>
                       </div>
@@ -849,7 +845,7 @@ export default function MockExamsPage() {
                     </div>
 
                     {omrBatchReviewItems.length > 0 && (
-                      <div className="mt-5 space-y-3 rounded-[24px] bg-slate-50 p-4">
+                      <div className="mt-5 space-y-3 rounded-[20px] bg-slate-50 p-4">
                         <div className="flex items-center gap-2 text-sm font-extrabold text-[var(--legacy-ink)]">
                           <AlertTriangle className="h-4 w-4 text-amber-500" />
                           확인이 필요한 답안지 {omrBatchReviewItems.length}장
@@ -897,7 +893,7 @@ export default function MockExamsPage() {
                   </CardContent>
                 </Card>
 
-                <Card className="min-w-0 rounded-[24px] border-0 bg-white shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+                <Card className="min-w-0 rounded-[20px] border-0 bg-card">
                   <CardHeader className="pb-3">
                     <CardTitle className="flex items-center gap-2 text-lg">
                       <Users className="h-5 w-5 text-[var(--legacy-blue)]" />
@@ -937,12 +933,12 @@ export default function MockExamsPage() {
                   </CardContent>
                 </Card>
 
-                <Card className="min-w-0 rounded-[24px] border-0 bg-white shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+                <Card className="min-w-0 rounded-[20px] border-0 bg-card">
                   <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <CardTitle className="text-lg">{selectedStudent?.name ?? '학생 선택'}</CardTitle>
                       {selectedStudent && (
-                        <p className="mt-1 text-sm text-[var(--legacy-muted)]">
+                        <p className="mt-1 text-sm text-muted-foreground">
                           {schoolLabel(selectedStudent.school) ?? '학교 미입력'} · 고{grade}
                         </p>
                       )}
@@ -967,28 +963,28 @@ export default function MockExamsPage() {
                       <>
                         <div className="grid gap-3 sm:grid-cols-4">
                           <div className="rounded-2xl bg-blue-50 p-4">
-                            <div className="text-xs font-bold text-[var(--legacy-muted)]">점수</div>
+                            <div className="text-xs font-bold text-muted-foreground">점수</div>
                             <div className="mt-1 text-3xl font-extrabold text-[var(--legacy-blue)]">{selectedResult?.raw_score ?? '-'}</div>
                           </div>
                           <div className="rounded-2xl bg-slate-50 p-4">
-                            <div className="text-xs font-bold text-[var(--legacy-muted)]">등급</div>
+                            <div className="text-xs font-bold text-muted-foreground">등급</div>
                             <div className="mt-1 text-3xl font-extrabold">{selectedResult?.grade ?? '-'}</div>
                           </div>
                           <div className="rounded-2xl bg-slate-50 p-4">
-                            <div className="text-xs font-bold text-[var(--legacy-muted)]">듣기</div>
+                            <div className="text-xs font-bold text-muted-foreground">듣기</div>
                             <div className="mt-2 text-xl font-extrabold">{selectedResult ? resultRate(selectedResult.listening_correct, selectedResult.listening_total) : '-'}</div>
                           </div>
                           <div className="rounded-2xl bg-slate-50 p-4">
-                            <div className="text-xs font-bold text-[var(--legacy-muted)]">독해</div>
+                            <div className="text-xs font-bold text-muted-foreground">독해</div>
                             <div className="mt-2 text-xl font-extrabold">{selectedResult ? resultRate(selectedResult.reading_correct, selectedResult.reading_total) : '-'}</div>
                           </div>
                         </div>
 
-                        <div className="rounded-[24px] bg-slate-50 p-5">
+                        <div className="rounded-[20px] bg-slate-50 p-5">
                           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                             <div>
                               <p className="text-sm font-extrabold text-[var(--legacy-ink)]">답안지 업로드 및 OCR 채점</p>
-                              <p className="mt-1 text-sm text-[var(--legacy-muted)]">
+                              <p className="mt-1 text-sm text-muted-foreground">
                                 PDF, 이미지, 캡쳐 파일 모두 같은 OCR 채점으로 처리하고 성적표 발행 목록에 반영합니다.
                               </p>
                             </div>
@@ -997,30 +993,30 @@ export default function MockExamsPage() {
                           {selectedResult ? (
                             <div className="mt-4 grid gap-2 sm:grid-cols-3">
                               <div className="rounded-2xl bg-white p-4">
-                                <p className="text-xs font-bold text-[var(--legacy-muted)]">채점 상태</p>
+                                <p className="text-xs font-bold text-muted-foreground">채점 상태</p>
                                 <p className="mt-1 font-extrabold text-[var(--legacy-blue)]">완료</p>
                               </div>
                               <div className="rounded-2xl bg-white p-4">
-                                <p className="text-xs font-bold text-[var(--legacy-muted)]">마지막 저장</p>
+                                <p className="text-xs font-bold text-muted-foreground">마지막 저장</p>
                                 <p className="mt-1 font-extrabold">{formatKoreanDate(selectedResult.updated_at)}</p>
                               </div>
                               <div className="rounded-2xl bg-white p-4">
-                                <p className="text-xs font-bold text-[var(--legacy-muted)]">성적표</p>
+                                <p className="text-xs font-bold text-muted-foreground">성적표</p>
                                 <p className="mt-1 font-extrabold">{latestReport(selectedResult) ? '발행됨' : '미발행'}</p>
                               </div>
                             </div>
                           ) : (
-                            <div className="mt-4 rounded-2xl bg-white p-5 text-sm font-medium text-[var(--legacy-muted)]">
+                            <div className="mt-4 rounded-2xl bg-white p-5 text-sm font-medium text-muted-foreground">
                               아직 채점 결과가 없습니다.
                             </div>
                           )}
                         </div>
 
-                        <div className="rounded-[24px] bg-slate-50 p-5">
+                        <div className="rounded-[20px] bg-slate-50 p-5">
                           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                             <div>
                               <p className="text-sm font-extrabold text-[var(--legacy-ink)]">수동 입력</p>
-                              <p className="mt-1 text-sm text-[var(--legacy-muted)]">
+                              <p className="mt-1 text-sm text-muted-foreground">
                                 OCR이 빠뜨린 문항만 눌러 보정하거나, 전체 답안을 직접 입력해 저장할 수 있습니다.
                               </p>
                             </div>
@@ -1072,11 +1068,11 @@ export default function MockExamsPage() {
             )}
 
             {selectedExam && mode === 'reports' && (
-              <Card className="min-w-0 rounded-[24px] border-0 bg-white shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+              <Card className="min-w-0 rounded-[20px] border-0 bg-card">
                 <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <CardTitle className="text-lg">학생별 성적표</CardTitle>
-                    <p className="mt-1 text-sm font-medium text-[var(--legacy-muted)]">
+                    <p className="mt-1 text-sm font-medium text-muted-foreground">
                       미발행 {unpublishedResults.length}명 · 발행됨 {(detail?.results.length ?? 0) - unpublishedResults.length}명
                     </p>
                   </div>
@@ -1105,17 +1101,17 @@ export default function MockExamsPage() {
                   {detailLoading ? (
                     <div className="h-40 animate-pulse rounded-2xl bg-slate-100" />
                   ) : !detail?.results.length ? (
-                    <div className="rounded-2xl bg-slate-50 p-8 text-center text-sm font-medium text-[var(--legacy-muted)]">채점된 학생이 없습니다.</div>
+                    <div className="rounded-2xl bg-slate-50 p-8 text-center text-sm font-medium text-muted-foreground">채점된 학생이 없습니다.</div>
                   ) : (
                     <div className="space-y-4">
-                      <div className="rounded-[24px] bg-slate-50 p-4">
+                      <div className="rounded-[20px] bg-slate-50 p-4">
                         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2 text-sm font-extrabold text-[var(--legacy-ink)]">
                               <MessageSquare className="h-4 w-4 text-[var(--legacy-blue)]" />
                               성적표 문자 전송
                             </div>
-                            <p className="mt-1 text-sm font-medium text-[var(--legacy-muted)]">
+                            <p className="mt-1 text-sm font-medium text-muted-foreground">
                               발행된 성적표 링크를 선택한 수신자에게 전송합니다. 기본 수신자는 어머니와 학생입니다.
                             </p>
                             <Textarea
@@ -1123,7 +1119,7 @@ export default function MockExamsPage() {
                               onChange={(event) => setReportMessageTemplate(event.target.value)}
                               className="mt-3 min-h-28 resize-none rounded-2xl bg-white text-sm"
                             />
-                            <p className="mt-2 text-xs font-medium text-[var(--legacy-muted)]">
+                            <p className="mt-2 text-xs font-medium text-muted-foreground">
                               사용 가능: {'{학생명}'} {'{시험명}'} {'{성적표링크}'}
                             </p>
                           </div>
@@ -1152,7 +1148,7 @@ export default function MockExamsPage() {
                               {sendReports.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
                               발행 성적표 전송
                             </Button>
-                            <p className="text-xs font-medium text-[var(--legacy-muted)]">
+                            <p className="text-xs font-medium text-muted-foreground">
                               대상 {publishedResults.length}명 · 미발행 {unpublishedResults.length}명
                             </p>
                           </div>
@@ -1172,7 +1168,7 @@ export default function MockExamsPage() {
                                 <span className="text-base font-extrabold">{studentName(result.student)}</span>
                                 {report ? <Badge className="bg-blue-100 text-[var(--legacy-blue)]">발행됨</Badge> : <Badge variant="outline">미발행</Badge>}
                               </div>
-                              <div className="mt-1 flex flex-wrap gap-3 text-sm text-[var(--legacy-muted)]">
+                              <div className="mt-1 flex flex-wrap gap-3 text-sm text-muted-foreground">
                                 <span>{result.raw_score ?? '-'}점</span>
                                 <span>{result.grade ?? '-'}등급</span>
                                 <span>듣기 {resultRate(result.listening_correct, result.listening_total)}</span>

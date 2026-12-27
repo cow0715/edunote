@@ -29,7 +29,7 @@ export function WordRelationChips({ word, className }: { word: VocabWord; classN
       {synonyms.map((value, index) => (
         <span
           key={`syn-${value}-${index}`}
-          className="rounded-full bg-[var(--share-box)] px-2 py-0.5 text-[11px] font-medium text-[var(--share-body2)]"
+          className="rounded-full bg-[var(--share-box)] px-2 py-0.5 text-[13px] font-medium text-[var(--share-body2)]"
         >
           유의 {value}
         </span>
@@ -37,7 +37,7 @@ export function WordRelationChips({ word, className }: { word: VocabWord; classN
       {antonyms.map((value, index) => (
         <span
           key={`ant-${value}-${index}`}
-          className="rounded-full bg-[var(--share-box)] px-2 py-0.5 text-[11px] font-medium text-[var(--share-body2)]"
+          className="rounded-full bg-[var(--share-box)] px-2 py-0.5 text-[13px] font-medium text-[var(--share-body2)]"
         >
           반의 {value}
         </span>
@@ -60,7 +60,7 @@ export function ExampleBox({
     <div className={`rounded-[12px] bg-[var(--share-box-on-card)] px-3 py-2 ${className ?? ''}`}>
       <p className="text-[12px] italic leading-relaxed text-[var(--share-body)]">{sentence}</p>
       {translation && (
-        <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--share-muted2)]">{translation}</p>
+        <p className="mt-0.5 text-[13px] leading-relaxed text-[var(--share-muted)]">{translation}</p>
       )}
     </div>
   )
@@ -79,7 +79,7 @@ export function NoteBlock({ label, children }: { label: string; children: React.
 /** 유형 태그칩 — 무채색. 색을 빼야 내 답/정답이 먼저 읽힌다 */
 export function ConceptChip({ name }: { name: string }) {
   return (
-    <span className="rounded-full bg-[var(--share-box)] px-2 py-0.5 text-[11px] font-medium text-[var(--share-muted)]">
+    <span className="rounded-full bg-[var(--share-box)] px-2 py-0.5 text-[13px] font-medium text-[var(--share-muted)]">
       {name}
     </span>
   )

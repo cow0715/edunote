@@ -152,7 +152,7 @@ function AnalysisDisclosure({ title, unit, children, deferContent = false }: { t
     <details open={open} className="group border-t border-[var(--share-line)] px-1.5">
       <summary onClick={(event) => { event.preventDefault(); setOpen(!open) }} className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
         <span className="text-[13px] font-bold">{title}</span>
-        <span className="flex shrink-0 items-center gap-2 text-[11px] text-[var(--share-muted)]">{unit}<ChevronRight size={16} className="transition-transform group-open:rotate-90" aria-hidden /></span>
+        <span className="flex shrink-0 items-center gap-2 text-[13px] text-[var(--share-muted)]">{unit}<ChevronRight size={16} className="transition-transform group-open:rotate-90" aria-hidden /></span>
       </summary>
       <section aria-label={title} className="pt-1 pb-5">
         {(!deferContent || open) && children}
@@ -179,7 +179,7 @@ function TypeOverview({ summary, onTagClick }: { summary: ShareAnalysisSummary; 
             className={`${PRESS} flex min-h-11 items-center justify-between gap-2 rounded-xl px-2 text-left`}
             style={{ background: open && status === group ? T.boxOnCard : undefined }}>
             <span className="text-[12px] font-semibold" style={{ color: group === 'priority' ? T.red : T.muted }}>{ANALYSIS_STATUS_LABELS[group]}</span>
-            <span className="text-[20px] font-bold tabular-nums" style={{ color: group === 'priority' ? T.red : T.ink }}>{summary.statusCounts[group]}<span className="ml-1 text-[11px] font-medium text-[var(--share-muted)]">개</span></span>
+            <span className="text-[20px] font-bold tabular-nums" style={{ color: group === 'priority' ? T.red : T.ink }}>{summary.statusCounts[group]}<span className="ml-1 text-[13px] font-medium text-[var(--share-muted)]">개</span></span>
           </button>)}
         </div>
         <button type="button" aria-expanded={open} onClick={() => { if (!open) setStatus('all'); setOpen(!open) }}
@@ -190,7 +190,7 @@ function TypeOverview({ summary, onTagClick }: { summary: ShareAnalysisSummary; 
       {open && <Card title="전체 유형" aside={`${summary.types.length}개 유형`}>
         <section aria-label="유형 목록">
           <TypeList key={searchKey} types={summary.types} status={status} onStatusChange={setStatus} onTagClick={onTagClick} />
-          <p className="mt-4 text-[11px] leading-relaxed text-[var(--share-muted)]">{ANALYSIS_MIN_APPEARANCES}회·{ANALYSIS_MIN_QUESTIONS}문항 미만은 판정을 보류해요. 여러 유형에 속한 문제는 각 유형에 포함돼요.</p>
+          <p className="mt-4 text-[13px] leading-relaxed text-[var(--share-muted)]">{ANALYSIS_MIN_APPEARANCES}회·{ANALYSIS_MIN_QUESTIONS}문항 미만은 판정을 보류해요. 여러 유형에 속한 문제는 각 유형에 포함돼요.</p>
         </section>
       </Card>}
     </section>
@@ -216,7 +216,7 @@ function TypeList({ types, status, onStatusChange, onTagClick }: { types: Analys
           {STATUS_DISPLAY_ORDER.map((group) => <option key={group} value={group}>{ANALYSIS_STATUS_LABELS[group]} ({types.filter((type) => type.status === group).length})</option>)}
         </select>
       </div>
-      <p className="mt-3 text-[11px] text-[var(--share-muted)]" role="status">{matched.length}유형{matched.length > shown.length ? ` 중 ${shown.length}유형 표시` : ''}</p>
+      <p className="mt-3 text-[13px] text-[var(--share-muted)]" role="status">{matched.length}유형{matched.length > shown.length ? ` 중 ${shown.length}유형 표시` : ''}</p>
       {matched.length === 0 && <p className="py-5 text-[13px] text-[var(--share-muted)]">조건에 맞는 유형이 없어요.</p>}
       <div className="mt-4 space-y-5">
         {STATUS_DISPLAY_ORDER.map((group) => {
@@ -241,7 +241,7 @@ function TypeList({ types, status, onStatusChange, onTagClick }: { types: Analys
           </section>
         })}
       </div>
-      {matched.length > 8 && <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} className={`${PRESS} mt-3 min-h-11 text-[13px] font-bold text-[var(--share-blue)]`}>{expanded ? '유형 접기' : `유형 ${matched.length - 8}개 더 보기`}</button>}
+      {matched.length > 8 && <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} className={`${PRESS} mt-3 min-h-11 text-[13px] font-bold text-[var(--share-blue-deep)]`}>{expanded ? '유형 접기' : `유형 ${matched.length - 8}개 더 보기`}</button>}
     </>
   )
 }
@@ -288,13 +288,13 @@ function TrendList({ types, model, onTagClick }: { types: AnalysisType[]; model:
                     {type.points.map((point) => <p key={point.weekId} className="tabular-nums">{label(point.weekId)} · {point.correct}/{point.total}문항 정답 · {point.rate}%</p>)}
                   </div>
                 </details>
-                {type.wrong > 0 && <button type="button" onClick={() => onTagClick(type.id, type.name)} aria-label={`${type.name} 관련 오답 보기`} className={`${PRESS} flex min-h-11 items-center gap-2 text-[13px] font-semibold text-[var(--share-blue)]`}>관련 오답 보기<ArrowRight size={14} aria-hidden /></button>}
+                {type.wrong > 0 && <button type="button" onClick={() => onTagClick(type.id, type.name)} aria-label={`${type.name} 관련 오답 보기`} className={`${PRESS} flex min-h-11 items-center gap-2 text-[13px] font-semibold text-[var(--share-blue-deep)]`}>관련 오답 보기<ArrowRight size={14} aria-hidden /></button>}
               </div>
             )
           })}
         </div>
       </Card>
-      {types.length > 3 && <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} className={`${PRESS} mt-2 min-h-11 text-[13px] font-bold text-[var(--share-blue)]`}>{expanded ? '변화 접기' : `다른 유형 변화 ${types.length - 3}개 보기`}</button>}
+      {types.length > 3 && <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} className={`${PRESS} mt-2 min-h-11 text-[13px] font-bold text-[var(--share-blue-deep)]`}>{expanded ? '변화 접기' : `다른 유형 변화 ${types.length - 3}개 보기`}</button>}
     </>
   )
 }

@@ -24,6 +24,9 @@ export async function finishDirectPortal(
     p_role: role, p_kakao: String(kakaoId), p_session: hashToken(value), p_phone: phone,
   })
   if (error) return back('retry')
+  if(role==='student'&&backPath.startsWith('/join/class?qr=')&&(data==='mismatch'||data==='consent')){
+    return NextResponse.redirect(new URL(backPath+'&register=1',callback))
+  }
   if (data === 'consent' && !linking) return back('connect')
   if (data !== 'linked') return back('mismatch')
   const ttl = role === 'parent' ? parentLifetime : 7 * 86400

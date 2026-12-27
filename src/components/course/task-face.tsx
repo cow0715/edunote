@@ -10,12 +10,14 @@ export function TaskFace({task,label,busy=false}:{task:TaskInfo;label:string;bus
   return <>
     <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--share-blue-bg)] text-[var(--share-blue-deep)]"><Icon size={21} aria-hidden/></span>
     <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-      <span className="block text-[15px] font-bold">{task.name}</span>
+      <span className="block text-[17px] font-bold">{task.name}</span>
       {task.detail&&<span className="block text-[13px] font-normal text-[var(--share-muted)]">{task.detail}</span>}
       <span className="block text-xs font-medium text-[var(--share-body2)]">{task.note}</span>
-      <span className="mt-1 block text-sm font-bold text-[var(--share-blue-deep)]" aria-live="polite">{label}</span>
     </span>
-    {busy?<LoaderCircle aria-hidden className="size-5 shrink-0 motion-safe:animate-spin"/>:<ChevronRight aria-hidden className="size-5 shrink-0 text-[var(--share-blue-deep)]"/>}
+    <span className="flex min-h-13 w-full items-center justify-center gap-2 rounded-[15px] bg-[var(--share-blue-solid)] px-3 py-2 text-center text-[16px] font-bold text-[var(--share-on-solid)]" aria-live="polite">
+    {label}
+    {busy?<LoaderCircle aria-hidden className="size-5 shrink-0 motion-safe:animate-spin"/>:<ChevronRight aria-hidden className="size-5 shrink-0"/>}
+    </span>
   </>
 }
 

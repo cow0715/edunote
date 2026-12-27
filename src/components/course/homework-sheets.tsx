@@ -24,8 +24,8 @@ export async function HomeworkSheets({students,fields,questions,tasks,studentMan
       <h2 className="font-bold">학생 과제 제출</h2>
       {students.map(student=>{
         const sheet=data.find(row=>row.student_id===student.id)
-        return <div key={student.id} className="rounded-xl border bg-card p-3">
-          <p className="font-semibold">{student.name} · {sheet?.submitted?'제출 완료':'미제출'}</p>
+        return <div key={student.id} className="min-w-0 rounded-[20px] bg-card p-4">
+          <p className="flex flex-wrap items-center justify-between gap-2 font-semibold"><span>{student.name}</span><span className={sheet?.submitted?'text-[var(--share-blue-deep)]':'text-muted-foreground'}>{sheet?.submitted?'제출 완료':'미제출'}</span></p>
           {sheet?.submitted&&<ul className="mt-2 divide-y">
             {[...sheet.completed,...sheet.remaining].map(item=><li key={item} className="flex justify-between gap-3 py-2">
               <span>{item}</span><span className="shrink-0 text-muted-foreground">{sheet.completed.includes(item)?'완료':'미완료'}</span>
@@ -70,7 +70,7 @@ export async function HomeworkSheets({students,fields,questions,tasks,studentMan
             {blank&&tasks?.length?<fieldset className="grid gap-2"><legend>미완료 항목만 체크를 해제하세요</legend>
             <input type="hidden" name="taskVersion" value={JSON.stringify(tasks)}/>
             {tasks.map(t=><label key={t} className="flex min-h-11 items-center gap-2"><input type="checkbox" defaultChecked className="size-5 accent-primary" name="doneTask" value={t}/>{t}</label>)}
-            <label>학생이 적은 질문<textarea name="question" maxLength={1000} className="block w-full rounded-xl border p-2"/></label></fieldset>:<fieldset className="min-w-0"><legend>이번에 완료한 항목만 체크하세요</legend>
+            <label>학생이 적은 질문<textarea name="question" maxLength={1000} className="block w-full rounded-xl border p-2 text-base sm:text-sm"/></label></fieldset>:<fieldset className="min-w-0"><legend>이번에 완료한 항목만 체크하세요</legend>
               <p className="text-xs text-muted-foreground">{stage===2?'보완한 항목을 반영합니다. 추가 알림은 보내지 않아요.':'체크하지 않은 항목은 미완료로 남고 알림 대상이 됩니다.'}</p>{remaining.map(item=><label key={item} className="flex min-h-11 items-center gap-2">
               <input type="checkbox" className="size-5 accent-primary" name="completed" value={item}/>{item}</label>)}</fieldset>}
           {!blank&&<label>추가 질문 (선택) <textarea name="question" maxLength={1000} className="block min-w-0 w-full rounded-xl border p-2 text-base sm:text-sm"/></label>}

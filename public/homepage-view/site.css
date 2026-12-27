@@ -416,3 +416,6 @@ body:has(>#homepage-root){margin:0}
 .chu .syntax-example p[lang=en]{font-size:clamp(21px,2vw,28px);line-height:1.45;letter-spacing:0;margin:0}
 .chu .syntax-example strong{color:var(--blue)}
 @media(max-width:795px){.chu .syntax-example{grid-template-columns:1fr;gap:20px;padding-block:36px}}
+
+.chu header .logo{display:inline-flex;align-items:center;min-height:44px}
+.chu footer .course-link{min-width:44px}

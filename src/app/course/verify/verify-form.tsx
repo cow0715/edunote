@@ -56,7 +56,7 @@ export function VerifyForm({ action, enabled }: {
     </>}
     {busy ? <p className="py-3 text-center text-sm"><WriteStatus>{code.length === 6 ? '인증번호 확인 중…' : '문자 요청 중…'}</WriteStatus></p>
       : message && <p role="alert" className="text-sm text-destructive">{message}</p>}
-    <Button variant={entering ? 'ghost' : 'default'} className="min-h-12" disabled={busy || remaining > 0}
+    <Button variant={entering ? 'ghost' : 'action'} className="min-h-[52px] rounded-[15px] text-base" disabled={busy || remaining > 0}
       type="submit" name="op" value="send" formNoValidate>
       {remaining ? remaining+'초 후 다시 받기' : entering ? '인증번호 다시 받기' : '인증번호 받기'}
     </Button>

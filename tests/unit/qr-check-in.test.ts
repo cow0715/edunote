@@ -1,0 +1,39 @@
+import {afterEach,expect,it,vi} from 'vitest'
+import {checkIn} from '@/app/join/class/actions'
+import {finishDirectPortal} from '@/app/api/auth/course/direct-portal'
+
+const mocks=vi.hoisted(()=>({rpc:vi.fn(),schedule:vi.fn(),student:vi.fn(),set:vi.fn()}))
+vi.mock('server-only',()=>({}))
+vi.mock('next/headers',()=>({
+  headers:async()=>new Headers({origin:'https://student.chujihye.com'}),cookies:async()=>({set:mocks.set}),
+}))
+vi.mock('@/lib/supabase/service',()=>({createServiceClient:()=>({rpc:mocks.rpc})}))
+vi.mock('@/lib/course-access',()=>({studentAccount:mocks.student,courseToken:()=>'session',hashToken:()=>'hash',sessionCookie:'student',cookieOptions:{}}))
+vi.mock('@/lib/parent-session',()=>({parentCookie:'parent',parentLifetime:1}))
+vi.mock('@/lib/attendance-delivery',()=>({scheduleAttendance:mocks.schedule}))
+afterEach(()=>{vi.unstubAllEnvs();vi.resetAllMocks()})
+
+const qr='r'.repeat(32)
+const path='/join/class?qr='+qr
+const origin='https://student.chujihye.com'
+it('resumes the QR after Kakao login and sends a new account to registration',async()=>{
+  mocks.rpc.mockResolvedValueOnce({data:'linked'}).mockResolvedValueOnce({data:'consent'})
+  const login=()=>finishDirectPortal('student',123,false,null,origin+'/api/auth/kakao/callback',path)
+  expect((await login()).headers.get('location')).toBe(origin+path)
+  expect((await login()).headers.get('location')).toBe(origin+path+'&register=1')
+  expect(mocks.set).toHaveBeenCalledTimes(1)
+})
+it('only accepts the session student and schedules a single first arrival',async()=>{
+  vi.stubEnv('EDUNOTE_DOMAIN','chujihye.com')
+  mocks.student.mockResolvedValueOnce(null).mockResolvedValue('session-student')
+  expect(await checkIn(qr)).toMatchObject({message:expect.stringContaining('로그인'),login:'/api/auth/kakao/login?returnTo='+encodeURIComponent(path)})
+  expect(mocks.rpc).not.toHaveBeenCalled()
+  for(const status of ['late','duplicate','review','other','holiday','outside']){
+    mocks.rpc.mockResolvedValueOnce({data:{status,id:'id',time:'18:23'}})
+    const result=await checkIn(qr)
+    expect(result.time).toBe(['duplicate','late'].includes(status)?'18:23':undefined)
+  }
+  expect(mocks.rpc).toHaveBeenCalledWith('scan_class_attendance',{p_token:qr,p_student:'session-student'})
+  expect(mocks.schedule).toHaveBeenCalledTimes(1)
+  expect(mocks.schedule).toHaveBeenCalledWith([{id:'id',revision:0}])
+})

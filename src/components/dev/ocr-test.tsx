@@ -147,7 +147,7 @@ export default function OcrTest() {
                   onCheckedChange={() => toggleTest(id)}
                   className="mt-0.5"
                 />
-                <Label htmlFor={id} className="cursor-pointer leading-snug">
+                <Label htmlFor={id} className="min-h-11 cursor-pointer flex-col items-start justify-center gap-1 leading-snug">
                   <span className="font-medium text-sm">{label}</span>
                   <span className="block text-xs text-muted-foreground">{desc}</span>
                 </Label>
@@ -155,7 +155,7 @@ export default function OcrTest() {
             ))}
 
             <Button
-              className="w-full mt-2"
+              className="min-h-11 w-full mt-2"
               disabled={!fileData || selectedTests.size === 0 || loading}
               onClick={runTests}
             >
@@ -257,11 +257,11 @@ export default function OcrTest() {
               const expanded = expandedRaw.has(id)
               return (
                 <Card key={id}>
-                  <CardHeader className="pb-2 cursor-pointer" onClick={() => toggleRaw(id)}>
-                    <div className="flex items-center justify-between">
-                      <CardTitle className="text-sm">{label} — 원본 OCR 텍스트</CardTitle>
+                  <CardHeader className="pb-2">
+                    <button className="flex min-h-11 items-center justify-between text-left" aria-expanded={expanded} onClick={() => toggleRaw(id)}>
+                      <span className="text-sm font-semibold">{label} — 원본 OCR 텍스트</span>
                       {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                    </div>
+                    </button>
                   </CardHeader>
                   {expanded && (
                     <CardContent>

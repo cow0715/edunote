@@ -26,12 +26,12 @@ export function VocabResult({title, correct, total, passed, wrong, right, childr
           {passed?'통과':'재시험 대상'}
         </span>
       </div>
-      <p className="my-3 text-sm font-semibold tabular-nums"><strong className="text-3xl tracking-tight">{correct}</strong> / {total}개 정답</p>
+      <p className="my-3 text-sm font-semibold tabular-nums"><strong className="text-[38px] tracking-tight">{correct}</strong> / {total}개 정답</p>
       <div aria-hidden className="h-2 overflow-hidden rounded-full bg-[var(--share-line-strong)]"><div className="h-full rounded-full bg-[var(--share-blue)]" style={{width:(total ? 100*correct/total : 0)+'%'}}/></div>
       <p className="mt-3 text-sm text-[var(--share-body2)]">{passed ? wrong.length?'통과했어요. 틀린 단어는 오답노트에서 복습해요.':'모든 단어를 맞혔어요.' : '남은 단어 '+wrong.length+'개만 다시 풀면 돼요.'}</p>
     </div>
     {wrong.length>0 && <ul aria-label="틀린 단어" className="grid gap-2">
-      {wrong.map((item,i)=><li key={i} className="rounded-[18px] bg-[var(--share-card)] px-5 py-4 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200" style={{animationDelay:Math.min(i,3)*40+'ms',animationFillMode:'both'}}>
+      {wrong.map((item,i)=><li key={i} className="rounded-[18px] bg-[var(--share-box-on-card)] px-5 py-4 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200" style={{animationDelay:Math.min(i,3)*40+'ms',animationFillMode:'both'}}>
         <b lang="en" className="text-lg">{item.word}</b>
         <AnswerPair item={item}/>
       </li>)}

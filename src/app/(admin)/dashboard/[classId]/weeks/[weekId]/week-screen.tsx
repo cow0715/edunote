@@ -308,23 +308,23 @@ export default function WeekDetailPage({ params, view = 'home' }: { view?: 'home
   )
   if (standalone) return <div className="mx-auto w-full min-w-0 max-w-7xl">
     <UnsavedChangesGuard dirty={isDirty || childDirty || editedTasks} busy={updateWeek.isPending || childBusy} />
-    <Link href={base} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+    <Link href={base} className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground wrap-anywhere">
       <ChevronRight className="size-4 rotate-180" />{cls?.name} · {weekDisplay} 홈
     </Link>
-    <div className="my-5 flex items-center justify-between gap-3">
+    <div className="mt-2 mb-5 flex flex-wrap items-center justify-between gap-3">
       <h1 className="shrink-0 text-2xl font-bold">{dialogName}</h1>
       <div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link href={base+(recording?'/settings':'/records')}>{recording?'수업 준비':'수업 기록'}</Link></Button>
         {!legacy&&<Button asChild variant="action" className="min-h-11"><Link href={base}>수업 가이드에서 다음 단계 보기</Link></Button>}
       </div>
     </div>
     <SettingsEditContext.Provider value={reportPanel}>
-      <section className="min-w-0 rounded-xl border bg-card pt-4">{editor}</section>
+      <section className="min-w-0 rounded-[20px] bg-card pt-4">{editor}</section>
     </SettingsEditContext.Provider>
   </div>
   return (
     <div>
       {/* Breadcrumb */}
-      <div className="mb-6 flex items-center gap-1 text-sm text-gray-500">
+      <div className="mb-3 flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground wrap-anywhere [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
         <Link href="/dashboard" className="hover:text-gray-700 transition-colors">
           수업 목록
         </Link>
@@ -340,13 +340,13 @@ export default function WeekDetailPage({ params, view = 'home' }: { view?: 'home
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[23px] leading-[1.32] font-bold tracking-[-0.025em] text-foreground">{weekDisplay}</h1>
-          <div className="mt-1 flex gap-3 text-xs text-gray-400">
+          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
             {week.start_date && <span>{new Date(week.start_date+'T00:00:00').toLocaleDateString('ko-KR')}</span>}
             {week.vocab_total > 0 && <span>단어 {week.vocab_total}개</span>}
             {week.homework_total > 0 && <span>숙제 {week.homework_total}개</span>}
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:[&_a]:flex-1 [&_a]:min-h-12">
           {!legacy ? <>
             <Button asChild><Link href={base+'/records'}>수업 기록</Link></Button>
             <Button variant="outline" asChild><Link href={base+'/settings'}><Settings className="size-4"/>수업 준비</Link></Button>

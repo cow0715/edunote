@@ -1,13 +1,5 @@
 'use client'
 
-// 단어 탭 — "단어장".
-//
-// design_handoff_share_report/README.md "5. 단어" 가 원본이다.
-//   · 타이틀 + "N/M개 표시" → 검색 → 필터 칩 → 주차 아코디언.
-//   · 프로토타입은 "틀린 단어" 만 있었지만 실제 데이터에는 사전학습 단어장 전체가 있다.
-//     그래서 칩으로 오답/재시험/미작성을 좁히고, 주차·지문·품사·예문 같은 세부 조건은
-//     "상세 조건" 뒤로 접어 둔다 (README 가 말한 "필터 로직 재사용").
-
 import { WordPractice } from './word-practice'
 import { ReportPicker } from '@/components/course/report-picker'
 import { useDeferredValue, useMemo, useState } from 'react'
@@ -30,7 +22,7 @@ import {
 } from '../share-utils'
 
 
-const SELECT_LABEL_CLASS = 'text-[10px] font-bold text-[var(--share-muted2)]'
+const SELECT_LABEL_CLASS = 'text-[13px] font-bold text-[var(--share-muted)]'
 
 const MODE_CHIPS: { id: VocabStudyMode; label: string }[] = [
   { id: 'all', label: '전체' },
@@ -41,7 +33,7 @@ const MODE_CHIPS: { id: VocabStudyMode; label: string }[] = [
 
 export function VocabTab({
   showHeading = true,
-  practice = false,
+  practice=false,
   reviewByWord,
   model,
   filter,
@@ -49,7 +41,7 @@ export function VocabTab({
   onResetFilters,
 }: {
   showHeading?: boolean
-  practice?: boolean
+  practice?:boolean
   reviewByWord?: Record<string,boolean>
   model: ShareModel
   filter: VocabFilterState
@@ -117,7 +109,7 @@ export function VocabTab({
 
   return (
     <>
-      <div className="px-1.5 pt-1">
+      <div className="px-3 pt-1">
         {showHeading && <h1 className="text-[22px] font-extrabold tracking-[-0.02em]">단어장</h1>}
         <p className="mt-0.5 text-[13px] text-[var(--share-muted)] tabular-nums">
           {filteredVocabItems.length}/{vocabStudyItems.length}개 표시
@@ -131,10 +123,10 @@ export function VocabTab({
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--share-disabled)]" />
           <input
-            value={filter.search}
+            type="search" value={filter.search}
             onChange={(e) => onFilterChange({ search: e.target.value })}
             aria-label="단어장 검색" placeholder="단어, 뜻, 유의어, 반의어 검색"
-            className="h-11 w-full rounded-[18px] bg-[var(--share-box)] pr-3 pl-10 text-base font-medium text-[var(--share-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--share-blue)] placeholder:text-[var(--share-muted)]"
+            className="h-14 w-full rounded-[18px] bg-[var(--share-card)] pr-3 pl-10 text-base font-medium text-[var(--share-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--share-blue)] placeholder:text-[var(--share-muted)]"
           />
         </div>
 
@@ -148,7 +140,7 @@ export function VocabTab({
                 aria-pressed={active}
                 onClick={() => onFilterChange({ studyMode: mode.id })}
                 className={`${PRESS} min-h-11 rounded-full px-3 py-1.5 text-[12px] font-bold transition-colors`}
-                style={active ? { background: T.selected, color: T.onSelected } : { background: T.box, color: T.body2 }}
+                style={active ? { background: T.selected, color: T.onSelected } : { background: T.card, color: T.body2 }}
               >
                 {mode.label}
               </button>
@@ -167,7 +159,7 @@ export function VocabTab({
         >
           <span className="min-w-0">
             <span className="block text-[14px] font-extrabold">상세 조건</span>
-            <span className="mt-0.5 block text-[12px] text-[var(--share-muted2)]">
+            <span className="mt-0.5 block text-[12px] text-[var(--share-muted)]">
               {detailFilterCount > 0 ? `${detailFilterCount}개 조건 적용 중` : '주차 · 지문 · 품사 · 예문'}
             </span>
           </span>
@@ -238,18 +230,18 @@ export function VocabTab({
                       {[className, getWeekLabel(week)].filter(Boolean).join(' ')}
                     </span>
                     {week.start_date && (
-                      <span className="text-[12px] text-[var(--share-muted2)]">{fmtShortDate(week.start_date)}</span>
+                      <span className="text-[12px] text-[var(--share-muted)]">{fmtShortDate(week.start_date)}</span>
                     )}
                     {wrongCount > 0 && (
                       <span
-                        className="rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums"
+                        className="rounded-full px-2 py-0.5 text-[13px] font-bold tabular-nums"
                         style={{ color: T.red, background: T.redBg }}
                       >
                         오답 {wrongCount}
                       </span>
                     )}
                   </span>
-                  <span className="mt-1 block truncate text-[12px] text-[var(--share-muted2)]">
+                  <span className="mt-1 block truncate text-[12px] text-[var(--share-muted)]">
                     {items.length}/{totalCount}개{preview ? ` · ${preview}` : ''}
                   </span>
                 </span>
@@ -268,7 +260,7 @@ export function VocabTab({
         })
       )}
 
-      <p className="px-2 pb-2 text-[11px] leading-relaxed text-[var(--share-muted2)]">
+      <p className="px-2 pb-2 text-[13px] leading-relaxed text-[var(--share-muted)]">
         시험에 나온 단어와 사전학습 단어장을 함께 보여줍니다. 주차·지문·품사는 상세 조건에서 좁힐 수 있어요.
       </p>
     </>

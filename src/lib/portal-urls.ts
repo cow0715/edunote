@@ -44,7 +44,7 @@ export function siteOrigin(site:Site,origin:string){
   return url.origin
 }
 
-const studentPaths={home:'/',lessons:'/lessons',score:'/exams',analysis:'/analysis',wrongnote:'/review',vocab:'/vocabulary',attendance:'/attendance'}
+const studentPaths={menu:'/menu',home:'/',lessons:'/lessons',score:'/exams',analysis:'/analysis',wrongnote:'/review',vocab:'/vocabulary',attendance:'/attendance'}
 const parentPaths={home:'/',score:'/weekly',analysis:'/analysis',attendance:'/attendance'}
 export function tabPath(site:Site,tab:TabId){
   const paths:Partial<Record<TabId,string>>=site==='student'?studentPaths:site==='parent'?parentPaths:{}
@@ -73,6 +73,7 @@ export function portalRoute(site:Site,path:string){
 // Only store known destinations. The provider never receives a report ID or a return URL.
 export function allowedReturn(site:Site|null,value:unknown):string|undefined{
   if(!site||typeof value!=='string')return
+  if(site==='student'&&/^\/join\/class\?qr=[A-Za-z0-9_-]{32}$/.test(value))return value
   if(pathTab(site,value)||(site==='student'&&['/questions','/account'].includes(value)))return value
 }
 export function acceptsRole(site:Site|null,role:string){

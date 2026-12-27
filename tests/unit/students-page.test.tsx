@@ -46,7 +46,7 @@ it('offers named actions and native sortable buttons with the current direction'
   expect(screen.getByRole('button',{name:'성적표'})).toBeTruthy()
   fireEvent.click(screen.getByText('퇴원·삭제 관리'))
   expect(screen.getByRole('button',{name:'가상 B 삭제'})).toBeTruthy()
-  fireEvent.click(screen.getByRole('button',{name:'Close'}))
+  fireEvent.click(screen.getByRole('button',{name:'창 닫기'}))
   expect(row.queryByRole('button',{name:'가상 B 삭제'})).toBeNull()
   const sort = screen.getByRole('button', { name: '이름' })
   expect(sort.closest('th')?.getAttribute('aria-sort')).toBe('ascending')

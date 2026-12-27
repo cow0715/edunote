@@ -57,7 +57,7 @@ type Snapshot = {
 }
 
 function rate(correct: number, total: number) {
-  if (!total) return '-'
+  if (!total) return '미집계'
   return `${Math.round((correct / total) * 100)}%`
 }
 
@@ -89,24 +89,27 @@ function boundedPercent(value: number | null | undefined) {
 }
 
 function performanceTone(value: number | null | undefined) {
+  if(value==null)return {
+    label:'미집계',chip:'bg-[var(--share-box)] text-[var(--share-body2)]',bar:'',tile:'bg-[var(--share-card)]',
+  }
   const score = boundedPercent(value)
   if (score >= 80) return {
     label: '안정',
-    chip: 'bg-blue-50 text-[#2463EB]',
+    chip: 'bg-[var(--share-blue-bg)] text-[var(--share-blue-deep)]',
     bar: 'bg-[#2463EB]',
-    tile: 'bg-white',
+    tile: 'bg-[var(--share-box)]',
   }
   if (score >= 60) return {
     label: '점검',
-    chip: 'bg-amber-50 text-amber-600',
+    chip: 'bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200',
     bar: 'bg-amber-400',
-    tile: 'bg-amber-50',
+    tile: 'bg-amber-50 dark:bg-amber-950',
   }
   return {
     label: '우선',
-    chip: 'bg-red-50 text-[#FF4D4D]',
+    chip: 'bg-[var(--share-red-bg)] text-[var(--share-red-deep)]',
     bar: 'bg-[#FF4D4D]',
-    tile: 'bg-red-50',
+    tile: 'bg-[var(--share-red-bg)]',
   }
 }
 
@@ -169,7 +172,7 @@ export default async function MockExamReportPage({ params }: { params: Promise<{
     .filter((item) => item.lost > 0)
     .sort((a, b) => b.lost - a.lost || boundedPercent(a.scoreRate) - boundedPercent(b.scoreRate))
   const strongTypes = typeRows
-    .filter((item) => item.lost === 0 || boundedPercent(item.scoreRate) >= 80)
+    .filter((item) => item.scoreRate != null && ((item.points > 0 && item.lost === 0) || boundedPercent(item.scoreRate) >= 80))
     .sort((a, b) => boundedPercent(b.scoreRate) - boundedPercent(a.scoreRate) || b.total - a.total)
     .slice(0, 2)
   const priorityTypes = weakTypes.slice(0, 3)
@@ -205,123 +208,110 @@ export default async function MockExamReportPage({ params }: { params: Promise<{
     : '유형 데이터 없음'
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-[#EBF3FF] to-white px-3 py-4 text-[#1A1C1E] sm:px-4 sm:py-8">
-      <div className="mx-auto max-w-5xl space-y-4 sm:space-y-5">
-        <section className="rounded-[24px] bg-white p-5 shadow-[0px_10px_40px_rgba(0,75,198,0.03)] sm:p-6">
-          <div className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
-            <div>
-              <p className="text-sm font-semibold text-[#2463EB]">추지혜 영어 모의고사 성적표</p>
-              <h1 className="mt-2 text-2xl font-extrabold leading-tight md:text-3xl">{snapshot.exam.title}</h1>
-              <p className="mt-2 text-sm text-[#8B95A1]">
-                {snapshot.exam.exam_year}년 {snapshot.exam.exam_month}월 · {examSourceLabel(snapshot.exam.source)}
-                {snapshot.exam.exam_date ? ` · ${snapshot.exam.exam_date}` : ''}
-              </p>
+    <main className="learner-app min-h-dvh px-3 pt-4 pb-[max(24px,env(safe-area-inset-bottom))] sm:px-5 sm:pt-8">
+      <div className="mx-auto max-w-5xl space-y-4">
+        <section className="learner-surface">
+          <p className="text-sm font-semibold text-[var(--share-blue-deep)]">추지혜 영어 · 모의고사 성적표</p>
+          <h1 className="mt-2">{snapshot.student.name} 학생의 시험 결과</h1>
+          <p className="mt-1 text-sm text-[var(--share-body2)]">
+            {[schoolLabel(snapshot.student.school), snapshot.student.grade].filter(Boolean).join(' · ')}
+          </p>
+          <h2 className="mt-6 text-lg font-bold">{snapshot.exam.title}</h2>
+          <p className="mt-1 text-xs text-[var(--share-muted)]">
+            {snapshot.exam.exam_year}년 {snapshot.exam.exam_month}월 · {examSourceLabel(snapshot.exam.source)}
+            {snapshot.exam.exam_date ? ` · ${snapshot.exam.exam_date}` : ''}
+          </p>
+          <dl className="mt-5 grid grid-cols-2 divide-x divide-[var(--share-line)] border-y border-[var(--share-line)] py-5">
+            {[
+              {label:'점수',value:snapshot.score.raw_score,unit:'점'},
+              {label:'등급',value:snapshot.score.grade,unit:'등급'},
+            ].map(({label,value,unit})=><div key={label} className="text-center">
+              <dt className="text-sm font-medium text-[var(--share-body2)]">{label}</dt>
+              <dd className="mt-1 text-[var(--share-blue-deep)]">
+                {value==null?<span className="text-lg font-bold text-[var(--share-muted)]">미집계</span>:
+                  <><b className="text-[34px] leading-tight">{value}</b><span className="ml-1 text-base font-bold">{unit}</span></>}
+              </dd>
+            </div>)}
+          </dl>
+          <dl className="grid gap-x-6 gap-y-3 pt-5 sm:grid-cols-3">
+            {[
+              {label:'듣기',correct:snapshot.score.listening_correct,total:snapshot.score.listening_total},
+              {label:'독해',correct:snapshot.score.reading_correct,total:snapshot.score.reading_total},
+            ].map(({label,correct,total})=><div key={label} className="flex flex-wrap items-center justify-between gap-x-3 sm:block">
+              <dt className="text-sm font-medium text-[var(--share-body2)]">{label} 정답률</dt>
+              <dd className="flex flex-wrap items-baseline gap-x-2">
+                {total>0&&<span className="text-xs text-[var(--share-muted)]">{correct}/{total}문항</span>}
+                <b>{rate(correct,total)}</b>
+              </dd>
+            </div>)}
+            <div className="flex items-center justify-between sm:block">
+              <dt className="text-sm font-medium text-[var(--share-body2)]">오답 문항</dt>
+              <dd className="font-bold">{wrongAnswers.length}개</dd>
             </div>
-            <div className="w-full rounded-[24px] bg-blue-50 p-4 md:w-[320px] md:p-5">
-              <p className="text-xl font-extrabold text-[#1A1C1E]">{snapshot.student.name}</p>
-              <p className="mt-1 text-sm font-bold text-[#8B95A1]">
-                {[schoolLabel(snapshot.student.school), snapshot.student.grade].filter(Boolean).join(' · ') || '학생 성적'}
-              </p>
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                <div className="rounded-2xl bg-white p-4">
-                  <p className="text-xs font-bold text-[#8B95A1]">점수</p>
-                  <p className="mt-1 text-3xl font-extrabold text-[#2463EB] sm:text-4xl">{snapshot.score.raw_score ?? '-'}</p>
-                  <p className="mt-1 text-xs font-bold text-[#8B95A1]">점</p>
-                </div>
-                <div className="rounded-2xl bg-white p-4 text-right">
-                  <p className="text-xs font-bold text-[#8B95A1]">등급</p>
-                  <p className="mt-1 text-3xl font-extrabold text-[#1A1C1E] sm:text-4xl">{snapshot.score.grade ?? '-'}</p>
-                  <p className="mt-1 text-xs font-bold text-[#8B95A1]">등급</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="grid gap-4 md:grid-cols-3">
-          <div className="rounded-[24px] bg-white p-5 shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
-            <p className="text-sm text-[#8B95A1]">듣기 정답률</p>
-            <p className="mt-2 text-2xl font-extrabold text-[#2463EB]">
-              {rate(snapshot.score.listening_correct, snapshot.score.listening_total)}
-            </p>
-            <p className="mt-1 text-xs text-[#8B95A1]">
-              {snapshot.score.listening_correct}/{snapshot.score.listening_total}
-            </p>
-          </div>
-          <div className="rounded-[24px] bg-white p-5 shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
-            <p className="text-sm text-[#8B95A1]">독해 정답률</p>
-            <p className="mt-2 text-2xl font-extrabold text-[#2463EB]">
-              {rate(snapshot.score.reading_correct, snapshot.score.reading_total)}
-            </p>
-            <p className="mt-1 text-xs text-[#8B95A1]">
-              {snapshot.score.reading_correct}/{snapshot.score.reading_total}
-            </p>
-          </div>
-          <div className="rounded-[24px] bg-white p-5 shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
-            <p className="text-sm text-[#8B95A1]">오답 문항</p>
-            <p className="mt-2 text-2xl font-extrabold text-[#FF4D4D]">{snapshot.wrong_answers.length}개</p>
-            <p className="mt-1 text-xs text-[#8B95A1]">발행일 {new Date(report.published_at).toLocaleDateString('ko-KR')}</p>
-          </div>
+          </dl>
+          <p className="mt-5 text-xs text-[var(--share-muted)]">발행일 {new Date(report.published_at).toLocaleDateString('ko-KR')}</p>
         </section>
 
         <section className="grid gap-4 lg:grid-cols-[1.1fr_.9fr]">
-          <div className="rounded-[24px] bg-white p-5 shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+          <div className="learner-surface">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="text-lg font-extrabold">1~45 오답 맵</h2>
-                <p className="mt-1 text-sm font-medium text-[#8B95A1]">붉은 번호는 오답, 진한 번호는 3점 문항</p>
+                <p className="mt-1 text-sm font-medium text-[var(--share-body2)]">밑줄은 오답, 별표는 3점 오답이에요.</p>
               </div>
-              <span className="rounded-full bg-red-50 px-3 py-1.5 text-xs font-extrabold text-[#FF4D4D]">
+              <span className="w-fit rounded-full bg-[var(--share-red-bg)] px-3 py-1.5 text-xs font-extrabold text-[var(--share-red-deep)]">
                 {wrongAnswers.length}/45
               </span>
             </div>
 
-            <div className="mt-4 grid grid-cols-9 gap-1">
+            <div className="mt-4 grid grid-cols-5 gap-1 min-[380px]:grid-cols-9">
               {questionMap.map((item) => (
                 <div
                   key={item.questionNumber}
                   className={[
-                    'flex h-7 items-center justify-center rounded-lg text-[11px] font-extrabold sm:h-8 sm:rounded-xl sm:text-xs',
+                    'flex min-h-8 items-center justify-center rounded-lg text-xs font-bold',
                     item.wrong
                       ? item.points >= 3
-                        ? 'bg-[#FF4D4D] text-white'
-                        : 'bg-red-50 text-[#FF4D4D]'
-                      : 'bg-slate-50 text-slate-300',
+                        ? 'bg-[#c92539] text-white'
+                        : 'bg-[var(--share-red-bg)] text-[var(--share-red-deep)]'
+                      : 'bg-[var(--share-box)] text-[var(--share-body2)]',
                   ].join(' ')}
                   title={item.wrong ? `${item.questionNumber}번 ${item.wrong.mock_exam_question?.question_type ?? ''}` : `${item.questionNumber}번`}
                 >
-                  {item.questionNumber}
+                  <span className={item.wrong?'underline underline-offset-2':undefined}>{item.questionNumber}</span>
+                  {item.points>=3&&<span aria-hidden>*</span>}
+                  {item.wrong&&<span className="sr-only">번 오답 {item.points}점</span>}
                 </div>
               ))}
             </div>
 
             {wrongAnswers.length === 0 ? (
-              <div className="mt-4 rounded-2xl bg-blue-50 p-4 text-sm font-bold text-[#2463EB]">
+              <div className="mt-4 rounded-2xl bg-[var(--share-blue-bg)] p-4 text-sm font-bold text-[var(--share-blue-deep)]">
                 오답 문항이 없습니다.
               </div>
             ) : (
               <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">
                 {Object.entries(wrongByRange).map(([label, count]) => (
-                  <div key={label} className="rounded-2xl bg-slate-50 p-3">
-                    <p className="text-xs font-bold text-[#8B95A1]">{label}</p>
-                    <p className="mt-1 text-lg font-extrabold text-[#1A1C1E]">{count}문항</p>
+                  <div key={label} className="rounded-2xl bg-[var(--share-box)] p-3">
+                    <p className="text-xs font-bold text-[var(--share-body2)]">{label}</p>
+                    <p className="mt-1 text-lg font-extrabold text-[var(--share-ink)]">{count}문항</p>
                   </div>
                 ))}
               </div>
             )}
           </div>
 
-          <div className="rounded-[24px] bg-[#1A1C1E] p-5 text-white shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+          <div className="learner-surface">
             <h2 className="text-lg font-extrabold">복습 우선순위</h2>
-            <p className="mt-1 text-sm font-medium text-slate-300">고배점 오답과 점수 손실이 큰 유형</p>
+            <p className="mt-1 text-sm font-medium text-[var(--share-body2)]">고배점 오답과 점수 손실이 큰 유형</p>
             {highImpactWrong.length === 0 ? (
-              <p className="mt-4 rounded-2xl bg-white/10 p-4 text-sm font-medium text-slate-300">고배점 오답이 없습니다.</p>
+              <p className="mt-4 rounded-2xl bg-[var(--share-box)] p-4 text-sm font-medium text-[var(--share-body2)]">고배점 오답이 없습니다.</p>
             ) : (
               <div className="mt-4 flex flex-wrap gap-2">
                 {highImpactWrong.map((answer) => (
                   <span
                     key={answer.mock_exam_question?.question_number}
-                    className="rounded-full bg-white/10 px-3 py-2 text-xs font-extrabold text-white"
+                    className="rounded-full bg-[var(--share-box)] px-3 py-2 text-xs font-extrabold text-[var(--share-ink)]"
                   >
                     {answer.mock_exam_question?.question_number}번 · {answer.mock_exam_question?.points}점 · {answer.mock_exam_question?.question_type}
                   </span>
@@ -332,9 +322,9 @@ export default async function MockExamReportPage({ params }: { params: Promise<{
             {wrongTypeSummary.length > 0 && (
               <div className="mt-4 space-y-2">
                 {wrongTypeSummary.map((item) => (
-                  <div key={item.type} className="flex items-center justify-between gap-3 rounded-2xl bg-white/10 px-3 py-2 text-xs">
-                    <span className="min-w-0 truncate font-bold">{item.type}</span>
-                    <span className="shrink-0 font-extrabold text-red-200">{item.lost}점 손실</span>
+                  <div key={item.type} className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--share-box)] px-3 py-2 text-xs">
+                    <span className="min-w-0 font-bold">{item.type}</span>
+                    <span className="shrink-0 font-extrabold text-[var(--share-red-deep)]">{item.lost}점 손실</span>
                   </div>
                 ))}
               </div>
@@ -342,97 +332,97 @@ export default async function MockExamReportPage({ params }: { params: Promise<{
           </div>
         </section>
 
-        <section className="rounded-[24px] bg-white p-5 shadow-[0px_10px_40px_rgba(0,75,198,0.03)] sm:p-6">
+        <section className="learner-surface sm:p-6">
           <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
             <div>
-              <p className="text-sm font-semibold text-[#2463EB]">객관 분석</p>
+              <p className="text-sm font-semibold text-[var(--share-blue-deep)]">배점 분석</p>
               <h2 className="mt-1 text-xl font-extrabold">점수 손실 구조</h2>
             </div>
-            <p className="text-sm text-[#8B95A1]">오답 배점 기준 총 {lostPoints}점 손실</p>
+            <p className="text-sm text-[var(--share-body2)]">오답 배점 기준 총 {lostPoints}점 손실</p>
           </div>
 
           <div className="mt-5 grid gap-3 md:grid-cols-3">
-            <div className="rounded-2xl bg-slate-50 p-4">
-              <p className="text-xs font-bold text-[#8B95A1]">다음 등급 기준</p>
-              <p className="mt-2 text-2xl font-extrabold text-[#1A1C1E]">
+            <div className="rounded-2xl bg-[var(--share-box)] p-4">
+              <p className="text-xs font-bold text-[var(--share-body2)]">다음 등급 기준</p>
+              <p className="mt-2 text-2xl font-extrabold text-[var(--share-ink)]">
                 {gradeGap == null ? '해당 없음' : `${gradeGap}점 차이`}
               </p>
-              <p className="mt-1 text-xs text-[#8B95A1]">
-                {snapshot.score.grade && snapshot.score.grade > 1 ? `${snapshot.score.grade - 1}등급 기준까지` : '현재 1등급 구간'}
+              <p className="mt-1 text-xs text-[var(--share-body2)]">
+                {snapshot.score.grade==null ? '등급 미집계' : snapshot.score.grade > 1 ? `${snapshot.score.grade - 1}등급 기준까지` : '현재 1등급 구간'}
               </p>
             </div>
-            <div className="rounded-2xl bg-slate-50 p-4">
-              <p className="text-xs font-bold text-[#8B95A1]">3점 문항 손실</p>
-              <p className="mt-2 text-2xl font-extrabold text-[#FF4D4D]">{threePointWrong.length}문항</p>
-              <p className="mt-1 text-xs text-[#8B95A1]">
+            <div className="rounded-2xl bg-[var(--share-box)] p-4">
+              <p className="text-xs font-bold text-[var(--share-body2)]">3점 문항 손실</p>
+              <p className="mt-2 text-2xl font-extrabold text-[var(--share-red-deep)]">{threePointWrong.length}문항</p>
+              <p className="mt-1 text-xs text-[var(--share-body2)]">
                 {threePointWrong.map((answer) => `${answer.mock_exam_question?.question_number}번`).join(', ') || '없음'}
               </p>
             </div>
-            <div className="rounded-2xl bg-slate-50 p-4">
-              <p className="text-xs font-bold text-[#8B95A1]">듣기/독해 격차</p>
-              <p className="mt-2 text-2xl font-extrabold text-[#2463EB]">
-                {listeningAccuracy == null || readingAccuracy == null ? '-' : `${Math.abs(listeningAccuracy - readingAccuracy)}%p`}
+            <div className="rounded-2xl bg-[var(--share-box)] p-4">
+              <p className="text-xs font-bold text-[var(--share-body2)]">듣기/독해 격차</p>
+              <p className="mt-2 text-2xl font-extrabold text-[var(--share-blue-deep)]">
+                {listeningAccuracy == null || readingAccuracy == null ? '미집계' : `${Math.abs(listeningAccuracy - readingAccuracy)}%p`}
               </p>
-              <p className="mt-1 text-xs text-[#8B95A1]">
-                듣기 {listeningAccuracy ?? '-'}% · 독해 {readingAccuracy ?? '-'}%
+              <p className="mt-1 text-xs text-[var(--share-body2)]">
+                듣기 {rate(snapshot.score.listening_correct, snapshot.score.listening_total)} · 독해 {rate(snapshot.score.reading_correct, snapshot.score.reading_total)}
               </p>
             </div>
           </div>
 
         </section>
 
-        <section className="rounded-[24px] bg-white p-5 shadow-[0px_10px_40px_rgba(0,75,198,0.03)] sm:p-6">
+        <section className="learner-surface sm:p-6">
           <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
             <div>
-              <p className="text-sm font-semibold text-[#2463EB]">진단 보드</p>
+              <p className="text-sm font-semibold text-[var(--share-blue-deep)]">진단 보드</p>
               <h2 className="mt-1 text-xl font-extrabold">유형별 성취</h2>
             </div>
             <div className="flex flex-wrap gap-2 text-xs font-bold">
-              <span className="rounded-full bg-blue-50 px-3 py-1.5 text-[#2463EB]">{typeSummary}</span>
+              <span className="rounded-full bg-[var(--share-blue-bg)] px-3 py-1.5 text-[var(--share-blue-deep)]">{typeSummary}</span>
             </div>
           </div>
 
-          <div className="mt-5 rounded-[24px] bg-slate-50 p-4">
+          <div className="mt-5">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-extrabold">유형별 성취 맵</h3>
-                <p className="mt-1 text-xs font-medium text-[#8B95A1]">점수 손실이 큰 유형부터 배치</p>
+                <p className="mt-1 text-xs font-medium text-[var(--share-body2)]">점수 손실이 큰 유형부터 배치</p>
               </div>
               {primaryFocus && (
-                <span className="rounded-full bg-white px-3 py-1.5 text-xs font-extrabold text-[#FF4D4D]">
+                <span className="rounded-full bg-[var(--share-card)] px-3 py-1.5 text-xs font-extrabold text-[var(--share-red-deep)]">
                   최우선 {primaryFocus.type}
                 </span>
               )}
             </div>
 
             {typeRows.length === 0 ? (
-              <div className="mt-4 rounded-2xl bg-white p-6 text-center text-sm font-medium text-[#8B95A1]">
+              <div className="mt-4 rounded-2xl bg-[var(--share-card)] p-6 text-center text-sm font-medium text-[var(--share-body2)]">
                 유형 분석 데이터가 없습니다.
               </div>
             ) : (
-              <div className="mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+              <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {typeRows.map((item) => (
                   <div key={item.type} className={`rounded-2xl p-4 ${item.tone.tile}`}>
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-extrabold text-[#1A1C1E]">{item.type}</p>
-                        <p className="mt-1 text-xs font-medium text-[#8B95A1]">
+                        <p className="text-sm font-extrabold text-[var(--share-ink)]">{item.type}</p>
+                        <p className="mt-1 text-xs font-medium text-[var(--share-body2)]">
                           {item.correct}/{item.total} 정답 · {item.earned}/{item.points}점
                         </p>
                       </div>
-                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-extrabold ${item.tone.chip}`}>
+                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-extrabold ${item.tone.chip}`}>
                         {item.tone.label}
                       </span>
                     </div>
-                    <div className="mt-3 flex items-center gap-3">
-                      <div className="h-2 flex-1 rounded-full bg-slate-200">
+                    {item.scoreRate!=null&&<div className="mt-3 flex items-center gap-3">
+                      <div className="h-2 flex-1 rounded-full bg-[var(--share-line-strong)]">
                         <div className={`h-2 rounded-full ${item.tone.bar}`} style={{ width: `${boundedPercent(item.scoreRate)}%` }} />
                       </div>
-                      <span className="w-10 text-right text-xs font-extrabold text-[#1A1C1E]">{boundedPercent(item.scoreRate)}%</span>
-                    </div>
+                      <span className="w-10 text-right text-xs font-extrabold text-[var(--share-ink)]">{boundedPercent(item.scoreRate)}%</span>
+                    </div>}
                     <div className="mt-3 flex items-center justify-between text-xs font-bold">
-                      <span className="text-[#8B95A1]">손실</span>
-                      <span className={item.lost > 0 ? 'text-[#FF4D4D]' : 'text-[#2463EB]'}>{item.lost}점</span>
+                      <span className="text-[var(--share-body2)]">손실</span>
+                      <span className={item.lost > 0 ? 'text-[var(--share-red-deep)]' : 'text-[var(--share-blue-deep)]'}>{item.lost}점</span>
                     </div>
                   </div>
                 ))}
@@ -441,15 +431,15 @@ export default async function MockExamReportPage({ params }: { params: Promise<{
           </div>
 
           {strongTypes.length > 0 && (
-            <div className="mt-4 rounded-[24px] bg-blue-50 p-4">
+            <div className="mt-4 rounded-[24px] bg-[var(--share-blue-bg)] p-4">
               <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
                 <div>
-                  <h3 className="text-sm font-extrabold text-[#2463EB]">유지할 강점</h3>
-                  <p className="mt-1 text-xs font-medium text-[#8B95A1]">점수 손실이 적거나 성취율이 높은 유형</p>
+                  <h3 className="text-sm font-extrabold text-[var(--share-blue-deep)]">유지할 강점</h3>
+                  <p className="mt-1 text-xs font-medium text-[var(--share-body2)]">점수 손실이 적거나 성취율이 높은 유형</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {strongTypes.map((item) => (
-                    <span key={item.type} className="rounded-full bg-white px-3 py-2 text-xs font-extrabold text-[#1A1C1E]">
+                    <span key={item.type} className="rounded-full bg-[var(--share-card)] px-3 py-2 text-xs font-extrabold text-[var(--share-ink)]">
                       {item.type} {boundedPercent(item.scoreRate)}%
                     </span>
                   ))}
@@ -460,9 +450,9 @@ export default async function MockExamReportPage({ params }: { params: Promise<{
         </section>
 
         {snapshot.teacher_comment && (
-          <section className="rounded-[24px] bg-[#2463EB] p-6 text-white shadow-[0px_10px_40px_rgba(0,75,198,0.12)]">
+          <section className="learner-surface">
             <h2 className="text-lg font-extrabold">교사 기록</h2>
-            <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-blue-50">{snapshot.teacher_comment}</p>
+            <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-[var(--share-body2)]">{snapshot.teacher_comment}</p>
           </section>
         )}
       </div>

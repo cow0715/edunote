@@ -300,18 +300,18 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
     <Dialog open={opened} onOpenChange={value=>{if(!value){setOpened(false);setSearch('');select('')}}}>
       <DialogContent showCloseButton={false} aria-describedby={undefined}
         onCloseAutoFocus={e=>{if(trigger.current){e.preventDefault();trigger.current.focus({preventScroll:true});trigger.current=null}}}
-        className="top-auto bottom-0 flex max-h-[88dvh] w-full max-w-[520px] translate-y-0 flex-col gap-0 overflow-hidden rounded-b-none border-0 bg-[var(--share-canvas)] p-0 pb-[env(safe-area-inset-bottom)] text-[var(--share-ink)] data-[state=open]:slide-in-from-bottom md:top-1/2 md:bottom-auto md:h-[min(75dvh,680px)] md:w-[92vw] md:max-w-[920px] md:-translate-y-1/2 md:rounded-b-[20px] md:pb-0 md:data-[state=open]:slide-in-from-bottom-0">
+        className="top-auto bottom-0 flex max-h-[88dvh] w-full max-w-[520px] translate-y-0 flex-col gap-0 overflow-hidden rounded-t-[26px] rounded-b-none border-0 bg-[var(--share-card)] p-0 pb-[env(safe-area-inset-bottom)] text-[var(--share-ink)] data-[state=open]:slide-in-from-bottom md:top-1/2 md:bottom-auto md:h-[min(75dvh,680px)] md:w-[92vw] md:max-w-[920px] md:-translate-y-1/2 md:rounded-b-[20px] md:pb-0 md:data-[state=open]:slide-in-from-bottom-0">
         <div className="flex min-h-14 items-center gap-2 border-b border-[var(--share-line)] px-5">
           {selected&&<button className="-ml-2 grid size-11 place-items-center md:hidden" aria-label="공지 목록으로" onClick={()=>select('')}><ChevronLeft size={20}/></button>}
-          <DialogTitle className="text-base font-extrabold">공지사항</DialogTitle>
+          <DialogTitle className="text-xl font-bold">공지사항</DialogTitle>
           <DialogClose aria-label="닫기" className="-mr-2 ml-auto grid size-11 place-items-center"><X size={20}/></DialogClose>
         </div>
         {message&&<p role="status" className="px-5 pt-3 text-sm">{message}</p>}
         {feedback?<div className="p-5">{feedback}</div>:!notices.length?<p className="p-5 text-sm">등록된 공지가 없어요.</p>:
           <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden md:grid-cols-[40%_minmax(0,1fr)]">
-            <div className={(selected?'hidden md:block ':'')+'overflow-y-auto overscroll-contain p-2 text-sm md:border-r md:border-[var(--share-line)]'}>
+            <div className={(selected?'hidden md:block ':'')+'overflow-y-auto overscroll-contain p-4 text-[15px] md:border-r md:border-[var(--share-line)]'}>
               <input type="search" aria-label="공지 검색" value={search} placeholder="제목, 분류, 내용 검색" onChange={e=>{setSearch(e.target.value);select('')}}
-                className="mb-2 min-h-11 w-full rounded-xl bg-[var(--share-box)] px-3 text-base"/>
+                className="mb-2 min-h-12 w-full rounded-xl bg-[var(--share-box)] px-4 text-base"/>
               <p role="status" className="px-3 py-2 text-xs font-semibold text-[var(--share-muted)]">{matching.length?'공지 '+matching.length+'개 · 읽지 않음 '+matching.filter(post=>post.unread).length+'개':'일치하는 공지가 없어요.'}</p>
               {matching.map(post=>row(post))}
             </div>

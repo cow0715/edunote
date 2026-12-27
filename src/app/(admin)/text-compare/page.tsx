@@ -126,7 +126,7 @@ function StatTile({
   hint: string
 }) {
   return (
-    <div className="rounded-[24px] bg-card/95 p-5 shadow-[0px_10px_40px_rgba(0,75,198,0.03)] ring-1 ring-blue-100/70">
+    <div className="rounded-[20px] bg-card/95 p-5 ring-1 ring-blue-100/70">
       <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">{label}</div>
       <div className="mt-3 text-4xl font-extrabold tracking-tight text-slate-900">{value}</div>
       <div className="mt-2 text-sm text-slate-500">{hint}</div>
@@ -162,7 +162,7 @@ function FileDropZone({
 
 function HeroSummary({ summary }: { summary: TextCompareResult['summary'] }) {
   return (
-    <Card className="overflow-hidden rounded-[32px] border-0 bg-card/80 shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+    <Card className="overflow-hidden rounded-[32px] border-0 bg-card/80">
       <CardContent className="space-y-6 p-0">
         <div className="bg-[linear-gradient(180deg,var(--legacy-wash)_0%,var(--card)_100%)] px-8 py-8">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
@@ -170,7 +170,7 @@ function HeroSummary({ summary }: { summary: TextCompareResult['summary'] }) {
               <div className="text-sm font-semibold uppercase tracking-[0.2em] text-[var(--legacy-blue)]">
                 Exam Transformation Report
               </div>
-              <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 lg:text-4xl">
+              <h1 className="text-2xl font-bold text-foreground">
                 시험 변형 분석
               </h1>
               <p className="mt-4 text-base leading-7 text-slate-600">
@@ -238,7 +238,7 @@ function PassageCard({ passage }: { passage: TextCompareResult['passages'][numbe
   }, [passage.examAdaptationScore, passage.structureChangeScore])
 
   return (
-    <Card className="rounded-[28px] border-0 bg-card/95 shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+    <Card className="rounded-[20px] border-0 bg-card/95">
       <CardContent className="space-y-6 p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="space-y-3">
@@ -266,7 +266,7 @@ function PassageCard({ passage }: { passage: TextCompareResult['passages'][numbe
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="rounded-[22px] bg-blue-50 px-4 py-3 text-center">
+            <div className="rounded-[20px] bg-blue-50 px-4 py-3 text-center">
               <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Match</div>
               <div className={cn('mt-1 text-2xl font-extrabold', scoreTone(passage.matchConfidence))}>
                 {passage.matchConfidence}
@@ -283,7 +283,7 @@ function PassageCard({ passage }: { passage: TextCompareResult['passages'][numbe
         </div>
 
         <div className="grid gap-4 md:grid-cols-3">
-          <div className="rounded-[22px] bg-slate-50 p-4">
+          <div className="rounded-[20px] bg-slate-50 p-4">
             <div className="flex items-center justify-between text-sm">
               <span className="font-medium text-slate-600">표면 변형</span>
               <span className={cn('font-bold', scoreTone(passage.surfaceChangeScore))}>{passage.surfaceChangeScore}</span>
@@ -292,7 +292,7 @@ function PassageCard({ passage }: { passage: TextCompareResult['passages'][numbe
               <MetricBar score={passage.surfaceChangeScore} />
             </div>
           </div>
-          <div className="rounded-[22px] bg-slate-50 p-4">
+          <div className="rounded-[20px] bg-slate-50 p-4">
             <div className="flex items-center justify-between text-sm">
               <span className="font-medium text-slate-600">구조 변형</span>
               <span className={cn('font-bold', scoreTone(passage.structureChangeScore))}>{passage.structureChangeScore}</span>
@@ -301,7 +301,7 @@ function PassageCard({ passage }: { passage: TextCompareResult['passages'][numbe
               <MetricBar score={passage.structureChangeScore} />
             </div>
           </div>
-          <div className="rounded-[22px] bg-slate-50 p-4">
+          <div className="rounded-[20px] bg-slate-50 p-4">
             <div className="flex items-center justify-between text-sm">
               <span className="font-medium text-slate-600">시험형 가공</span>
               <span className={cn('font-bold', scoreTone(passage.examAdaptationScore))}>{passage.examAdaptationScore}</span>
@@ -327,7 +327,7 @@ function PassageCard({ passage }: { passage: TextCompareResult['passages'][numbe
         {open && (
           <div className="grid gap-4 border-t border-slate-100 pt-6 lg:grid-cols-[0.9fr_1.1fr]">
             <div className="space-y-4">
-              <div className="rounded-[22px] bg-slate-50 p-5">
+              <div className="rounded-[20px] bg-slate-50 p-5">
                 <div className="text-sm font-semibold text-slate-900">시험에서 빠진 핵심 내용</div>
                 <ul className="mt-3 space-y-2 text-sm leading-6 text-slate-600">
                   {passage.deletedContent.map((item) => (
@@ -339,7 +339,7 @@ function PassageCard({ passage }: { passage: TextCompareResult['passages'][numbe
                 </ul>
               </div>
 
-              <div className="rounded-[22px] bg-slate-50 p-5">
+              <div className="rounded-[20px] bg-slate-50 p-5">
                 <div className="text-sm font-semibold text-slate-900">시험에서 추가·변형된 내용</div>
                 <ul className="mt-3 space-y-2 text-sm leading-6 text-slate-600">
                   {passage.addedContent.map((item) => (
@@ -354,7 +354,7 @@ function PassageCard({ passage }: { passage: TextCompareResult['passages'][numbe
 
             <div className="space-y-3">
               {passage.evidenceComparisons.map((item, index) => (
-                <div key={`${item.original}-${index}`} className="rounded-[22px] bg-slate-50 p-5">
+                <div key={`${item.original}-${index}`} className="rounded-[20px] bg-slate-50 p-5">
                   <div className="flex items-center gap-2">
                     <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-xs">원문</Badge>
                     <div className="text-sm leading-6 text-slate-700">{item.original}</div>
@@ -387,7 +387,7 @@ function QuestionAnalysisSection({ analysis }: { analysis: TextCompareResult['qu
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
-      <Card className="rounded-[28px] border-0 bg-card/95 shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+      <Card className="rounded-[20px] border-0 bg-card/95">
         <CardContent className="space-y-5 p-6">
           <div className="flex items-center gap-2 text-slate-900">
             <Target className="h-5 w-5 text-[var(--legacy-blue)]" />
@@ -408,7 +408,7 @@ function QuestionAnalysisSection({ analysis }: { analysis: TextCompareResult['qu
       </Card>
 
       <div className="space-y-4">
-        <Card className="rounded-[28px] border-0 bg-card/95 shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+        <Card className="rounded-[20px] border-0 bg-card/95">
           <CardContent className="space-y-4 p-6">
             <div className="text-lg font-bold text-slate-900">문항 난도 분포</div>
             {([
@@ -430,7 +430,7 @@ function QuestionAnalysisSection({ analysis }: { analysis: TextCompareResult['qu
           </CardContent>
         </Card>
 
-        <Card className="rounded-[28px] border-0 bg-card/95 shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+        <Card className="rounded-[20px] border-0 bg-card/95">
           <CardContent className="space-y-4 p-6">
             <div className="flex items-center gap-2 text-slate-900">
               <AlertTriangle className="h-5 w-5 text-[var(--legacy-blue)]" />
@@ -438,7 +438,7 @@ function QuestionAnalysisSection({ analysis }: { analysis: TextCompareResult['qu
             </div>
             <div className="space-y-4">
               {analysis.hardQuestions.map((item) => (
-                <div key={`${item.questionNumber}-${item.relatedPassage}`} className="rounded-[22px] bg-slate-50 p-4">
+                <div key={`${item.questionNumber}-${item.relatedPassage}`} className="rounded-[20px] bg-slate-50 p-4">
                   <div className="flex items-center justify-between gap-3">
                     <div className="font-semibold text-slate-900">{item.questionNumber}</div>
                     <Badge variant="secondary" className="rounded-full bg-white px-3 py-1 text-xs">
@@ -460,16 +460,16 @@ function StrategySection({ strategies }: { strategies: TextCompareResult['teachi
   return (
     <div className="space-y-4">
       {strategies.map((item) => (
-        <Card key={item.priority} className="rounded-[28px] border-0 bg-card/95 shadow-[0px_10px_40px_rgba(0,75,198,0.03)]">
+        <Card key={item.priority} className="rounded-[20px] border-0 bg-card/95">
           <CardContent className="grid gap-4 p-6 lg:grid-cols-[80px_1fr_1fr] lg:items-start">
-            <div className="flex h-16 w-16 items-center justify-center rounded-[22px] bg-[linear-gradient(180deg,#2463EB_0%,#3B82F6_100%)] text-2xl font-extrabold text-white">
+            <div className="flex h-16 w-16 items-center justify-center rounded-[20px] bg-[linear-gradient(180deg,#2463EB_0%,#3B82F6_100%)] text-2xl font-extrabold text-white">
               {item.priority}
             </div>
             <div>
               <div className="text-xl font-bold text-slate-900">{item.title}</div>
               <div className="mt-3 text-sm leading-7 text-slate-600">{item.description}</div>
             </div>
-            <div className="rounded-[22px] bg-blue-50/70 p-5">
+            <div className="rounded-[20px] bg-blue-50/70 p-5">
               <div className="flex items-center gap-2 text-sm font-semibold text-[var(--legacy-blue)]">
                 <Sparkles className="h-4 w-4" />
                 설명회 멘트
@@ -539,23 +539,17 @@ export default function TextComparePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[linear-gradient(180deg,var(--legacy-wash)_0%,var(--card)_100%)]">
-      <div className="mx-auto max-w-7xl space-y-6 px-6 py-8 lg:px-10">
-        <section className="rounded-[32px] bg-card/75 p-6 shadow-[0px_10px_40px_rgba(0,75,198,0.03)] ring-1 ring-white/70 backdrop-blur-sm">
+    <div className="min-w-0">
+      <div className="mx-auto min-w-0 max-w-7xl space-y-5">
+        <section className="min-w-0">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
-              <div className="text-sm font-semibold uppercase tracking-[0.22em] text-[var(--legacy-blue)]">
-                Teaching Proof
-              </div>
               <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 lg:text-4xl">
                 시험 변형 분석 리포트
               </h1>
-              <p className="mt-4 text-base leading-7 text-slate-600">
-                교과서 원문과 실제 시험지를 나란히 읽고, 지문이 어떻게 가공되었는지와 어떤 출제 포인트가
-                점수를 갈랐는지를 즉시 리포트로 정리합니다.
-              </p>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">교과서 원문과 시험지를 비교해 지문별 변형과 문항별 출제 포인트를 확인하세요.</p>
             </div>
-            <div className="rounded-[24px] bg-blue-50/80 px-5 py-4 text-sm leading-6 text-slate-600">
+            <div className="rounded-xl bg-muted px-4 py-3 text-sm leading-6 text-muted-foreground">
               저장 없이 바로 분석하고, 업로드한 PDF는 분석 후 임시 버킷에서 삭제됩니다.
             </div>
           </div>
@@ -586,7 +580,7 @@ export default function TextComparePage() {
               onClick={handleAnalyze}
               disabled={loading || !originalFile || !examFile}
               variant="action"
-              className="rounded-full px-6 py-6 text-sm font-semibold"
+              className="min-h-12 rounded-xl px-6 text-sm font-semibold"
             >
               {loading ? '분석 중...' : '시험 변형 분석 시작'}
             </Button>
@@ -600,15 +594,15 @@ export default function TextComparePage() {
             <Tabs defaultValue="passages" className="space-y-4">
               <TabsList
                 variant="line"
-                className="w-full justify-start rounded-[24px] bg-card/90 p-2 shadow-[0px_10px_40px_rgba(0,75,198,0.03)]"
+                className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-[18px] bg-muted p-1"
               >
-                <TabsTrigger value="passages" className="rounded-full px-5 py-2 data-[state=active]:bg-blue-50 data-[state=active]:text-[var(--legacy-blue)]">
+                <TabsTrigger value="passages" className="min-h-11 rounded-xl px-3 py-2 data-[state=active]:bg-[var(--control-selected)] data-[state=active]:text-foreground">
                   지문별 변형 분석
                 </TabsTrigger>
-                <TabsTrigger value="questions" className="rounded-full px-5 py-2 data-[state=active]:bg-blue-50 data-[state=active]:text-[var(--legacy-blue)]">
+                <TabsTrigger value="questions" className="min-h-11 rounded-xl px-3 py-2 data-[state=active]:bg-[var(--control-selected)] data-[state=active]:text-foreground">
                   문항 출제 분석
                 </TabsTrigger>
-                <TabsTrigger value="strategy" className="rounded-full px-5 py-2 data-[state=active]:bg-blue-50 data-[state=active]:text-[var(--legacy-blue)]">
+                <TabsTrigger value="strategy" className="min-h-11 rounded-xl px-3 py-2 data-[state=active]:bg-[var(--control-selected)] data-[state=active]:text-foreground">
                   수업 전략
                 </TabsTrigger>
               </TabsList>

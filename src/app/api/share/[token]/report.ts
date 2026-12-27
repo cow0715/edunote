@@ -214,7 +214,7 @@ export async function loadReport(token:string,periodId:string|null,allScope=fals
       .order('week_number'),
     supabase
       .from('attendance')
-      .select('id, class_id, date, status')
+      .select('id, class_id, date, status, scanned_at')
       .in('class_id', selectedClassIds)
       .eq('student_id', student.id)
       .order('date', { ascending: false }),
@@ -232,7 +232,7 @@ export async function loadReport(token:string,periodId:string|null,allScope=fals
   // 출결은 주차 점수가 없어도 유효하다. 정규 수업은 반별 기간, 반 구분이 없는 클리닉은 선택한 기간들의 합집합을 쓴다.
   const includesDate = (period: ClassPeriod, date: string) =>
     period.start_date <= date && (!period.end_date || date <= period.end_date)
-  const attendance = (attendanceRecords ?? []).filter(row => {
+  const attendance = (attendanceRecords ?? []).map(row=>row.status==='absent'?{...row,scanned_at:null}:row).filter(row => {
     const period = selectedPeriodByClassId.get(row.class_id)
     return allScope || !period || includesDate(period, row.date)
   })

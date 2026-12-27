@@ -20,6 +20,8 @@ it('reports attendance edits, cancels date navigation, and retains them after a 
   expect(screen.getByText('7/15')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '출결 저장' }))
   await waitFor(() => expect(report).toHaveBeenLastCalledWith('attendance', { dirty: true, busy: false }))
+  expect(await screen.findByText(/최신 출결을 확인할 수 없어/)).toBeTruthy()
+  expect((screen.getByRole('button',{name:'출결 저장'}) as HTMLButtonElement).disabled).toBe(true)
   expect(screen.getByRole('button', { name: '학생1 결석' }).getAttribute('aria-pressed')).toBe('true')
 })
 
@@ -53,7 +55,7 @@ it('preserves existing attendance notes while saving changed statuses', async ()
  fireEvent.click(screen.getByRole('button',{name:'출결 저장'}))
  await waitFor(()=>expect(request.mock.calls.some(([,init])=>init?.method==='POST')).toBe(true))
  const body=JSON.parse(String(request.mock.calls.find(([,init])=>init?.method==='POST')?.[1]?.body))
- expect(body.records).toEqual([{student_id:'s1',status:'absent',note:'기존 출결 메모'},{student_id:'s2',status:'present',note:null}])
+ expect(body.records).toEqual([{student_id:'s1',status:'absent',note:'기존 출결 메모',expected:'present',notify:false},{student_id:'s2',status:'present',note:null,expected:'',notify:false}])
 })
 
 
@@ -76,9 +78,47 @@ it('fills only missing students and saves only changed exceptions without overwr
  fireEvent.click(screen.getByRole('button',{name:'출결 저장'}))
  await waitFor(()=>expect(request.mock.calls.some(([,init])=>init?.method==='POST')).toBe(true))
  const body=JSON.parse(String(request.mock.calls.find(([,init])=>init?.method==='POST')?.[1]?.body))
- expect(body.records).toEqual([{student_id:'d',status:'absent',note:null}])
+ expect(body.records).toEqual([{student_id:'d',status:'absent',note:null,expected:'',notify:false}])
  expect(screen.getByText('지각 메모')).toBeTruthy()
  expect(screen.getByText('결석 메모')).toBeTruthy()
+})
+
+it('only offers notices for individual arrivals, never for fill-all or absence',()=>{
+ const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'})
+ const client=new QueryClient({defaultOptions:{queries:{staleTime:Infinity,retry:false}}})
+ client.setQueryData(['attendance','c',today],[])
+ const students=['a','b'].map(student_id=>({student_id,created_at:'2020-01-01',student:{name:student_id}})) as ClassStudent[]
+ render(<QueryClientProvider client={client}><AttendanceManager classId="c" classStudents={students} defaultDate={today}/></QueryClientProvider>)
+ fireEvent.click(screen.getByRole('button',{name:'미기록 모두 출석'}))
+ expect(screen.queryByText(/등원 알림톡 보내기/)).toBeNull()
+ fireEvent.click(screen.getByRole('button',{name:'a 지각'}))
+ fireEvent.click(screen.getByRole('checkbox',{name:'a 학부모에게 등원 알림톡 보내기'}))
+ expect(screen.getByLabelText('실제 등원 시각')).toBeTruthy()
+ fireEvent.click(screen.getByRole('button',{name:'a 결석'}))
+ expect(screen.queryByText(/등원 알림톡 보내기/)).toBeNull()
+})
+
+it('merges new scans, warns on a concurrent edit and keeps other unsaved choices',async()=>{
+ const client=new QueryClient({defaultOptions:{queries:{staleTime:Infinity,retry:false}}})
+ const day=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'})
+ const key=['attendance','c',day]
+ client.setQueryData(key,[])
+ const students=['a','b','c'].map(student_id=>({student_id,created_at:'2020-01-01',student:{name:student_id}})) as ClassStudent[]
+ render(<QueryClientProvider client={client}><AttendanceManager classId="c" classStudents={students} defaultDate={day}/></QueryClientProvider>)
+ const button=(name:string)=>screen.getByRole('button',{name})
+ fireEvent.click(button('미기록만 보기'))
+ fireEvent.click(button('a 출석'))
+ fireEvent.click(screen.getByRole('checkbox',{name:/a 학부모/}))
+ fireEvent.click(button('전체 학생 보기'))
+ fireEvent.click(button('b 결석'))
+ client.setQueryData(key,[{student_id:'b',status:'late'},{student_id:'c',status:'present'}])
+ await screen.findByText(/다른 곳에서 변경/)
+ expect(button('c 출석').getAttribute('aria-pressed')).toBe('true')
+ expect((button('저장 · 학생 1명 알림 요청') as HTMLButtonElement).disabled).toBe(true)
+ fireEvent.click(button('충돌한 학생만 최신 기록 적용'))
+ expect(button('b 지각').getAttribute('aria-pressed')).toBe('true')
+ expect((screen.getByRole('checkbox',{name:/a 학부모/}) as HTMLInputElement).checked).toBe(true)
+ expect((button('저장 · 학생 1명 알림 요청') as HTMLButtonElement).disabled).toBe(false)
 })
 
 it('blocks saving when attendance cannot be loaded instead of treating everyone as present',async()=>{

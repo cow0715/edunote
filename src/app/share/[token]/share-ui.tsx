@@ -16,7 +16,7 @@ export function Segmented<V extends string>({ value, options, onChange, size = '
 }) {
   const index = options.findIndex(o => o.value === value)
   return (
-    <div className="relative inline-flex rounded-[18px] bg-[var(--share-box)] p-1">
+    <div className="relative inline-flex max-w-full rounded-[18px] bg-[var(--share-box)] p-1">
       {equalWidth && index >= 0 && (
         <span aria-hidden="true" className="pointer-events-none absolute inset-1">
           <span className="block h-full rounded-[14px] bg-[var(--control-selected)] motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-[cubic-bezier(.2,.8,.2,1)]"
@@ -31,8 +31,8 @@ export function Segmented<V extends string>({ value, options, onChange, size = '
             type="button"
             aria-pressed={active}
             onClick={() => onChange(o.value)}
-            className={`${PRESS_STRONG} relative rounded-[14px] font-extrabold motion-reduce:transition-none motion-reduce:active:scale-100 ${equalWidth ? 'min-w-0 flex-1' : 'transition-colors'} ${
-              size === 'sm' ? 'px-3 py-1.5 text-[11px]' : 'px-3.5 py-2 text-[12px]'
+            className={`${PRESS_STRONG} relative min-h-11 rounded-[14px] font-bold motion-reduce:transition-none motion-reduce:active:scale-100 ${equalWidth ? 'min-w-0 flex-1' : 'transition-colors'} ${
+              size === 'sm' ? 'px-3 py-1.5 text-[13px]' : 'px-3.5 py-2 text-[14px]'
             } ${active && !equalWidth ? 'bg-[var(--control-selected)]' : ''} ${active ? 'text-[var(--control-on-selected)]' : 'text-[var(--share-body2)]'}`}
           >
             {o.label}
@@ -53,9 +53,9 @@ export function Chip({ children, tone = 'gray', onClick }: {
     tone === 'blue' ? { background: T.blueBg, color: T.blue }
       : tone === 'red' ? { background: T.redBg, color: T.red }
         : { background: T.box, color: T.body2 }
-  const cls = 'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold'
+  const cls = 'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-bold'
   return onClick
-    ? <button type="button" onClick={onClick} className={`${cls} ${PRESS}`} style={style}>{children}</button>
+    ? <button type="button" onClick={onClick} className={`${cls} min-h-11 ${PRESS}`} style={style}>{children}</button>
     : <span className={cls} style={style}>{children}</span>
 }
 
