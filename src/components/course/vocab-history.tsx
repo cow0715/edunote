@@ -55,6 +55,7 @@ function ScoreTimeline({marks, rounds, showWords}:Pick<VocabHistoryEntry,'marks'
         <p className="mt-1 flex items-center gap-1 text-sm font-bold text-[var(--share-blue-deep)]">
           {passed?<><Check size={16} className="shrink-0" aria-hidden="true"/>{label}</>:latest.status==='조교 확인 중'?'판정 대기':latest.correct===null?left+'문항':('남은 오답 '+left+'개')}</p></div>
     </div>
+    {errors.size>0&&<p className="mt-2 text-xs font-semibold">단어 복습 · {Array.from(errors.values()).filter(item=>item.done).length}/{errors.size}개 완료</p>}
     {(steps.length>1 || errors.size>0)&&<details>
     <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-[var(--share-blue-deep)]">
       {steps.length>1 ? '응시 기록 · '+steps.length+'회' : '오답 보기'}{errors.size>0?' · 틀린 단어 '+errors.size+'개':''}

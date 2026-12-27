@@ -62,9 +62,12 @@ export function AttendanceCalendar({
   attendance,
   variant = 'regular',
   externalMonth = false,
+  selectedDate, onDate,
 }: {
   attendance: AttendanceCalendarRecord[]
-  variant?: 'regular' | 'clinic'
+  variant?: 'regular' | 'clinic' | 'both'
+  selectedDate?:string
+  onDate?:(date:string)=>void
   externalMonth?: boolean
 }) {
   const months = [...new Set(attendance.map((a) => a.date.substring(0, 7)))].sort()
@@ -74,7 +77,12 @@ export function AttendanceCalendar({
     <p className="py-6 text-center text-[12px] text-[var(--share-muted2)]">출결 기록이 없어요</p>
   )
 
-  const attMap = new Map(attendance.map((a) => [a.date, a.status]))
+  const attMap = new Map<string,AttendanceCalendarRecord[]>()
+  for(const row of attendance) {
+    const entries=attMap.get(row.date)??[]
+    entries.push(row)
+    attMap.set(row.date,entries)
+  }
   const DOW = ['일', '월', '화', '수', '목', '금', '토']
   const legend: [string, string][] = variant === 'clinic'
     ? [[T.blue, '출석'], [T.red, '결석']]
@@ -119,13 +127,25 @@ export function AttendanceCalendar({
         </button>
       </div>}
 
-      <div role="group" aria-label={(variant==='clinic'?'클리닉':'수업')+' 출결 달력 · '+year+'년 '+month+'월'} className="grid grid-cols-7 gap-y-1 text-center">
+      <div role="group" aria-label={(variant==='clinic'?'클리닉':variant==='both'?'수업·클리닉':'수업')+' 출결 달력 · '+year+'년 '+month+'월'} className="grid grid-cols-7 gap-y-1 text-center">
         {DOW.map((d) => (
           <div key={d} className="pb-1 text-[10px] font-bold text-[var(--share-muted2)]">{d}</div>
         ))}
         {cells.map((d, i) => {
           if (!d) return <div key={`e${i}`} />
-          const status = attMap.get(toDateStr(d))
+          const date=toDateStr(d)
+          const records=attMap.get(date)??[]
+          const status=records.at(-1)?.status
+          if(onDate&&status) {
+            const label=records.map(r=>('clinic_slot_id' in r?'클리닉':'수업')+' '+({present:'출석',late:'지각',absent:'결석'})[r.status]).join(', ')
+            return <button type="button" key={d} aria-label={date+' · '+label} aria-pressed={selectedDate===date}
+              onClick={()=>onDate(date)} className="grid min-h-11 place-items-center rounded-xl aria-pressed:ring-2 aria-pressed:ring-inset aria-pressed:ring-[var(--share-blue)]">
+              <span className="grid size-[26px] place-items-center rounded-full text-[11px] font-bold tabular-nums"
+                style={{background:status==='absent'?T.redBg:status==='present'?T.blueBg:T.box,color:ATT_DOT[status]}}>{d}</span>
+              {variant==='both'&&<span className="flex gap-1">{records.map(r=><span key={('clinic_slot_id' in r?'c':'r')+r.id}
+                className={'size-1.5 '+('clinic_slot_id' in r?'rounded-sm':'rounded-full')} style={{background:ATT_DOT[r.status]}}/>)}</span>}
+            </button>
+          }
           return (
             <div key={d} className="flex items-center justify-center py-0.5">
               {status ? (

@@ -189,7 +189,7 @@ function Strengths({rows}: {rows: Series[]}) {
   </div>
 }
 
-export function CourseAnalysisCharts({series, examCount, parent}: {series: Series[]; examCount: number; parent: boolean}) {
+export function CourseAnalysisCharts({series, examCount, parent, trend=[]}: {trend?:number[];series: Series[]; examCount: number; parent: boolean}) {
   const note = useContext(CourseNoteContext)
   if (!series.length) return null
   const sorted = sortByWeakness(series.map(r => ({...r, wrong:r.misses})))
@@ -202,6 +202,7 @@ export function CourseAnalysisCharts({series, examCount, parent}: {series: Serie
     .sort((a,b) => b.misses-a.misses || accuracy(a)-accuracy(b))
   const review = (priorities.length ? priorities : initial).slice(0,3)
   const total = series.reduce((n,r)=>n+r.total,0)
+  const delta=trend.length>=2?trend[trend.length-1]-trend[trend.length-2]:null
   const missed = series.reduce((n,r)=>n+r.misses,0)
   const correctAreas = early ? courseDomainScores(series).filter(d=>d.total && d.correct===d.total)
     .sort((a,b)=>b.total-a.total).slice(0,3) : []
@@ -209,6 +210,10 @@ export function CourseAnalysisCharts({series, examCount, parent}: {series: Serie
   return <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 md:items-start md:gap-5">
     <div className="grid min-w-0 grid-cols-1 gap-3">
       <ReportLead parent={parent} focus={early ? review[0] : priorities[0]} examCount={examCount} perfect={perfect} early={early} total={total} missed={missed} recovered={recovered}/>
+      {delta!==null&&<details className="px-1.5 text-[13px] text-[var(--share-body2)]">
+        <summary className="min-h-11 cursor-pointer content-center font-semibold">최근 정답률 · {delta===0?'직전과 같아요':'직전보다 '+Math.abs(delta)+'%p '+(delta>0?'올랐어요':'내렸어요')}</summary>
+        최근 {trend.length}회 정답률 (과거부터) · {trend.join('% → ')}%
+      </details>}
       {review.length > 0 && <div className={`${SURFACE_CLASS} px-5 pb-2 pt-5`} style={riseStyle(1)}>
         <div className="mb-1 flex items-center gap-2 max-[359px]:[&>svg]:hidden">
           {early ? <BookOpen size={18} color={T.body2} aria-hidden="true"/> : <Target size={18} color={T.redDeep} aria-hidden="true"/>}

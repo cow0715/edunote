@@ -1,3 +1,4 @@
+import { StudentClinic } from './student-clinic'
 import { enrollmentStarts, hashToken, studentAccount } from '@/lib/course-access'
 import {LearningLink} from './learning-link'
 import {readNotice} from '@/lib/notice-links'
@@ -104,7 +105,7 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
         focusWeek:homeworkLink?destination?.target:videos[0]?.week_id??metrics.find(row=>destination?.target&&(row.mock?.recordId===destination.target||row.vocab?.recordId===destination.target))?.weekId,
         readerKey:hashToken(JSON.stringify(['board',audience,id,guardianSession])),
         allowAuto:!notice&&!periodId,
-        secondary:null,
+        secondary:student&&!periodId?<StudentClinic/>:null,
         footer:<>
           {authenticatedParent&&!cleanUrls&&<form action={async()=>{
             'use server'

@@ -28,6 +28,7 @@ type NoteExam = {
 export function CourseNoteList({exams, periodId}: {exams: NoteExam[]; periodId?: string}) {
   const note = useContext(CourseNoteContext)
   const type = note?.type
+  const [remainingOnly,setRemainingOnly]=useState<string|null>(null)
   const [localLimit, setLimit] = useState(4)
   const limit = note?.limit ?? localLimit
   const shown = exams.map(exam => ({
@@ -56,8 +57,13 @@ export function CourseNoteList({exams, periodId}: {exams: NoteExam[]; periodId?:
           className={`${PRESS} mt-2 flex min-h-12 items-center justify-center rounded-[14px] bg-[var(--share-blue-bg)] text-[14px] font-bold text-[var(--share-blue-deep)]`}>
           최초 오답 {exam.rows.length}개 연습하기
         </Link>}
+        {!!exam.retry?.remaining.length && <button type="button" aria-pressed={remainingOnly===exam.id}
+          onClick={()=>setRemainingOnly(remainingOnly===exam.id?null:exam.id)}
+          className="mt-2 min-h-11 rounded-xl bg-[var(--share-box-on-card)] px-3 text-[13px] font-bold aria-pressed:text-[var(--share-blue-deep)]">
+          {remainingOnly===exam.id?'전체 문제 보기':'남은 문제만 보기 · '+exam.retry.remaining.length+'개'}
+        </button>}
         <ul className="mt-2 divide-y divide-[var(--share-line)]">
-          {exam.rows.map(row => <li key={row.number}>{row.item}</li>)}
+          {exam.rows.filter(row=>remainingOnly!==exam.id||!exam.retry?.remaining.length||exam.retry.remaining.includes(row.number)).map(row => <li key={row.number}>{row.item}</li>)}
         </ul>
       </Card>,
     }))}/>

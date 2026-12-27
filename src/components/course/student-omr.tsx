@@ -136,6 +136,15 @@ function AnswerGrid({classId,weekId,exam,id,size,submitAction}:OmrProps){
       <span className="text-xs text-muted-foreground">{stored?'이 탭에 임시 저장':'임시 저장 불가'}</span>
       {!confirm&&missing.length>0&&<button type="button" disabled={reading} className="min-h-11 px-1 font-bold text-primary" onClick={()=>jump(missing[0])}>빈칸 {missing.length}개</button>}
     </p>
+    {!confirm&&size>12&&<nav aria-label="문항 구간 이동" className="grid grid-cols-3 gap-2">
+      {Array.from({length:Math.ceil(size/15)},(_,i)=>{
+        const start=i*15+1,end=Math.min(size,start+14)
+        const blank=missing.filter(n=>n>=start&&n<=end)
+        return <button key={start} type="button" disabled={reading} onClick={()=>jump(blank[0]??start)} className="min-h-14 rounded-xl bg-muted text-sm font-bold">
+          {start}–{end}번<span className="block text-xs font-medium text-muted-foreground">{blank.length?'미입력 '+blank.length:'입력 완료'}</span>
+        </button>
+      })}
+    </nav>}
     {!confirm?<fieldset disabled={reading} className="grid min-w-0 gap-3">
       <div className={`max-md:divide-y max-md:rounded-xl max-md:border border-[var(--share-line)] bg-[var(--share-canvas)] md:grid md:grid-flow-col md:grid-cols-2 md:gap-x-4 ${tabletRows}`}>
         {answers.map((answer,i)=>{

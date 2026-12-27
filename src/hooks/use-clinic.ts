@@ -39,6 +39,8 @@ export type ClinicAttendanceSummary = {
 export function useClinic() {
   return useQuery<ClinicOverview>({
     queryKey: ['clinic'],
+    refetchOnWindowFocus: 'always',
+    refetchInterval: 30000,
     queryFn: async () => {
       const res = await fetch('/api/clinic')
       if (!res.ok) throw new Error((await res.json()).error ?? '보충수업 정보를 불러오지 못했습니다')
@@ -101,6 +103,8 @@ export function useSaveClinicEnrollment() {
 export function useClinicAttendance(date: string) {
   return useQuery<ClinicAttendanceResponse>({
     queryKey: ['clinic-attendance', date],
+    refetchOnWindowFocus: 'always',
+    refetchInterval: 30000,
     queryFn: async () => {
       const res = await fetch(`/api/clinic/attendance?date=${encodeURIComponent(date)}`)
       if (!res.ok) throw new Error((await res.json()).error ?? '보충수업 출석 조회 실패')
@@ -113,6 +117,8 @@ export function useClinicAttendance(date: string) {
 export function useClinicAttendanceSummary(days = 56) {
   return useQuery<ClinicAttendanceSummary>({
     queryKey: ['clinic-attendance-summary', days],
+    refetchOnWindowFocus: 'always',
+    refetchInterval: 30000,
     queryFn: async () => {
       const res = await fetch(`/api/clinic/attendance-summary?days=${days}`)
       if (!res.ok) throw new Error((await res.json()).error ?? '클리닉 출석 요약 조회 실패')

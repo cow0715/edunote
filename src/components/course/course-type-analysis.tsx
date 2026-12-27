@@ -134,5 +134,6 @@ export function CourseTypeAnalysis({results, typePracticeHref, parent = false}: 
     }
   })
   return <CourseAnalysisCharts key={results[0].exam.id + ':' + results.at(-1)!.exam.id}
+    trend={results.slice(-5).flatMap(({result,items})=>items.length?[Math.round(100*result.correct/items.length)]:[])}
     series={series} examCount={results.length} parent={parent}/>
 }

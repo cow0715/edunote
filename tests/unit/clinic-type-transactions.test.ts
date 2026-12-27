@@ -5,7 +5,7 @@ import { drizzle } from 'drizzle-orm/pglite'
 import { sql } from 'drizzle-orm'
 import type { TeacherTransaction } from '@/lib/db/transaction'
 import { resetConceptDefaults, DEFAULT_CATEGORIES } from '@/lib/services/concept-defaults'
-import { saveClinicEnrollment } from '@/lib/services/clinic-enrollments'
+import { saveClinicEnrollment, studentClinic } from '@/lib/services/clinic-enrollments'
 vi.mock('server-only',()=>({}))
 const id=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`
 const teacher=id(1), user=id(11), cls=id(21), student=id(41), slot=id(51), secondSlot=id(52)
@@ -104,5 +104,42 @@ describe('concept defaults and clinic enrollment transactions under RLS',()=>{
     expect((await db.query('select * from clinic_enrollment')).rows).toHaveLength(2)
     await db.exec('drop trigger fail_enroll on clinic_enrollment')
     await db.exec(readFileSync(migration,'utf8'))
+  })
+  it('shares recurring days with the teacher and rejects stale, inactive and foreign choices',async()=>{
+    await db.exec(`alter table clinic_slot add column weekday text default 'mon',add column starts_at time default '16:00',add column ends_at time default '17:00';
+      update clinic_slot set weekday='wed' where id='${secondSlot}';
+      delete from clinic_enrollment;`)
+    const read=()=>run(c=>studentClinic(c,student))
+    const save=(version:string,ids:string[])=>run(c=>studentClinic(c,student,{version,ids}))
+    const initial=await read()
+    expect(initial.slots.map(s=>s.id)).toEqual([slot,secondSlot])
+    for(const ids of [[id(53)],[id(54)],[slot,slot]]) await expect(save(initial.version,ids)).rejects.toThrow()
+    await db.exec("update clinic_slot set starts_at='16:15' where weekday='wed'")
+    expect((await save(initial.version,[slot])).conflict).toBe(true)
+    const fresh=await read()
+    expect(fresh.slots.some(s=>s.enrolled)).toBe(false)
+    const first=await save(fresh.version,[slot])
+    // Simulate a conflicting assignment after the initial schedule was read.
+    await db.exec(`create function close_new_assignment() returns trigger language plpgsql as $$
+      begin new.end_date=new.start_date; return new; end $$;
+      create trigger close_new_assignment before insert on clinic_enrollment for each row execute function close_new_assignment()`)
+    try {
+      await expect(save(first.version,[secondSlot])).rejects.toMatchObject({status:409})
+      expect((await read()).version).toBe(first.version)
+    } finally {
+      await db.exec('drop trigger close_new_assignment on clinic_enrollment; drop function close_new_assignment()')
+    }
+    const changed=await save(first.version,[secondSlot])
+    expect(changed.slots.map(s=>s.enrolled)).toEqual([false,true])
+    await run(c=>saveClinicEnrollment(c,{student_id:student,clinic_slot_id:slot}))
+    expect((await save(changed.version,[])).conflict).toBe(true)
+    const both=await read()
+    expect(both.slots.every(s=>s.enrolled)).toBe(true)
+    expect((await save(both.version,[])).slots.every(s=>!s.enrolled)).toBe(true)
+    await run(c=>saveClinicEnrollment(c,{student_id:student,clinic_slot_id:slot,start_date:'2099-01-01'}))
+    const future=await read()
+    await expect(save(future.version,[slot])).rejects.toThrow('변경 예정')
+    await db.exec('update class_student set left_at=now()')
+    await expect(save(future.version,[secondSlot])).rejects.toMatchObject({status:422})
   })
 })

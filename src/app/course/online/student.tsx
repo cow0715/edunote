@@ -123,7 +123,7 @@ export function OnlineTest({id,title,items,initial}:Props){
       </div>
       <div className="my-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{width:count/items.length*100+'%'}}/></div>
       <div className="flex items-center justify-between gap-2 text-[13px] tabular-nums text-muted-foreground">
-        <span>입력 {count} / {items.length}</span>
+        {!review&&remaining.length>0?<button type="button" className="min-h-11 font-semibold text-primary" disabled={sending} onClick={()=>go(remaining[0])}>입력 {count} / {items.length} · 첫 빈칸으로</button>:<span>입력 {count} / {items.length}</span>}
         {sending?<span>제출 확인 전까지 기다려 주세요</span>:saving==='saving'?<WriteStatus>답안 저장 중…</WriteStatus>:
           <span role="status">{saving==='dirty'?'저장 대기 중':saving==='error'?'저장 확인 필요':saving==='conflict'?'답안 변경 감지':hasSaved?'저장 완료':'자동 저장'}</span>}
       </div>

@@ -8,6 +8,7 @@
 //     그래서 칩으로 오답/재시험/미작성을 좁히고, 주차·지문·품사·예문 같은 세부 조건은
 //     "상세 조건" 뒤로 접어 둔다 (README 가 말한 "필터 로직 재사용").
 
+import { WordPractice } from './word-practice'
 import { ReportPicker } from '@/components/course/report-picker'
 import { useDeferredValue, useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
@@ -40,6 +41,7 @@ const MODE_CHIPS: { id: VocabStudyMode; label: string }[] = [
 
 export function VocabTab({
   showHeading = true,
+  practice = false,
   reviewByWord,
   model,
   filter,
@@ -47,6 +49,7 @@ export function VocabTab({
   onResetFilters,
 }: {
   showHeading?: boolean
+  practice?: boolean
   reviewByWord?: Record<string,boolean>
   model: ShareModel
   filter: VocabFilterState
@@ -120,6 +123,8 @@ export function VocabTab({
           {filteredVocabItems.length}/{vocabStudyItems.length}개 표시
         </p>
       </div>
+
+      {practice && <WordPractice key={JSON.stringify(filter)} items={filteredVocabItems} review={reviewByWord??{}} busy={deferredSearch!==filter.search}/>}
 
       {/* 검색 + 칩 */}
       <div className="flex flex-col gap-2.5">

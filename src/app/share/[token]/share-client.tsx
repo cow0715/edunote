@@ -601,7 +601,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
         }} className={`${PRESS} -my-1 inline-flex min-h-11 items-center gap-1 self-start rounded-xl px-1 text-sm font-bold text-[var(--share-body2)]`}>
           <ChevronLeft size={18} aria-hidden="true"/>{noteToVocab ? '오답노트로' : origin === 'home' ? '홈으로' : (origin ? originName : activeTab === 'wrongnote' ? '분석' : '수업')+'으로'} 돌아가기
         </button>}
-        {activeTab==='attendance'&&<PortalAttendance data={data}/>}
+        {activeTab==='attendance'&&<PortalAttendance key={selectedPeriodId??"current"} data={data} parent={parent}/>}
         {studentMode&&activeTab==='score'&&portalHome?.pendingExams}
         {weekly&&!studentSection&&<section className="grid gap-2">
           <ReportPicker title="조회 주차 선택" value={week.value} options={weeks} className="w-full border border-[var(--share-line)]" onPick={id=>{setWeek(id);setRecordTarget(null)}}/>
@@ -697,6 +697,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
 
         {activeTab === 'vocab' && (
           <VocabTab
+            practice={studentMode}
             showHeading={!pageTitle}
             reviewByWord={studentMode ? courseVocab?.reviewByWord : undefined}
             model={model}

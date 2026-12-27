@@ -53,6 +53,7 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
   const feed = local ?? remote
   const [direct,setDirect]=useState('')
   const destination=feed.posts.find(p=>p.id===direct)
+  const [search,setSearch]=useState('')
   const [opened, setOpened] = useState(false)
   const [expanded, setExpanded] = useState('')
   const prompted = useRef(false)
@@ -147,6 +148,8 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
   },[destination])
 
   const notices = feed.posts.filter(p=>p.section==='notice')
+  const query=search.trim().toLowerCase()
+  const matching=notices.filter(post=>!query||[post.title,post.category,post.text].some(text=>text?.toLowerCase().includes(query)))
   const selected = notices.find(p=>p.id===expanded)
   const important = notices.find(p=>p.unread && autoNotice(p))
   // Only show an explicitly marked notice once. Never cover another dialog, e.g. first-time PWA installation.
@@ -294,7 +297,7 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
         {message&&<p role="status">{message}</p>}
       </DialogContent>
     </Dialog>
-    <Dialog open={opened} onOpenChange={value=>{if(!value){setOpened(false);select('')}}}>
+    <Dialog open={opened} onOpenChange={value=>{if(!value){setOpened(false);setSearch('');select('')}}}>
       <DialogContent showCloseButton={false} aria-describedby={undefined}
         onCloseAutoFocus={e=>{if(trigger.current){e.preventDefault();trigger.current.focus({preventScroll:true});trigger.current=null}}}
         className="top-auto bottom-0 flex max-h-[88dvh] w-full max-w-[520px] translate-y-0 flex-col gap-0 overflow-hidden rounded-b-none border-0 bg-[var(--share-canvas)] p-0 pb-[env(safe-area-inset-bottom)] text-[var(--share-ink)] data-[state=open]:slide-in-from-bottom md:top-1/2 md:bottom-auto md:h-[min(75dvh,680px)] md:w-[92vw] md:max-w-[920px] md:-translate-y-1/2 md:rounded-b-[20px] md:pb-0 md:data-[state=open]:slide-in-from-bottom-0">
@@ -307,7 +310,10 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
         {feedback?<div className="p-5">{feedback}</div>:!notices.length?<p className="p-5 text-sm">등록된 공지가 없어요.</p>:
           <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden md:grid-cols-[40%_minmax(0,1fr)]">
             <div className={(selected?'hidden md:block ':'')+'overflow-y-auto overscroll-contain p-2 text-sm md:border-r md:border-[var(--share-line)]'}>
-              {notices.map(post=>row(post))}
+              <input type="search" aria-label="공지 검색" value={search} placeholder="제목, 분류, 내용 검색" onChange={e=>{setSearch(e.target.value);select('')}}
+                className="mb-2 min-h-11 w-full rounded-xl bg-[var(--share-box)] px-3 text-base"/>
+              <p role="status" className="px-3 py-2 text-xs font-semibold text-[var(--share-muted)]">{matching.length?'공지 '+matching.length+'개 · 읽지 않음 '+matching.filter(post=>post.unread).length+'개':'일치하는 공지가 없어요.'}</p>
+              {matching.map(post=>row(post))}
             </div>
             {selected?<article key={selected.id} className="min-h-0 overflow-y-auto overscroll-contain px-5 py-5 [overflow-wrap:anywhere] md:px-7">
               <p className="mb-2 flex gap-2 text-xs text-[var(--share-muted)]">

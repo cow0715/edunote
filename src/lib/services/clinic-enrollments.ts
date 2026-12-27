@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import 'server-only'
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
@@ -16,15 +17,23 @@ export async function saveClinicEnrollment(context: TeacherTransaction, input: u
   const slotId = body.clinic_slot_id ?? null
   const action = body.action ?? (slotId ? 'enroll' : 'unenroll')
   if (action === 'enroll' && !slotId) throw new SaveError('배정할 보충수업 요일이 필요합니다')
+  await lockClinicStudent(context, body.student_id)
+  return applyEnrollment(context, body.student_id, slotId, startDate, action)
+}
+
+async function lockClinicStudent(context: TeacherTransaction, studentId: string) {
   // Same parent-before-student lock order as enrollment/withdrawal saves.
   // The student lock serializes competing clinic assignments even when no row exists yet.
   const classes = (await context.tx.execute(sql`select id from public.class where teacher_id=${context.teacherId}::uuid order by id`)).rows
   for (const cls of classes) await lockClass(context, String(cls.id))
-  await lockStudent(context, body.student_id)
+  await lockStudent(context, studentId)
   const active = (await context.tx.execute(sql`select cs.id from public.class_student cs join public.class c on c.id=cs.class_id
-    where cs.student_id=${body.student_id}::uuid and cs.left_at is null and c.archived_at is null
+    where cs.student_id=${studentId}::uuid and cs.left_at is null and c.archived_at is null
       and c.teacher_id=${context.teacherId}::uuid limit 1`)).rows[0]
   if (!active) throw new SaveError('재원 학생만 보충수업에 배정할 수 있습니다',422)
+}
+
+async function applyEnrollment(context: TeacherTransaction, studentId: string, slotId: string | null, startDate: string, action: 'enroll' | 'unenroll') {
   if (slotId) {
     const slot = (await context.tx.execute(sql`select id from public.clinic_slot where id=${slotId}::uuid
       and teacher_id=${context.teacherId}::uuid and is_active=true`)).rows[0]
@@ -32,13 +41,13 @@ export async function saveClinicEnrollment(context: TeacherTransaction, input: u
   }
   if (action === 'unenroll') {
     await context.tx.execute(sql`update public.clinic_enrollment set end_date=greatest(start_date,${startDate}::date)
-      where teacher_id=${context.teacherId}::uuid and student_id=${body.student_id}::uuid
+      where teacher_id=${context.teacherId}::uuid and student_id=${studentId}::uuid
         and (end_date is null or end_date>${startDate}::date)
         ${slotId ? sql`and clinic_slot_id=${slotId}::uuid` : sql``}`)
     return { ok: true, enrollment: null }
   }
   const overlapping = (await context.tx.execute(sql`select * from public.clinic_enrollment
-    where teacher_id=${context.teacherId}::uuid and student_id=${body.student_id}::uuid and clinic_slot_id=${slotId}::uuid
+    where teacher_id=${context.teacherId}::uuid and student_id=${studentId}::uuid and clinic_slot_id=${slotId}::uuid
       and (end_date is null or end_date>${startDate}::date) order by start_date desc,id for update`)).rows
   const open = overlapping.find(row => !row.end_date)
   let savedId: unknown
@@ -51,10 +60,66 @@ export async function saveClinicEnrollment(context: TeacherTransaction, input: u
     await context.tx.execute(sql`update public.clinic_enrollment set end_date=null where id=${savedId}::uuid`)
   } else {
     savedId=(await context.tx.execute(sql`insert into public.clinic_enrollment(teacher_id,student_id,clinic_slot_id,start_date,end_date)
-      values(${context.teacherId}::uuid,${body.student_id}::uuid,${slotId}::uuid,${startDate}::date,null) returning id`)).rows[0].id
+      values(${context.teacherId}::uuid,${studentId}::uuid,${slotId}::uuid,${startDate}::date,null) returning id`)).rows[0].id
   }
   const enrollment=(await context.tx.execute(sql`select to_jsonb(e)||jsonb_build_object('clinic_slot',to_jsonb(s)) as enrollment from public.clinic_enrollment e
     join public.clinic_slot s on s.id=e.clinic_slot_id where e.id=${savedId}::uuid`)).rows[0]?.enrollment as Record<string, unknown> | undefined
   if (!enrollment) throw new SaveError('배정 정보를 확인할 수 없습니다.',409)
   return { ok: true, enrollment }
+}
+
+const weekdays = ['mon','tue','wed','thu','fri','sat','sun']
+const selection = z.object({
+  version: z.string().length(64),
+  ids: z.array(z.string().uuid()).max(7),
+}).strict()
+
+export async function studentClinic(context: TeacherTransaction, studentId: string, input?: unknown) {
+  const change = input === undefined ? null : parseInput(selection, input)
+  if (change) await lockClinicStudent(context, studentId)
+  const { tx, teacherId } = context
+  const active = await tx.execute(sql`select 1 from public.class_student cs
+    join public.class c on c.id=cs.class_id join public.student st on st.id=cs.student_id
+    where st.id=${studentId}::uuid and st.teacher_id=${teacherId}::uuid and c.teacher_id=st.teacher_id
+    and cs.left_at is null and cs.joined_at<=now() and c.archived_at is null limit 1`)
+  if (!active.rows.length) throw new SaveError('재원 중인 학생만 신청할 수 있어요.',403)
+  const day = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
+  async function snapshot() {
+    const { rows } = await tx.execute(sql`select s.id,s.weekday,s.starts_at::text,s.ends_at::text,
+      bool_or(e.start_date<=${day}::date) as enrolled,
+      bool_or(e.start_date>${day}::date or e.end_date is not null) as scheduled
+      from public.clinic_slot s left join public.clinic_enrollment e
+        on e.clinic_slot_id=s.id and e.student_id=${studentId}::uuid and e.teacher_id=s.teacher_id
+        and (e.end_date is null or (e.end_date>${day}::date and e.end_date>e.start_date))
+      where s.teacher_id=${teacherId}::uuid and s.is_active
+      group by s.id`)
+    const slots = rows.map(row=>({
+      id:String(row.id), weekday:weekdays.indexOf(String(row.weekday)),
+      start:String(row.starts_at).slice(0,5), end:String(row.ends_at).slice(0,5),
+      enrolled:row.enrolled===true, scheduled:row.scheduled===true,
+    })).sort((a,b)=>a.weekday-b.weekday)
+    const version = createHash('sha256').update(JSON.stringify([studentId,day,slots])).digest('hex')
+    return { slots, version }
+  }
+  const current = await snapshot()
+  if (!change) return { ...current, conflict:false }
+  if (change.version!==current.version) return { ...current, conflict:true }
+  const ids = new Set(change.ids)
+  if (ids.size!==change.ids.length || change.ids.some(id=>!current.slots.some(s=>s.id===id))) {
+    throw new SaveError('신청 가능한 요일을 확인해 주세요.')
+  }
+  for (const slot of current.slots) {
+    const selected = ids.has(slot.id)
+    if (selected===slot.enrolled) continue
+    if (slot.scheduled) throw new SaveError('변경 예정인 요일은 선생님께 문의해 주세요.')
+    await applyEnrollment(context, studentId, slot.id, day, selected?'enroll':'unenroll')
+  }
+  // clinic_slot is read-only for the app role. Recheck the actual schedule
+  // and enrollment in this transaction so a conflicting edit rolls back all days.
+  const saved = await snapshot()
+  const expected=current.slots.map(slot=>({...slot,enrolled:ids.has(slot.id)}))
+  if (JSON.stringify(saved.slots)!==JSON.stringify(expected)) {
+    throw new SaveError('일정이 바뀌었어요. 닫은 뒤 최신 요일을 확인하고 다시 신청해 주세요.',409)
+  }
+  return { ...saved, conflict:false }
 }
