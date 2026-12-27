@@ -35,3 +35,18 @@ it('only the teacher can preview and explicitly request notices for selected gua
     expect(mock.send).toHaveBeenLastCalledWith('s','group',['father'],{preview:false,retryFailed:true})
   }finally{vi.unstubAllEnvs()}
 })
+
+it('restricts batch operations to teachers and a single selected guardian with an unchanged number',async()=>{
+  const {sendSelectedGuardian}=await import('@/components/course/signup-alimtalk-actions')
+  vi.stubEnv('COURSE_REVIEW_TEACHER_ID','teacher')
+  try{
+    mock.staff.mockResolvedValue({teacher:false,classes:[{id:'group'}]})
+    await sendSelectedGuardian('group','s','mother','01000001000')
+    mock.staff.mockResolvedValue({teacher:true,ownerId:'teacher',classes:[{id:'group'}]})
+    await sendSelectedGuardian('all','s','father','')
+    expect(mock.send).not.toHaveBeenCalled()
+    mock.send.mockResolvedValueOnce({ready:false})
+    expect(await sendSelectedGuardian('all','s','mother','01000001000')).toContain('제외')
+    expect(mock.send).toHaveBeenCalledWith('s','group',['mother'],{preview:false,retryFailed:true,expectedPhone:'01000001000'})
+  }finally{vi.unstubAllEnvs()}
+})

@@ -23,11 +23,11 @@ export async function notifyQrStudent(student:string, classId:string, phone:stri
   return dispatchSignup(student,classId,['student'],{}, {phone,kakaoId})
 }
 
-export async function classSignupDelivery(student:string,classId:string,roles:InviteRole[],options:{preview?:boolean;retryFailed?:boolean}={}) {
+export async function classSignupDelivery(student:string,classId:string,roles:InviteRole[],options:{preview?:boolean;retryFailed?:boolean;expectedPhone?:string}={}) {
   return dispatchSignup(student,classId,roles,options)
 }
 
-async function dispatchSignup(student: string, classId: string, roles: InviteRole[], options: { preview?: boolean; retryFailed?: boolean }, qr?: {phone:string;kakaoId:string}) {
+async function dispatchSignup(student: string, classId: string, roles: InviteRole[], options: { preview?: boolean; retryFailed?: boolean; expectedPhone?: string }, qr?: {phone:string;kakaoId:string}) {
   const config = configuration()
   if (!config) return null
   const db = createServiceClient()
@@ -49,7 +49,7 @@ async function dispatchSignup(student: string, classId: string, roles: InviteRol
   const choices = roles.map(role => {
     const phone = koreanKakaoMobile(role === 'student' ? roster.data!.phone : roster.data![role === 'mother' ? 'mother_phone' : 'father_phone'])
     const connected = role === 'student' ? Boolean(studentLink.data?.kakao_id) :
-      Boolean(phone && guardians.data?.some(link => link.relation === role && link.roster_phone === phone))
+      Boolean(phone && guardians.data?.some(link => link.roster_phone === phone))
     const review = reviews.get(role === 'student' ? 'review:invite' : 'review:guardian')
     const version = review?.latest
     const origin = role === 'student' ? 'https://student.chujihye.com' : 'https://parent.chujihye.com'
@@ -58,7 +58,7 @@ async function dispatchSignup(student: string, classId: string, roles: InviteRol
       version.copy.format === 'plain' && !version.copy.content.includes('#{')
     return { role, phone, connected, waitingForStudent: role !== 'student' && !studentLink.data?.kakao_id, templateId: approved ? version?.id : undefined }
   })
-  const eligible = choices.filter(item => item.phone && !item.waitingForStudent && item.templateId && (
+  const eligible = choices.filter(item => item.phone && (!options.expectedPhone || options.expectedPhone===item.phone) && !item.waitingForStudent && item.templateId && (
     qr ? item.role === 'student' && item.connected && item.phone === qr.phone &&
       String(studentLink.data?.kakao_id) === qr.kakaoId &&
       invitation.student.includes('수강 등록이 완료되었습니다')
@@ -104,5 +104,5 @@ async function dispatchSignup(student: string, classId: string, roles: InviteRol
     const status = { accepted: '접수 완료', delivered: '전달 완료', failed: '접수 실패', unknown: 'SOLAPI 확인 필요', duplicate: '기존 이력 있음' }
     results.push(labels[role] + ' ' + status[result])
   }
-  return { invitation, eligibleRoles, ready: true, note: results.join(' · ') || '발송 대상과 승인 템플릿을 확인해 주세요.' }
+  return { invitation, eligibleRoles, ready: eligible.length>0, note: results.join(' · ') || '발송 대상과 승인 템플릿을 확인해 주세요.' }
 }

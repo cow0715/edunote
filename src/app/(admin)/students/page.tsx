@@ -5,6 +5,8 @@ import styles from './roster.module.css'
 import {useQuery} from '@tanstack/react-query'
 import {useSearchParams} from 'next/navigation'
 import Link from 'next/link'
+import {GuardianBatch} from '@/components/course/guardian-batch'
+import {guardianTargets} from '@/lib/guardian-targets'
 import {RegistrationInvite} from '@/components/course/registration-invite'
 import {InviteManager} from '@/components/course/invite-manager'
 import {FamilyReview} from '@/components/course/family-review'
@@ -290,6 +292,7 @@ function StudentList() {
           </button>
         })}
         </div>
+        <GuardianBatch targets={guardianTargets(filtered,byId)} classId={classId}/>
         <Button asChild variant="ghost" className="min-h-11 px-2"><Link href="/students?view=accounts"><Send/>카카오 가입 현황</Link></Button>
       </div>}
       {roster&&connection==='attention'&&<p className="mt-2 text-sm text-muted-foreground">학생 번호·동의 상태 또는 보호자 번호를 확인해 주세요. 이름을 누르면 수정할 수 있어요.</p>}
