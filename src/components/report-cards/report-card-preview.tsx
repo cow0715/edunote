@@ -1,5 +1,6 @@
 'use client'
 
+import { schoolLabel } from '@/lib/school-directory'
 import { Minus, Square, BookOpen, BookText, ClipboardCheck, PenLine, X as XIcon, Plus } from 'lucide-react'
 import type { ReportCard, ReportMetrics, PeriodComparison, ClassContext, AcademyProfile, WeekRow, WrongItem } from '@/lib/report-card'
 import { qualitativeColor, qualitativeLabel } from '@/lib/report-card'
@@ -301,6 +302,7 @@ function DomainCard({ icon: Icon, title, rate, classAvg, prevRate }: {
 }
 
 export function ReportCardPreview({ student, card, metrics, previous, academy, classContext, editableInsights, onInsightChange, onInsightDelete, onInsightAdd, displayMode = 'paper', cardClassName }: Props) {
+  const studentInfo = [schoolLabel(student.school), student.grade].filter(Boolean).join(' ')
   const {
     weekRows, avgReading, avgWriting, avgVocab, avgHomework, overallAvg,
     attendancePresent, attendanceLate, attendanceAbsent, attendanceTotal,
@@ -350,7 +352,7 @@ export function ReportCardPreview({ student, card, metrics, previous, academy, c
             <p className="text-sm text-gray-500 mt-1.5">
               {className}
               {academy.teacher_name ? ` · 담당 ${academy.teacher_name} 선생` : ''}
-              {[student.school, student.grade].filter(Boolean).length > 0 ? ` · ${[student.school, student.grade].filter(Boolean).join(' ')}` : ''}
+              {studentInfo ? ` · ${studentInfo}` : ''}
             </p>
             <p className="text-[10px] text-gray-400 mt-1">{card.period_label} · 발급 {new Date(card.generated_at).toLocaleDateString('ko-KR')} · {reportNumber(card.id, card.generated_at)}</p>
           </div>

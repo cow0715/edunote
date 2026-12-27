@@ -7,6 +7,7 @@
 // 디자인 원본: 학습 리포트 디자인 벤치마킹/design_handoff_share_report/README.md
 // 색상은 공통 라이트/다크 토큰을 따른다.
 
+import { schoolLabel } from '@/lib/school-directory'
 import { use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -301,7 +302,7 @@ export function ShareReport({ data, token, selectedPeriodId, onSelectPeriod, onS
   const selectedPeriod = selectedPeriodId ? periodOptions.find((p) => p.id === selectedPeriodId) : null
   const periodLabel = selectedPeriod?.label ?? currentPeriod?.label ?? '전체'
   const className = selectedPeriod?.class_name ?? model.classes[0]?.name ?? ''
-  const headerLine = [student.grade, student.school, className].filter(Boolean).join(' · ')
+  const headerLine = [student.grade, schoolLabel(student.school), className].filter(Boolean).join(' · ')
   const activeIndex = TABS.findIndex((t) => t.id === activeTab)
 
   const selectPeriod = (id: string | null) => {

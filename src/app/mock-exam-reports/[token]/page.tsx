@@ -1,3 +1,4 @@
+import { schoolLabel } from '@/lib/school-directory'
 import { notFound } from 'next/navigation'
 import { createServiceClient } from '@/lib/supabase/server'
 
@@ -219,7 +220,7 @@ export default async function MockExamReportPage({ params }: { params: Promise<{
             <div className="w-full rounded-[24px] bg-blue-50 p-4 md:w-[320px] md:p-5">
               <p className="text-xl font-extrabold text-[#1A1C1E]">{snapshot.student.name}</p>
               <p className="mt-1 text-sm font-bold text-[#8B95A1]">
-                {[snapshot.student.school, snapshot.student.grade].filter(Boolean).join(' · ') || '학생 성적'}
+                {[schoolLabel(snapshot.student.school), snapshot.student.grade].filter(Boolean).join(' · ') || '학생 성적'}
               </p>
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <div className="rounded-2xl bg-white p-4">
