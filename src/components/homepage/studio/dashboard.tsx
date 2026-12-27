@@ -38,7 +38,7 @@ function Scope({item,classes}:{item:Item;classes?:ClassOption[]}){
 export function ManagementNav({ page, pending, go,boardOnly=false }: { boardOnly?:boolean; page: Page; pending?: number; go: Go }) {
   const group = groups.find(g => g.pages.includes(page))
   return <nav aria-label="홈페이지 관리 메뉴">
-    <div className="hm-tabs" data-board-only={boardOnly}>{groups.filter(g=>!boardOnly||!g.pages.includes('settings')).map(({ name, short, icon: Icon, pages }) =>
+    <div className="hm-tabs" data-board-only={boardOnly}>{groups.filter(g=>(!boardOnly||!g.pages.includes('settings'))&&(!g.pages.includes('questions')||(!boardOnly&&pending!==undefined))).map(({ name, short, icon: Icon, pages }) =>
       <button key={name} aria-label={pages[0] === 'questions' && pending ? name + ' 미답변 ' + pending + '건' : name}
         aria-pressed={pages.includes(page)} onClick={() => go(pages[0])}>
         <Icon size={17} aria-hidden />
@@ -104,17 +104,15 @@ type CollectionProps = {
   add: (key: Section | 'video') => void
 }
 
-export function Dashboard({ doc, pending, go, edit, add, classes, posted }: CollectionProps & { pending?: number;posted?:Item[] }) {
+export function Dashboard({ doc, go, edit, add, classes, posted }: CollectionProps & { posted?:Item[] }) {
   const rows: Item[] = doc.blocks
   const active = (posted??rows).filter(b=>isBoard(b)&&b.visible&&!b.pending)
-  const recent=rows.filter(isBoard).sort((a,b)=>(b.fields?.date||'').localeCompare(a.fields?.date||''))
-  const notices=recent.filter(b=>category(b)==='notice')
-  const resources=recent.filter(b=>category(b)==='resource')
+  const recent = rows.filter(isBoard).reverse().sort((a,b)=>(b.fields?.date||'').localeCompare(a.fields?.date||''))
   const stats = [
-    { name: '미답변 질문', value: pending ?? '—', to: 'questions', filter: 'pending' },
-    {name:'임시저장',value:recent.filter(b=>b.pending).length,to:'posts',filter:'draft'},
-    {name:'수강생 전용',value:active.filter(b=>exposure(b)==='locked').length,to:'posts',filter:'locked'},
-    {name:'전체 공개',value:active.filter(b=>exposure(b)==='public').length,to:'posts',filter:'public'},
+    {name:'전체 게시글',value:recent.length,filter:'all'},
+    {name:'전체 공개',value:active.filter(b=>exposure(b)==='public').length,filter:'public'},
+    {name:'수강생 전용',value:active.filter(b=>exposure(b)==='locked').length,filter:'locked'},
+    {name:'임시저장',value:recent.filter(b=>b.pending).length,filter:'draft'},
   ] as const
   return <>
     <div className="hm-head hm-heading">
@@ -125,40 +123,27 @@ export function Dashboard({ doc, pending, go, edit, add, classes, posted }: Coll
         <button onClick={() => add('notice')}><PenLine size={16} />공지 작성</button>
       </div>
     </div>
-    <div className="hm-stats">{stats.map(({ name, value, to, filter }) =>
-      <button key={name} onClick={() => go(to, filter)}>
+    <div className="hm-stats">{stats.map(({ name, value, filter }) =>
+      <button key={name} onClick={() => go('posts', filter)}>
         <span>{name}<ChevronRight size={15} /></span>
-        <strong data-active={filter === 'pending' && !!value && value !== '—'}>{value}</strong>
+        <strong data-active={filter === 'draft' && value > 0}>{value}</strong>
       </button>)}
     </div>
-    <div className="hm-columns">
-      <section aria-label="최근 공지사항">
-        <div className="hm-head">
-          <h3><Megaphone size={17} />최근 공지사항</h3>
-          <button className="hm-link" onClick={() => go('notice')}>전체 보기<ChevronRight size={15} /></button>
-        </div>
-        {notices.slice(0, 4).map(b => <button key={b.id} className="hm-brief" onClick={() => edit(b)}>
-          <span>
-            <b>{b.fields?.pin === 'yes' && <Pin size={14} aria-label="상단 고정" />}{itemTitle(b)}</b>
-            {b.pending||!b.visible?<small className="hm-target">{!b.visible && !b.pending && '숨김 · '}{postSummary(b, classes)}</small>:<Scope item={b} classes={classes}/>}
-            <small>{[b.fields?.category, b.fields?.date].filter(Boolean).join(' · ')}</small>
-          </span>
-          <ChevronRight size={16} />
-        </button>)}
-        {!notices.length && <button className="hm-start" onClick={() => add('notice')}><Plus size={16} />첫 공지 작성</button>}
-      </section>
-      <section aria-label="최근 자료와 영상">
-        <div className="hm-head"><h3><FileText size={17}/>최근 자료와 영상</h3>
-          <button className="hm-link" onClick={()=>go('posts')}>전체 게시글<ChevronRight size={15}/></button>
-        </div>
-        {resources.slice(0,4).map(b=><button key={b.id} className="hm-brief" onClick={()=>edit(b)}>
-          <span><b>{isVideo(b)?'영상':'자료'} · {itemTitle(b)}</b>
-          {b.pending||!b.visible?<small>{b.pending?postSummary(b,classes):'숨김'}</small>:<Scope item={b} classes={classes}/>}
-          <small>{b.fields?.date}</small></span><ChevronRight size={16}/>
-        </button>)}
-        {!resources.length&&<button className="hm-start" onClick={()=>add('resource')}>첫 자료 등록</button>}
-      </section>
-    </div>
+    <section className="hm-recent" aria-label="최근 등록 게시글">
+      <div className="hm-head">
+        <h3><FileText size={17}/>최근 등록 게시글</h3>
+        <button className="hm-link" onClick={()=>go('posts','all')}>전체 보기<ChevronRight size={15}/></button>
+      </div>
+      {recent.slice(0, 8).map(b => <button key={b.id} className="hm-brief" onClick={()=>edit(b)}>
+        <span>
+          <b>{b.fields?.pin === 'yes' && <Pin size={14} aria-label="상단 고정" />}{category(b)==='notice'?'공지':isVideo(b)?'복습 영상':'자료'} · {itemTitle(b)}</b>
+          {b.pending||!b.visible?<small className="hm-target">{!b.visible && !b.pending && '숨김 · '}{postSummary(b, classes)}</small>:<Scope item={b} classes={classes}/>}
+          <small>{[b.fields?.category,b.fields?.date].filter(Boolean).join(' · ')}</small>
+        </span>
+        <ChevronRight size={16}/>
+      </button>)}
+      {!recent.length&&<p className="hm-start">아직 등록된 게시글이 없습니다.</p>}
+    </section>
   </>
 }
 

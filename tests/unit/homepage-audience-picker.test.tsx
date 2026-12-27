@@ -150,7 +150,7 @@ it('distinguishes a new draft from unpublished changes on the recent notices lis
   const doc = { brand: '', phones: '', channel: '', blocks: entries('notice').slice(0, 2).map(
     (item, index) => ({ ...item, pending: true, visible: index === 1 })) }
   render(<Dashboard {...actions} doc={doc} classes={classes} />)
-  const recent = within(screen.getByRole('region', { name: '최근 공지사항' }))
+  const recent = within(screen.getByRole('region', { name: '최근 등록 게시글' }))
   expect(recent.getByText('임시저장 · 홈페이지')).toBeTruthy()
   expect(recent.getByText('원본 게시 중 · 수정본 있음')).toBeTruthy()
   expect(recent.queryByText(/숨김/)).toBeNull()
@@ -220,10 +220,10 @@ it('counts live public posts and identifies course announcements on the dashboar
   const doc = { brand: '', phones: '', channel: '', blocks: [...entries('notice'), ...entries('resource').map(
     row => ({ ...row, id: 'file-' + row.id }))] }
   render(<Dashboard {...actions} doc={doc} classes={classes} />)
-  const recent = within(screen.getByRole('region', { name: '최근 공지사항' }))
-  expect(recent.getByText(/대치 월요반 · 학생 및 학부모/)).toBeTruthy()
+  const recent = within(screen.getByRole('region', { name: '최근 등록 게시글' }))
+  expect(recent.getAllByText(/대치 월요반 · 학생 및 학부모/)).toHaveLength(2)
   expect(recent.queryByText(/게시 예정/)).toBeNull()
-  expect(recent.getByText(/숨김.*대치 월요반/)).toBeTruthy()
+  expect(recent.getAllByText(/숨김.*대치 월요반/)).toHaveLength(2)
   fireEvent.click(screen.getByRole('button', { name: /전체 공개.*4/ }))
   expect(actions.go).toHaveBeenCalledWith('posts', 'public')
 })

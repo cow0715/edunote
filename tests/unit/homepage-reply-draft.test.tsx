@@ -51,7 +51,8 @@ it('keeps each draft across filters, paging and management menus until discarded
   const rows = [q, ...Array.from({length: 20}, (_, i) => ({...q, id: 'id-' + i, title: '질문 ' + i}))]
   const local = demo(rows)
   render(<Editor db={null} initial={{doc: sample, revision: null}} assets={{}} demo={local}/>)
-  fireEvent.click(screen.getByText('미답변 질문'))
+  fireEvent.click(screen.getByRole('button',{name:/Q&A 관리/}))
+  fireEvent.click(screen.getByRole('button',{name:/^미답변/}))
   expect(warned()).toBe(false)
   const first = open()
   fireEvent.change(first.getByRole('textbox'), {target: {value: '첫 답변'}})

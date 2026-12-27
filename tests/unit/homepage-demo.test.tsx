@@ -22,7 +22,8 @@ function demo(): DemoControls {
 it('opens only unanswered questions from the dashboard and keeps private replies private', async () => {
   const local = demo()
   render(<Editor db={null} initial={{doc:sample,revision:null}} assets={{}} demo={local}/>)
-  fireEvent.click(screen.getByText('미답변 질문'))
+  fireEvent.click(screen.getByRole('button',{name:/Q&A 관리/}))
+  fireEvent.click(screen.getByRole('button',{name:/^미답변/}))
   const inbox = within(screen.getByRole('region', {name:'질문 관리'}))
   const rows = inbox.getAllByRole('group').filter(el => el.tagName === 'DETAILS')
   expect(rows).toHaveLength(sampleQuestions.filter(q => !q.answer).length)

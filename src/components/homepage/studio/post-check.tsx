@@ -14,8 +14,8 @@ export function SiteLinks(){
     <h2>운영 홈페이지</h2>
     <p className="hm-guide">현재 서비스의 연결 방식입니다. 링크를 누르면 실제 사이트가 새 탭에서 열립니다.</p>
     <h3>게시판에서 관리</h3>
-    <p>공지·자료·영상은 게시할 때 반영됩니다. 질문은 작성자 동의와 강사 승인이 있어야 공개됩니다.</p>
-    <SitePages links={[['공지사항','notices'],['복습 영상','replay'],['자료실','resources'],['Q&A','qna']]}/>
+    <p>공지·자료·영상은 게시할 때 반영됩니다.</p>
+    <SitePages links={[['공지사항','notices'],['복습 영상','replay'],['자료실','resources']]}/>
     <h3>시즌별 고정 콘텐츠</h3>
     <p>홈페이지 배포본에 포함된 내용입니다. 내용을 바꾸려면 홈페이지를 다시 배포해야 합니다.</p>
     <SitePages links={[['메인 화면',''],['강사 소개','greeting'],['시간표·수강 문의','consult'],['출강 학원','academies'],['커리큘럼','curriculum'],['교재','books'],['수강 후기 '+feed.reviews.length+'건','reviews']]}/>

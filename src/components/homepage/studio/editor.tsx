@@ -58,7 +58,7 @@ const date = (v?: string) => v ? new Date(v).toLocaleString('ko-KR', {
 
 export function Editor({ boardOnly=false,db, initial, assets, demo, classes = [], classError }: Props) {
   const { ask, confirmation } = useConfirmation()
-  const drafts = useReplyDrafts(db)
+  const drafts = useReplyDrafts()
   const [snapshot, setSnapshot] = useState(initial)
   const [images, setImages] = useState(assets)
   const [page, setPage] = useState<Page>('home')
@@ -70,7 +70,6 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
   const { notify, toast } = useSaveNotice()
   const [showExtras, setShowExtras] = useState(false)
   const [error, setError] = useState('')
-  const [pending, setPending] = useState<number>()
   const [attachment, setAttachment] = useState<File>()
   const [photo, setPhoto] = useState<string>()
   const [dirty, setDirty] = useState(false)
@@ -88,7 +87,7 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
   const schools = rows.filter(b => category(b) === 'academy')
   const key = item && category(item)
   const existing = rows.some(b => b.id === item?.id)
-  const unanswered = demo ? demo.questions.filter(q => q.answer === null).length : pending
+  const unanswered = !boardOnly && demo ? demo.questions.filter(q => q.answer === null).length : undefined
   const changes = snapshot.sitePending ?? (!snapshot.live || !!snapshot.updated && Date.parse(snapshot.updated) > Date.parse(snapshot.live))
   const publishLabel = demo ? '시안에 반영' : '보관본 반영'
   const board = item && isBoard(item)
@@ -109,13 +108,6 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty, busy])
 
-  useEffect(() => {
-    if (!db || demo || page === 'questions') return
-    let active = true
-    void db.from('homepage_question').select('id', { head: true, count: 'exact' }).is('answer', null)
-      .then(({ count, error }) => { if (active) setPending(error ? undefined : count ?? 0) })
-    return () => { active = false }
-  }, [db, demo, page])
 
   useLayoutEffect(() => {
     const panel = workspace.current
@@ -384,8 +376,8 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
       {!mode && feedback}
       <div className="hm-content">
         {archive&&<p className="hm-guide">이전 사이트 자료입니다. 수정해도 현재 홈페이지의 시즌 콘텐츠는 바뀌지 않습니다.</p>}
-        {page === 'live' ? <SiteLinks/> : page === 'home' ? <Dashboard posted={posted} doc={doc} classes={classes} pending={unanswered} go={go} edit={edit} add={add} />
-          : page === 'questions' ? <Inbox key={filter} drafts={drafts} db={db} demo={demo} onPendingChange={setPending} initialPending={filter === 'pending'} />
+        {page === 'live' ? <SiteLinks/> : page === 'home' ? <Dashboard posted={posted} doc={doc} classes={classes} go={go} edit={edit} add={add} />
+          : page === 'questions' ? (!boardOnly && demo && <Inbox drafts={drafts} db={null} demo={demo} />)
           : page === 'settings' ? <>
             <div className="hm-head hm-heading"><h2>기본 설정</h2><button onClick={() => show('settings')}>정보 수정</button></div>
             <dl className="hm-settings">
