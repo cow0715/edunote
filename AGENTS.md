@@ -3,6 +3,18 @@
 이 파일이 공통 규칙의 원본이다. Claude Code 는 CLAUDE.md 에서 이 파일을 import 하고,
 Claude 전용 사항(자동 검증 훅)만 CLAUDE.md 에 따로 둔다. 규칙을 고칠 때는 이 파일을 고친다.
 
+## Codex Cloud 새 채팅 시작 (EDUNOTE_CODEX_CLOUD=1인 경우만)
+- 첫 작업 전에 저장소 루트, `git status -sb`, `git rev-parse HEAD`, `git worktree list`를 확인한다.
+  `git fetch origin main` 성공 직후 `git rev-parse FETCH_HEAD`로 최신 SHA를 확인한다.
+  실패하면 이전 FETCH_HEAD를 사용하지 않고 최신 기준이 미확인임을 알린다.
+- 기본 main에서 시작하는 새 작업만 갱신한다. 브랜치·PR·커밋을 지정했거나 기존 작업을 이어가는 경우,
+  미커밋·미추적 파일이 있거나 이력이 갈라진 경우에는 현재 작업을 보존하고 차이를 알린다.
+- HEAD가 최신 SHA와 다르면 작업 기준과 차이를 먼저 알린다. 깨끗한 기본 체크아웃에서
+  `git merge-base --is-ancestor HEAD <최신 SHA>`가 성공할 때만 `git merge --ff-only <최신 SHA>`로 갱신한다.
+  HEAD가 해당 SHA인지 확인하고 변경된 AGENTS.md를 다시 읽는다. 실패 시 강제 전환하지 않는다.
+- 의존성이 바뀌면 `npm ci`로 갱신한다. 검사 전 `./node_modules/.bin/next typegen`을 실행한다.
+  `npm run check`에는 클라우드용 Vitest 설정이 자동 적용된다.
+
 ## 검증 (필수)
 - **코드 수정 후 반드시 `npm run check` 를 실행한다.** (타입체크 + 린트 + 유닛테스트)
   - 이건 반드시 초록불이어야 한다. 실패하면 작업을 완료로 보고하지 않는다.

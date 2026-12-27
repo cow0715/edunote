@@ -11,6 +11,10 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    // Codex Cloud에서만 동시 실행 수와 개별 테스트·훅 제한 시간을 조정한다.
+    ...(process.env.EDUNOTE_CODEX_CLOUD === '1'
+      ? { maxWorkers: 2, testTimeout: 60_000, hookTimeout: 90_000 }
+      : {}),
     // tests/unit 만 포함 — scripts/test-parse.ts 같은 LLM 호출(유료) 하네스는 제외
     // 컴포넌트 테스트(.tsx)는 파일 맨 위 `// @vitest-environment jsdom` 로 환경을 바꾼다.
     include: ['tests/unit/**/*.test.{ts,tsx}'],
