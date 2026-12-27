@@ -1,5 +1,6 @@
 'use client'
 
+import { schoolLabel, schoolSearchText } from '@/lib/school-directory'
 import hoverStyles from '@/components/ui/backoffice-interactions.module.css'
 
 import { useState } from 'react'
@@ -148,7 +149,7 @@ export default function ClinicPage() {
     const matchesClass = classFilter === 'all' || student.classes.some((cls) => cls.id === classFilter)
     const searchable = [
       student.name,
-      student.school ?? '',
+      schoolSearchText(student.school),
       student.grade ?? '',
       student.classes.map((cls) => cls.name).join(' '),
     ].join(' ').toLocaleLowerCase('ko')
@@ -457,7 +458,7 @@ export default function ClinicPage() {
                       {isSavingStudent && <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-blue-600" />}
                     </div>
                     <p className="mt-0.5 text-[13px] leading-relaxed text-gray-400">
-                      {[student.school, student.grade, student.classes.map((cls) => cls.name).join(', ')].filter(Boolean).join(' · ')}
+                      {[schoolLabel(student.school), student.grade, student.classes.map((cls) => cls.name).join(', ')].filter(Boolean).join(' · ')}
                     </p>
                     {pendingTexts.length > 0 && (
                       <p className="mt-1 text-[11px] font-bold text-blue-600">

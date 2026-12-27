@@ -1,5 +1,6 @@
 'use client'
 
+import { schoolLabel, schoolSearchText } from '@/lib/school-directory'
 import hoverStyles from '@/components/ui/backoffice-interactions.module.css'
 
 import { FileUpload } from '@/components/ui/file-upload'
@@ -255,7 +256,7 @@ export default function MockExamsPage() {
     return students
       .filter(isCurrentlyEnrolled)
       .filter((student) => normalizeGrade(student.grade) === grade)
-      .filter((student) => !query || student.name.toLowerCase().includes(query) || (student.school ?? '').toLowerCase().includes(query))
+      .filter((student) => !query || student.name.toLowerCase().includes(query) || schoolSearchText(student.school).toLowerCase().includes(query))
       .sort((a, b) => a.name.localeCompare(b.name, 'ko'))
   }, [grade, studentSearch, students])
 
@@ -876,7 +877,7 @@ export default function MockExamsPage() {
                                 <SelectContent>
                                   {gradeStudents.map((student) => (
                                     <SelectItem key={student.id} value={student.id}>
-                                      {student.name}{student.school ? ` · ${student.school}` : ''}
+                                      {student.name}{student.school ? ` · ${schoolLabel(student.school)}` : ''}
                                     </SelectItem>
                                   ))}
                                 </SelectContent>
@@ -927,7 +928,7 @@ export default function MockExamsPage() {
                               {result ? <span className="text-sm font-extrabold">{result.raw_score}점</span> : <Badge variant="outline">미채점</Badge>}
                             </div>
                             <div className={cn('mt-1 text-xs', selectedStudentId === student.id ? 'text-blue-100' : 'text-slate-400')}>
-                              {student.school ?? '학교 미입력'} {report ? '· 발행됨' : ''}
+                              {schoolLabel(student.school) ?? '학교 미입력'} {report ? '· 발행됨' : ''}
                             </div>
                           </button>
                         )
@@ -942,7 +943,7 @@ export default function MockExamsPage() {
                       <CardTitle className="text-lg">{selectedStudent?.name ?? '학생 선택'}</CardTitle>
                       {selectedStudent && (
                         <p className="mt-1 text-sm text-[var(--legacy-muted)]">
-                          {selectedStudent.school ?? '학교 미입력'} · 고{grade}
+                          {schoolLabel(selectedStudent.school) ?? '학교 미입력'} · 고{grade}
                         </p>
                       )}
                     </div>

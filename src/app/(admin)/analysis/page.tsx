@@ -1,4 +1,5 @@
 'use client'
+import { schoolLabel } from '@/lib/school-directory'
 import {directPortalEnabled} from '@/lib/direct-portal'
 
 import hoverStyles from '@/components/ui/backoffice-interactions.module.css'
@@ -245,7 +246,7 @@ function StudentSheet({
             <div>
               <SheetTitle className="text-lg">{student.name}</SheetTitle>
               <p className="text-sm text-gray-500 mt-0.5">
-                {[student.grade, student.school].filter(Boolean).join(' · ')}
+                {[student.grade, schoolLabel(student.school)].filter(Boolean).join(' · ')}
               </p>
             </div>
             {!directPortalEnabled && <a

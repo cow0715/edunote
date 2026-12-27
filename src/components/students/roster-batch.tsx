@@ -1,4 +1,5 @@
 'use client'
+import { schoolLabel, schoolSearchText } from '@/lib/school-directory'
 import {useState} from 'react'
 import {useQueryClient} from '@tanstack/react-query'
 import {toast} from 'sonner'
@@ -24,7 +25,7 @@ export function RosterBatch({students,classes,close}:{students:StudentWithEnroll
   const parsed=parseRoster(text)
   const check=checkRoster(parsed.rows,students)
   const errors=[...parsed.errors,...check.errors]
-  const members=students.filter(s=>!search.trim()||[s.name,s.school,s.phone,...s.class_student.map(e=>e.class?.name)].join(' ').includes(search.trim()))
+  const members=students.filter(s=>!search.trim()||[s.name,schoolSearchText(s.school),s.phone,...s.class_student.map(e=>e.class?.name)].join(' ').includes(search.trim()))
   const selected=students.filter(s=>ids.includes(s.id))
   const membership=(student:StudentWithEnrollments)=>student.class_student.find(e=>e.class_id===group)
   const eligible=members.filter(s=>!membership(s))
@@ -79,7 +80,7 @@ export function RosterBatch({students,classes,close}:{students:StudentWithEnroll
           const row=membership(s)
           return <label key={s.id} className="flex min-h-12 items-center gap-3 py-1">
             <input type="checkbox" checked={ids.includes(s.id)} disabled={!!row||ids.length>=100&&!ids.includes(s.id)} onChange={e=>setIds(e.target.checked?[...ids,s.id]:ids.filter(id=>id!==s.id))}/>
-            <span>{s.name} · {s.school} {s.grade} {s.phone?.slice(-4)}</span>
+            <span>{s.name} · {schoolLabel(s.school)} {s.grade} {s.phone?.slice(-4)}</span>
             {row&&<span className="ml-auto text-xs">{row.left_at?'개별 재등록 필요':'이미 배정됨'}</span>}
           </label>
         })}{!members.length&&<p>검색 결과가 없습니다.</p>}</div>
@@ -87,7 +88,7 @@ export function RosterBatch({students,classes,close}:{students:StudentWithEnroll
       </>:<>
         <b>{create?'신규 등록':'반 배정'} {count}명 · {label} {group&&date}</b>
         <div className="max-h-[48dvh] divide-y overflow-y-auto">{(create?parsed.rows:selected).map((s,i)=><div className="break-words py-2 text-sm" key={i}>
-          <b>{i+1}. {s.name}</b> · {s.school} {s.grade} · {s.phone||'번호 없음'}
+          <b>{i+1}. {s.name}</b> · {schoolLabel(s.school)} {s.grade} · {s.phone||'번호 없음'}
           {create&&<p className="text-muted-foreground">어머니 {s.mother_phone||'—'} · 아버지 {s.father_phone||'—'}</p>}
         </div>)}</div>
       </>}

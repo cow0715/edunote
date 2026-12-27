@@ -1,5 +1,6 @@
 'use client'
 
+import { schoolLabel, schoolSearchText } from '@/lib/school-directory'
 import hoverStyles from '@/components/ui/backoffice-interactions.module.css'
 
 import { useEffect, useMemo, useState } from 'react'
@@ -159,7 +160,7 @@ export default function ReportDispatchPage() {
     return (preview?.items ?? []).filter((item) => {
       const student = itemStudent(item)
       if (!query) return true
-      return student?.name.toLowerCase().includes(query) || student?.school?.toLowerCase().includes(query)
+      return student?.name.toLowerCase().includes(query) || schoolSearchText(student?.school).toLowerCase().includes(query)
     })
   }, [preview?.items, search])
   const targetCount = useMemo(() => {
@@ -595,7 +596,7 @@ export default function ReportDispatchPage() {
                               {kind === 'mock' && 'raw_score' in item && <Badge variant="outline">{item.raw_score ?? '-'}점</Badge>}
                             </div>
                             <div className="mt-1 flex flex-wrap gap-2 text-xs font-medium text-[var(--legacy-muted)]">
-                              <span>{student?.school ?? '학교 미입력'}</span>
+                              <span>{schoolLabel(student?.school) ?? '학교 미입력'}</span>
                               {phones.length > 0 ? phones.map((entry) => (
                                 <span key={entry.recipient}>{recipientLabels[entry.recipient]} {entry.phone}</span>
                               )) : <span className="text-[var(--legacy-red)]">선택한 수신자 연락처 없음</span>}

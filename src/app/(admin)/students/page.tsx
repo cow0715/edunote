@@ -1,4 +1,5 @@
 'use client'
+import { schoolLabel, schoolSearchText } from '@/lib/school-directory'
 import {directPortalEnabled} from '@/lib/direct-portal'
 
 import styles from './roster.module.css'
@@ -173,7 +174,7 @@ function StudentList() {
     const term=searchName.trim().toLowerCase()
     const phoneQuery = term.replace(/\D/g, '')
     let list = (students ?? []).filter((s) => {
-      const nameMatch = !term || [s.name,s.school,getActiveClasses(s)].some(value=>value?.toLowerCase().includes(term))
+      const nameMatch = !term || [s.name,schoolSearchText(s.school),getActiveClasses(s)].some(value=>value?.toLowerCase().includes(term))
       const phoneMatch =
         !!phoneQuery && /^[\d\s()+-]+$/.test(term) &&
         [s.phone, s.father_phone, s.mother_phone].some(
@@ -420,7 +421,7 @@ function StudentList() {
                         {member&&<div className="text-xs text-muted-foreground">학생 {member.status} · 보호자 {member.guardians.length?member.guardians.filter(g=>g.linked).length+'/'+member.guardians.length+'명 연결':'번호 없음'}</div>}
                       </td>
                       <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
-                        {[s.school,s.grade].filter(Boolean).join(' · ')}
+                        {[schoolLabel(s.school),s.grade].filter(Boolean).join(' · ')}
                       </td>
                       <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
                         {s.grade || '-'}

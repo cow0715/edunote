@@ -4,13 +4,14 @@ import { searchSchools, uniqueSchool, type School } from '@/lib/school-directory
 
 export const SchoolField = memo(function SchoolField({ initialName = '' }: { initialName?: string }) {
   const [selected, setSelected] = useState<School | undefined>(() => initialName ? uniqueSchool(initialName) : undefined)
-  const [query, setQuery] = useState(initialName)
+  const [query, setQuery] = useState(selected?.label ?? initialName)
+  const [limit, setLimit] = useState(10)
   const input = useRef<HTMLInputElement>(null)
   const results = selected ? [] : searchSchools(query)
 
   function choose(school: School) {
     setSelected(school)
-    setQuery(school.name)
+    setQuery(school.label)
     input.current?.focus()
   }
 
@@ -21,9 +22,9 @@ export const SchoolField = memo(function SchoolField({ initialName = '' }: { ini
       input.current = element
       element?.setCustomValidity(selected ? '' : '검색 결과에서 학교를 선택해 주세요.')
     }} id="school-search" type="search" required autoComplete="off"
-      className="min-h-11 text-base" maxLength={80} placeholder="서울 고등학교 검색 (초성 가능)"
+      className="min-h-11 text-base" maxLength={80} placeholder="학교명, 초성 또는 자치구 검색"
       aria-describedby="school-help" value={query}
-      onChange={event => { setQuery(event.target.value); setSelected(undefined) }}
+      onChange={event => { setLimit(10); setQuery(event.target.value); setSelected(undefined) }}
       onKeyDown={event => {
         if (event.key === 'Enter' && !selected && !event.nativeEvent.isComposing) {
           event.preventDefault()
@@ -31,20 +32,21 @@ export const SchoolField = memo(function SchoolField({ initialName = '' }: { ini
         }
       }}/>
     <p id="school-help" role="status" className="text-xs leading-5 text-muted-foreground">
-      {selected ? '선택됨 · ' + selected.address
+      {selected ? selected.name + ' · ' + selected.address
         : !query.trim() ? '검색 결과에서 학교를 선택해 주세요.'
-        : !results.length ? '일치하는 학교가 없어요. 학교 이름을 다시 확인해 주세요.'
-        : results.length > 10 ? '상위 10곳만 표시해요. 학교 이름을 더 입력해 주세요.'
+        : !results.length ? '정식 학교명이나 자치구로 검색해 보세요. 목록에 없다면 선생님께 문의해 주세요.'
+        : results.length > limit ? '학교 이름을 더 입력하거나 목록을 내려 보세요.'
         : '주소를 확인하고 학교를 선택해 주세요.'}
     </p>
     {results.length > 0 && <ul className="max-h-56 overflow-y-auto rounded-xl border divide-y">
-      {results.slice(0, 10).map(school => <li key={school.id}>
+      {results.slice(0, limit).map(school => <li key={school.id}>
         <button type="button" onClick={() => choose(school)}
           className="grid min-h-12 w-full gap-0.5 px-3 py-2 text-left text-sm hover:bg-muted focus-visible:bg-muted">
-          <span className="font-medium">{school.name}</span>
-          <span className="text-xs text-muted-foreground">{school.address}</span>
+          <span className="font-semibold">{school.label}</span>
+          <span className="text-xs break-keep text-muted-foreground">{school.name} · {school.address}</span>
         </button>
       </li>)}
+      {results.length > limit && <li><button type="button" className="min-h-11 w-full text-sm font-medium text-primary" onClick={() => setLimit(limit + 10)}>더 보기 ({limit}/{results.length})</button></li>}
     </ul>}
   </div>
 })
