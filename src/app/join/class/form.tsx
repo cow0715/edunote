@@ -4,13 +4,14 @@ import {SignupProgress} from '@/components/course/signup-progress'
 import { useActionState, useState } from 'react'
 import { MessageCircle } from 'lucide-react'
 import { Input } from '@/components/ui/input'
+import { SchoolField } from './school-field'
 import { startClassSignup } from './actions'
 
 type Draft = { name: string; school: string; mother_phone: string | null; father_phone: string | null }
 
 export function ClassSignupForm({ qr, draft }: { qr: string; draft?: Draft }) {
   const [error, submit, pending] = useActionState(startClassSignup, '')
-  const [fields,setFields]=useState({name:draft?.name??'',school:draft?.school??'',motherPhone:draft?.mother_phone??'',fatherPhone:draft?.father_phone??''})
+  const [fields,setFields]=useState({name:draft?.name??'',motherPhone:draft?.mother_phone??'',fatherPhone:draft?.father_phone??''})
   function field(key:keyof typeof fields){
     return {value:fields[key],onChange:(e:React.ChangeEvent<HTMLInputElement>)=>setFields({...fields,[key]:e.target.value})}
   }
@@ -20,9 +21,7 @@ export function ClassSignupForm({ qr, draft }: { qr: string; draft?: Draft }) {
       <label className="grid gap-1.5 font-medium">이름
         <Input name="name" autoComplete="name" className="min-h-11 text-base" required maxLength={60} {...field('name')}/>
       </label>
-      <label className="grid gap-1.5 font-medium">학교
-        <Input name="school" className="min-h-11 text-base" required maxLength={80} {...field('school')}/>
-      </label>
+      <SchoolField initialName={draft?.school}/>
       <label className="grid gap-1.5 font-medium">어머니 휴대폰 번호
         <Input name="motherPhone" type="tel" inputMode="tel" className="min-h-11 text-base" maxLength={20}
           autoComplete="off" {...field('motherPhone')} aria-describedby="guardian-phone-help"/>

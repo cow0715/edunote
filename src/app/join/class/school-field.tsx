@@ -1,0 +1,50 @@
+import { memo, useRef, useState } from 'react'
+import { Input } from '@/components/ui/input'
+import { searchSchools, uniqueSchool, type School } from '@/lib/school-directory'
+
+export const SchoolField = memo(function SchoolField({ initialName = '' }: { initialName?: string }) {
+  const [selected, setSelected] = useState<School | undefined>(() => initialName ? uniqueSchool(initialName) : undefined)
+  const [query, setQuery] = useState(initialName)
+  const input = useRef<HTMLInputElement>(null)
+  const results = selected ? [] : searchSchools(query)
+
+  function choose(school: School) {
+    setSelected(school)
+    setQuery(school.name)
+    input.current?.focus()
+  }
+
+  return <div className="grid min-w-0 gap-1.5">
+    <label htmlFor="school-search" className="font-medium">학교 (서울 고등학교)</label>
+    <input type="hidden" name="schoolId" value={selected?.id ?? ''}/>
+    <Input ref={element => {
+      input.current = element
+      element?.setCustomValidity(selected ? '' : '검색 결과에서 학교를 선택해 주세요.')
+    }} id="school-search" type="search" required autoComplete="off"
+      className="min-h-11 text-base" maxLength={80} placeholder="서울 고등학교 검색 (초성 가능)"
+      aria-describedby="school-help" value={query}
+      onChange={event => { setQuery(event.target.value); setSelected(undefined) }}
+      onKeyDown={event => {
+        if (event.key === 'Enter' && !selected && !event.nativeEvent.isComposing) {
+          event.preventDefault()
+          if (results.length === 1) choose(results[0])
+        }
+      }}/>
+    <p id="school-help" role="status" className="text-xs leading-5 text-muted-foreground">
+      {selected ? '선택됨 · ' + selected.address
+        : !query.trim() ? '검색 결과에서 학교를 선택해 주세요.'
+        : !results.length ? '일치하는 학교가 없어요. 학교 이름을 다시 확인해 주세요.'
+        : results.length > 10 ? '상위 10곳만 표시해요. 학교 이름을 더 입력해 주세요.'
+        : '주소를 확인하고 학교를 선택해 주세요.'}
+    </p>
+    {results.length > 0 && <ul className="max-h-56 overflow-y-auto rounded-xl border divide-y">
+      {results.slice(0, 10).map(school => <li key={school.id}>
+        <button type="button" onClick={() => choose(school)}
+          className="grid min-h-12 w-full gap-0.5 px-3 py-2 text-left text-sm hover:bg-muted focus-visible:bg-muted">
+          <span className="font-medium">{school.name}</span>
+          <span className="text-xs text-muted-foreground">{school.address}</span>
+        </button>
+      </li>)}
+    </ul>}
+  </div>
+})
