@@ -6,7 +6,7 @@ import { sql } from 'drizzle-orm'
 import type { TeacherTransaction } from '@/lib/db/transaction'
 import { executeStatements, insertRows, updateRows, deleteRows } from '@/lib/db/statements'
 import { replaceVocabTest } from '@/lib/services/vocab-tests'
-import { saveRosterBatch, registerStudent, enrollStudent, changeEnrollment } from '@/lib/services/students'
+import { saveRosterBatch, editStudent, registerStudent, enrollStudent, changeEnrollment } from '@/lib/services/students'
 import { confirmGrades } from '@/lib/services/grade-confirm'
 import { saveMockResult, captureMockInputs } from '@/lib/services/mock-results'
 import { replaceMockQuestions, createMockExam } from '@/lib/services/mock-questions'
@@ -165,6 +165,21 @@ describe('compound saves on PostgreSQL with the actual role migration', () => {
     await expect(run(c => executeStatements(c.tx,insertRows('week_score',[{week_id:otherWeek,student_id:student}])))).rejects.toThrow()
     await expect(run(c => executeStatements(c.tx,insertRows('class_student',[{class_id:cls,student_id:foreignStudent}])))).rejects.toThrow()
     await expect(run(c => c.tx.execute(sql`truncate public.student cascade`))).rejects.toThrow()
+  })
+
+  it('validates direct school changes without blocking existing unlisted schools', async () => {
+    await expect(run(c => registerStudent(c,{name:'test',school:'서울여고'}))).rejects.toMatchObject({status:400})
+    const record = await run(c => registerStudent(c,{name:'test',school:'서울여자고등학교'}))
+    const id = String(record.id)
+    try {
+      await db.query("update student set school='숭문중' where id=$1",[id])
+      await run(c => editStudent(c,id,{name:'edited',school:'숭문중'}))
+      await expect(run(c => editStudent(c,id,{name:'edited',school:'숭문고'}))).rejects.toMatchObject({status:400})
+      await run(c => editStudent(c,id,{name:'edited',school:'숭문고등학교'}))
+      expect((await db.query('select school from student where id=$1',[id])).rows).toEqual([{school:'숭문고등학교'}])
+    } finally {
+      await db.query('delete from student where id=$1',[id])
+    }
   })
 
   it('rolls back student creation when class enrollment fails', async () => {

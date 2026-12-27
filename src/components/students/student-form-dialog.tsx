@@ -1,5 +1,6 @@
 'use client'
 
+import { SchoolField } from './school-field'
 import { useEffect, useState } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
@@ -196,14 +197,16 @@ export function StudentFormDialog({ onSaved,actions,removeAction,description,ros
           </div>
 
           <details open={isEdit||undefined} className="border-t">
-            <summary className="cursor-pointer py-4 text-sm font-medium">학교·학년·메모{!isEdit&&' (선택)'}</summary>
+            <summary className="cursor-pointer py-4 text-sm font-medium">{isEdit ? '학교·학년·메모' : '학교·메모 (선택)'}</summary>
             <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <Label htmlFor="school">학교</Label>
-              <Input id="school" placeholder="예) 중학교" {...register('school')} />
-            </div>
-            <div className="space-y-2">
+          <Controller
+            name="school"
+            control={control}
+            render={({ field }) => (
+              <SchoolField initialName={editTarget?.school ?? ''} onTeacherChange={field.onChange}/>
+            )}
+          />
+          {isEdit && <div className="space-y-2">
               <Label>학년</Label>
               <Controller
                 name="grade"
@@ -221,8 +224,7 @@ export function StudentFormDialog({ onSaved,actions,removeAction,description,ros
                   </Select>
                 )}
               />
-            </div>
-          </div>
+          </div>}
 
           <div className="space-y-2">
             <Label htmlFor="memo">메모</Label>

@@ -2,6 +2,7 @@ import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import { z } from 'zod'
+import { uniqueSchool } from '@/lib/school-directory'
 import { SaveError } from '@/lib/db/errors'
 import { checkRoster } from '@/lib/student-batch'
 import { koreanKakaoMobile } from '@/lib/course-kakao-phone'
@@ -31,10 +32,17 @@ async function checkPhone(context:TeacherTransaction,phone:string|null|undefined
     throw new SaveError('이미 등록된 학생 번호입니다. 명부에서 기존 학생을 확인하세요.',409)
 }
 
+function validateSchool(school: string | null | undefined, previous?: unknown) {
+  if (school && school !== previous && !uniqueSchool(school)) {
+    throw new SaveError('검색 결과에서 학교를 선택해 주세요.')
+  }
+}
+
 export async function registerStudent(context: TeacherTransaction, input: unknown) {
   const { class_id, joined_at, ...values } = parseInput(studentInput.extend({
     class_id: z.string().uuid().nullish(), joined_at: moment.nullish(),
   }), input)
+  validateSchool(values.school)
   // All class membership paths acquire class before student (same as grading).
   if (class_id) await lockClass(context, class_id)
   await checkPhone(context,values.phone)
@@ -86,7 +94,8 @@ export async function changeEnrollment(context: TeacherTransaction, studentId: s
 export async function editStudent(context: TeacherTransaction, studentId: string, input: unknown) {
   const values = parseInput(studentInput, input)
   await checkPhone(context,values.phone,studentId)
-  await lockStudent(context, studentId)
+  const existing = await lockStudent(context, studentId)
+  validateSchool(values.school, existing.school)
   await executeStatements(context.tx, [updateRows('student', values, sql`id=${studentId}::uuid`, true)])
   return (await context.tx.execute(sql`select * from public.student where id=${studentId}::uuid`)).rows[0]
 }

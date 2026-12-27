@@ -4,7 +4,7 @@ import {SignupProgress} from '@/components/course/signup-progress'
 import { useActionState, useState } from 'react'
 import { MessageCircle } from 'lucide-react'
 import { Input } from '@/components/ui/input'
-import { SchoolField } from './school-field'
+import { SchoolField } from '@/components/students/school-field'
 import { startClassSignup } from './actions'
 
 type Draft = { name: string; school: string; mother_phone: string | null; father_phone: string | null }
