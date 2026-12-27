@@ -35,8 +35,8 @@ type Props={
 }
 
 export function InviteDrawer({members,classId,assistant=false,invitation,close,fresh,loading,retry}:Props){
-  const [selection,setExcluded]=useState<string[] | null>(null)
-  const [manual,setManual]=useState(false)
+  const [selection,updateSelection]=useState<string[] | null>(null)
+  const [manual,updateManual]=useState(false)
   const [busy,start]=useTransition()
   const [copy,setCopy]=useState<{key:string;url:string}>()
   const rows=members.flatMap(m=>familyContacts(m).filter(r=>!assistant || r.role==='student').map(r=>({r,key:recipientKey(classId,m,r.role)})))
@@ -57,10 +57,14 @@ export function InviteDrawer({members,classId,assistant=false,invitation,close,f
   })
   const eligibleRoles=readiness.data&&'eligibleRoles' in readiness.data ? readiness.data.eligibleRoles : null
   const sendRoles=Array.isArray(eligibleRoles) ? roles.filter(role=>eligibleRoles.includes(role)) : roles
+  const [confirming,setConfirming]=useState("")
+  function setManual(value:boolean){setConfirming("");updateManual(value)}
+  function setExcluded(value:string[]){setConfirming("");updateSelection(value)}
+  const signature=JSON.stringify([id,sendRoles,recipients.map(({r})=>r.phone),readiness.data?.invitation])
   function sendSelected(){
     if(!canSend||busy||!readiness.data?.ready)return
-    const names=recipients.filter(({r})=>sendRoles.includes(r.role)).map(({r})=>r.label+' '+r.phone).join('\n')
-    if(!window.confirm(members[0].name+' 가입 안내 알림톡 '+sendRoles.length+'건을 실제 발송할까요?\n'+names))return
+    if(confirming!==signature){setConfirming(signature);return}
+    setConfirming("")
     setIssue('')
     start(async()=>{
       try{
@@ -179,11 +183,13 @@ export function InviteDrawer({members,classId,assistant=false,invitation,close,f
           </div>
         </>}
 
-        {(!manual||!single)&&!!rows.length&&<p role="status" className="w-full text-xs leading-5 text-muted-foreground">{canSend&&readiness.data?readiness.data.note:'가입 알림톡 발송 보류 중 · 문자로 대체하지 않아요.'}</p>}
+        {(!manual||!single)&&!!rows.length&&<p role="status" className="w-full text-xs leading-5 text-muted-foreground">{canSend&&readiness.isLoading?"발송 가능 여부 확인 중…":canSend&&readiness.isError?"발송 상태를 확인하지 못했어요.":canSend&&readiness.data?readiness.data.note:'가입 알림톡 발송 보류 중 · 문자로 대체하지 않아요.'}</p>}
+        {confirming===signature&&<p className="w-full text-sm font-semibold" role="alert">{recipients.filter(({r})=>sendRoles.includes(r.role)).map(({r})=>r.label+" "+r.phone).join(" · ")}에게 보낼까요?</p>}
+        {confirming===signature&&<Button className="w-full" disabled={busy||!readiness.data?.ready||readiness.isError} onClick={sendSelected}>확인 후 발송</Button>}
         {canSend&&issue&&<p role="status" className="w-full text-sm">{issue}</p>}
         {!single&&!!members.length&&<p role="status"  className="w-full text-center text-sm tabular-nums">학생 {studentCount}건 · 보호자 {recipients.length-studentCount}건</p>}
-        <Button className="flex-1 px-2" variant="secondary" disabled={busy} onClick={close}>{fresh?'나중에':'닫기'}</Button>
-        {(!manual||!single)&&!!rows.length&&!demo&&<Button className="flex-[2] px-2" disabled={!canSend||busy||!readiness.data?.ready||readiness.isError} onClick={sendSelected}>{sendRoles.length?sendRoles.length+'건 알림톡 보내기':'발송할 대상이 없어요'}</Button>}
+        <Button className="flex-1 px-2" variant="secondary" disabled={busy} onClick={()=>confirming===signature?setConfirming(''):close()}>{confirming===signature?'다시 선택':fresh?'나중에':'닫기'}</Button>
+        {(!manual||!single)&&!!rows.length&&!demo&&confirming!==signature&&<Button className="flex-[2] px-2" disabled={!canSend||busy||!readiness.data?.ready||readiness.isError} onClick={sendSelected}>{busy?'발송 중…':sendRoles.length?sendRoles.length+'건 알림톡 보내기':'발송할 대상이 없어요'}</Button>}
       </footer>
     </DialogContent>
   </Dialog>

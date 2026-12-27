@@ -106,6 +106,7 @@ function StudentList() {
 
   const [newId,setNewId]=useState<string>()
   const [inviteId,setInviteId]=useState<string>()
+  const [saved,setSaved]=useState<string>()
   const [detailId,setDetailId]=useState<string>()
   const detail=students?.find(s=>s.id===detailId)
   const account=detail?byId.get(detail.id):undefined
@@ -218,15 +219,15 @@ function StudentList() {
   },[matching,byId])
   const filtered=segments[connection]??matching
 
-  const filtersUsed=[!!searchGrade,!!searchClass,searchStatus!=='all'].filter(Boolean).length
-  const hasFilter = !!(searchName || connection!=='all' || searchGrade || searchClass || searchStatus !== 'all')
+  const filtersUsed=[!!searchGrade,!!searchClass,searchStatus!=='active'].filter(Boolean).length
+  const hasFilter = !!(searchName || connection!=='all' || searchGrade || searchClass || searchStatus !== 'active')
 
   function resetFilters() {
     setSearchName('')
     setConnection('all')
     setSearchGrade('')
     setSearchClass('')
-    setSearchStatus('all')
+    setSearchStatus('active')
   }
 
   function handleSort(key: SortKey) {
@@ -271,7 +272,7 @@ function StudentList() {
         <div>
           <h1 className="text-2xl font-bold text-foreground">{accounts?'카카오 가입 현황':'학생 관리'}</h1>
           {!accounts&&<p className="mt-1 text-sm text-muted-foreground">
-            전체 {students?.length??0}명{hasFilter&&` · 검색 결과 ${filtered.length}명`}
+            {isLoading?"학생 목록 불러오는 중…":"전체 "+students?.length+"명"}{hasFilter&&` · 검색 결과 ${filtered.length}명`}
           </p>}
         </div>
         {accounts?<Button asChild variant="ghost" className="min-h-11 px-2"><Link href="/students"><ArrowLeft/>학생 명부</Link></Button>:
@@ -339,7 +340,7 @@ function StudentList() {
         <Button className="min-h-11 px-2" variant="ghost" onClick={handleExportExcel} disabled={!students?.length}><Download/>엑셀 내보내기</Button>
         </div>
       </div>
-      {!showFilters&&filtersUsed>0&&<p className="mt-2 break-words text-xs text-muted-foreground">{[searchStatus==='active'?'재원·미배정':searchStatus==='withdrawn'?'퇴원':'',searchGrade,classes.find(c=>c.id===searchClass)?.name].filter(Boolean).join(' · ')}</p>}
+      {!showFilters&&filtersUsed>0&&<p className="mt-2 break-words text-xs text-muted-foreground">{[searchStatus==='active'?'재원·미배정':searchStatus==='withdrawn'?'퇴원':'전체 재원 상태',searchGrade,classes.find(c=>c.id===searchClass)?.name].filter(Boolean).join(' · ')}</p>}
 
       <div className="mt-4">
         {isLoading ? (
@@ -413,12 +414,12 @@ function StudentList() {
                   const member=byId.get(s.id)
                   const withdrawn = isWithdrawn(s)
                   return (
-                    <tr key={s.id} data-expanded="false" className="hover:bg-[var(--control-bg)] transition-colors group">
+                    <tr key={s.id} data-saved={saved===s.id} onAnimationEnd={()=>{if(saved===s.id)setSaved(undefined)}} data-expanded="false" onClick={e=>{if(!(e.target as HTMLElement).closest("button,a,input"))handleEdit(s)}} className="cursor-pointer hover:bg-[var(--control-bg)] transition-colors group">
                       <td className="px-4 py-3 font-medium text-gray-900 whitespace-nowrap">
                         <button className="inline-flex min-h-10 items-center gap-1 text-left font-semibold hover:underline" aria-label={`${s.name} 정보 수정`} title="학생 정보 수정" onClick={()=>handleEdit(s)}>
                           {s.name}
                         </button>
-                        {member&&<div className="text-xs text-muted-foreground">학생 {member.status} · 보호자 {member.guardians.length?member.guardians.filter(g=>g.linked).length+'/'+member.guardians.length+'명 연결':'번호 없음'}</div>}
+                        {member&&<div className="text-xs text-muted-foreground">학생 {member.linked?"가입 완료":member.status} · 보호자 {member.guardians.length?member.guardians.filter(g=>g.linked).length+'/'+member.guardians.length+'명 가입':'번호 없음'}</div>}
                       </td>
                       <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
                         {[schoolLabel(s.school),s.grade].filter(Boolean).join(' · ')}
@@ -458,8 +459,8 @@ function StudentList() {
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap items-center gap-1">
                           {member&&member.classIds.length>0&&(member.status==='미가입'||member.guardians.some(g=>!g.linked))&&
-                            <Button variant="secondary" className="min-h-11 px-3" onClick={()=>setInviteId(s.id)}>가입 안내</Button>}
-                          <Button variant="secondary" className="min-h-11 px-3" onClick={()=>setDetailId(s.id)}>연락처·상세</Button>
+                            <Button aria-label="가입 안내" variant="ghost" className="min-h-11 px-3 text-primary" onClick={()=>setInviteId(s.id)}>{member.status==="미가입"?"학생 가입 안내":"보호자 가입 안내"}</Button>}
+                          <Button aria-label="연락처·상세" title="연락처·상세" variant="ghost" className="size-11" onClick={()=>handleEdit(s)}><ChevronRight/></Button>
                           {!directPortalEnabled && <Button variant="ghost" className="min-h-11 px-3" onClick={()=>window.open('/share/'+s.share_token,'_blank','noopener,noreferrer')}>리포트</Button>}
                         </div>
                       </td>
@@ -473,7 +474,7 @@ function StudentList() {
       </div>
 
       </>}
-      {detail&&<StudentFormDialog key={detail.id} open editTarget={detail} roster={students} account={account}
+      {detail&&<StudentFormDialog onSaved={setSaved} key={detail.id} open editTarget={detail} roster={students} account={account}
         description={isWithdrawn(detail)?'퇴원':getActiveClasses(detail)||'미배정'}
         onClose={()=>setDetailId(undefined)}
         actions={<>
@@ -489,7 +490,7 @@ function StudentList() {
         </>}
         removeAction={<Button type="button" className="text-destructive" variant="ghost" aria-label={detail.name+' 삭제'} disabled={deleteStudent.isPending} onClick={()=>handleDelete(detail.id)}><Trash2/>학생 삭제</Button>}/>}
       {inviteId&&<RegistrationInvite existing={inviteId!==newId} id={inviteId} close={()=>{setInviteId(undefined);setNewId(undefined);void refetch()}}/>}
-      {dialogOpen&&<StudentFormDialog roster={students} onInvite={id=>{setNewId(id);setInviteId(id)}} open onClose={() => setDialogOpen(false)} />}
+      {dialogOpen&&<StudentFormDialog onSaved={setSaved} roster={students} onInvite={id=>{setNewId(id);setInviteId(id)}} open onClose={() => setDialogOpen(false)} />}
       {reportCardTarget && (
         <ReportCardListDialog
           open={!!reportCardTarget}

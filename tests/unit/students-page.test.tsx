@@ -6,6 +6,7 @@ import {InviteManager} from '@/components/course/invite-manager'
 import {RegistrationInvite,InviteDrawer} from '@/components/course/registration-invite'
 import {NoticeCenter} from '@/components/course/notice-center'
 import StudentsPage from '@/app/(admin)/students/page'
+vi.mock('@/components/course/signup-alimtalk-actions',()=>({guardianHistory:async()=>({}),courseSignupReadiness:vi.fn(),sendSelectedGuardian:vi.fn()}))
 vi.mock('@/components/course/review-actions',()=>({reviewTalk:vi.fn(),reviewOptions:async()=>({categories:[],asset:null,online:false})}))
 const saveStudent=vi.fn()
 const createStudent=vi.fn().mockResolvedValue({id:'a'})

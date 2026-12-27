@@ -39,11 +39,12 @@ interface Props {
   onInvite?:(id:string)=>void
   account?: import('@/lib/notice-center').Member
   open: boolean
+  onSaved?: (id:string)=>void
   onClose: () => void
   editTarget?: Student
 }
 
-export function StudentFormDialog({ actions,removeAction,description,roster=[],open, onClose, editTarget, account, onInvite }: Props) {
+export function StudentFormDialog({ onSaved,actions,removeAction,description,roster=[],open, onClose, editTarget, account, onInvite }: Props) {
   const isEdit = !!editTarget
   const createStudent = useCreateStudent()
   const updateStudent = useUpdateStudent()
@@ -103,6 +104,7 @@ export function StudentFormDialog({ actions,removeAction,description,roster=[],o
     if (isEdit && editTarget) {
       try{
         await updateStudent.mutateAsync({ id: editTarget.id, ...values })
+        onSaved?.(editTarget.id)
       }catch{
         // The mutation displays the error. Keep the unsaved fields available for correction.
         return
@@ -114,6 +116,7 @@ export function StudentFormDialog({ actions,removeAction,description,roster=[],o
           class_id: values.class_id || undefined,
           joined_at: values.class_id ? values.joined_at : undefined,
         })
+        if(created?.id)onSaved?.(created.id)
         if(inviteAfter&&canInvite&&values.class_id&&created?.id)onInvite?.(created.id)
       }catch{
         // Errors are displayed by the mutation. Preserve the draft for a retry.
