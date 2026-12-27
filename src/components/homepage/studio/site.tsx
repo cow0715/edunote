@@ -513,7 +513,6 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
         </dl>
         <a href="#lesson">수능 영어 구문 해설 <ArrowRight size={15} aria-hidden/></a>
       </div>
-      {process.env.NODE_ENV==='development'&&example&&<span><a href="/teacher/manage">관리 화면 <ArrowUpRight size={15} aria-hidden/></a>　사진과 수업 정보, 연락처는 예시입니다.</span>}
     </footer>
     <dialog ref={dialog} aria-label={modal}>
       <div className="dialog-head">

@@ -1,9 +1,9 @@
 /**
  * 단어시험 사진 채점 파이프라인 end-to-end 테스트 (DB 없이)
  *
- * 채워진 시험지 이미지(갤러리 "채워진 시험지" 탭 캡처)를 실제 gradeVocabPhoto 에 넣어
+ * 채워진 시험지 이미지를 실제 gradeVocabPhoto 에 넣어
  * OCR(CLOVA+Claude) → 예문 원문 전달 → 유형별 채점(빈칸/선택 코드, 나머지 LLM) 을 그대로 돌리고,
- * sample-data.ts 의 기대값(SAMPLE_EXPECTED)과 대조한다.
+ * tests/fixtures/vocab-grade-image.ts의 기대값(SAMPLE_EXPECTED)과 대조한다.
  *
  * ⚠️ 실제 LLM/OCR 호출 = 과금. 사용자가 요청할 때만 실행.
  *
@@ -39,9 +39,9 @@ if (!filePath) {
 async function main() {
   const { gradeVocabPhoto } = await import('../src/lib/anthropic')
   const { extractBlankAnswer, extractChoiceAnswerIndex, parseChoiceOptions } = await import('../src/lib/vocab-example-blank')
-  const { buildSampleItems, SAMPLE_STUDENT_ANSWERS, SAMPLE_EXPECTED } = await import('../src/app/dev/vocab-print-preview/sample-data')
+  const { buildSampleItems, SAMPLE_STUDENT_ANSWERS, SAMPLE_EXPECTED } = await import('../tests/fixtures/vocab-grade-image')
 
-  // --preset legacy 면 기존 형식(뜻쓰기 40, 예문 없음). 기본은 갤러리 프리셋 (24 + 뜻 4 + 빈칸 3 + 선택 3)
+  // --preset legacy 면 기존 형식(뜻쓰기 40, 예문 없음). 기본은 회귀 검사 프리셋 (24 + 뜻 4 + 빈칸 3 + 선택 3)
   const legacy = args.includes('--preset=legacy') || args.includes('--legacy')
   const items = legacy ? buildSampleItems(40, 0, 0, 0) : buildSampleItems(24, 4, 3, 3)
   const timeOnly = args.includes('--time-only')

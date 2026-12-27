@@ -79,6 +79,15 @@ describe('applyUnderlineMarkupToParts', () => {
     expect(applyUnderlineMarkupToParts(legacy)).toEqual(legacy)
   })
 
+  it('밑줄을 표시해도 원본 선지와 문단 간격을 보존한다', () => {
+    const choices = ['① direct', '② consistent']
+    const passage = PASSAGE + '\n\n* **word** 단어'
+    const result = applyUnderlineMarkupToParts({ ...base, choices, passage })
+    expect(result.choices).toEqual(['① direct', '② consistent'])
+    expect(result.passage).toContain('① <u>direct</u>')
+    expect(result.passage).toContain('\n\n* **word** 단어')
+  })
+
   it('선지가 1개 이하면 어느 번호에 붙일지 알 수 없어 건드리지 않는다', () => {
     const single = { ...base, choices: ['direct'] }
     expect(applyUnderlineMarkupToParts(single)).toEqual(single)

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import { controls, initial, migrateDemo, saveDemo } from '@/app/teacher/demo-store'
-import { sampleClasses } from '@/app/teacher/sample'
+import { postedItems, initial, migrateDemo, saveDemo } from '../fixtures/homepage-workspace'
+import { sampleClasses } from '../fixtures/homepage-data'
 import { isBoard, newAudience, previewPosts } from '@/components/homepage/studio/audience'
 import type { Item } from '@/components/homepage/studio/catalog'
 import { block, type Document } from '@/components/homepage/studio/model'
@@ -86,11 +86,11 @@ it('protects hidden files and already posted class assets across draft changes',
 it('does not infer a published audience from an unsynced legacy demo', () => {
   const old = { ...initial, posted: undefined, draft: { ...initial.draft, doc: draft, updated } }
   const migrated = migrateDemo(old)
-  expect(controls(migrated, () => {}, () => {}).posted?.some(b => b.id === first.id)).toBe(false)
+  expect(postedItems(migrated)?.some(b => b.id === first.id)).toBe(false)
   expect(migrated.draft.doc.blocks.find(b => b.id === first.id)).toMatchObject({visible:false, pending:true})
   const removed = migrateDemo({ ...old, draft: { ...old.draft, doc: { ...draft, blocks: [] } } })
   expect(removed.draft.doc.blocks).toEqual(removed.posted)
-  expect(controls({ ...initial, posted: undefined }, () => {}, () => {}).posted).toEqual(initial.posted)
+  expect(postedItems({ ...initial, posted: undefined })).toEqual(initial.posted)
 })
 
 const review: Item = {

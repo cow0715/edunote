@@ -82,9 +82,7 @@ export async function proxy(request: NextRequest) {
       ['GET', 'HEAD'].includes(request.method)) return NextResponse.next({ request })
   if (pathname === '/teacher' || pathname.startsWith('/teacher/')) {
     const publicPage = /^\/teacher(?:\/ask-status)?\/?$/.test(pathname)
-    const localPreview = process.env.NODE_ENV === 'development' &&
-      /^\/teacher\/(?:manage|samples\/[a-z0-9-]+)\/?$/.test(pathname)
-    if (!publicPage && !localPreview) return new NextResponse(null, { status: 404 })
+    if (!publicPage) return new NextResponse(null, { status: 404 })
     return NextResponse.next({ request })
   }
   // OAuth validates its own login state. Do not refresh a staff session here.
@@ -109,7 +107,6 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next({ request })
   }
 
-  if (process.env.NODE_ENV === 'development' && request.nextUrl.pathname === '/dev/exam-student-confirm') return NextResponse.next({request})
   let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(
@@ -147,11 +144,7 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith('/mock-exam-reports') ||
     pathname.startsWith('/api/auth') ||
     pathname.startsWith('/api/share') ||
-    pathname.startsWith('/api/cron') ||
-    // 개발용 디자인 확인 페이지는 로컬 개발에서만 로그인 없이 연다.
-    (process.env.NODE_ENV === 'development' && (
-      pathname.startsWith('/dev/vocab-print-preview') || pathname.startsWith('/dev/share-design')
-    ))
+    pathname.startsWith('/api/cron')
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone()

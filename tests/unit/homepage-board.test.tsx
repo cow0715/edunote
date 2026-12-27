@@ -2,7 +2,7 @@
 import { chooseHomepageOption } from './homepage-select-helper'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { sample, sampleClasses } from '@/app/teacher/sample'
+import { sample, sampleClasses } from '../fixtures/homepage-data'
 import { audienceError, audienceOf, newAudience, previewPosts, validateTargets, websiteBlocks } from '@/components/homepage/studio/audience'
 import { newItem, publicItems, ready, type Item } from '@/components/homepage/studio/catalog'
 import { restored } from '@/components/homepage/studio/changes'
@@ -86,7 +86,7 @@ it('confirms website exposure before registering a single post and leaves other 
   HTMLDialogElement.prototype.close = function () { this.open=false }
   try {
     const local: DemoControls = {questions:[], history:[], save:vi.fn().mockResolvedValue('next'),
-      changeQuestions:vi.fn(), upload:vi.fn(), download:vi.fn(), reset:vi.fn()}
+      changeQuestions:vi.fn(), upload:vi.fn(), download:vi.fn()}
     render(<Editor db={null} initial={{doc:sample,revision:null}} assets={{}} demo={local} classes={sampleClasses}/>)
     fireEvent.click(screen.getByRole('button',{name:'공지 작성'}))
     const form = within(screen.getByRole('dialog'))

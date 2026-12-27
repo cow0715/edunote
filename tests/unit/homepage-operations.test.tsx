@@ -1,19 +1,21 @@
 // @vitest-environment jsdom
 import {afterEach,expect,it,vi} from 'vitest'
 import {cleanup,fireEvent,render,screen,within} from '@testing-library/react'
-import {sample,sampleClasses} from '@/app/teacher/sample'
+import {sample,sampleClasses} from '../fixtures/homepage-data'
 import {Editor} from '@/components/homepage/studio/editor'
 import {PostCheck} from '@/components/homepage/studio/post-check'
 import {newItem} from '@/components/homepage/studio/catalog'
 
 afterEach(cleanup)
 const click=(name:string)=>fireEvent.click(screen.getByRole('button',{name}))
-const demo=()=>({questions:[],history:[],changeQuestions:vi.fn(),upload:vi.fn(),reset:vi.fn(),download:vi.fn(),save:vi.fn().mockResolvedValue('version')})
+const demo=()=>({questions:[],history:[],changeQuestions:vi.fn(),upload:vi.fn(),download:vi.fn(),save:vi.fn().mockResolvedValue('version')})
 it('separates live operations from old site content and keeps video storage compatible', async()=>{
   HTMLDialogElement.prototype.showModal=function(){this.open=true}
   HTMLDialogElement.prototype.close=function(){this.open=false}
   const local=demo()
   render(<Editor boardOnly classes={sampleClasses} initial={{doc:sample,revision:null}} db={null} assets={{}} demo={local}/>)
+  expect(screen.queryByRole('link',{name:'시안 보기'})).toBeNull()
+  expect(screen.queryByRole('button',{name:'초기화'})).toBeNull()
   expect(screen.queryByText('기존 자료 보관함')).toBeNull()
   expect(screen.queryByText('보관본 반영')).toBeNull()
   expect(screen.queryByText(/Q&A|미답변/)).toBeNull()

@@ -49,14 +49,6 @@ const ANSWER_TEXT_LABEL: Record<string, string> = {
   find_error: '교정 정답',
 }
 
-function summarizeQuestion(questionText: string | null) {
-  const firstLine = (questionText ?? '')
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .find(Boolean)
-  return firstLine ?? '문제 텍스트가 아직 없습니다.'
-}
-
 function getQuestionDisplayText(questionText: string | null) {
   return questionText?.trim() || '문제 텍스트가 아직 없습니다.'
 }

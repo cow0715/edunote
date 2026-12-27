@@ -1,10 +1,8 @@
 'use client'
 
-import { loadDemo, seasonInitial, updates } from './demo-store'
-import { seasonFeed } from './season-feed'
+import { seasonFeed, seasonDocument } from './season-feed'
 import { useSearchParams } from 'next/navigation'
 import { SeasonBoard, boardKind, studentLinks } from './season-board'
-import { demoAnswers } from '@/components/homepage/studio/demo-types'
 import { useEffect, useRef, useState, type TouchEvent } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Menu, Phone, X } from 'lucide-react'
 import { program, seasons } from './season-content.json'
@@ -36,28 +34,10 @@ function call(number:string) {return <a href={'tel:'+number.replaceAll('-','')}>
 function Heading({label,title}:{label:string;title:string}) {
   return <><small>{label}</small><h2>{title}</h2></>
 }
-function useSeason(){
-  const [data,setData]=useState(seasonInitial)
-  useEffect(()=>{
-    let current=0
-    function refresh(){
-      const request=++current
-      void loadDemo().then(next=>{ if(request===current) setData(next) }).catch(()=>{})
-    }
-    const channel=typeof BroadcastChannel==='undefined'?null:new BroadcastChannel(updates)
-    channel?.addEventListener('message',refresh)
-    window.addEventListener('focus',refresh)
-    refresh()
-    return ()=>{ current++; channel?.close(); window.removeEventListener('focus',refresh) }
-  },[])
-  return data
-}
-
-export function SeasonSite({liveLinks=false,studentUrl}: {liveLinks?: boolean; studentUrl?: string} = {}){
+export function SeasonSite({studentUrl}: {studentUrl?: string} = {}){
   const params=useSearchParams()
   const board=boardKind(params.get('board'))
-  const data=useSeason()
-  const {notices,reviews,banner,profile}=seasonFeed(data.history[0].body)
+  const {notices,reviews,banner,profile}=seasonFeed(seasonDocument)
   const latest=notices[0]
   const touch=useRef<[number,number]|null>(null)
   function swipe(index:number,count:number,change:(n:number)=>void){
@@ -114,12 +94,12 @@ export function SeasonSite({liveLinks=false,studentUrl}: {liveLinks?: boolean; s
       <button className="hamb" aria-label={mobile?'메뉴 닫기':'메뉴 열기'} onClick={()=>{setMobile(!mobile);setMenu(-1)}}>{mobile?<X/>:<Menu/>}</button>
     </div></header>
     {(menu>=0||mobile)&&<button className="shade" aria-label="메뉴 닫기" onClick={close}/>}
-    {board?<SeasonBoard liveLinks={liveLinks} kind={board} params={params} notices={notices} answers={demoAnswers(data.questions)} images={data.images}/>:<main>
+    {board?<SeasonBoard kind={board} params={params} notices={notices}/>:<main>
     <div className="hero wrap">
       <div className="headline"><p>{banner?.text}</p>
         <h1>{banner?.title.startsWith('출제자의 시선')?<><em>출제자의 시선</em>{banner.title.slice(7)}</>:banner?.title||'추지혜 영어'}</h1>
         <a href="#schedule">시간표 보기 <ArrowDown size={18}/></a></div>
-      <div className="portrait">{banner?.image&&<Photo name={data.images[banner.image]||banner.image} alt={banner.alt}/>}</div>
+      <div className="portrait">{banner?.image&&<Photo name={banner.image} alt={banner.alt}/>}</div>
     </div>
     {latest&&<a className="notice" href={studentLinks[0]+'&id='+encodeURIComponent(latest.id)}><span className="wrap"><b>{latest.fields?.category||'공지'}</b><strong>{latest.title}</strong><span>{latest.id==='season-open'?'마포 · 목동 · 성북':latest.fields?.date}</span><ArrowUpRight/></span></a>}
     <section id="schedule" className="wrap">
@@ -219,7 +199,6 @@ export function SeasonSite({liveLinks=false,studentUrl}: {liveLinks?: boolean; s
           <li key={from}><span>{from}</span><b>→</b><strong>{to}</strong></li>)}
       </ul>
       <article aria-live="polite" {...swipe(active,reviews.length,setReview)}><h3>{story.title}</h3><p>{story.text}</p>
-        {story.image&&data.images[story.image]&&<Photo name={data.images[story.image]} alt={story.alt||story.title}/>}
         <b>{story.fields?.author}</b></article>
       {reviews.length>1&&slider(active,setReview,'후기',reviews.length)}
     </section>}

@@ -8,9 +8,7 @@ import { CourseRecords } from '@/components/course/course-records'
 import { gradeCourseAttempt } from '@/lib/course-exam'
 import { ShareReport } from '@/app/share/[token]/share-client'
 import { noticeTab } from '@/lib/notice-links'
-import { AnalysisTab } from '@/app/share/[token]/tabs/analysis-tab'
-import { ShareAnalysisHistory } from '@/components/dev/share-analysis-versions'
-import { getShareDesignSample } from '@/components/dev/share-design-samples'
+import { getShareDesignSample } from '../fixtures/share-design-samples'
 import type { TabId } from '@/app/share/[token]/share-types'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }))
@@ -38,7 +36,6 @@ function setup(overrides: Partial<ReportProps> = {}) {
   const props: ReportProps = {
     data: getShareDesignSample('october'), token: 'share-design-test', selectedPeriodId: 'october',
     onSelectPeriod: vi.fn(), onStartRetake: vi.fn(),
-    renderAnalysis: (analysisProps) => <AnalysisTab {...analysisProps} />,
     historyAllData: getShareDesignSample('october'), ...overrides,
   }
   const view = render(<QueryClientProvider client={client}><ShareReport {...props} /></QueryClientProvider>)
@@ -233,14 +230,14 @@ describe('수능반 주간 기록', () => {
 describe('공유 리포트 실제 화면 재사용', () => {
   // 다섯 실제 탭을 연속 렌더링하는 통합 흐름은 병렬 빌드 부하도 고려한다.
   // 작은 2회차 입력을 사용하고 이 검사에만 10초를 허용한다.
-  it('동일한 셸에서 다섯 실제 탭을 탐색한다', () => {
+  it('동일한 셸에서 다섯 실제 탭을 탐색한다', async () => {
     setup()
     expect(screen.getByText(/최근 수업 · 10월 학습 2회차/)).toBeTruthy()
     selectTab('기록')
     expect(screen.getByRole('heading', { name: '회차별 기록' })).toBeTruthy()
     expect(screen.getByText('10월 학습 2회차')).toBeTruthy()
     selectTab('분석')
-    expect(screen.getByRole('region', { name: '먼저 살펴볼 내용' }).textContent).toContain('확인된 2회차 · 48문항')
+    expect((await screen.findByRole('region', { name: '먼저 살펴볼 내용' }, { timeout: 5000 })).textContent).toContain('확인된 2회차 · 48문항')
     expect(screen.getByRole('button', { name: '기록 부족 8개 유형 보기' })).toBeTruthy()
     selectTab('오답')
     expect(screen.getByRole('button', { name: /^진단평가 \d+$/ })).toBeTruthy()
@@ -252,10 +249,10 @@ describe('공유 리포트 실제 화면 재사용', () => {
     expect(fetch).not.toHaveBeenCalled()
   }, 10_000)
 
-  it('분석의 실제 태그와 오답 문항을 드로어로 전달하고 닫기까지 연결한다', () => {
+  it('분석의 실제 태그와 오답 문항을 드로어로 전달하고 닫기까지 연결한다', async () => {
     const data = getShareDesignSample('september')
     setup({ data, selectedPeriodId: 'september', initialTab: 'analysis' })
-    const priorities = screen.getByRole('list', { name: '먼저 확인할 유형의 기간 오답률 비교' })
+    const priorities = await screen.findByRole('list', { name: '먼저 확인할 유형의 기간 오답률 비교' }, { timeout: 5000 })
     const wrongBlank = data.studentAnswers.filter((answer) => !answer.is_correct && answer.exam_question?.exam_question_tag.some((tag) => tag.concept_tag?.id === 'share-design-blank'))
     fireEvent.click(within(priorities).getByRole('button', { name: `빈칸 오답 ${wrongBlank.length}문항 보기` }))
     expect(screen.getByRole('heading', { name: '빈칸 오답노트' })).toBeTruthy()
@@ -269,16 +266,7 @@ describe('공유 리포트 실제 화면 재사용', () => {
     expect(within(screen.getByRole('navigation')).getByRole('button', { name: '분석' }).getAttribute('aria-current')).toBe('page')
   })
 
-  it('과거 분석 레이아웃의 버튼도 같은 실제 드로어로 이어진다', () => {
-    setup({ initialTab: 'analysis', renderAnalysis: (props) => <ShareAnalysisHistory version="list" {...props} /> })
-    const list = screen.getByRole('region', { name: '유형 목록' })
-    fireEvent.click(within(list).getByRole('button', { name: /^빈칸 오답/ }))
-    expect(screen.getByRole('heading', { name: '빈칸 오답노트' })).toBeTruthy()
-    expect(screen.getByText('선택 기간 누적 · 총 3회 틀림')).toBeTruthy()
-    expect(fetch).not.toHaveBeenCalled()
-  })
-
-  it('기간 선택 시 같은 분석 탭에서 새 기간의 모델로 다시 계산한다', () => {
+  it('기간 선택 시 같은 분석 탭에서 새 기간의 모델로 다시 계산한다', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     clients.push(client)
     const onSelectPeriod = vi.fn()
@@ -288,17 +276,17 @@ describe('공유 리포트 실제 화면 재사용', () => {
       const data = useMemo(() => getShareDesignSample(period), [period])
       return <ShareReport data={data} token="share-design-test" selectedPeriodId={period}
         activeTab={tab} onTabChange={setTab} onSelectPeriod={(id) => { onSelectPeriod(id); setPeriod(id ?? 'semester') }}
-        onStartRetake={vi.fn()} renderAnalysis={(props) => <AnalysisTab {...props} />} />
+        onStartRetake={vi.fn()} />
     }
     render(<QueryClientProvider client={client}><Subject /></QueryClientProvider>)
-    expect(screen.getByRole('region', { name: '먼저 살펴볼 내용' }).textContent).toContain('확인된 4회차 · 96문항')
+    expect((await screen.findByRole('region', { name: '먼저 살펴볼 내용' }, { timeout: 5000 })).textContent).toContain('확인된 4회차 · 96문항')
     fireEvent.click(screen.getByRole('button', { name: '기간 선택: 9월 학습' }))
     const sheet = screen.getByRole('dialog', { name: '기간 선택' })
     fireEvent.click(within(sheet).getByRole('button', { name: /고2 영어 심화반 · 10월 학습/ }))
     expect(onSelectPeriod).toHaveBeenCalledWith('october')
     expect(screen.queryByRole('dialog', { name: '기간 선택' })).toBeNull()
     expect(screen.getByRole('button', { name: '기간 선택: 10월 학습' })).toBeTruthy()
-    expect(screen.getByRole('region', { name: '먼저 살펴볼 내용' }).textContent).toContain('확인된 2회차 · 48문항')
+    expect((await screen.findByRole('region', { name: '먼저 살펴볼 내용' }, { timeout: 5000 })).textContent).toContain('확인된 2회차 · 48문항')
     expect(screen.getByRole('button', { name: '기록 부족 8개 유형 보기' })).toBeTruthy()
     expect(within(screen.getByRole('navigation')).getByRole('button', { name: '분석' }).getAttribute('aria-current')).toBe('page')
     expect(fetch).not.toHaveBeenCalled()
@@ -340,7 +328,7 @@ describe('공유 리포트 실제 화면 재사용', () => {
       const [period, setPeriod] = useState('october')
       return <ShareReport data={period === 'october' ? october : september} token="share-design-test" selectedPeriodId={period}
         initialTab="score" historyAllData={allData} onSelectPeriod={(id) => { onSelectPeriod(id); setPeriod(id ?? 'october') }}
-        onStartRetake={vi.fn()} renderAnalysis={(props) => <AnalysisTab {...props} />} />
+        onStartRetake={vi.fn()} />
     }
     render(<QueryClientProvider client={client}><Subject /></QueryClientProvider>)
     fireEvent.click(screen.getByRole('button', { name: '전체 기간' }))

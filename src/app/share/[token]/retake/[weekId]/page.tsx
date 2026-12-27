@@ -111,7 +111,7 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
 
   const formatTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`
 
-  async function loadData() {
+  const loadData = useCallback(async () => {
     setPhase('loading')
     await runOrReport(async () => {
       const d: RetakeData | ErrorResponse = await fetch(`/api/share/${token}/retake/${weekId}`).then(r => r.json())
@@ -136,7 +136,7 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
       setError('데이터를 불러올 수 없습니다')
       setPhase('error')
     })
-  }
+  }, [token, weekId])
 
   // ── Effects ──────────────────────────────────────────────────────────────────
 
@@ -144,7 +144,7 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
   // 초기 state 가 이미 'loading' 이라 지워도 되지만, 그러면 token/weekId 가 바뀌는 경우
   // 로딩 화면 없이 이전 단어가 남는다. 학부모/학생이 보는 화면이라 동작을 그대로 둔다.
   // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { loadData() }, [token, weekId])
+  useEffect(() => { loadData() }, [loadData])
 
   useEffect(() => {
     if (phase !== 'playing') return

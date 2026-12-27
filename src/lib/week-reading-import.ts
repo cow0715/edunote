@@ -2,7 +2,6 @@ import { weekAnswerContractIssues, normalizeNewCorrectionKey } from './week-answ
 import { regionPixels, validSourceRegion } from './source-region'
 import { assertPreservableReadingReparse } from '@/lib/preserve-reading-reparse'
 import type { SupabaseServerClient } from '@/lib/api'
-import { buildQuestionTextFromParts, ensureChoiceMarker } from '@/lib/question-structure'
 import { normalizeParsedAnswerShape } from '@/lib/parsed-answer-normalize'
 import {
   gradeSubjectiveAnswers,
@@ -108,17 +107,6 @@ function shouldStoreSourceImage(question: Pick<ParsedAnswer, 'needs_source_image
     ['table', 'chart', 'diagram', 'layout', 'image'].includes(reason)
 }
 
-function stripGlossaryBoldMarkup(text: string): string {
-  return text
-    .split('\n')
-    .map((line) => {
-      const isGlossaryLine = /^\s*\*[\p{L}\p{N}]/u.test(line) || /\s\*[\p{L}\p{N}]/u.test(line)
-      if (isGlossaryLine) return line
-      if (!isGlossaryLine) return line.replace(/(^|\s)\*\s*\*\*([^*\n]+?)\*\*/g, '$1*$2')
-    })
-    .join('\n')
-}
-
 function stripUnderlineMarkup(text: string): string {
   return text.replace(/<u>([\s\S]*?)<\/u>/g, '$1')
 }
@@ -202,33 +190,6 @@ export function applyUnderlineMarkupToParts<T extends {
     question_stem: answer.question_stem ? mark(answer.question_stem) : answer.question_stem,
     passage: answer.passage ? mark(answer.passage) : answer.passage,
   }
-}
-
-function normalizeQuestionVisualMarkup(question: {
-  question_text: string
-  passage: string
-  choices: string[]
-}): { question_text: string; passage: string; choices: string[] } {
-  const asksUnderlinedWord = /밑줄\s*친|낱말의\s*쓰임|문맥상\s*낱말/.test(question.question_text)
-  const choices = question.choices.map((choice) => stripGlossaryBoldMarkup(asksUnderlinedWord ? stripUnderlineMarkup(choice) : choice))
-  let questionText = stripGlossaryBoldMarkup(question.question_text)
-  let passage = stripGlossaryBoldMarkup(question.passage)
-
-  if (asksUnderlinedWord && choices.length > 0) {
-    questionText = underlinePassageChoices(questionText, choices)
-    passage = underlinePassageChoices(passage, choices)
-  }
-
-  return { question_text: questionText, passage, choices }
-}
-
-function normalizeQuestionTextSpacing(text: string): string {
-  return text
-    .replace(/\r\n/g, '\n')
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n[ \t]+/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
 }
 
 type QuestionRow = {

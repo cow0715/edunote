@@ -37,7 +37,7 @@
 .hm small, .hm p { font-size: 13px; color: var(--muted) }
 .hm p { white-space: pre-wrap }
 .hm h2 small { color: var(--accent); font-size: 15px }
-.hm button, .hm input, .hm textarea, .hm-demo a {
+.hm button, .hm input, .hm textarea {
   min-height: 42px;
   padding: 8px 13px;
   border: 1px solid var(--edge);
@@ -50,7 +50,7 @@
   max-width: 100%;
   min-width: 0;
 }
-.hm button, .hm-demo a {
+.hm button {
   display: inline-flex;
   gap: 6px;
   align-items: center;
@@ -66,7 +66,7 @@
 .hm button:disabled { opacity: .5; cursor: default }
 .hm .primary { color: white; background: var(--share-blue-solid, #1b64da); border-color: transparent }
 .hm .danger { color: var(--danger) }
-.hm .hm-head, .hm .hm-tools, .hm-demo, .hm-revision, .hm-settings div, .hm-fields, .hm-form-end {
+.hm .hm-head, .hm .hm-tools, .hm-revision, .hm-settings div, .hm-fields, .hm-form-end {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -116,9 +116,7 @@
 .hm-revision b::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor }
 .hm-revision small + small { position: relative }
 .hm-revision small + small::before { content: '·'; position: absolute; left: -8px }
-.hm-demo { background: var(--wash); padding: 5px 16px; border-radius: 12px; margin-bottom: 14px; gap: 0 14px }
-.hm-demo p { color: var(--body) }
-.hm .hm-demo button, .hm .hm-demo a, .hm .hm-link {
+.hm .hm-link {
   font-size: 13px;
   gap: 4px;
   color: var(--body);
@@ -126,7 +124,7 @@
   padding-inline: 5px;
   border: 0;
 }
-.hm .hm-demo a, .hm .hm-link:hover, .hm .hm-demo button:hover { color: var(--accent) }
+.hm .hm-link:hover { color: var(--accent) }
 .hm .hm-workspace { scroll-margin-top: 8px }
 .hm .hm-tabs .hm-short { display: none }
 .hm .hm-tabs, .hm .hm-subtabs { display: flex; gap: 6px; border-bottom: 1px solid var(--edge) }
@@ -387,13 +385,12 @@
   .hm .hm-tabs { gap: 0 }
   .hm .hm-tabs button { padding-inline: 9px; font-size: 14px; gap: 4px }
   .hm .hm-stats button { padding-inline: 16px }
-  .hm .hm-demo .hm-tools { margin-left: auto }
 }
 @container management (max-width: 710px) {
   .hm .hm-top > div:first-child { width: 100% }
   .hm .hm-top .hm-live-link { padding: 0; flex-shrink: 0 }
   .hm .hm-live-link span { display: none }
-  .hm button, .hm input, .hm textarea, .hm-demo a { min-height: 48px }
+  .hm button, .hm input, .hm textarea { min-height: 48px }
   .hm button { padding-inline: 10px }
   .hm .hm-content { margin: 6px -6px 0; padding: 10px }
   .hm .hm-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) }
@@ -411,10 +408,6 @@
   .hm .hm-top { padding-top: 4px; padding-bottom: 5px; gap: 10px }
   .hm .hm-top .hm-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 6px }
   .hm .hm-top .hm-tools button { padding-inline: 2px; font-size: 13px; gap: 4px }
-  .hm .hm-demo { padding: 0; margin-bottom: 5px; gap: 0 5px }
-  .hm .hm-demo p { font-size: 12px; flex: 1 }
-  .hm .hm-demo button, .hm .hm-demo a { min-height: 48px; font-size: 12px; padding-inline: 2px }
-  .hm .hm-demo p span { display: none }
   .hm .hm-panel.preview { width: 100% }
   .hm .hm-panel.preview .hp-tools { padding: 0; gap: 0 }
   .hm .preview .hm-modal-head { padding-inline: 16px }
@@ -475,7 +468,7 @@
   .hm .hm-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)) }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hm button, .hm-demo a { transition: none }
+  .hm button { transition: none }
   .hm button:active { transform: none }
 }
 

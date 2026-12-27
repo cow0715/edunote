@@ -15,8 +15,6 @@ on:
       - 'tests/unit/homepage-pages.test.ts'
       - 'tests/unit/homepage-pages-runtime.test.ts'
       - 'public/homepage-view/collection-small.webp'
-      - 'public/homepage-view/sample-*.html'
-      - 'public/homepage-view/sample-*.csv'
       - 'public/homepage-view/site.css'
       - 'public/homepage-view/kakao-consult.png'
       - 'public/homepage-view/*.woff2'

@@ -1,19 +1,10 @@
 # Handoff: EduNote 학생/학부모 공유 리포트 (share 페이지) 리디자인
 
-## Share 디자인 이력 도구 (2026-10-06)
-
-- `/dev`의 ‘Share 디자인’ 탭과 `/dev/share-design`에서 목록 중심·추이 중심·현재 보완 중심을 바꿔 본다. 분석의 레이아웃 이력을 보존하며, 계산은 현재 누적 기준으로 통일한다.
-- 기존 `ShareReport`를 재사용해 헤더·기간 시트·하단 5탭·실제 오답 드로어·개인 복습을 그대로 연결한다. 홈·기록·오답·단어는 현재 화면과 동일하다.
-- 실제 학생 공유 링크를 입력하면 현재 앱의 Share API에서 조회한다. 미리보기 전용 기록은 기본 분석·기록 부족·최근 오답 증가·최근 회복·모두 정답을 제공하고, 지문·선지·해설·단어·성적·출석을 포함한다. 미리보기 기록의 재시험은 안내만 제공하며 실제 링크에서는 기존 재시험 경로로 이동한다.
-- 320/375/430px와 라이트/다크를 선택한다. iframe으로 고정 탭·시트의 기준 화면을 분리하고 전용 테마 저장 키를 사용한다. 시안 선택은 개발자 미리보기에만 적용한다.
-- 새 이력은 `src/components/dev/share-design-registry.ts`에 등록하고 frame의 분석 렌더러에 연결한다. 현재 시안은 실제 `AnalysisTab`을 사용한다.
-
 ## Overview
 
 ### 영역 요약·시안 선택 정리 (2026-10-01, 아래 시안 선택보다 우선)
 - 영역 요약은 중립 가로 막대를 유지한다. 영역 수가 기록에 따라 1개부터 달라지고 문항 수도 서로 다르므로 레이더의 면적/형태로 능력 균형을 표현하지 않는다. 선택 기간 누적 정답률과 실제 정답/문항 수를 함께 읽도록 한다.
 - 영역에 포함된 유형은 각 행의 ‘포함된 유형 N개’에서 펼쳐 확인한다. 긴 유형 목록은 기본 화면에서 덜어내며, 영역별로 없는 표본 판정 기준을 추가하지 않는다.
-- 사용자 시안의 상단 선택 이름은 ‘학습 상황’이다. 기본 분석·기록 부족·최근 오답 증가·최근 회복·모두 정답 다섯 사례로 정리한다. 긴 이름/26회/동률 등 검증용 사례는 검토 메뉴에서 제거하며 해당 로직의 유닛 검증은 유지한다. 데이터는 가상 기록임을 명시한다.
 
 ### 분석 직관성 시안 (2026-10-01, 아래 분석 레이아웃보다 우선)
 - 분석 탭은 첫 해석·복습 제안 → 전체 유형의 누적 상태 개수 → 먼저 확인할 최대 세 유형 → 접힌 유형별 최근 흐름 순서로 읽는다. 일반적인 카드 배경·색상·폰트·모바일 폭은 유지한다.
@@ -91,18 +82,6 @@
 - 일시적인 조회 오류에는 재시도를 제공한다. 전체 기간 로딩·실패 시 선택 기간 데이터로 대체하지 않는다.
 
 `src/app/share/[token]` 아래 학부모·학생용 리포트 화면을 재구성한 디자인입니다. 기존 5탭(홈/성적/분석/단어/오답) 기능은 전부 유지하되, 정보 구조를 **"이번 주 한 줄 → 할 일 → 기간 요약(리스트+그래프) → 코멘트"** 순으로 바꾸고, 색을 카테고리 구분에 쓰지 않고 **의미(파랑=선택/긍정, 빨강=주의)** 에만 쓰도록 정리했습니다. 데이터 스코프는 **선택한 기간(class_period)** 기준입니다.
-
-## About the Design Files
-이 폴더의 `.dc.html` 파일은 **HTML로 만든 디자인 레퍼런스(프로토타입)** 입니다. 그대로 복사해 배포하는 코드가 아닙니다. 기존 코드베이스(Next.js + Tailwind + shadcn + lucide, `src/app/share/[token]/*`)의 패턴과 컴포넌트(`Card`, `StatCard`, `AttendanceCalendar`, `SwipeChartCard`, `ScoreTrendChart`, `PatternCard`, `WrongAnswerCard`, `WrongVocabRow`, `VocabStudyWordCard` 등)를 **재사용·수정**해서 이 디자인을 재현하세요.
-
-- `Weekly Report v3.dc.html` — 최종 디자인 (이걸 기준으로 구현)
-- `report-data.js` — 프로토타입용 정규화 데이터. 실제 앱에서는 `useShareModel` 의 결과를 그대로 쓰면 됩니다. 이 파일은 **화면이 어떤 데이터 형태를 기대하는지** 참고용.
-- Tweaks의 `dataset` 으로 3가지 실데이터 케이스(6주 목업 / 26주·시험 없음 / 새 기간 1주)를 전환해 엣지 케이스를 확인할 수 있습니다.
-
-## Fidelity
-**High-fidelity.** 색·간격·타이포·라운드 값은 아래 토큰을 그대로 적용하세요. 단, 아이콘은 프로토타입에 없으므로 기존 lucide 아이콘을 사용하세요(하단 탭, 칩 등).
-
----
 
 ## 전역 규칙
 
@@ -243,7 +222,7 @@
 ## 상태 & 데이터
 - `period`(선택 기간, 기본 `is_current`), `tab`, `histScope`('period'|'all'), `chartMetric`('reading'|'vocab'|'homework', 데이터 없으면 첫 가능 항목으로 폴백), `attView`, `calMonth`, 아코디언 펼침 Set들(기본: 최신 회차만), `wrongSub`, 오답 다시풀기 상태(qset, qi, selected, revealed, results), 단어 재시험 상태(vset, vi, input, results, timeLeft, interval).
 - 기간 변경 시: 펼침 상태·차트 시리즈·캘린더 월 리셋, 스크롤 최상단.
-- 데이터 소스는 기존 `useShareModel` 그대로. 프로토타입의 `report-data.js` 주차 객체(`reading:{c,t,classAvg}|null, vocab:{c,t,classAvg,retake:[correct,total]|null}|null, homework:{d,t}|null, comment, wrongQ[], wrongW[{word,ko,mine,source,original,syn,ant}]`)는 `Week + WeekScore + classAverages + studentAnswers + vocabAnswers` 를 합친 형태입니다.
+- 데이터는 기존 `useShareModel`에서 가져온다.
 
 ## 제거/변경 대상 (기존 코드)
 - `home-tab.tsx`: 히어로 카드(40px 숫자 2개), `StatCard` 4개 그리드, 성장 하이라이트 이모지 칩, 과제 바차트 카드 → 위 ①③④ 로 대체. 학부모/학생 구분 없음.
@@ -252,10 +231,6 @@
 - 모든 `emerald`/`amber`/`indigo` 카테고리 색 클래스 제거. `chart-colors.ts` `statusColor` 는 "60% 미만이면 빨강, 아니면 잉크"로 단순화.
 - `design.md` 의 배경 그라데이션(`#EBF3FF→#FFF`)·컬러 그림자 규칙 폐기. 프라이머리 `#2463EB` → `#3182F6`.
 - 다크 모드: 이 디자인은 라이트 기준. 다크 토큰은 TDS 다크 스케일로 별도 매핑 필요(이번 범위 밖).
-
-## Files
-- `Weekly Report v3.dc.html` — 최종 디자인 프로토타입 (모션 포함)
-- `report-data.js` — 프로토타입 데이터(3 케이스)
 
 ### 다크 모드 조작 색상 보완 (2026-09-28, 위 색상 규칙보다 우선)
 - 다크 캔버스 #101013, 카드·사이드바 #17171C. 일반 버튼 #29292F 계열, 선택 항목 #34343C, 글자 #E5E8EB.

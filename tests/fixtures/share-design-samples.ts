@@ -1,6 +1,6 @@
 import type { ConceptTag, ShareData, StudentAnswer, VocabWord, Week } from '@/app/share/[token]/share-types'
 
-// 개발자 도구에서 실제 share 컴포넌트와 복습 흐름을 확인하는 전용 기록이다.
+// 학습 리포트와 복습 흐름의 회귀 테스트용 기록이다.
 // 학생·반·문항은 모두 이 파일에서 작성한 가상 데이터이며 API/DB를 조회하지 않는다.
 export const SAMPLE_PERIODS = [
   { id: 'semester', label: '2학기 누적', startDate: '2026-08-07', endDate: '2026-10-31', weekCount: 12 },

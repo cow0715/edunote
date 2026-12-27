@@ -15,12 +15,6 @@ const brand = '추지혜 영어'
 const title = brand + ' | 수능 영어 강의 안내'
 const description = '지역별 시간표 · 연간 커리큘럼 · 교재 · 수강 문의'
 const assets = {
-  'sample-syntax.html':'public/homepage-view/sample-syntax.html',
-  'sample-blank.html':'public/homepage-view/sample-blank.html',
-  'sample-order.html':'public/homepage-view/sample-order.html',
-  'sample-vocab.csv':'public/homepage-view/sample-vocab.csv',
-  'sample-review.csv':'public/homepage-view/sample-review.csv',
-  'sample-schedule.csv':'public/homepage-view/sample-schedule.csv',
   'portrait.webp':'src/components/homepage/portrait.webp',
   'lesson.webp':'src/components/homepage/lesson.webp',
   'site.css': 'public/homepage-view/site.css',
@@ -88,8 +82,6 @@ Sitemap: ${site}sitemap.xml
 /
   Content-Security-Policy: frame-ancestors 'none'
 /index.html
-  Content-Security-Policy: frame-ancestors 'none'
-/sample-*
   Content-Security-Policy: frame-ancestors 'none'
 /preview
   Content-Security-Policy: frame-ancestors ${app}; connect-src 'none'
@@ -221,14 +213,14 @@ export function prelaunchFiles(live, review, { studentUrl = '' } = {}) {
   }
   // Keep the cross-origin draft renderer separate, including its own CSS.
   for (const name of ['preview.js', 'site.css', 'sitemap.xml', ...Object.keys(assets)]) {
-    if (!name.startsWith('sample-')) files[name === 'site.css' ? 'preview.css' : name] = live[name]
+    files[name === 'site.css' ? 'preview.css' : name] = live[name]
   }
   files['preview.html'] = live['preview.html'].toString().replace('/site.css', '/preview.css')
   files['_headers'] = live._headers.toString()
     .replace('Cache-Control: no-cache', 'Cache-Control: no-store\n  X-Robots-Tag: noindex, nofollow, noarchive')
     .replace('default-src \'self\';', "default-src 'self'; style-src 'self' 'unsafe-inline';")
     .replace(/connect-src [^;]+;/, "connect-src 'none';")
-    .replace('/sample-*', '/teacher*')
+    + "/teacher*\n  Content-Security-Policy: frame-ancestors 'none'\n"
   return files
 }
 

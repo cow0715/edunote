@@ -2,7 +2,7 @@
 import { chooseHomepageOption } from './homepage-select-helper'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { sample, sampleQuestions } from '@/app/teacher/sample'
+import { sample, sampleQuestions } from '../fixtures/homepage-data'
 import { Editor } from '@/components/homepage/studio/editor'
 import type { DemoControls } from '@/components/homepage/studio/demo-types'
 
@@ -11,7 +11,7 @@ afterEach(cleanup)
 function openManager() {
   const demo: DemoControls = {
     questions: sampleQuestions, history: [],
-    changeQuestions: vi.fn(), upload: vi.fn(), reset: vi.fn(), download: vi.fn(), save: vi.fn(),
+    changeQuestions: vi.fn(), upload: vi.fn(), download: vi.fn(), save: vi.fn(),
   }
   render(<Editor db={null} initial={{ doc: sample, revision: null }} assets={{ portrait: '/photo.webp' }} demo={demo} />)
 }

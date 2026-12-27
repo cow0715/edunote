@@ -2,7 +2,7 @@
 
 import { schoolLabel } from '@/lib/school-directory'
 import { Minus, Square, BookOpen, BookText, ClipboardCheck, PenLine, X as XIcon, Plus } from 'lucide-react'
-import type { ReportCard, ReportMetrics, PeriodComparison, ClassContext, AcademyProfile, WeekRow, WrongItem } from '@/lib/report-card'
+import type { ReportCard, ReportMetrics, PeriodComparison, ClassContext, AcademyProfile, WeekRow } from '@/lib/report-card'
 import { qualitativeColor, qualitativeLabel } from '@/lib/report-card'
 
 interface Props {
@@ -306,8 +306,7 @@ export function ReportCardPreview({ student, card, metrics, previous, academy, c
   const {
     weekRows, avgReading, avgWriting, avgVocab, avgHomework, overallAvg,
     attendancePresent, attendanceLate, attendanceAbsent, attendanceTotal,
-    categoryStats, totalQuestions, totalCorrect, achievements,
-    wrongItems,
+    totalQuestions, totalCorrect, achievements,
   } = metrics
 
   const attendedCount = attendancePresent + attendanceLate

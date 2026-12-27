@@ -4,7 +4,7 @@ import type { Item } from '@/components/homepage/studio/catalog'
 import type { DemoQuestion } from '@/components/homepage/studio/demo-types'
 import type { Answer } from '@/components/homepage/studio/site'
 
-// 시안 전용. 실제 학원, 연락처, 재원생, 성적 및 경력을 사용하지 않는다.
+// 홈페이지 회귀 테스트 전용. 실제 학원, 연락처, 재원생, 성적 및 경력을 사용하지 않는다.
 const academies: Item[] = [
   ['daechi', '대치', '가람예시학원', '서울 강남구 대치동', '02-XXXX-1101'],
   ['mokdong', '목동', '나래예시학원', '서울 양천구 목동', '02-XXXX-1102'],

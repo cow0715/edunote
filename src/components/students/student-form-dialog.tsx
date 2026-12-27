@@ -2,7 +2,7 @@
 
 import { SchoolField } from './school-field'
 import { useEffect, useState } from 'react'
-import { useForm, Controller } from 'react-hook-form'
+import { useForm, useWatch, Controller } from 'react-hook-form'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -61,20 +61,29 @@ export function StudentFormDialog({ onSaved,actions,removeAction,description,ros
   const [reenrollTarget, setReenrollTarget] = useState<string | null>(null)
   const [reenrollDate, setReenrollDate] = useState(() => new Date().toISOString().slice(0, 10))
 
-  const { register, handleSubmit, reset, control, setError, watch, formState: { errors, isDirty:modified } } = useForm<FormValues>()
+  const { register, handleSubmit, reset, control, setError, formState: { errors, isDirty:modified } } = useForm<FormValues>()
   const [closing,setClosing]=useState(false)
-  const classId = watch('class_id')
+  const classId = useWatch({ control, name: 'class_id' })
   const canInvite = classes.some(c=>c.id===classId)
   const hasActiveEnrollment = enrollments.some((e) => !e.left_at)
 
-  useEffect(() => {
+  // 새로 열거나 편집 대상이 갱신되면 이전 학생의 확인 상태를 표시하지 않는다.
+  const [previousForm, setPreviousForm] = useState<{ open: boolean; editTarget?: Student } | null>(null)
+  if (previousForm?.open !== open || previousForm.editTarget !== editTarget) {
+    setPreviousForm({ open, editTarget })
     if (open) {
+      const today = new Date().toISOString().slice(0, 10)
       setClosing(false)
       setWithdrawConfirm(false)
-      setWithdrawDate(new Date().toISOString().slice(0, 10))
+      setWithdrawDate(today)
       setEditingJoinedAt({})
       setReenrollTarget(null)
-      setReenrollDate(new Date().toISOString().slice(0, 10))
+      setReenrollDate(today)
+    }
+  }
+
+  useEffect(() => {
+    if (open) {
       reset(editTarget
         ? {
             name: editTarget.name,

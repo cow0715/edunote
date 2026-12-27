@@ -3,6 +3,18 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { HomeworkInlineInput } from '@/components/grade/homework-inline-input'
 afterEach(cleanup)
+it.each([['', null], ['0', 0], ['6', 6]] as const)('accepts "%s" after correcting an invalid entry', (text, expected) => {
+  const change = vi.fn(), validity = vi.fn()
+  render(<HomeworkInlineInput studentName="학생" value={2.5} total={6} onChange={change} onValidityChange={validity} />)
+  fireEvent.click(screen.getByRole('button', { name: '학생 숙제 수정' }))
+  const input = screen.getByRole('textbox')
+  fireEvent.change(input, { target: { value: '-1' } })
+  expect(validity).toHaveBeenLastCalledWith(true)
+  expect(change).not.toHaveBeenCalled()
+  fireEvent.change(input, { target: { value: text } })
+  expect(validity).toHaveBeenLastCalledWith(false)
+  expect(change).toHaveBeenCalledExactlyOnceWith(expected)
+})
 it('keeps decimal typing intact and distinguishes zero from blank',()=>{
  const change=vi.fn(),validity=vi.fn()
  render(<HomeworkInlineInput studentName="학생" value={null} total={6} onChange={change} onValidityChange={validity}/>)

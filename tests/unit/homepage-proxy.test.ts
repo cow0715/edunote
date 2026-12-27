@@ -5,12 +5,12 @@ import { proxy } from '@/proxy'
 const getUser = vi.hoisted(() => vi.fn().mockResolvedValue({ data: { user: null } }))
 vi.mock('@supabase/ssr', () => ({ createServerClient: () => ({ auth: { getUser } }) }))
 
-it('only serves the current local preview and its downloads in development', async () => {
+it('rejects retired homepage previews and downloads even in development', async () => {
   vi.stubEnv('NODE_ENV', 'development')
   try {
     for (const path of ['/teacher/manage', '/teacher/samples/sample-syntax']) {
       const response = await proxy(new NextRequest('http://localhost' + path))
-      expect(response.headers.get('x-middleware-next'), path).toBe('1')
+      expect(response.status, path).toBe(404)
     }
     for (const path of ['/teacher/designs', '/teacher/classes', '/teacher/schedule.csv', '/teacher/notices/winter']) {
       expect((await proxy(new NextRequest('http://localhost' + path))).status, path).toBe(404)
@@ -27,7 +27,7 @@ it.each(['/teacher', '/teacher/', '/teacher/ask-status', '/teacher/ask-status/']
   }
 )
 
-it('keeps sample routes local while serving the landing page and Pages question status in production', async () => {
+it('blocks retired sample routes while serving the landing page and Pages question status in production', async () => {
   vi.stubEnv('NODE_ENV','production')
   getUser.mockClear()
   try {

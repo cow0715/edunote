@@ -16,6 +16,19 @@ it('shows zero scores and opens the corresponding student sheet',()=>{
  fireEvent.click(screen.getByRole('button',{name:'학생 시험 답안 열기'}))
  expect(onOpen.mock.calls).toEqual([['vocab',0],['exam',0]])
 })
+it('opens the second student’s sheets and keeps zero distinct from no attempt', () => {
+  const onOpen = vi.fn()
+  const second = { ...row, student_id: 's2', student_name: '두번째', reading_correct: 0, vocab_correct: null }
+  render(<MobileGradeCards rows={[row, second]} vocabTotal={20} readingTotal={10} homeworkTotal={5}
+    showExam saving={false} onUpdate={vi.fn()} onScoreSave={vi.fn()} onOpen={onOpen} />)
+  const exam = screen.getByRole('button', { name: '두번째 시험 답안 열기' })
+  const vocab = screen.getByRole('button', { name: '두번째 단어 답안 열기' })
+  expect(exam.textContent).toContain('0/ 10')
+  expect(vocab.textContent).toContain('미응시')
+  fireEvent.click(exam)
+  fireEvent.click(vocab)
+  expect(onOpen.mock.calls).toEqual([['exam', 1], ['vocab', 1]])
+})
 it('stages decimal and empty homework inline without calling save or AI',()=>{
  const {onUpdate,onScoreSave}=setup()
  fireEvent.click(screen.getByRole('button',{name:'학생 숙제 수정'}))

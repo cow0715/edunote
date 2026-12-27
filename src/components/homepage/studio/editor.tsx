@@ -3,11 +3,11 @@
 import { AutoTextarea } from '../auto-textarea'
 import { HomepageSelect } from '../homepage-select'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowUpRight, Eye, History, Images as Gallery, Monitor, Plus, RotateCcw, Smartphone, Upload, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Eye, History, Images as Gallery, Monitor, Plus, Smartphone, Upload, X } from 'lucide-react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { category, extras, koreanDate, newItem, removeItem, saveItem, sections, type Item, type Section } from './catalog'
 import { loadImages, persist, safeLink, sampleWarning, type Document, type Images, type Snapshot } from './model'
-import { audienceLabel, audienceOf, audienceError, isBoard, isPost, publishMessage, siteOnly, validateTargets, websiteBlocks, type ClassOption } from './audience'
+import { audienceLabel, audienceOf, audienceError, isBoard, isPost, siteOnly, validateTargets, websiteBlocks, type ClassOption } from './audience'
 import { useSaveNotice } from './save-notice'
 import { useConfirmation } from './confirmation'
 import { FilePicker } from './file-picker'
@@ -89,7 +89,6 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
   const existing = rows.some(b => b.id === item?.id)
   const unanswered = !boardOnly && demo ? demo.questions.filter(q => q.answer === null).length : undefined
   const changes = snapshot.sitePending ?? (!snapshot.live || !!snapshot.updated && Date.parse(snapshot.updated) > Date.parse(snapshot.live))
-  const publishLabel = demo ? '시안에 반영' : '보관본 반영'
   const board = item && isBoard(item)
   const isEntry = item && isPost(item)
   const posted = demo?.posted ?? snapshot.posted ?? rows.filter(b => isPost(b) && b.visible && !b.pending)
@@ -212,7 +211,7 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
     setSnapshot({ ...draft, revision, posted: livePosts })
     setImages(files)
     close()
-    notify(post?.message ?? (publish ? (demo ? '시안에 반영했습니다.' : '변경사항을 반영했습니다.')
+    notify(post?.message ?? (publish ? '변경사항을 반영했습니다.'
       : '초안 저장 완료'))
   }
   function patch(values: Partial<Item>) {
@@ -335,7 +334,7 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
     <div className="hm-head hm-top">
       <div>
         <div className="hm-title-row">
-          <h1>홈페이지 관리{demo && <span>시안</span>}</h1>
+          <h1>홈페이지 관리</h1>
           <a className="hm-live-link" href="https://chujihye.com/" target="_blank" rel="noopener noreferrer"
             aria-label="홈페이지 열기 (새 탭)" title="홈페이지 열기 (새 탭)">
             <span>홈페이지</span><ArrowUpRight size={18} aria-hidden />
@@ -351,26 +350,14 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
         <button disabled={busy} onClick={() => show('history')}><History size={17} />공개 기록</button>
         <button disabled={busy} onClick={() => show('preview')}><Eye size={17} />미리보기</button>
         <button className="primary" disabled={busy} onClick={() => {
-          const sample = demo ? '' : sampleWarning(siteOnly(doc))
+          const sample = sampleWarning(siteOnly(doc))
           ask({
-            title: demo?publishMessage(true):'기존 보관본을 갱신할까요?', detail: [sample, '운영 홈페이지의 시즌 콘텐츠와 게시판 글은 변경되지 않습니다.'].filter(Boolean).join('\n'), action: '반영',
+            title: '기존 보관본을 갱신할까요?', detail: [sample, '운영 홈페이지의 시즌 콘텐츠와 게시판 글은 변경되지 않습니다.'].filter(Boolean).join('\n'), action: '반영',
             onConfirm: () => void run(() => commit(doc, true)),
           })
-        }}><Upload size={16} />{publishLabel}</button>
+        }}><Upload size={16} />보관본 반영</button>
       </div>}
     </div>
-    {demo && <div className="hm-demo">
-      <p>이 브라우저에만 저장됩니다.<span> 운영 사이트에는 반영되지 않습니다.</span></p>
-      <div className="hm-tools">
-        <button disabled={busy} onClick={() => {
-          ask({
-            title: '시안을 초기화할까요?', detail: '이 브라우저에서 수정한 내용과 파일, 질문, 공개 기록이 모두 사라집니다.',
-            action: '초기화', destructive: true, onConfirm: () => void run(() => demo.reset()),
-          })
-        }}><RotateCcw size={14} />초기화</button>
-        {!boardOnly&&<a href="/teacher" target="_blank" rel="noopener noreferrer">시안 보기<ArrowUpRight size={16} /></a>}
-      </div>
-    </div>}
     <div ref={workspace} className="hm-workspace" inert={busy}>
       <ManagementNav boardOnly={boardOnly} go={go} page={page} pending={unanswered} />
       {!mode && feedback}

@@ -13,7 +13,7 @@ import { CaptureRuntimeProvider } from '@/components/grade/capture-runtime'
 import type { ExamOcrResult } from '@/components/grade/exam-photo-button'
 import type { GradeRow } from '@/hooks/use-grade'
 import type { ExamQuestion } from '@/lib/types'
-import { createSampleCaptureRuntime, sampleStudents, sampleWeek } from './sample-runtime'
+import { createSampleCaptureRuntime, sampleStudents, sampleWeek } from './exam-capture-runtime'
 import { buildAnswerSheetPages } from '@/lib/answer-sheet-layout'
 
 type Subject = '독해' | '단어'

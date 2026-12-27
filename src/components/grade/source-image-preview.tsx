@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import Image from 'next/image'
+import { useCallback, useEffect, useState } from 'react'
 import { ExamQuestion } from '@/lib/types'
 
 type SourceImagePreviewProps = {
@@ -20,10 +21,11 @@ export function SourceImagePreview({
   const [isOpen, setIsOpen] = useState(true)
   const [failed, setFailed] = useState<string | null>(null)
 
-  async function fetchSignedUrl() {
-    if (!question.source_image_path && !sourceQuestionId) return null
+  const path = question.source_image_path
+  const fetchSignedUrl = useCallback(async () => {
+    if (!path && !sourceQuestionId) return null
     const separator = signedUrlEndpoint.includes('?') ? '&' : '?'
-    const query = question.source_image_path ? `path=${encodeURIComponent(question.source_image_path)}` : `questionId=${encodeURIComponent(sourceQuestionId!)}`
+    const query = path ? `path=${encodeURIComponent(path)}` : `questionId=${encodeURIComponent(sourceQuestionId!)}`
     const response = await fetch(`${signedUrlEndpoint}${separator}${query}`)
     if (!response.ok) {
       const failure=await response.json().catch(()=>null)
@@ -31,7 +33,7 @@ export function SourceImagePreview({
     }
     const data = await response.json()
     return typeof data.url === 'string' ? data.url : null
-  }
+  }, [path, signedUrlEndpoint, sourceQuestionId])
 
   // 대상 이미지가 바뀌면 이전 결과를 즉시 지운다.
   // effect 안에서 setState 하면 렌더가 한 번 더 돌아 이전 이미지가 잠깐 남는다 —
@@ -47,8 +49,6 @@ export function SourceImagePreview({
   useEffect(() => {
     let active = true
 
-    if (!question.source_image_path && !sourceQuestionId) return
-
     fetchSignedUrl()
       .then((nextUrl) => {
         if (active) setUrl(nextUrl)
@@ -60,7 +60,7 @@ export function SourceImagePreview({
     return () => {
       active = false
     }
-  }, [question.source_image_path, signedUrlEndpoint, sourceQuestionId])
+  }, [fetchSignedUrl])
 
   async function openFreshSignedUrl() {
     try {
@@ -100,12 +100,16 @@ export function SourceImagePreview({
         <div className="px-3 pb-3">
           {url ? (
             <button type="button" onClick={openFreshSignedUrl} className="block w-full">
-              <img
+              <Image
                 src={url}
+                unoptimized
+                loading="eager"
+                width={0}
+                height={0}
                 alt="문항 원본 페이지"
                 className={[
-                  'w-full rounded-xl bg-white object-contain shadow-none dark:bg-slate-900',
-                  compact ? 'h-auto' : 'max-h-[560px]',
+                  'h-auto w-full rounded-xl bg-white object-contain shadow-none dark:bg-slate-900',
+                  compact ? '' : 'max-h-[560px]',
                 ].join(' ')}
               />
             </button>

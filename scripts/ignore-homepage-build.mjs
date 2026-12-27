@@ -28,7 +28,6 @@ export function onlyPages(paths) {
   return paths.length > 0 && paths.every(path => pagesOnly.has(path) ||
     path.startsWith('src/components/homepage/revision/') ||
     path.startsWith('public/homepage-view/revision/') ||
-    /^public\/homepage-view\/sample-[a-z0-9-]+\.(?:html|csv)$/.test(path) ||
     /^src\/components\/homepage\/[\w-]+\.webp$/.test(path))
 }
 

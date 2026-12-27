@@ -1,4 +1,4 @@
-// 단어시험 갤러리 + 채점 테스트 스크립트가 공유하는 샘플 데이터.
+// 단어 사진 채점 회귀 검사용 고정 입력.
 // (page.tsx 에서 export 하면 Next 페이지 export 규칙에 걸리므로 분리)
 
 import { blankExampleSentence, choiceExampleSentence, parenthesizeExampleSentence } from '@/lib/vocab-example-blank'

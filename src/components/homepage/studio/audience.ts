@@ -122,7 +122,3 @@ export function validateTargets(doc: Document, classes?: ClassOption[]) {
     throw new Error('비공개 파일이 홈페이지에도 연결돼 있습니다. 파일이나 공개 대상을 확인해 주세요.')
   }
 }
-
-export function publishMessage(demo: boolean) {
-  return demo ? '홈페이지 시안에 반영할까요?' : '홈페이지에 반영할까요?'
-}

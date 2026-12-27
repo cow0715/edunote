@@ -1,13 +1,7 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { expect, it } from 'vitest'
 import { demoAnswers } from '@/components/homepage/studio/demo-types'
 import { publicItems, validate } from '@/components/homepage/studio/catalog'
-import { sample, sampleAnswers, sampleQuestions, sampleResources } from '@/app/teacher/sample'
-import { GET } from '@/app/teacher/samples/[id]/route'
-
-const download = (id: string) => GET(new Request('http://localhost/teacher/samples/' + encodeURIComponent(id)), {
-  params: Promise.resolve({ id }),
-})
-afterEach(() => vi.unstubAllEnvs())
+import { sample, sampleAnswers, sampleQuestions } from '../fixtures/homepage-data'
 
 it('uses valid records for one program and two classes per fictional academy', () => {
   expect(new Set(sample.blocks.map(b => b.id)).size).toBe(sample.blocks.length)
@@ -40,44 +34,4 @@ it('only shows consented, published and answered questions on the public demo', 
   expect(sampleQuestions.some(q => !q.answer)).toBe(true)
   expect(sampleQuestions.some(q => q.answer && !q.requested_public)).toBe(true)
   expect(sampleQuestions.some(q => q.answer && q.requested_public && !q.published)).toBe(true)
-})
-
-it('serves only local, listed teaching samples and does not interpret file paths', async () => {
-  vi.stubEnv('NODE_ENV', 'production')
-  expect((await download('sample-syntax')).status).toBe(404)
-  vi.stubEnv('NODE_ENV', 'development')
-  for (const id of ['unknown', 'constructor', '../sample-syntax', 'sample-syntax.html']) {
-    expect((await download(id)).status).toBe(404)
-  }
-})
-
-it('downloads three original worksheets with separate answers and three UTF-8 spreadsheets', async () => {
-  vi.stubEnv('NODE_ENV', 'development')
-  expect(sampleResources).toHaveLength(6)
-  let worksheets = 0
-  for (const { fields, title } of sampleResources) {
-    const { file, filename } = fields!
-    const response = await download(file)
-    expect(response.status).toBe(200)
-    expect(response.headers.get('Content-Disposition')).toContain(encodeURIComponent(filename))
-    expect(response.headers.get('Content-Disposition')).toMatch(/^attachment;/)
-    if (filename.endsWith('.html')) {
-      worksheets++
-      expect(response.headers.get('Content-Type')).toContain('text/html')
-      const html = await response.text()
-      expect(html).toContain(title)
-      expect(html).toContain('정답과 해설')
-      expect(html).toContain('break-before:page')
-      expect(html).not.toMatch(/<script|<iframe|https?:/i)
-    } else {
-      expect(response.headers.get('Content-Type')).toContain('text/csv')
-      const data = new Uint8Array(await response.arrayBuffer())
-      expect(Array.from(data.slice(0, 3))).toEqual([239, 187, 191])
-      const rows = new TextDecoder().decode(data).trim().split('\r\n')
-      expect(rows).toHaveLength(9)
-      expect(rows.every(row => row.split('","').length === rows[0].split('","').length)).toBe(true)
-      if (file === 'sample-schedule') expect(rows.join(' ')).toContain('대치')
-    }
-  }
-  expect(worksheets).toBe(3)
 })

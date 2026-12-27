@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { sample, sampleQuestions } from '@/app/teacher/sample'
+import { sample, sampleQuestions } from '../fixtures/homepage-data'
 import { Editor } from '@/components/homepage/studio/editor'
 import { Inbox, useReplyDrafts } from '@/components/homepage/studio/inbox'
 import type { DemoControls, DemoQuestion } from '@/components/homepage/studio/demo-types'
@@ -29,7 +29,7 @@ const q = sampleQuestions.find(row => !row.answer && row.requested_public)!
 function demo(questions: DemoQuestion[] = [q]): DemoControls {
   return {
     questions, history: [], changeQuestions: vi.fn(), upload: vi.fn(),
-    save: vi.fn(), reset: vi.fn(), download: vi.fn(),
+    save: vi.fn(), download: vi.fn(),
   }
 }
 

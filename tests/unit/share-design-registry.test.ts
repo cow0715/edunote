@@ -1,75 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { getShareDesign, parseShareInput, SHARE_DESIGNS, shareDesignFrameUrl } from '@/components/dev/share-design-registry'
-import { getShareDesignSample, SAMPLE_PERIODS, SAMPLE_SCENARIOS } from '@/components/dev/share-design-samples'
+import { getShareDesignSample, SAMPLE_PERIODS, SAMPLE_SCENARIOS } from '../fixtures/share-design-samples'
 import { buildShareAnalysis } from '@/lib/share-analysis'
 
-describe('개발자 도구의 share 디자인 선택과 링크 입력', () => {
-  it('저장된 디자인을 고르고 모르는 값은 최신 보완 중심 디자인으로 복구한다', () => {
-    for (const design of SHARE_DESIGNS) expect(getShareDesign(design.id)).toBe(design)
-    for (const missing of [undefined, null, '', 'removed-design']) expect(getShareDesign(missing).id).toBe('latest')
-    expect(new Set(SHARE_DESIGNS.map((design) => design.id)).size).toBe(SHARE_DESIGNS.length)
-  })
-
-  it('토큰만 입력하거나 정상 공유 경로를 입력할 수 있다', () => {
-    expect(parseShareInput('  parent_token-123  ')).toEqual({ token: 'parent_token-123', periodId: null })
-    expect(parseShareInput('/share/parent_token-123')).toEqual({ token: 'parent_token-123', periodId: null })
-    expect(parseShareInput('https://edunote.example/share/parent_token-123/')).toEqual({ token: 'parent_token-123', periodId: null })
-  })
-
-  it('공유 링크의 선택 기간을 보존하고 다른 쿼리는 사용하지 않는다', () => {
-    expect(parseShareInput('/share/parent-token?periodId=period-september&theme=dark#analysis')).toEqual({ token: 'parent-token', periodId: 'period-september' })
-    expect(parseShareInput('/share/parent-token?periodId=%EA%B8%B0%EA%B0%84%20%26%201')).toEqual({ token: 'parent-token', periodId: '기간 & 1' })
-  })
-
-  it('외부 주소에서는 share 경로와 기간만 추출하고 미리보기 출처는 현재 앱에 고정한다', () => {
-    const input = parseShareInput('https://external.example:8443/share/parent-token?periodId=fall')!
-    expect(input).toEqual({ token: 'parent-token', periodId: 'fall' })
-    const frame = shareDesignFrameUrl({ design: 'latest', scenario: 'default', theme: 'light', ...input })
-    const url = new URL(frame, 'https://current-app.example')
-    expect(url.origin).toBe('https://current-app.example')
-    expect(url.pathname).toBe('/dev/share-design/frame')
-    expect(url.searchParams.get('token')).toBe('parent-token')
-    expect(url.searchParams.get('periodId')).toBe('fall')
-  })
-
-  it.each([
-    '', '   ', 'javascript:alert(1)', 'data:text/html,<h1>share</h1>', 'file:///share/token',
-    '/retake/token', '/share/token/retake', '/share/token/nested', '/share/',
-    'https://external.example/other/token', '/share/token%2Fnested', 'a'.repeat(129),
-  ])('공유 화면이 아닌 입력을 거절한다: %s', (input) => {
-    expect(parseShareInput(input)).toBeNull()
-  })
-
-  it('시안 프레임은 모든 디자인에서 내부 경로를 사용하고 학습 상황을 쿼리로 전달한다', () => {
-    for (const design of SHARE_DESIGNS) {
-      const frame = shareDesignFrameUrl({ design: design.id, scenario: 'recovery', theme: 'dark', periodId: 'semester' })
-      const url = new URL(frame, 'https://current-app.example')
-      expect(url.pathname).toBe('/dev/share-design/frame')
-      expect(url.origin).toBe('https://current-app.example')
-      expect(Object.fromEntries(url.searchParams)).toEqual({ design: design.id, theme: 'dark', scenario: 'recovery', periodId: 'semester' })
-    }
-  })
-
-  it('실제 링크를 쓸 때 가상 상황을 제거하고 쿼리 값이 추가 파라미터나 경로가 되지 않게 인코딩한다', () => {
-    const url = new URL(shareDesignFrameUrl({ design: 'trend', scenario: 'default', theme: 'light', token: 'token&design=list/#', periodId: '기간 & token=other/?' }), 'https://current-app.example')
-    expect(url.pathname).toBe('/dev/share-design/frame')
-    expect(url.searchParams.get('design')).toBe('trend')
-    expect(url.searchParams.get('token')).toBe('token&design=list/#')
-    expect(url.searchParams.get('periodId')).toBe('기간 & token=other/?')
-    expect(url.searchParams.has('scenario')).toBe(false)
-    expect(url.hash).toBe('')
-    expect([...url.searchParams.keys()]).toHaveLength(4)
-  })
-
-  it('가상 상황 이름도 인코딩하고 기간을 지정하지 않았으면 기간 파라미터를 추가하지 않는다', () => {
-    const url = new URL(shareDesignFrameUrl({ design: 'list', scenario: 'default&token=injected', theme: 'light' }), 'https://current-app.example')
-    expect(url.searchParams.get('scenario')).toBe('default&token=injected')
-    expect(url.searchParams.has('token')).toBe(false)
-    expect(url.searchParams.has('periodId')).toBe(false)
-  })
-})
-
-describe('share 디자인의 전체 화면용 기록 정합성', () => {
+describe('학습 리포트 테스트 데이터 정합성', () => {
   const combinations = SAMPLE_PERIODS.flatMap((period) => SAMPLE_SCENARIOS.map((scenario) => ({ period, scenario })))
 
   it.each(combinations)('$period.label · $scenario.label에서 성적과 공개된 오답·단어 수가 일치한다', ({ period, scenario }) => {

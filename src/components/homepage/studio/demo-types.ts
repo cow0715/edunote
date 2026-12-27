@@ -21,7 +21,6 @@ export type DemoControls = {
   save(snapshot: Snapshot, images: Images, publish: boolean, postId?: string): Promise<string>
   upload(name: string, file: File): Promise<void>
   history: { published_at: string; body: Document }[]
-  reset(): Promise<void>
   download(file: string, title: string): Promise<void>
 }
 

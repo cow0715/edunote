@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { Site } from '@/components/homepage/studio/site'
-import { sample, sampleResources } from '@/app/teacher/sample'
+import { sample, sampleResources } from '../fixtures/homepage-data'
 
 const props = {doc:sample, images:{}, failed:false, example:true}
 

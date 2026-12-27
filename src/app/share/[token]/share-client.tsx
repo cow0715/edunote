@@ -33,7 +33,7 @@ import {noticeTab} from '@/lib/notice-links'
 import { ShareData, TabId } from './share-types'
 import { INITIAL_VOCAB_FILTER, VocabFilterState, VocabStudyMode } from './share-utils'
 import { PRESS, T } from './share-tokens'
-import { useShareModel, type ShareModel } from './use-share-model'
+import { useShareModel } from './use-share-model'
 import { DrawerTag, TagDrawer } from './tag-drawer'
 import { HomeTab } from './tabs/home-tab'
 import { ScoreTab } from './tabs/score-tab'
@@ -180,13 +180,6 @@ export default function ShareClient({ report,audience,rates,portalHome,params, c
 }
 
 /** 실제 공유 화면과 개발자 디자인 이력이 함께 쓰는 리포트. */
-export type ShareAnalysisRenderProps = {
-  model: ShareModel
-  periodLabel: string
-  onTagClick: (id: string, name: string, weekId?: string) => void
-  onOpenWrongNote: () => void
-}
-
 export function ShareLoadState({ loading, status, retry, retrying }: {
   loading: boolean
   status?: number
@@ -215,7 +208,7 @@ export function ShareLoadState({ loading, status, retry, retrying }: {
   )
 }
 
-export function ShareReport({ audience,rates,portalHome,onResources,data, token, selectedPeriodId, onSelectPeriod, onStartRetake, initialTab = 'home', activeTab: controlledTab, onTabChange, renderAnalysis, historyAllData, loading = false, coursePanels, courseVocab, courseExam }: PortalProps & {
+export function ShareReport({ audience,rates,portalHome,onResources,data, token, selectedPeriodId, onSelectPeriod, onStartRetake, initialTab = 'home', activeTab: controlledTab, onTabChange, historyAllData, loading = false, coursePanels, courseVocab, courseExam }: PortalProps & {
   data: ShareData
   token: string
   selectedPeriodId: string | null
@@ -227,7 +220,6 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
   initialTab?: TabId
   activeTab?: TabId
   onTabChange?: (tab: TabId) => void
-  renderAnalysis?: (props: ShareAnalysisRenderProps) => ReactNode
   historyAllData?: ShareData
   /** 조회 중에는 이전 모델로 셸 상태만 유지하고 수치는 표시하지 않는다. */
   loading?: boolean
@@ -681,9 +673,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
         )}
 
         {activeTab === 'analysis' && !courseExam && (
-          renderAnalysis
-            ? renderAnalysis({ model, periodLabel, onTagClick: openDrawerTag, onOpenWrongNote: () => openWrongNote('reading') })
-            : <AnalysisTab model={model} periodLabel={periodLabel} onTagClick={openDrawerTag} onOpenWrongNote={() => openWrongNote('reading')} />
+          <AnalysisTab model={model} periodLabel={periodLabel} onTagClick={openDrawerTag} onOpenWrongNote={() => openWrongNote('reading')} />
         )}
 
         {activeTab==='wrongnote' && studentMode && portalHome?.readerKey && !!courseExam?.wrong && (noteType || wrongNoteTab==='reading') && !loading && <StudentTaskTour reader={portalHome.readerKey} lesson="notes"/>}

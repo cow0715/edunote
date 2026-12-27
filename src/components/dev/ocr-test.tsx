@@ -63,7 +63,8 @@ export default function OcrTest() {
   function toggleTest(id: TestId) {
     setSelectedTests((prev) => {
       const next = new Set(prev)
-      next.has(id) ? next.delete(id) : next.add(id)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
       return next
     })
   }
@@ -99,7 +100,8 @@ export default function OcrTest() {
   function toggleRaw(id: string) {
     setExpandedRaw((prev) => {
       const next = new Set(prev)
-      next.has(id) ? next.delete(id) : next.add(id)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
       return next
     })
   }

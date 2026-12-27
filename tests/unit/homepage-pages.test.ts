@@ -54,8 +54,9 @@ it('only lists the canonical homepage for crawlers', () => {
 it('excludes demo posts, management, private boards and their credentials from Pages', () => {
   expect(Object.keys(pages).sort()).toEqual([
     '404.html', 'Pretendard-LICENSE.txt', 'PretendardVariable.woff2', '_headers', 'book.svg',
-    'collection-small.webp', 'collection.webp', 'index.html', 'kakao-consult.png', 'lesson.webp', 'portrait.webp', 'preview.html', 'preview.js', 'robots.txt', 'sample-blank.html', 'sample-order.html', 'sample-review.csv', 'sample-schedule.csv', 'sample-syntax.html', 'sample-vocab.csv', 'share.png', 'site.css', 'site.js', 'sitemap.xml', 'syntax.webp',
+    'collection-small.webp', 'collection.webp', 'index.html', 'kakao-consult.png', 'lesson.webp', 'portrait.webp', 'preview.html', 'preview.js', 'robots.txt', 'share.png', 'site.css', 'site.js', 'sitemap.xml', 'syntax.webp',
   ].sort())
+  expect(Object.keys(pages).some(name => name.startsWith('sample-'))).toBe(false)
   const js = pages['site.js'].toString()
   expect(js).toContain(fixture)
   expect(js).toContain('/homepage_document?kind=eq.public')
@@ -66,7 +67,7 @@ it('excludes demo posts, management, private boards and their credentials from P
 
 it('skips the app build for public presentation changes only', () => {
   const site = 'src/components/homepage/studio/site.tsx'
-  expect(onlyPages([site, 'public/homepage-view/site.css', 'public/homepage-view/sample-order.html'])).toBe(true)
+  expect(onlyPages([site, 'public/homepage-view/site.css'])).toBe(true)
   expect(onlyPages(['tests/unit/homepage-pages.test.ts'])).toBe(true)
   for (const path of [
     'src/components/homepage/studio/editor.tsx', 'src/components/homepage/studio/model.ts',

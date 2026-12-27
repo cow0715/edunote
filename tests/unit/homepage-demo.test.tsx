@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { sample, sampleQuestions } from '@/app/teacher/sample'
+import { sample, sampleQuestions } from '../fixtures/homepage-data'
 import { Editor } from '@/components/homepage/studio/editor'
 import { Site } from '@/components/homepage/studio/site'
 import type { DemoControls } from '@/components/homepage/studio/demo-types'
@@ -14,7 +14,7 @@ afterEach(() => {
 function demo(): DemoControls {
   return {
     questions: sampleQuestions, history: [],
-    changeQuestions: vi.fn(), upload: vi.fn(), reset: vi.fn(), download: vi.fn(),
+    changeQuestions: vi.fn(), upload: vi.fn(), download: vi.fn(),
     save: vi.fn().mockResolvedValue('revision-2'),
   }
 }

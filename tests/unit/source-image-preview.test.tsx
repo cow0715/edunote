@@ -77,6 +77,24 @@ describe('SourceImagePreview — 불러오기', () => {
 })
 
 describe('SourceImagePreview — 대상이 바뀔 때', () => {
+  it('같은 경로라도 서명 API가 바뀌면 새 URL을 원본 그대로 사용한다', async () => {
+    const question = { source_image_path: 'sheet.png', needs_source_image: true, source_page: 1 }
+    const first = 'https://signed.example/first.png?token=first'
+    const second = 'https://signed.example/second.png?token=second'
+    const fetchUrl = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => ({ url: url.startsWith('/new?') ? second : first }),
+    }))
+    vi.stubGlobal('fetch', fetchUrl)
+    const { rerender } = render(<SourceImagePreview question={question} signedUrlEndpoint="/old" />)
+    await waitFor(() => expect(image()?.src).toBe(first))
+    rerender(<SourceImagePreview question={question} signedUrlEndpoint="/new?page=1" />)
+    expect(image()).toBeNull()
+    await waitFor(() => expect(image()?.src).toBe(second))
+    expect(fetchUrl).toHaveBeenLastCalledWith('/new?page=1&path=sheet.png')
+    expect(image()?.hasAttribute('srcset')).toBe(false)
+  })
+
   it('경로가 바뀌면 이전 이미지를 더 이상 보여주지 않는다', async () => {
     const { rerender } = render(
       <SourceImagePreview question={{ source_image_path: 'first.png', needs_source_image: false, source_page: null }} />
@@ -121,5 +139,6 @@ describe('SourceImagePreview — 대상이 바뀔 때', () => {
       <SourceImagePreview question={{ source_image_path: 'same.png', needs_source_image: false, source_page: 9 }} />
     )
     expect(image()).not.toBeNull()
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
 })

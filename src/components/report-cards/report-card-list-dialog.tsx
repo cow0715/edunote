@@ -85,10 +85,8 @@ export function ReportCardListDialog({ open, onClose, studentId, studentName }: 
     deleteCard.mutate({ id: cardId, studentId })
   }
 
-  const yearOptions = useMemo(() => {
-    const y = today.getFullYear()
-    return [y + 1, y, y - 1, y - 2]
-  }, [today])
+  const currentYear = today.getFullYear()
+  const yearOptions = [currentYear + 1, currentYear, currentYear - 1, currentYear - 2]
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>

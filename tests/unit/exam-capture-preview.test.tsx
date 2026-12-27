@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { ExamStudentConfirmPreview } from '@/app/dev/exam-student-confirm/preview'
+import { ExamStudentConfirmPreview } from '../fixtures/exam-capture'
 
 vi.mock('@/lib/image-compress', () => ({ compressImageForUpload: async (file: File) => ({
   base64: btoa(file.name.split('-').slice(0, 2).join('-')), mimeType: 'image/png', originalBytes: 1, bytes: 1, width: 1, height: 1,

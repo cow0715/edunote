@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { sample } from '@/app/teacher/sample'
+import { sample } from '../fixtures/homepage-data'
 import { publicItems } from '@/components/homepage/studio/catalog'
 
 const items = publicItems(sample, '2026-12-15')

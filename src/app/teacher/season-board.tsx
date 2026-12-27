@@ -1,11 +1,7 @@
 'use client'
 
-import { sampleLessons, sampleAnswers } from './feedback-examples'
-import { useState } from 'react'
-import { ArrowLeft, ArrowRight, Download, PenLine, Search } from 'lucide-react'
+import { ArrowLeft, ArrowRight, PenLine, Search } from 'lucide-react'
 import type { Item } from '@/components/homepage/studio/catalog'
-import type { demoAnswers } from '@/components/homepage/studio/demo-types'
-import { downloadDemo } from './demo-store'
 
 const tabs = {
   notices: ['필독','모집','학습','자료'],
@@ -21,44 +17,16 @@ export const studentLinks = ['notices','resources','questions']
   .map(route=>'/teacher?board='+route)
 
 type Props = {
-  liveLinks?: boolean
   kind:BoardKind
   params:URLSearchParams
   notices:Item[]
-  answers:ReturnType<typeof demoAnswers>
-  images:Record<string,string>
 }
 
-function QuestionDraft({back,initial}:{back:string;initial:string}){
-  const [category,setCategory]=useState(tabs.questions.includes(initial)?initial:'수업')
-  const [text,setText]=useState('')
-  return <>
-    <div className="filters">{tabs.questions.map(t=><button key={t} aria-pressed={category===t} onClick={()=>setCategory(t)}>{t}</button>)}</div>
-    <label className="questionLabel" htmlFor="question-body">질문 내용</label>
-    <p>교재 쪽수와 문항 번호를 함께 적어 주세요.</p>
-    <textarea id="question-body" maxLength={1000} value={text} onChange={e=>setText(e.target.value)} />
-    <div className="count">{text.length} / 1,000</div>
-    <p>시안에서는 질문이 저장되거나 전송되지 않습니다.</p>
-    <div className="boardActions"><a href={back}>목록</a><button disabled>등록</button></div>
-  </>
-}
-
-function downloadLesson(title:string,body:string){
-  const url=URL.createObjectURL(new Blob(['\uFEFF추지혜 영어 · 시안용 예시\n\n'+title+'\n\n'+body],{type:'text/plain;charset=utf-8'}))
-  const link=document.createElement('a')
-  link.href=url
-  link.download=title.replaceAll('/','-')+'.txt'
-  link.click()
-  setTimeout(()=>URL.revokeObjectURL(url),30000)
-}
-
-export function SeasonBoard({liveLinks=false,kind,params,notices,answers,images}:Props){
+export function SeasonBoard({kind,params,notices}:Props){
   const grade=['1','2','3'].includes(params.get('grade')||'')?params.get('grade'):null
   const category=params.get('category')||''
   const query=params.get('q')||''
   const id=params.get('id')
-  const writing=kind==='questions'&&params.get('write')==='1'
-  const [error,setError]=useState(false)
   const resources=kind==='resources'
   const questions=kind==='questions'
   function href(change:Record<string,string|null>){
@@ -68,33 +36,23 @@ export function SeasonBoard({liveLinks=false,kind,params,notices,answers,images}
     return '/teacher?'+next.toString()
   }
   const rows=kind==='notices'?notices.map(n=>({
-    id:n.id,title:n.title,body:n.text,category:n.fields?.category||'공지',date:n.fields?.date,answer:'',
-    image:images[n.image],alt:n.alt,file:n.fields?.file,filename:n.fields?.filename,
-  })):questions?[...answers,...sampleAnswers].map(a=>({...a,date:a.id.startsWith('example-')?'예시':'',image:'',alt:'',file:'',filename:''})):sampleLessons.filter(r=>!grade||r.grade===grade)
+    id:n.id,title:n.title,body:n.text,category:n.fields?.category||'공지',date:n.fields?.date,
+  })):[]
   const selected=rows.find(r=>r.id===id)
   const visible=rows.filter(r=>(!category||category===r.category)&&
-    [r.title,r.body,r.answer].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+    [r.title,r.body].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
   const back=href({})
   return <main className="seasonBoard wrap">
-    <a className="return" href={id||writing?back:'/teacher'}><ArrowLeft size={18}/>{id||writing?titles[kind]:'홈'}</a>
-    {writing?<><h1>질문하기</h1><QuestionDraft back={back} initial={category}/></>:id?<article>
+    <a className="return" href={id?back:'/teacher'}><ArrowLeft size={18}/>{id?titles[kind]:'홈'}</a>
+    {id?<article>
       {selected?<>
         <small>{selected.category}　{selected.date}</small><h1>{selected.title}</h1>
         <p>{selected.body}</p>
-        {/* eslint-disable-next-line @next/next/no-img-element -- Local manager images are data URLs. */}
-        {selected.image&&<img src={selected.image} alt={selected.alt||selected.title}/>}
-        {selected.answer&&<><h3>답변</h3><p>{selected.answer}</p></>}
-        {resources&&<button className="return" onClick={()=>downloadLesson(selected.title,selected.body)}><Download size={18}/>자료 다운로드</button>}
-        {selected.file&&<button className="return" onClick={async()=>{
-          try{await downloadDemo(selected.file!,selected.filename||selected.file!);setError(false)}
-          catch{setError(true)}
-        }}><Download size={18}/>첨부파일 다운로드</button>}
-        {error&&<p role="alert">파일을 열지 못했습니다.</p>}
       </>:<h1>글을 찾을 수 없습니다.</h1>}
       <div className="boardActions"><a href={back}>목록</a>{id==='season-open'&&<a href="/teacher#schedule">시간표 보기 <ArrowRight size={17}/></a>}</div>
     </article>:<>
       <div className="boardTitle"><h1>{titles[kind]}</h1>
-        {questions&&<><a href={liveLinks?'/ask/write':href({write:'1'})}><PenLine size={16}/>질문하기</a>{liveLinks&&<a href="/ask/mine">내 질문</a>}</>}
+        {questions&&<><a href="/ask/write"><PenLine size={16}/>질문하기</a><a href="/ask/mine">내 질문</a></>}
       </div>
       {resources&&<><nav aria-label="학년" className="grades">
         {['3','2','1'].map(g=><a key={g} aria-current={grade===g?'page':undefined} href={href({grade:g})}>고{g}</a>)}
