@@ -70,7 +70,7 @@ export function GuardianBatch({targets,classId}:{targets:GuardianTarget[];classI
           <DialogDescription className="mt-2">{choosing?'가입한 학생 '+new Set(rows.map(r=>r.id)).size+'명 · 미가입 보호자 번호 '+uniqueGuardians(rows).length+'개':busy?'완료될 때까지 이 화면을 열어 두세요.':phase==='done'?'접수 결과를 확인하세요. 실제 도착 여부는 발송 이력에서 확인해 주세요.':'학부모 리포트 로그인 안내를 알림톡으로 보냅니다. 이미 가입했거나 번호가 변경된 경우는 제외합니다.'}</DialogDescription>
         </header>
         <div key={phase} className="min-h-0 overflow-y-auto px-5">
-          {phase==='review'&&<div className="py-3">{preview?<InvitePreview parent name={recipients[0].name} invitation={{parent:preview}} button="학부모 리포트 로그인"/>:<p role="status">{preview===undefined?'알림톡 불러오는 중…':'첫 번째 수신자의 가입 상태와 발송 설정을 확인한 후 다시 선택해 주세요.'}</p>}</div>}
+          {phase==='review'&&recipients[0]&&<div className="py-3">{preview?<InvitePreview parent name={recipients[0].name} invitation={{parent:preview}} button="학부모 리포트 로그인"/>:<p role="status">{preview===undefined?'알림톡 불러오는 중…':'첫 번째 수신자의 가입 상태와 발송 설정을 확인한 후 다시 선택해 주세요.'}</p>}</div>}
           {phase==='done'&&<p className="py-4 font-semibold" role="status">접수 성공 {accepted} · 실패 {failed.length} · 제외 및 확인 필요 {recipients.length-accepted-failed.length}</p>}
           {!rows.length?<p className="py-8 text-sm">발송 대상이 없어요. 학생 가입 상태와 검색 조건을 확인하세요.</p>:choosing&&
             <label className="sticky top-0 bg-background flex min-h-14 items-center gap-3 text-sm font-bold"><input type="checkbox" className="size-5" checked={all} onChange={()=>setPicked(all?[]:rows.map(key))}/>전체 선택 ({rows.length})</label>}
