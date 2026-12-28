@@ -114,6 +114,11 @@ it('publishes searchable standalone enrollment pages and leaves drafts out of se
   const html = '<html lang="ko"><head><title>시안</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/site.css"></head>' +
     '<body><div id="root"></div></body></html>'
   const files = launchFiles(pages, { 'index.html':html, 'teacher.html':html, 'site.js':'offline' })
+  expect(files['site.css']).toContain('.jhe .seasonBoard .return')
+  expect(files['site.css']).toContain('.jhe .seasonBoard .boardDownload')
+  expect(files['site.css']).not.toContain("'use client'")
+  expect(files['site.js']).toContain('extraFiles')
+  expect(files['site.js']).toContain('extraLinks')
   expect(files['index.html']).toContain('<h1><span>수능 영어</span><em>출제자의 시선</em></h1>')
   expect(files['index.html']).toContain('<meta name="naver-site-verification" content="e3db5a33472f4acca05cf7469d34bbe199e9c1b1">')
   expect(files['academies.html']).not.toContain('naver-site-verification')

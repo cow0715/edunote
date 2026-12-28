@@ -336,4 +336,15 @@ it('saves multiple video links and retries only unfinished files from one select
     fields:{filename:'문제.pdf'}, extraFiles:[{filename:'듣기.mp3'}],
     link:'https://example.org/1', extraLinks:['https://example.org/2'],
   })
+  fireEvent.click(button('복습 영상'))
+  fireEvent.click(button('이어서 작성'))
+  expect(screen.getByDisplayValue('https://example.org/2')).toBeTruthy()
+  fireEvent.click(button('문제.pdf 제거'))
+  fireEvent.click(button('링크 2 삭제'))
+  fireEvent.click(button('임시저장'))
+  await waitFor(() => expect(rpc).toHaveBeenCalledTimes(2))
+  expect(rpc.mock.calls[1][1].draft.blocks[1]).toMatchObject({
+    fields:{filename:'듣기.mp3'}, extraFiles:[], link:'https://example.org/1', extraLinks:[],
+  })
+  expect(upload).toHaveBeenCalledTimes(3)
 })

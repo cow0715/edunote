@@ -33,6 +33,7 @@ on:
       - 'src/components/homepage/studio/catalog.ts'
       - 'src/components/homepage/studio/audience.ts'
       - 'src/components/homepage/studio/asset-keys.ts'
+      - 'src/components/homepage/studio/post-media.ts'
   workflow_dispatch:
 
 permissions:
