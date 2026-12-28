@@ -1,4 +1,5 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
 
 import { ReportPicker } from '@/components/course/report-picker'
 import Link from 'next/link'
@@ -256,7 +257,7 @@ function ReportDetails({rows}: {rows: Series[]}) {
           <div className="my-2 flex min-w-0 items-center gap-1.5">
             <label className="flex min-w-0 flex-1 items-center gap-1.5 rounded-xl bg-[var(--share-box-on-card)] px-2">
               <Search size={15} aria-hidden="true" className="shrink-0 text-[var(--share-muted)]"/>
-              <input type="search" aria-label="유형 검색" placeholder="유형 검색" value={query}
+              <FieldInput type="search" aria-label="유형 검색" placeholder="유형 검색" value={query}
                 onChange={event => setQuery(event.target.value)} className="min-h-11 min-w-0 flex-1 bg-transparent text-base"/>
             </label>
             <ReportPicker title="유형 상태" className="max-w-[48%]" value={status}

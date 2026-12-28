@@ -1,4 +1,5 @@
 'use client'
+import { confirmAction } from '@/components/ui/confirm-action'
 
 // 진단평가 답안지 일괄 판독 — 반 전체 답안지 사진을 한 번에 넣고, 이름 자동 매칭을 확인한 뒤,
 // 병렬로 OCR 해 학생별 답안을 그리드에 채운다 (임시저장까지. AI 채점은 "채점 저장" 한 번으로).
@@ -237,14 +238,14 @@ export function ExamBatchGradeDialog({ open, onOpenChange, weekId, students, que
   const isBusy = continuing || captureBusy || phase === 'matching' || phase === 'reading'
 
   /** 닫기 요청 처리 — vocab 다이얼로그와 같은 규칙 */
-  function requestClose() {
+  async function requestClose() {
     if (isBusy) return
     const pendingCount = items.filter((it) => it.status !== 'done').length
     if (items.length > 0 && pendingCount > 0) {
       const msg = phase === 'done'
         ? `인식하지 못한 답안지 ${errorCount}장이 있습니다. 완료된 ${doneCount}명의 답안은 유지됩니다.\n창을 닫으시겠습니까?`
         : `창을 닫으면 답안지 ${items.length}장의 학생 확인이 초기화됩니다.\n닫으시겠습니까?`
-      if (!window.confirm(msg)) return
+      if (!await confirmAction(msg)) return
     }
     onOpenChange(false)
   }

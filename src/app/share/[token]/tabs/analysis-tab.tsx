@@ -1,4 +1,6 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import { useState, type ReactNode } from 'react'
 import { ArrowRight, ChevronRight, Search } from 'lucide-react'
@@ -209,12 +211,12 @@ function TypeList({ types, status, onStatusChange, onTagClick }: { types: Analys
       <div className="space-y-2">
         <label className="flex min-h-11 items-center gap-2 rounded-[14px] bg-[var(--share-box-on-card)] px-3 focus-within:outline-2 focus-within:outline-[var(--share-line-strong)]">
           <Search size={15} className="shrink-0 text-[var(--share-muted)]" aria-hidden />
-          <input type="search" aria-label="유형 이름 검색" value={query} onChange={(event) => { setQuery(event.target.value); setExpanded(false) }} placeholder="유형 이름으로 찾기" className="min-w-0 flex-1 bg-transparent py-3 text-[13px] outline-none placeholder:text-[var(--share-muted)]" />
+          <FieldInput type="search" aria-label="유형 이름 검색" value={query} onChange={(event) => { setQuery(event.target.value); setExpanded(false) }} placeholder="유형 이름으로 찾기" className="min-w-0 flex-1 bg-transparent py-3 text-[13px] outline-none placeholder:text-[var(--share-muted)]" />
         </label>
-        <select aria-label="유형 상태 필터" value={status} onChange={(event) => { onStatusChange(event.target.value as AnalysisStatus | 'all'); setExpanded(false) }} className="min-h-11 w-full rounded-[14px] bg-[var(--share-box-on-card)] px-3 text-[13px] font-semibold">
+        <NativeSelect aria-label="유형 상태 필터" value={status} onChange={(event) => { onStatusChange(event.target.value as AnalysisStatus | 'all'); setExpanded(false) }} className="min-h-11 w-full rounded-[14px] bg-[var(--share-box-on-card)] px-3 text-[13px] font-semibold">
           <option value="all">전체 유형 ({types.length})</option>
           {STATUS_DISPLAY_ORDER.map((group) => <option key={group} value={group}>{ANALYSIS_STATUS_LABELS[group]} ({types.filter((type) => type.status === group).length})</option>)}
-        </select>
+        </NativeSelect>
       </div>
       <p className="mt-3 text-[13px] text-[var(--share-muted)]" role="status">{matched.length}유형{matched.length > shown.length ? ` 중 ${shown.length}유형 표시` : ''}</p>
       {matched.length === 0 && <p className="py-5 text-[13px] text-[var(--share-muted)]">조건에 맞는 유형이 없어요.</p>}

@@ -43,11 +43,11 @@ export async function GET() {
     supabase.from('class').select('id,name').eq('teacher_id',teacherId).is('archived_at',null).order('name'),
     supabase
       .from('clinic_slot')
-      .select('*')
+      .select('*').not('class_id','is',null)
       .eq('teacher_id', teacherId),
     supabase
       .from('clinic_enrollment')
-      .select('*, clinic_slot(*)')
+      .select('*, clinic_slot!inner(*)').not('clinic_slot.class_id','is',null)
       .eq('teacher_id', teacherId)
       .or(`end_date.is.null,end_date.gt.${today}`)
       .order('start_date', { ascending: true }),

@@ -1,8 +1,9 @@
 'use client'
+import { ViewStatus } from '@/components/ui/view-status'
 
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { Button } from '@/components/ui/button'
 
 type Review = { snapshot: string; labels?: Record<string, string[]>; completed_units: number; remaining_units: number; spent_usd: number; reserved_usd: number; limit_usd: number }
@@ -17,7 +18,7 @@ export function PilotReview({ jobId }: { jobId: string }) {
   } })
   if (query.error) return <p role="alert" className="mt-2 text-destructive">{query.error.message}</p>
   const info = query.data, review = info?.review
-  if (!review) return <p className="mt-2 text-muted-foreground">대표 구간 정보를 불러오는 중…</p>
+  if (!review) return <ViewStatus loading className="mt-2 text-muted-foreground">대표 구간 정보를 불러오는 중…</ViewStatus>
   const current = info?.phase === 'pilot_review' && info.snapshot_current === review.snapshot
   async function approve() {
     if (!review || !current || confirmed !== review.snapshot) return

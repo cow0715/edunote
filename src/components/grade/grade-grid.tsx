@@ -1,4 +1,5 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useIsMutating, useQueryClient } from '@tanstack/react-query'
@@ -665,7 +666,7 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
         {saveGrade.isPending && (
           <div className="absolute inset-0 z-20 flex items-start justify-center rounded-xl bg-card/80 backdrop-blur-[1px]">
             <div className="mt-16 flex flex-col items-center gap-2 text-sm text-gray-600">
-              <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-indigo-500" />
+              <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-blue-500" />
               <span className="font-medium">{hasSubjective ? 'AI 채점 중…' : '저장 중…'}</span>
               <span className="text-xs text-gray-400">
                 {savingSummary}
@@ -743,7 +744,7 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
 
                 {/* 메모 */}
                 <td data-grade-secondary className="px-3 py-3">
-                  <input
+                  <FieldInput
                     aria-label={`${row.student_name} 메모`}
                     value={row.memo}
                     onChange={(e) => updateRow(row.student_id, 'memo', e.target.value)}

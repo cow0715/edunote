@@ -1,8 +1,9 @@
 'use client'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import { useId, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { BOOK_CATALOG, VOLUME_LABELS, bookTitle, bookVolumes, validBookVolume, type BookCode } from '@/lib/book-pdf/catalog'
 import type { BookSelection } from '@/lib/book-pdf/registration-selection'
 import type { BookDocument } from '@/lib/book-pdf/types'
@@ -18,9 +19,9 @@ export function BookClassificationFields({ value, onChange, disabled, lockedCode
   const years = [...new Set([value.academicYear, ...Array.from({ length: 12 }, (_, i) => nextYear + 1 - i)])].sort((a, b) => b - a)
   if (compact) return <div className="space-y-2">
     <div className="grid gap-3 sm:grid-cols-[140px_minmax(0,1fr)_140px]">
-      <label className="space-y-2 text-sm"><span className="block font-medium">학년도</span><select value={value.academicYear} disabled={disabled} onChange={(e) => onChange({ ...value, academicYear: Number(e.target.value) })} aria-describedby={`${id}-year-hint`} className="h-11 w-full rounded-lg border bg-background px-3 text-base sm:text-sm">{years.map((year) => <option key={year} value={year}>{year}학년도</option>)}</select></label>
-      <label className="min-w-0 space-y-2 text-sm"><span className="block font-medium">교재</span><select value={value.bookCode} disabled={disabled} onChange={(e) => { const code = e.target.value as BookCode; onChange({ ...value, bookCode: code, volume: validBookVolume(code, value.volume) ? value.volume : 'full' }) }} className="h-11 w-full rounded-lg border bg-background px-3 text-base sm:text-sm"><option value="" disabled>교재 선택</option>{BOOK_CATALOG.map((book) => <option key={book.code} value={book.code} disabled={!!lockedCode && lockedCode !== book.code}>{book.label}</option>)}</select></label>
-      <label className="space-y-2 text-sm"><span className="block font-medium">분권</span><select value={value.volume} disabled={disabled} onChange={(e) => onChange({ ...value, volume: e.target.value as Classification['volume'] })} className="h-11 w-full rounded-lg border bg-background px-3 text-base sm:text-sm">{bookVolumes(value.bookCode).map((volume) => <option key={volume} value={volume}>{VOLUME_LABELS[volume]}</option>)}</select></label>
+      <label className="space-y-2 text-sm"><span className="block font-medium">학년도</span><NativeSelect value={value.academicYear} disabled={disabled} onChange={(e) => onChange({ ...value, academicYear: Number(e.target.value) })} aria-describedby={`${id}-year-hint`} className="h-11 w-full rounded-lg border bg-background px-3 text-base sm:text-sm">{years.map((year) => <option key={year} value={year}>{year}학년도</option>)}</NativeSelect></label>
+      <label className="min-w-0 space-y-2 text-sm"><span className="block font-medium">교재</span><NativeSelect value={value.bookCode} disabled={disabled} onChange={(e) => { const code = e.target.value as BookCode; onChange({ ...value, bookCode: code, volume: validBookVolume(code, value.volume) ? value.volume : 'full' }) }} className="h-11 w-full rounded-lg border bg-background px-3 text-base sm:text-sm"><option value="" disabled>교재 선택</option>{BOOK_CATALOG.map((book) => <option key={book.code} value={book.code} disabled={!!lockedCode && lockedCode !== book.code}>{book.label}</option>)}</NativeSelect></label>
+      <label className="space-y-2 text-sm"><span className="block font-medium">분권</span><NativeSelect value={value.volume} disabled={disabled} onChange={(e) => onChange({ ...value, volume: e.target.value as Classification['volume'] })} className="h-11 w-full rounded-lg border bg-background px-3 text-base sm:text-sm">{bookVolumes(value.bookCode).map((volume) => <option key={volume} value={volume}>{VOLUME_LABELS[volume]}</option>)}</NativeSelect></label>
     </div>
     <p id={`${id}-year-hint`} className="text-xs text-muted-foreground">학년도는 교재 표지 기준입니다.</p>
   </div>
@@ -33,9 +34,9 @@ export function BookClassificationFields({ value, onChange, disabled, lockedCode
     </div></fieldset>
     <div className="grid gap-4 sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)]">
     <label className="block space-y-2 text-sm"><span className="font-medium">학년도</span>
-      <select value={value.academicYear} disabled={disabled} onChange={(e) => onChange({ ...value, academicYear: Number(e.target.value) })} className="h-11 w-full rounded-lg border bg-background px-3 text-base sm:text-sm" aria-describedby={`${id}-year-hint`}>
+      <NativeSelect value={value.academicYear} disabled={disabled} onChange={(e) => onChange({ ...value, academicYear: Number(e.target.value) })} className="h-11 w-full rounded-lg border bg-background px-3 text-base sm:text-sm" aria-describedby={`${id}-year-hint`}>
         {years.map((year) => <option key={year} value={year}>{year}학년도</option>)}
-      </select>
+      </NativeSelect>
     </label>
     <fieldset disabled={disabled}><legend className="mb-2 text-sm font-medium">분권</legend><div className="flex flex-wrap gap-2">
       {bookVolumes(value.bookCode).map((volume) => <label key={volume} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-4 text-sm ${value.volume === volume ? 'bg-muted border-foreground/40' : 'bg-background'}`}>

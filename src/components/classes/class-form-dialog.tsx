@@ -1,4 +1,5 @@
 'use client'
+import { confirmAction } from '@/components/ui/confirm-action'
 
 import hoverStyles from '@/components/ui/backoffice-interactions.module.css'
 
@@ -94,11 +95,11 @@ export function ClassFormDialog({ open, onClose, editTarget }: Props) {
 
   const isPending = createClass.isPending || updateClass.isPending
 
-  function close() {
+  async function close() {
     if (isPending) return
     const changed = isDirty || classType !== (editTarget?.class_type ?? 'regular') ||
       [...scheduleDays].sort().join() !== [...(editTarget?.schedule_days ?? [])].sort().join()
-    if (!changed || window.confirm('저장하지 않은 수업 정보를 버리고 닫을까요?')) onClose()
+    if (!changed || await confirmAction('저장하지 않은 수업 정보를 버리고 닫을까요?')) onClose()
   }
 
   return (

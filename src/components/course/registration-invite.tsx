@@ -1,4 +1,6 @@
 'use client'
+import { confirmAction } from '@/components/ui/confirm-action'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import {directPortalEnabled} from '@/lib/direct-portal'
 
@@ -7,7 +9,7 @@ import {simulateInvites,type Scenario} from '@/lib/invite-simulation'
 import {registrationUrl} from '@/lib/portal-urls'
 import {useState,useTransition} from 'react'
 import {useQuery} from '@tanstack/react-query'
-import {toast} from 'sonner'
+import {toast} from '@/components/ui/feedback'
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog'
 import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
@@ -149,9 +151,9 @@ export function InviteDrawer({members,classId,assistant=false,invitation,close,f
           {example?<div className="border-t pt-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <b>가입 알림톡</b>
-              {recipients.length>1?<select aria-label="미리 볼 사람" className="h-11 min-w-0 max-w-full rounded-xl border bg-background px-3" value={example.key} onChange={e=>setPreviewKey(e.target.value)}>
+              {recipients.length>1?<NativeSelect aria-label="미리 볼 사람" className="h-11 min-w-0 max-w-full rounded-xl border bg-background px-3" value={example.key} onChange={e=>setPreviewKey(e.target.value)}>
                 {recipients.map(({key,r})=><option key={key} value={key}>{r.name} · {r.label}</option>)}
-              </select>:<span>{example.r.name} · {example.r.label}</span>}
+              </NativeSelect>:<span>{example.r.name} · {example.r.label}</span>}
             </div>
             <InvitePreview name={example.r.name} parent={example.r.role!=='student'} invitation={readiness.data?.invitation??invitation} button={canSend&&readiness.data?(example.r.role==='student'?'내 수업 로그인':'학부모 리포트 로그인'):undefined}/>
           </div>:!!rows.length&&<p>받는 사람을 선택하면 알림톡 예시가 보여요.</p>}
@@ -166,9 +168,9 @@ export function InviteDrawer({members,classId,assistant=false,invitation,close,f
             <Button variant="secondary" className="flex-1" disabled={busy||!recipients.length} onClick={()=>simulate('success')}>성공 테스트</Button>
             <Button variant="outline" className="flex-1" disabled={busy||!recipients.length} onClick={()=>simulate('failure')}>실패 테스트</Button>
           </div>
-          {testReady&&recipients.length===1&&<Button disabled={busy} variant="outline" onClick={()=>{
+          {testReady&&recipients.length===1&&<Button disabled={busy} variant="outline" onClick={async ()=>{
             const {id,role}=recipients[0].r
-            if(!window.confirm('허용된 테스트 번호로 가입 문자를 실제로 1건 보낼까요?'))return
+            if(!await confirmAction('허용된 테스트 번호로 가입 문자를 실제로 1건 보낼까요?'))return
             start(async()=>{
               try{
                 const ok=await testSignupText(classId,id,role)

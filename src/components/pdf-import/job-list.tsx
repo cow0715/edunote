@@ -2,7 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { Button } from '@/components/ui/button'
 import type { PdfImportKind } from '@/lib/pdf-import/types'
 import { usePdfImportJobs, type ImportJob } from './use-jobs'

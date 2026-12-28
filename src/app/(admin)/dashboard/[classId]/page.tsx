@@ -1,4 +1,8 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
+import { ViewStatus } from '@/components/ui/view-status'
+import { toast } from '@/components/ui/feedback'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import {AdminTour} from '@/components/course/admin-tour'
 import {directPortalEnabled} from '@/lib/direct-portal'
@@ -562,7 +566,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
       const data = await loadClassVocabExport()
       const rows = getExportVocabRows(data)
       if (rows.length === 0) {
-        window.alert('다운로드할 단어장이 없습니다.')
+        toast.error('다운로드할 단어장이 없습니다.')
         return
       }
       const header = ['주차', '수업일', '지문', '번호', '본문 단어', '품사', '본문 의미', '문맥 동의어', '반의어', '파생어/변형 주의', '예문', '예문 해석']
@@ -588,7 +592,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
       a.download = sanitizeFileName(`${className}_${selectedPeriod?.label ?? '전체'}_단어장`) + '.csv'
       a.click()
       URL.revokeObjectURL(url)
-    }, (error) => window.alert(errorMessage(error, '단어장 다운로드에 실패했습니다.')))
+    }, (error) => toast.error(errorMessage(error, '단어장 다운로드에 실패했습니다.')))
   }
 
   async function printClassVocab() {
@@ -596,7 +600,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
       const data = await loadClassVocabExport()
       const rows = getExportVocabRows(data)
       if (rows.length === 0) {
-        window.alert('인쇄할 단어장이 없습니다.')
+        toast.error('인쇄할 단어장이 없습니다.')
         return
       }
       const title = `${className} ${selectedPeriod?.label ?? '전체'} 단어장`
@@ -616,7 +620,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
       `).join('')
       const printWindow = window.open('', '_blank')
       if (!printWindow) {
-        window.alert('팝업을 허용한 뒤 다시 시도해 주세요.')
+        toast.error('팝업을 허용한 뒤 다시 시도해 주세요.')
         return
       }
       printWindow.document.write(`
@@ -653,7 +657,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
       printWindow.document.close()
       printWindow.focus()
       printWindow.print()
-    }, (error) => window.alert(errorMessage(error, '단어장 인쇄에 실패했습니다.')))
+    }, (error) => toast.error(errorMessage(error, '단어장 인쇄에 실패했습니다.')))
   }
 
   return (
@@ -730,7 +734,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
         ) : (
           <>
           {largeRoster&&<div className="mb-3 flex flex-wrap items-center gap-2">
-            <input type="search" value={rosterName} onChange={event=>setRosterName(event.target.value)} aria-label="수강생 이름 검색" placeholder="수강생 이름 검색"
+            <FieldInput type="search" value={rosterName} onChange={event=>setRosterName(event.target.value)} aria-label="수강생 이름 검색" placeholder="수강생 이름 검색"
               className="min-h-11 min-w-0 flex-1 basis-36 rounded-xl bg-[var(--share-box-on-card)] px-3 text-base sm:max-w-xs sm:text-sm"/>
             {rosterTerm?<span role="status" className="text-sm text-muted-foreground">검색 결과 {visibleRoster.length}명</span>:
               <Button variant="ghost" aria-expanded={rosterOpen} aria-controls="class-members" className="min-h-11 px-3" onClick={()=>setRosterOpen(!rosterOpen)}>
@@ -811,7 +815,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
                   >
                     <div className="space-y-2">
                       <Label htmlFor="move-week">변경할 수업</Label>
-                      <select
+                      <NativeSelect
                         id="move-week"
                         required
                         value={moveDraft.weekId}
@@ -823,7 +827,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
                         {scheduledWeeks.map(week => (
                           <option key={week.id} value={week.id}>{formatDateWithDay(week.start_date)} · {weekLabelMap.get(week.id)}</option>
                         ))}
-                      </select>
+                      </NativeSelect>
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="move-date">새 수업일</Label>
@@ -886,7 +890,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
 
         {weeks.length === 0 ? (
           <div className="py-8 text-center">
-            <p className="text-sm text-muted-foreground">아직 주차가 없어요</p>
+            <ViewStatus className="text-sm text-muted-foreground">아직 주차가 없어요</ViewStatus>
             {scheduleDays.length === 0 && (
               <p className="mt-1 text-xs text-muted-foreground">수업 수정에서 요일을 설정하면 자동으로 생성됩니다</p>
             )}

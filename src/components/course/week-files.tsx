@@ -1,4 +1,5 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
 import {useState} from 'react'
 import {useQuery} from '@tanstack/react-query'
 import {useSettingsEditState} from '@/components/grade/settings-edit-state'
@@ -82,7 +83,7 @@ export function WeekFiles({classId,weekId,exam=false}:{classId:string;weekId:str
            setSharing('')
          }catch{setMessage('공개하지 못했습니다. 다시 시도해 주세요.')}finally{setBusy(false)}
        }}>
-         <label className="grid gap-1 text-sm">학생에게 표시할 제목<input required maxLength={150} disabled={busy} value={title} onChange={e=>setTitle(e.target.value)} className="min-h-11 w-full rounded-xl border bg-background px-3 text-base"/></label>
+         <label className="grid gap-1 text-sm">학생에게 표시할 제목<FieldInput required maxLength={150} disabled={busy} value={title} onChange={e=>setTitle(e.target.value)} className="min-h-11 w-full rounded-xl border bg-background px-3 text-base"/></label>
          <p className="text-sm">이번 주 수강생 전체가 이 파일을 볼 수 있습니다.{exam&&' 공개할 파일에 정답이 포함되어 있는지 먼저 확인하세요.'}</p>
          <div className="flex flex-wrap justify-end gap-2">
            <Button type="button" variant="ghost" className="min-h-11" disabled={busy} onClick={()=>{setSharing('');setMessage('')}}>취소</Button>

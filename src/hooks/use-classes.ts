@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Class, ClassPeriod } from '@/lib/types'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 
 async function fetchClasses(includeArchived = false): Promise<Class[]> {
   const res = await fetch(`/api/classes${includeArchived ? '?includeArchived=1' : ''}`)

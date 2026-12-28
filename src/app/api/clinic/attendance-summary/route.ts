@@ -46,7 +46,8 @@ export async function GET(request: Request) {
   ] = await Promise.all([
     supabase
       .from('clinic_enrollment')
-      .select('*, clinic_slot(*)')
+      .select('*, clinic_slot!inner(*)')
+      .not('clinic_slot.class_id', 'is', null)
       .eq('teacher_id', teacherId)
       .lte('start_date', today)
       .or(`end_date.is.null,end_date.gt.${fromDate}`),

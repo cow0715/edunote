@@ -1,4 +1,6 @@
 'use client'
+import { confirmAction } from '@/components/ui/confirm-action'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -79,9 +81,9 @@ export function ReportCardListDialog({ open, onClose, studentId, studentName }: 
     router.push(`/students/${studentId}/report-cards/${cardId}`)
   }
 
-  function handleDelete(cardId: string) {
+  async function handleDelete(cardId: string) {
     const target = cards.find(card => card.id === cardId)
-    if (!target || !confirm(studentName + ' 학생의 ' + target.period_label + ' 성적표를 삭제할까요? 되돌릴 수 없습니다.')) return
+    if (!target || !await confirmAction(studentName + ' 학생의 ' + target.period_label + ' 성적표를 삭제할까요? 되돌릴 수 없습니다.')) return
     deleteCard.mutate({ id: cardId, studentId })
   }
 
@@ -216,7 +218,7 @@ export function ReportCardListDialog({ open, onClose, studentId, studentName }: 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label>연도</Label>
-                <select aria-label="연도"
+                <NativeSelect aria-label="연도"
                   value={year}
                   onChange={(e) => setYear(Number(e.target.value))}
                   className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm"
@@ -224,12 +226,12 @@ export function ReportCardListDialog({ open, onClose, studentId, studentName }: 
                   {yearOptions.map((y) => (
                     <option key={y} value={y}>{y}년</option>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
               <div className="space-y-2">
                 <Label>{periodType === 'monthly' ? '월' : periodType === 'quarterly' ? '분기' : '학기'}</Label>
                 {periodType === 'monthly' && (
-                  <select aria-label="월"
+                  <NativeSelect aria-label="월"
                     value={month}
                     onChange={(e) => setMonth(Number(e.target.value))}
                     className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm"
@@ -237,10 +239,10 @@ export function ReportCardListDialog({ open, onClose, studentId, studentName }: 
                     {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                       <option key={m} value={m}>{m}월</option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 )}
                 {periodType === 'quarterly' && (
-                  <select aria-label="분기"
+                  <NativeSelect aria-label="분기"
                     value={quarter}
                     onChange={(e) => setQuarter(Number(e.target.value) as 1 | 2 | 3 | 4)}
                     className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm"
@@ -248,17 +250,17 @@ export function ReportCardListDialog({ open, onClose, studentId, studentName }: 
                     {[1, 2, 3, 4].map((q) => (
                       <option key={q} value={q}>{q}분기</option>
                     ))}
-                  </select>
+                  </NativeSelect>
                 )}
                 {periodType === 'semester' && (
-                  <select aria-label="학기"
+                  <NativeSelect aria-label="학기"
                     value={semester}
                     onChange={(e) => setSemester(Number(e.target.value) as 1 | 2)}
                     className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm"
                   >
                     <option value={1}>1학기</option>
                     <option value={2}>2학기</option>
-                  </select>
+                  </NativeSelect>
                 )}
               </div>
             </div>

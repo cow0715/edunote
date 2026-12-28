@@ -4,6 +4,7 @@
 @import "./theme-tokens.css";
 @import "./theme-compat.css";
 @import "./learner.css";
+@import "./controls.css";
 
 @custom-variant dark (&:is(.dark *):not(:where(.print-surface, .print-surface *)));
 
@@ -13,6 +14,17 @@
 }
 
 @theme inline {
+  --color-blue-50: #e8f3ff;
+  --color-blue-500: #3182f6;
+  --color-blue-600: #1967d9;
+  --color-blue-700: #1558bd;
+  --color-gray-50: #f9fafb;
+  --color-gray-100: #f2f4f6;
+  --color-gray-200: #e5e8eb;
+  --color-gray-500: #667382;
+  --color-gray-600: #4e5968;
+  --color-gray-700: #333d4b;
+  --color-gray-900: #191f28;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: 'Pretendard Variable', 'Pretendard', var(--font-geist), -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
@@ -71,7 +83,7 @@
   --popover-foreground: var(--share-ink);
 
   /* ── Primary — shared blue ── */
-  --primary:            #1B64DA;
+  --primary:            #1967D9;
   --primary-foreground: oklch(1 0 0);
 
   /* ── Secondary ── */
@@ -104,7 +116,7 @@
   /* ── Sidebar ── */
   --sidebar:                    oklch(1 0 0);
   --sidebar-foreground:         var(--share-ink);
-  --sidebar-primary:            #1B64DA;
+  --sidebar-primary:            #1967D9;
   --sidebar-primary-foreground: oklch(1 0 0);
   --sidebar-accent:             #F2F4F6;
   --sidebar-accent-foreground:  #333D4B;

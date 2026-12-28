@@ -1,4 +1,5 @@
 'use client'
+import { confirmAction } from '@/components/ui/confirm-action'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Camera, FileText, Trash2, X } from 'lucide-react'
@@ -235,7 +236,7 @@ export function MobileCapture({ draftKey, active, onConfirm, onBusyChange, onVie
               <details className="border-t border-[var(--share-line)] pt-3 text-xs text-[var(--share-muted)]">
                 <summary className="min-h-11 cursor-pointer py-3">보관함 관리</summary>
                 <p className="py-2 leading-relaxed">이 기기·브라우저에만 보관됩니다. 채점 후 필요 없어진 사진은 정리해주세요. 브라우저 데이터를 삭제하면 복구되지 않습니다.</p>
-                <button type="button" disabled={busy} className="min-h-11 rounded-lg py-2 text-[var(--share-red)] focus-visible:outline-2" onClick={() => { if (window.confirm('이 주차의 보관 사진을 모두 삭제할까요?')) void operate(async () => { await save([]); setSelected(null); setReview(false); onViewChange?.('add') }) }}>보관 사진 모두 삭제</button>
+                <button type="button" disabled={busy} className="min-h-11 rounded-lg py-2 text-[var(--share-red)] focus-visible:outline-2" onClick={async () => { if (await confirmAction('이 주차의 보관 사진을 모두 삭제할까요?')) void operate(async () => { await save([]); setSelected(null); setReview(false); onViewChange?.('add') }) }}>보관 사진 모두 삭제</button>
               </details>
             </>}
           </div>

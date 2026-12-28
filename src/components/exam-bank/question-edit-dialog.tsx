@@ -18,7 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { QUESTION_TYPE_LABELS } from './constants'
 import { MarkdownField } from './markdown'
 import type { ExamBankQuestion } from './types'

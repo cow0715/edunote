@@ -12,7 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { Upload, Loader2, CheckCircle2, XCircle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { safeJson, confirmAiWork } from './constants'
@@ -73,7 +73,7 @@ export function BulkExplanationDialog({
     const matched = items.filter((it) => it.exam)
     if (!matched.length) return toast.error('매칭된 시험이 없습니다')
     // 해설 파싱은 전부 vision 범위 분할로 통일됨 — 시험당 LLM 과금이 있으므로 확인
-    if (!confirmAiWork()) return
+    if (!await confirmAiWork()) return
 
     setRunning(true)
     setCurrent(0)

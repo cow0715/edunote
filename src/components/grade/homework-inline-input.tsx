@@ -1,4 +1,5 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
 
 import { useCallback, useRef, useState } from 'react'
 import { GradeEditIcon } from './grade-edit-icon'
@@ -16,7 +17,7 @@ export function HomeworkInlineInput({ studentName, value, total, disabled, onCha
   const valid=text.trim()==='' || (Number.isFinite(Number(text)) && Number(text)>=0 && Number(text)<=total)
   return <div data-homework-cell className="flex flex-col items-center gap-1">
     {editing ? <div className="flex items-center justify-center gap-1">
-      <input ref={focusInput} type="text" inputMode="decimal" aria-label={`${studentName} 숙제 완료량`} aria-invalid={!valid} disabled={disabled} value={text} placeholder="미기록"
+      <FieldInput ref={focusInput} type="text" inputMode="decimal" aria-label={`${studentName} 숙제 완료량`} aria-invalid={!valid} disabled={disabled} value={text} placeholder="미기록"
         onChange={event=>{
           edited.current=true
           const next=event.target.value

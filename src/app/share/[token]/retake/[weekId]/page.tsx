@@ -1,4 +1,7 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
+import { toast } from '@/components/ui/feedback'
+import { confirmAction } from '@/components/ui/confirm-action'
 
 import { use, useCallback, useEffect, useRef, useState } from 'react'
 import { runOrReport } from '@/lib/async-ui'
@@ -176,14 +179,14 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
         body: JSON.stringify({ answers: payload }),
       })
       const result = await res.json()
-      if (result.error) { alert(result.error); setPhase('playing'); return }
+      if (result.error) { toast.error(result.error); setPhase('playing'); return }
       setResults(result.results)
       setRetakeScore({ correct: result.retake_correct, total: result.total })
       setRemaining(result.remaining ?? null)
       setRevealCount(0)
       setPhase('revealing')
     }, () => {
-      alert('제출 중 오류가 발생했습니다')
+      toast.error('제출 중 오류가 발생했습니다')
       setPhase('playing')
     })
   }, [data, answers, token, weekId])
@@ -217,11 +220,11 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
 
   // ── Handlers ─────────────────────────────────────────────────────────────────
 
-  function goNext() {
+  async function goNext() {
     if (!data) return
     if (currentIndex >= data.words.length - 1) {
       // 마지막 단어일 때 확인 다이얼로그
-      if (confirm('제출할까요?')) {
+      if (await confirmAction('제출할까요?')) {
         handleSubmit()
       }
       return
@@ -460,7 +463,7 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
                 })}
               </div>
             ) : (
-              <input
+              <FieldInput
                 ref={inputRef}
                 aria-label={currentWord?.kind === 'blank' ? '영어 단어' : '한글 뜻'}
                 type="text"

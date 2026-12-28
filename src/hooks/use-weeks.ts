@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Week, ExamQuestion } from '@/lib/types'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 
 export function useWeeks(classId: string) {
   return useQuery<Week[]>({

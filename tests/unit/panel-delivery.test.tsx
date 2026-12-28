@@ -22,7 +22,7 @@ it.each(['주차', '클리닉'])('%s 문자에서 성공한 수신자는 재시�
   })
   const weekly = name === '주차'
   render(<QueryClientProvider client={new QueryClient()}>
-    {weekly ? <SmsSheet weekId="w" weekNumber={1}/> : <ClinicSmsSheet/>}
+    {weekly ? <SmsSheet weekId="w" weekNumber={1}/> : <ClinicSmsSheet date="2026-12-28" classId="a" classNameLabel="A"/>}
   </QueryClientProvider>)
   fireEvent.click(screen.getByRole('button', {name:weekly ? '문자 발송' : '클리닉 문자'}))
   fireEvent.click(await screen.findByRole('button', {name:'발송'}))

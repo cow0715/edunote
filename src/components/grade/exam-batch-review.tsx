@@ -1,4 +1,5 @@
 'use client'
+import { Textarea as FieldTextarea } from '@/components/ui/textarea'
 
 import { Button } from '@/components/ui/button'
 import type { GradeRow } from '@/hooks/use-grade'
@@ -89,7 +90,7 @@ export function ExamBatchReview({ rows, questions, previews, busy, onEdit, onVer
             {preview && <a href={preview} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--share-blue)]">원본 보기</a>}
             <label className="block space-y-1 text-sm">
               <span>학생 답안</span>
-              <textarea
+              <FieldTextarea
                 aria-label={`${label} 학생 답안`}
                 rows={3}
                 value={answer.student_answer_text ?? ''}

@@ -1,14 +1,7 @@
 /* Student and family surfaces, including dialogs mounted outside the page. */
 body:has(.learner-app), .learner-app {
-  --share-canvas:#f2f4f6;
   --retake-accent:#8cc0ff;
   --retake-warning:#ff949e;
-  --share-card:#fff;
-  --share-box:#f2f4f6;
-  --share-box-on-card:#f5f7fa;
-  --share-muted:#667382;
-  --share-blue-solid:#1967d9;
-  --share-blue-deep:#1967d9;
   --background:var(--share-canvas);
   --card:var(--share-card);
   --muted:var(--share-box);
@@ -17,18 +10,7 @@ body:has(.learner-app), .learner-app {
   --primary-foreground:var(--share-on-solid);
   background:var(--share-canvas);
 }
-.dark body:has(.learner-app), .dark .learner-app, body.dark:has(.learner-app) {
-  --share-canvas:#101113;
-  --share-card:#1b1d21;
-  --share-box:#282b30;
-  --share-box-on-card:#272a30;
-  --share-ink:#f2f4f6;
-  --share-muted:#abb5c1;
-  --share-blue:#85b6ff;
-  --share-blue-solid:#2466ca;
-  --share-on-solid:white;
-  --share-blue-deep:#85b6ff;
-}
+
 .learner-app {
   color:var(--share-ink);
   letter-spacing:-.023em;

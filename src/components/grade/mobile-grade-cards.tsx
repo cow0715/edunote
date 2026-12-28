@@ -1,4 +1,5 @@
 "use client"
+import { Input as FieldInput } from '@/components/ui/input'
 import { HomeworkInlineInput } from './homework-inline-input'
 import { GradeScoreValue } from './grade-score-value'
 import { AttendanceStatus } from './attendance-status'
@@ -29,7 +30,7 @@ export function MobileGradeCards({ rows, vocabTotal, readingTotal, homeworkTotal
     {showExam&&<Button type="button" className="group relative h-auto min-h-14 flex-col gap-1 whitespace-normal" disabled={saving} aria-label={`${row.student_name} 시험 답안 열기`} onClick={()=>onOpen('exam',index)}><span className="text-xs text-muted-foreground">시험</span><GradeScoreValue correct={row.reading_correct} total={readingTotal} participating={row.reading_present} /><span className="absolute right-3 top-1/2 -translate-y-1/2"><GradeEditIcon /></span></Button>}
    </div>
    {homeworkTotal>0&&<div className="flex items-center justify-between text-sm"><span>숙제</span><HomeworkInlineInput studentName={row.student_name} value={row.homework_done} total={homeworkTotal} disabled={saving} onChange={value=>onUpdate(row.student_id,'homework_done',value)} onValidityChange={invalid=>onHomeworkValidity?.(row.student_id,invalid)}/></div>}
-   <label className="flex items-center gap-3 text-sm"><span className="shrink-0">메모</span><input aria-label={`${row.student_name} 메모`} value={row.memo} disabled={saving} placeholder="학생 메모" onChange={e=>onUpdate(row.student_id,'memo',e.target.value)} onBlur={e=>onScoreSave({...row,memo:e.target.value})} className="min-h-11 flex-1 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-base disabled:opacity-50"/></label>
+   <label className="flex items-center gap-3 text-sm"><span className="shrink-0">메모</span><FieldInput aria-label={`${row.student_name} 메모`} value={row.memo} disabled={saving} placeholder="학생 메모" onChange={e=>onUpdate(row.student_id,'memo',e.target.value)} onBlur={e=>onScoreSave({...row,memo:e.target.value})} className="min-h-11 flex-1 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-base disabled:opacity-50"/></label>
   </fieldset>)}
  </div>
 }

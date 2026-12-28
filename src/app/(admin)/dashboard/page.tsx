@@ -1,4 +1,5 @@
 'use client'
+import { confirmAction } from '@/components/ui/confirm-action'
 
 import {AdminTour} from '@/components/course/admin-tour'
 
@@ -48,8 +49,8 @@ export default function DashboardPage() {
     setDialogOpen(true)
   }
 
-  function handleDelete(id: string) {
-    if (confirm('수업을 삭제하시겠습니까? 관련 데이터가 모두 삭제됩니다.')) {
+  async function handleDelete(id: string) {
+    if (await confirmAction('수업을 삭제하시겠습니까? 관련 데이터가 모두 삭제됩니다.')) {
       deleteClass.mutate(id)
     }
   }

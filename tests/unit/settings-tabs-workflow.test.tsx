@@ -256,7 +256,7 @@ it('shows a replacement upload save error and keeps the previously saved word li
   vi.spyOn(window,'confirm').mockReturnValueOnce(true)
   fireEvent.click(await screen.findByRole('button', { name: '단어장 교체' }))
 
-  expect((await screen.findByRole('alert')).textContent).toContain('단어장을 저장하지 못했습니다.')
+  await waitFor(()=>expect(screen.getByRole('alert').textContent).toContain('단어장을 저장하지 못했습니다.'))
   expect(screen.getByText('엑셀 단어장 선택')).toBeTruthy()
   expect(useUploadStore.getState().vocab.w.savedWords).toEqual(saved)
 })

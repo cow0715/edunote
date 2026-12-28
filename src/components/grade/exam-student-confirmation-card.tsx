@@ -1,4 +1,5 @@
 'use client'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import { useState, type ReactNode } from 'react'
 import { Check, Expand, Trash2 } from 'lucide-react'
@@ -61,10 +62,10 @@ export function ExamStudentConfirmationCard({ number, previewUrl, mimeType, stud
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-40 flex-1 space-y-1.5">
             <label htmlFor={selectId} className="text-xs font-medium text-[var(--share-body)]">학생</label>
-            <select id={selectId} value={studentId ?? ''} disabled={disabled} onChange={(event) => onStudentChange(event.target.value || null)} className="h-11 w-full rounded-xl border border-[var(--share-line-strong)] bg-[var(--share-canvas)] px-3 text-base font-semibold text-[var(--share-ink)]">
+            <NativeSelect id={selectId} value={studentId ?? ''} disabled={disabled} onChange={(event) => onStudentChange(event.target.value || null)} className="h-11 w-full rounded-xl border border-[var(--share-line-strong)] bg-[var(--share-canvas)] px-3 text-base font-semibold text-[var(--share-ink)]">
               <option value="">학생 선택</option>
               {students.map((candidate) => <option key={candidate.student_id} value={candidate.student_id}>{candidate.student_name}</option>)}
-            </select>
+            </NativeSelect>
           </div>
           <Button type="button" variant={confirmed ? 'outline' : 'default'} className="h-11" disabled={disabled || !student || duplicate || imageFailed || confirmed} onClick={onConfirm} aria-label={`사진 ${number}: ${student?.student_name ?? '학생'} 학생 확인`}>
             {confirmed && <Check className="size-4" />}{confirmed ? '확인 완료' : '학생 확인'}

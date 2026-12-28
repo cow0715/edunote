@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ConceptCategory, ConceptTag } from '@/lib/types'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 
 type Scope = 'legacy' | 'csat' | 'all'
 type Named = { name: string; sort_order: number }

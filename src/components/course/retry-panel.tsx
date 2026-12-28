@@ -1,4 +1,5 @@
 'use client'
+import { NativeSelect } from '@/components/ui/native-select'
 import {useState,useTransition} from 'react'
 import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
@@ -44,9 +45,9 @@ export function RetryPanel({classId,weekId,kind,title,rows}:{classId:string;week
       </fieldset>}
       {message&&<p role="status">{message}</p>}
       {data&&(person?<div className="min-w-0 border-t pt-3">
-        <label>재시험 대상 <select className="min-h-11 max-w-full rounded-xl border bg-background px-2" value={person.id} onChange={e=>setStudent(e.target.value)}>
+        <label>재시험 대상 <NativeSelect className="min-h-11 max-w-full rounded-xl border bg-background px-2" value={person.id} onChange={e=>setStudent(e.target.value)}>
           {rows.map(r=><option key={r.id} value={r.id}>{r.name} · 오답 {r.wrong}개</option>)}
-        </select></label>
+        </NativeSelect></label>
         <TalkExample id={kind} rule={data.rule} values={{...retryValues(person.name,person.wrong,title,data.week,due,range),재시험차수:String(person.round??1)}}/>
         <p className="text-center text-xs text-muted-foreground">학생용 미리보기 · 실제 발송되지 않아요.</p>
       </div>:<p>현재 재시험 대상이 없어요.</p>)}

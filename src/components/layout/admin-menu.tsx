@@ -1,4 +1,6 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
+import { ViewStatus } from '@/components/ui/view-status'
 
 import { useRef, useState } from 'react'
 import Link from 'next/link'
@@ -86,25 +88,25 @@ export function AdminMenu({pathname,onNavigate}:{pathname:string;onNavigate?:()=
   return <>
     <div className="relative mx-3 mb-3 flex shrink-0 items-center gap-2 rounded-xl bg-muted pl-3 focus-within:ring-2 focus-within:ring-ring">
       <Search aria-hidden className="size-4 shrink-0 text-muted-foreground"/>
-      <input ref={search} aria-label="관리 메뉴 검색" placeholder="메뉴 검색" role="searchbox"
+      <FieldInput ref={search} aria-label="관리 메뉴 검색" placeholder="메뉴 검색" role="searchbox"
         value={term} onChange={event=>setTerm(event.target.value)}
         onKeyDown={event=>{if(event.key==='Escape'&&term){event.preventDefault();event.stopPropagation();reset()}}}
-        className="min-h-11 w-full min-w-0 bg-transparent text-base outline-none md:text-sm"/>
+        className="min-h-11 w-full min-w-0 border-0 bg-transparent px-0 text-base outline-none focus-visible:ring-0 dark:bg-transparent md:text-sm"/>
       {term&&<button type="button" aria-label="메뉴 검색 지우기" className="grid size-11 shrink-0 place-items-center rounded-xl" onClick={reset}>
         <X aria-hidden className="size-4"/>
       </button>}
     </div>
     <nav aria-label="백오피스" className="min-h-0 flex-1 space-y-4 md:space-y-3 overflow-y-auto overscroll-contain px-3 pb-4">
-      {!groups.length&&<p role="status" className="px-3 py-4 text-sm text-muted-foreground">일치하는 메뉴가 없어요.</p>}
+      {!groups.length&&<ViewStatus role="status" className="px-3 py-4 text-sm text-muted-foreground">일치하는 메뉴가 없어요.</ViewStatus>}
       {groups.map(section=><NavGroup key={section.title} section={section} pathname={pathname} searching={!!query}>
         {section.items.map(({href,label,icon:Icon})=>{
           const active=matches(pathname,href)
           return <Link key={href} href={href} onClick={onNavigate}
             data-admin-tour={onNavigate?undefined:href==='/students'?'students':href==='/notifications'?'alerts':undefined}
             aria-current={active?'page':undefined}
-            className={cn('flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-inset md:min-h-9',
-              active?'bg-muted font-bold text-foreground':'font-medium text-[var(--share-body2)] hover:bg-muted hover:text-foreground')}>
-            <Icon aria-hidden className="size-[18px] shrink-0" strokeWidth={active?2.4:1.8}/>
+            className={cn('flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-inset md:min-h-10',
+              active?'bg-[var(--share-blue-bg)] font-bold text-[var(--share-blue-deep)]':'font-medium text-[var(--share-body2)] hover:bg-muted hover:text-foreground')}>
+            <Icon aria-hidden className="size-5 shrink-0" strokeWidth={active?2.4:1.8}/>
             {label}{href==='/question-center'&&<QuestionBadge/>}
           </Link>
         })}

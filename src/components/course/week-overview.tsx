@@ -1,4 +1,6 @@
 'use client'
+import { ViewStatus } from '@/components/ui/view-status'
+import { confirmAction } from '@/components/ui/confirm-action'
 
 import { RosterSearch, searchRoster } from '../attendance/roster-search'
 import {NoticeChoice,ManualNotice,todayInKorea,validArrival} from '@/components/attendance/manual-notice'
@@ -37,7 +39,7 @@ function ScoreValue({score}:{score:string}){
 }
 
 function Scores({row,part}:{row:Student;part:'mock'|'vocab'}){
-  if(!row[part].length) return <p>등록된 시험이 없습니다.</p>
+  if(!row[part].length) return <ViewStatus>등록된 시험이 없습니다.</ViewStatus>
   if(part==='vocab') return <>{row.vocab.map((test,i)=><article className="grid gap-2 rounded-[20px] border p-4" key={i}>
     <h3 className="font-semibold">{test.title}</h3>
     <p>{test.score && '자가채점 '+test.score+' · '}{test.state}</p>
@@ -246,9 +248,9 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
         })}</tbody>
       </table></div>}
       {!!rows.length&&!queue.length&&<div className="flex flex-wrap items-center justify-center gap-x-3 px-4 py-3"><p role="status" className="text-sm text-muted-foreground">해당하는 학생이 없습니다.</p><Button className="min-h-11" variant="outline" onClick={()=>{setQuery('');choose(0);setShowCriteria(true);allFilter.current?.focus()}}>전체 보기</Button></div>}
-      {!rows.length&&<p className="py-8 text-center text-muted-foreground">이 수업일에 등록된 학생이 없습니다.</p>}
+      {!rows.length&&<ViewStatus className="py-8 text-center text-muted-foreground">이 수업일에 등록된 학생이 없습니다.</ViewStatus>}
     </section>
-    <Dialog open={!!detail} onOpenChange={open=>{if(!open&&!save.isPending&&(((!choice||choice===detail?.row.attendance)&&manualTime===undefined&&!notify)||window.confirm('저장하지 않은 출결 변경을 닫을까요?')))setDetail(null)}}>
+    <Dialog open={!!detail} onOpenChange={async open=>{if(!open&&!save.isPending&&(((!choice||choice===detail?.row.attendance)&&manualTime===undefined&&!notify)||await confirmAction('저장하지 않은 출결 변경을 닫을까요?')))setDetail(null)}}>
       {detail&&<DialogContent showCloseButton={false} onCloseAutoFocus={event=>{
         event.preventDefault()
         if(opener.current?.isConnected)opener.current.focus({preventScroll:true})
@@ -278,8 +280,8 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
               if(date&&choice)save.mutate({date,records:[{student_id:detail.row.id,status:choice,note:detail.row.note,expected:detail.row.attendance,notify:notify||manualTime!==undefined,arrivalTime:manualTime}]},{onSuccess:()=>{setDetail(null);refresh?.()}})
             }}>{save.isPending?'저장 중…':notify||manualTime!==undefined?'저장 및 알림 요청':'출결 저장'}</Button>
           {!choice&&date&&date===new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'})&&['failed','no_phone'].includes(detail.row.arrival?.qr_notice??'')&&
-            <Button variant="outline" className="min-h-11" disabled={save.isPending} onClick={()=>{
-              if(!window.confirm('미발송 번호에만 알림톡을 다시 요청할까요?'))return
+            <Button variant="outline" className="min-h-11" disabled={save.isPending} onClick={async ()=>{
+              if(!await confirmAction('미발송 번호에만 알림톡을 다시 요청할까요?'))return
               save.mutate({date,records:[{student_id:detail.row.id,status:detail.row.attendance as 'present'|'late'|'absent',expected:detail.row.attendance,retry:true}]},{onSuccess:()=>{setDetail(null);refresh?.()}})
             }}>알림톡 재시도</Button>}
           {detail.row.arrival?.scanned_at&&choice==='absent'&&<p className="text-xs text-muted-foreground">등원을 취소해도 최초 등원 시각은 내부 기록에 남아요.</p>}

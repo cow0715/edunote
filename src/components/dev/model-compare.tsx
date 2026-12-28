@@ -1,4 +1,7 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
+import { Textarea as FieldTextarea } from '@/components/ui/textarea'
+import { confirmAction } from '@/components/ui/confirm-action'
 
 import { FileUpload } from '@/components/ui/file-upload'
 
@@ -228,7 +231,7 @@ function HistoryRow({
         <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
           {editingNote ? (
             <>
-            <input aria-label="실행 메모" readOnly={saving}
+            <FieldInput aria-label="실행 메모" readOnly={saving}
               ref={noteRef}
               value={noteVal}
               onChange={(e) => setNoteVal(e.target.value)}
@@ -425,7 +428,7 @@ export default function ModelCompare() {
 
   async function deleteEntry(entry?: HistoryEntry) {
     const target = entry ? entry.fnLabel + ' 실행 기록 하나를' : '화면에 보이지 않는 기록을 포함해 내 실행 기록 전체를'
-    if (deleting || isRunning || !window.confirm(target + ' 삭제할까요? 되돌릴 수 없습니다.')) return
+    if (deleting || isRunning || !await confirmAction(target + ' 삭제할까요? 되돌릴 수 없습니다.')) return
     setDeleting(true)
     setNotice('')
     try {
@@ -483,7 +486,7 @@ export default function ModelCompare() {
             {currentFn.inputType === 'file' ? (
               <fieldset disabled={isRunning} className="min-w-0"><FileUpload label="분석 파일 선택" description="PDF 또는 이미지" accept={currentFn.accept ?? '.pdf,image/*'} inputRef={fileInputRef} fileName={file?.name} onChange={(e) => e.target.files?.[0] && setFile(e.target.files[0])} /></fieldset>
             ) : (
-              <textarea
+              <FieldTextarea
                 aria-label="분석할 JSON" readOnly={isRunning}
                 value={jsonInput}
                 onChange={(e) => setJsonInput(e.target.value)}

@@ -1,4 +1,7 @@
 'use client'
+import { ViewStatus } from '@/components/ui/view-status'
+import { confirmAction } from '@/components/ui/confirm-action'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import { schoolLabel, schoolSearchText } from '@/lib/school-directory'
 import hoverStyles from '@/components/ui/backoffice-interactions.module.css'
@@ -92,7 +95,6 @@ function findClinicDate(baseDate: string, direction: 1 | -1, activeWeekdays: Set
 
 type Panel = 'settings'|'assign'|'attendance'
 const titles = {settings:'운영 설정',assign:'학생 배정',attendance:'출석 관리'}
-const common = 'common'
 const dayName = (day:ClinicWeekday)=>WEEKDAYS.find(d=>d.key===day)!.label
 const timeRange = (slot:ClinicSlot)=>formatTime(slot.starts_at)+' – '+formatTime(slot.ends_at)
 const choice = 'min-h-11 rounded-xl px-3 text-sm font-semibold transition-colors disabled:opacity-50 aria-pressed:bg-blue-600 aria-pressed:text-white bg-muted text-muted-foreground hover:bg-accent'
@@ -113,7 +115,7 @@ export default function ClinicPage() {
   const [day,setDay]=useState<ClinicWeekday>()
   const [search,setSearch]=useState('')
   const [panel,setPanel]=useState<Panel>()
-  const [scope,setScope]=useState(common)
+  const [scope,setScope]=useState('')
   const [query,setQuery]=useState('')
   const [focusId,setFocusId]=useState('')
   const [draft,setDraft]=useState<SlotDraft[]|null>(null)
@@ -129,14 +131,11 @@ export default function ClinicPage() {
   const allSlots=data?.slots??[]
   const allStudents=data?.students??[]
   const enrollments=data?.enrollments??[]
-  const custom=new Set(allSlots.filter(s=>s.class_id&&!s.use_common).map(s=>s.class_id))
-  const scopeOf=(id:string)=>custom.has(id)?id:common
   const inClass=(s:ClinicStudent,id:string)=>s.classes.some(c=>c.id===id)
-  const usesCommon=(s:ClinicStudent)=>s.classes.some(c=>!custom.has(c.id))
-  const label=(id:string)=>classes.find(c=>c.id===id)?.name??'공통'
-  const visibleSlots=allSlots.filter(slot=>slot.is_active&&!slot.use_common&&
-    (!slot.class_id||classes.some(c=>c.id===slot.class_id)))
-  const groups=visibleSlots.filter(slot=>filter==='all'||(slot.class_id??common)===scopeOf(filter))
+  const label=(id:string)=>classes.find(c=>c.id===id)?.name??'반 선택'
+  const visibleSlots=allSlots.filter((slot):slot is ClinicSlot & {class_id:string} =>
+    !!slot.class_id&&slot.is_active&&!slot.use_common&&classes.some(c=>c.id===slot.class_id))
+  const groups=visibleSlots.filter(slot=>filter==='all'||slot.class_id===filter)
     .sort((a,b)=>a.starts_at.localeCompare(b.starts_at))
   const days=new Set(groups.map(s=>s.weekday))
   const next=Array.from({length:7},(_,i)=>weekdayFromDate(addDays(today,i))).find(d=>days.has(d))
@@ -149,20 +148,15 @@ export default function ClinicPage() {
     assigned.set(e.clinic_slot_id,ids)
   }
   const roster=new Map(groups.map(slot=>[slot.id,allStudents.filter(s=>
-    assigned.get(slot.id)?.has(s.id)&&(!slot.class_id||inClass(s,slot.class_id))&&
-    (filter==='all'||filter===common||inClass(s,filter))
+    assigned.get(slot.id)?.has(s.id)&&inClass(s,slot.class_id)
   )]))
-  const activeScope=scopeOf(scope)
-  const inherits=scope!==common&&activeScope===common
-  const slots=sortedSlots(allSlots.filter(s=>(s.class_id??common)===activeScope))
+  const slots=sortedSlots(allSlots.filter(s=>s.class_id===scope))
   const active=slots.filter(s=>s.is_active)
   const activeDays=new Set(active.map(s=>s.weekday))
-  const attendance=useClinicAttendance(panel==='attendance'?date:'',activeScope===common?null:activeScope)
+  const attendance=useClinicAttendance(panel==='attendance'&&scope?date:'',scope)
   const records=attendance.data
   const slot=records?.slot
-  const students=allStudents.filter(s=>scope===common
-    ? usesCommon(s)||slots.some(item=>assigned.get(item.id)?.has(s.id))||records?.enrollments.some(e=>e.student_id===s.id)
-    : inClass(s,scope))
+  const students=allStudents.filter(s=>inClass(s,scope))
   const targets=students.filter(s=>records?.enrollments.some(e=>e.student_id===s.id))
   const missingTarget=Object.keys(changes).some(id=>!targets.some(s=>s.id===id))
   const defaultSlotDrafts=buildDefaultSlots(slots)
@@ -170,7 +164,7 @@ export default function ClinicPage() {
   const hasSlotChanges=!!draft&&JSON.stringify(draft)!==JSON.stringify(defaultSlotDrafts)
   const invalidTime=slotDrafts.find(s=>s.is_active&&(!s.starts_at||!s.ends_at||s.starts_at>=s.ends_at))
   const dirty=hasSlotChanges||Object.keys(changes).length>0
-  const changedScope=scope!==common&&!classes.some(c=>c.id===scope)
+  const changedScope=!classes.some(c=>c.id===scope)
   function resetDraft(){
     setDraft(null)
     setChanges({})
@@ -178,14 +172,14 @@ export default function ClinicPage() {
     setFocusId('')
   }
   function canLeave(){
-    return !busy&&(!dirty||window.confirm('저장하지 않은 변경을 버릴까요?'))
+    return !busy&&(!dirty||confirmAction('저장하지 않은 변경을 버릴까요?'))
   }
   function open(kind:Panel,id=filter,studentId=''){
     opener.current=document.activeElement as HTMLElement
     resetDraft()
     setPanel(kind)
     const first=groups.find(s=>s.weekday===selected)
-    setScope(id==='all'?(kind==='settings'?common:first?.class_id??common):id)
+    setScope(id==='all'?(first?.class_id??classes[0]?.id??''):id)
     setFocusId(studentId)
     setDate(today)
   }
@@ -200,18 +194,22 @@ export default function ClinicPage() {
       return {...s,...patch}
     }))
   }
-  function saveWeek(use_common=false){
-    if(use_common&&!window.confirm('공통 시간표로 돌아갈까요? 개별 배정은 중지되고 같은 요일을 다시 열면 복원됩니다.'))return
-    saveSlots.mutate({class_id:scope===common?null:scope,slots:slotDrafts,use_common},{
+  function saveWeek(){
+    if(!scope||!hasSlotChanges||invalidTime)return
+    saveSlots.mutate({class_id:scope,slots:slotDrafts},{
       onSuccess:()=>{setFilter(scope);setDay(undefined);close()},
     })
   }
-  function changeDate(value:string){
-    if(value&&canLeave()){setChanges({});setDate(value)}
+  async function changeDate(value:string){
+    if(value&&(!dirty||await canLeave())){setChanges({});setDate(value)}
   }
-  const options=classes.map(c=><option key={c.id} value={c.id}>{c.name} · {custom.has(c.id)?'개별':'공통'}</option>)
+  const options=classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)
   if(isLoading)return <div role="status">클리닉을 불러오고 있어요.</div>
   if(!data)return <Button variant="outline" onClick={()=>void refetch()}>클리닉 다시 불러오기</Button>
+  if(!classes.length)return <section className="rounded-3xl bg-card p-6">
+    <h1 className="text-2xl font-bold">클리닉</h1>
+    <p className="mt-3 text-muted-foreground">먼저 수업 관리에서 반을 등록해 주세요.</p>
+  </section>
   return <div className="min-w-0 space-y-5 text-foreground">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-2xl font-bold">클리닉</h1>
@@ -224,9 +222,9 @@ export default function ClinicPage() {
     <section className="min-w-0 space-y-5 rounded-[20px] bg-card p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold">신청 명단</h2>
-        <select aria-label="반 선택" className={selectStyle} value={filter} onChange={e=>{setFilter(e.target.value);setDay(undefined);setSearch('')}}>
-          <option value="all">전체 반</option><option value={common}>공통 시간표</option>{options}
-        </select>
+        <NativeSelect aria-label="반 선택" className={selectStyle} value={filter} onChange={e=>{setFilter(e.target.value);setDay(undefined);setSearch('')}}>
+          <option value="all">전체 반</option>{options}
+        </NativeSelect>
       </div>
       <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7" aria-label="운영 요일">
         {WEEKDAYS.map(d=>{
@@ -251,7 +249,7 @@ export default function ClinicPage() {
         {groups.filter(s=>s.weekday===selected).map(item=>{
           const rows=roster.get(item.id)??[]
           const filtered=rows.filter(s=>matches(s,search))
-          const scopeId=filter==='all'?item.class_id??common:filter
+          const scopeId=item.class_id
           return <section key={item.id}>
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted px-3 py-3">
               <h3 className="min-w-0 wrap-anywhere text-sm font-bold">{label(scopeId)} · {dayName(item.weekday)}요일 <span className="inline-block tabular-nums">{timeRange(item)}</span></h3>
@@ -275,7 +273,7 @@ export default function ClinicPage() {
         })}
       </>}
     </section>
-    <Sheet open={!!panel} onOpenChange={value=>{if(!value&&canLeave())close()}}>
+    <Sheet open={!!panel} onOpenChange={async value=>{if(!value&&!busy&&(!dirty||await canLeave()))close()}}>
       <SheetContent className="w-full gap-0 overflow-y-auto sm:max-w-[540px]" onCloseAutoFocus={e=>{e.preventDefault();opener.current?.focus()}}>
         <SheetHeader className="pr-12">
           <SheetTitle>{panel&&titles[panel]}</SheetTitle>
@@ -283,17 +281,16 @@ export default function ClinicPage() {
         </SheetHeader>
         <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-6">
           <label className="grid shrink-0 gap-2 text-sm font-semibold">적용 반
-            <select className={selectStyle} value={scope} disabled={busy} onChange={e=>{
-              if(canLeave()){resetDraft();setScope(e.target.value)}
+            <NativeSelect className={selectStyle} value={scope} disabled={busy} onChange={async e=>{
+              const value=e.target.value
+              if(!dirty||await canLeave()){resetDraft();setScope(value)}
             }}>
-              <option value={common}>공통 시간표</option>{options}
-            </select>
+              {options}
+            </NativeSelect>
           </label>
           {changedScope?<p role="alert">반 목록이 변경됐습니다. 다른 반을 선택하세요.</p>:<>
             {panel==='settings'&&<>
-              <p className="text-sm text-muted-foreground">{scope===common?'개별 시간표가 없는 반에 적용됩니다.':inherits?
-                '현재 공통 시간표를 사용합니다. 저장하면 이 반만 별도로 운영하며 기존 공통 신청은 유지됩니다.':
-                '요일을 끄면 배정은 유지되고 해당 요일의 신청과 QR 출석이 중지됩니다.'}</p>
+              <p className="text-sm text-muted-foreground">이 반의 재원생만 신청할 수 있어요. 요일을 끄면 기존 배정은 유지되고 신청과 QR 출석은 중지됩니다.</p>
               <fieldset disabled={busy} className="min-w-0 space-y-4">
                 <legend className="mb-2 text-sm font-bold">운영 요일</legend>
             <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
@@ -330,7 +327,6 @@ export default function ClinicPage() {
             {WEEKDAYS.find(day=>day.key===invalidTime.weekday)?.full} 시작 시각과 그보다 늦은 종료 시각을 입력하세요.
           </p>}
               </fieldset>
-              {!inherits&&scope!==common&&!hasSlotChanges&&<Button variant="outline" disabled={busy} onClick={()=>saveWeek(true)}>공통으로 복귀</Button>}
               <p className="text-sm leading-relaxed text-muted-foreground">기존 반별 고정 QR로 신청 학생만 출석할 수 있습니다. 시작 60분 전부터 종료 30분 후까지, 당일에만 가능합니다.</p>
             </>}
             {panel==='assign'&&<>
@@ -341,20 +337,17 @@ export default function ClinicPage() {
               <div className="divide-y divide-border">
                 {!students.some(s=>focusId?s.id===focusId:matches(s,query))&&<p className="text-sm text-muted-foreground">해당 학생이 없습니다.</p>}
                 {students.filter(s=>focusId?s.id===focusId:matches(s,query)).map(s=>{
-                  const legacy=scope===common&&!usesCommon(s)
                   return <div key={s.id} className="space-y-2 py-4">
                     <p className="wrap-anywhere font-semibold">{s.name} <span className="text-xs font-normal text-muted-foreground">{details(s)}</span></p>
-                    {legacy&&<p className="text-xs text-muted-foreground">기존 공통 신청은 해제만 가능합니다.</p>}
                     <div className="flex flex-wrap gap-2">
                       {active.map(k=>{
                         const enrollment=enrollmentForSlot(enrollments.filter(e=>e.student_id===s.id),k.id)
                         const checked=assigned.get(k.id)?.has(s.id)??false
                         const pending=enrollment&&enrollment.start_date>today
-                        if(legacy&&!enrollment)return null
                         return <button key={k.id} disabled={busy} className={choice} aria-pressed={checked}
                           aria-label={s.name+' '+dayName(k.weekday)+'요일 '+(checked||pending?'해제':'배정')}
-                          onClick={()=>{
-                            if((pending||legacy)&&!window.confirm('기존 신청을 해제할까요?'))return
+                          onClick={async ()=>{
+                            if(pending&&!await confirmAction('기존 신청을 해제할까요?'))return
                             assign.mutate({student_id:s.id,clinic_slot_id:k.id,start_date:today,action:checked||pending?'unenroll':'enroll'})
                           }}>
                           {dayName(k.weekday)} {formatTime(k.starts_at)}
@@ -373,14 +366,14 @@ export default function ClinicPage() {
                 <Input type="date" aria-label="출석 날짜" className="h-11 min-w-0 max-w-44 dark:[color-scheme:dark]" value={date} onChange={e=>changeDate(e.target.value)}/>
                 <Button variant="ghost" size="icon" aria-label="다음 운영일" disabled={busy||!active.length} onClick={()=>changeDate(findClinicDate(date,1,activeDays))}><ChevronRight/></Button>
               </div>
-              {attendance.isLoading?<p role="status">불러오는 중…</p>:attendance.isError?
+              {attendance.isLoading?<ViewStatus loading role="status">불러오는 중…</ViewStatus>:attendance.isError?
                 <Button variant="outline" onClick={()=>void attendance.refetch()}>출석 다시 불러오기</Button>:
                 !slot?<p>운영하는 날이 아닙니다.</p>:<>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm font-bold">{formatDate(date)} · {timeRange(slot)}</p>
                     <Button variant="ghost" disabled={attendance.isFetching} onClick={()=>void attendance.refetch()}>새로고침</Button>
                   </div>
-                  {!targets.length&&<p>신청한 학생이 없습니다.</p>}
+                  {!targets.length&&<ViewStatus>신청한 학생이 없습니다.</ViewStatus>}
                   <div className="divide-y divide-border">
                     {targets.map(s=>{
                       const record=records?.attendance.find(a=>a.student_id===s.id)
@@ -410,8 +403,8 @@ export default function ClinicPage() {
           </>}
         </div>
         {!changedScope&&panel==='settings'&&<SheetFooter>
-          <Button className="min-h-12" disabled={busy||!!invalidTime||(!inherits&&!hasSlotChanges)} onClick={()=>saveWeek()}>
-            {busy?'저장 중…':inherits?'이 반만 저장':'시간표 저장'}
+          <Button className="min-h-12" disabled={busy||!!invalidTime||!hasSlotChanges} onClick={()=>saveWeek()}>
+            {busy?'저장 중…':'시간표 저장'}
           </Button>
         </SheetFooter>}
         {!changedScope&&panel==='attendance'&&slot&&<SheetFooter>

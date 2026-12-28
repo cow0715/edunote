@@ -1,4 +1,6 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
+import { confirmAction } from '@/components/ui/confirm-action'
 
 import {ActionForm} from '@/components/course/action-form'
 import {AssignmentDestination} from '@/components/course/exam-sources'
@@ -115,9 +117,9 @@ export default function WeekDetailPage({ params, view = 'home' }: { view?: 'home
     // forceMount keeps each tab's edits intact; only closing discards them.
   }
 
-  function changeSettingsOpen(open: boolean) {
+  async function changeSettingsOpen(open: boolean) {
     if (updateWeek.isPending || childBusy) return
-    if (!open && (isDirty || childDirty) && !window.confirm(dialogName+'에 저장하지 않은 변경이 있습니다. 변경을 버리고 닫을까요?')) return
+    if (!open && (isDirty || childDirty) && !await confirmAction(dialogName+'에 저장하지 않은 변경이 있습니다. 변경을 버리고 닫을까요?')) return
     if (!open) { reset(); setActiveTab('basic') }
     setSettingsOpen(open)
   }
@@ -127,9 +129,9 @@ export default function WeekDetailPage({ params, view = 'home' }: { view?: 'home
   if (!week) return <p className="text-sm text-muted-foreground">주차 정보를 찾을 수 없습니다</p>
 
   const previousTasks=taskList(weeks.find(w=>w.week_number===week.week_number-1))
-  function copyTasks(){
+  async function copyTasks(){
     if(!previousTasks)return
-    if((editedTasks||taskList(week))&&!window.confirm('현재 숙제 항목을 이전 주차 내용으로 바꿀까요? 저장 전까지는 이번 주에 반영되지 않습니다.'))return
+    if((editedTasks||taskList(week))&&!await confirmAction('현재 숙제 항목을 이전 주차 내용으로 바꿀까요? 저장 전까지는 이번 주에 반영되지 않습니다.'))return
     setTaskText(previousTasks)
     document.getElementById('weekly-tasks')?.focus()
   }
@@ -287,8 +289,8 @@ export default function WeekDetailPage({ params, view = 'home' }: { view?: 'home
               <details className="border-t pt-2">
                 <summary className="min-h-11 cursor-pointer content-center text-[15px] font-semibold">수업 링크 공유</summary>
                 <ActionForm fields={{classId,weekId,op:'activity',kind:'material'}} label="반 전체에 공유">
-                  <label className="grid gap-1 text-sm">자료 제목<input name="title" className="min-h-11 rounded-xl border px-3 text-base" maxLength={1000} required/></label>
-                  <label className="grid gap-1 text-sm">링크<input name="url" className="min-h-11 rounded-xl border px-3 text-base" placeholder="https://" type="url" required/></label>
+                  <label className="grid gap-1 text-sm">자료 제목<FieldInput name="title" className="min-h-11 rounded-xl border px-3 text-base" maxLength={1000} required/></label>
+                  <label className="grid gap-1 text-sm">링크<FieldInput name="url" className="min-h-11 rounded-xl border px-3 text-base" placeholder="https://" type="url" required/></label>
                 </ActionForm>
               </details>
               <Link className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:underline" href={base+'/records?tab=history'}>공유 내역 보기 <ChevronRight className="size-4"/></Link>

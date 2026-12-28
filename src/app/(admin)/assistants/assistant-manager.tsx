@@ -1,4 +1,5 @@
 'use client'
+import { ViewStatus } from '@/components/ui/view-status'
 
 
 import { useActionState, useState } from 'react'
@@ -44,7 +45,7 @@ export function AssistantDirectory({scope,initialClass}:{scope?:string;initialCl
     조교 명단을 불러올 수 없어요.
     <Button variant="outline" onClick={()=>void refetch()}>다시 시도</Button>
   </div>
-  if(!data)return <p role="status" className="p-5">조교 명단을 불러오는 중…</p>
+  if(!data)return <ViewStatus loading role="status" className="p-5">조교 명단을 불러오는 중…</ViewStatus>
   return <section className={scope?"grid max-h-full content-start gap-5 overflow-y-auto p-5":"grid gap-5"}>
     {scope?<h2 className="text-xl font-bold">조교 관리</h2>:<h1 className="text-2xl font-bold">조교 관리</h1>}
     {editing===null?<><Button className="min-h-11 rounded-xl" disabled={!data.classes.length} onClick={()=>{setShow(false);setEditing('')}}>이메일 계정 발급</Button>

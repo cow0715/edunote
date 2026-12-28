@@ -1,4 +1,6 @@
 'use client'
+import { confirmAction } from '@/components/ui/confirm-action'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import { canUseExamExample, needsExampleReview } from '@/lib/vocab-examples'
 import { FileUpload } from '@/components/ui/file-upload'
@@ -9,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronDown, ChevronUp, Dice5, Loader2, Lock, Printer, RotateCcw, Save, Search, SlidersHorizontal, Upload, X } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -396,7 +398,7 @@ function makeClinicPrintStamp(weekId: string) {
 }
 
 // ── 미리보기 행 ────────────────────────────────────────────────────────────
-// memo: 미리보기는 선택 단어 수(30~50)만큼 <select>(옵션 7개)를 그려 한 번 렌더에 120ms 를 먹었다.
+// memo: 미리보기는 선택 단어 수(30~50)만큼 <NativeSelect>(옵션 7개)를 그려 한 번 렌더에 120ms 를 먹었다.
 // prompt 는 selectedPrompts 의 항목 참조 그대로 내려 바뀐 행만 리렌더되게 한다.
 type PreviewRowProps = {
   canUp: boolean
@@ -428,7 +430,7 @@ const PreviewRow = memo(function PreviewRow({ word, index, canUp, canDown, promp
           {prompt.prompt_source !== 'word' && <span className="text-gray-400"> · 원본 {word.english_word}</span>}
         </p>
         {promptOptions.length > 1 && !testLocked && (
-          <select
+          <NativeSelect
             aria-label={word.english_word+' 출제 유형'} value={selectedPromptIndex}
             onChange={(e) => onUpdatePrompt(word, Number(e.target.value))}
             className="min-h-11 w-full rounded-lg border bg-background px-2 text-sm text-foreground outline-none focus:border-blue-300"
@@ -438,7 +440,7 @@ const PreviewRow = memo(function PreviewRow({ word, index, canUp, canDown, promp
                 {option.label}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         )}
       </div>
       {!testLocked && (
@@ -1242,8 +1244,8 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
       </>}
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" className="min-h-11" onClick={()=>{setPreviewWords([]);setVocabStatus(weekId,{type:'idle'})}}>다시 선택</Button>
-        {!!previewWords.length?<Button variant="action" className="min-h-11 flex-1" onClick={()=>{
-          if(savedWords.length&&!window.confirm('기존 단어장과 이번 주 단어 점수를 초기화하고 교체할까요?'))return
+        {!!previewWords.length?<Button variant="action" className="min-h-11 flex-1" onClick={async ()=>{
+          if(savedWords.length&&!await confirmAction('기존 단어장과 이번 주 단어 점수를 초기화하고 교체할까요?'))return
           setEditWords(previewWords)
           void saveWords(previewWords,{sourceType:uploadMode,sourceFileName:status.fileName})
         }}><Upload/>{savedWords.length?'단어장 교체':'단어장 등록'}</Button>:file&&uploadMode==='legacy_ai'?<Button className="min-h-11 flex-1" onClick={()=>void handleUpload(file,uploadMode)}>AI로 단어 읽기</Button>:<p>파일을 다시 선택해 주세요.</p>}
@@ -1360,7 +1362,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
                   className="h-11 border-gray-200 pl-8 text-base shadow-none md:text-sm"
                 />
               </div>
-              <select
+              <NativeSelect
                 aria-label="지문 선택"
                 value={testPassageFilter}
                 onChange={(e) => setTestPassageFilter(e.target.value)}
@@ -1370,7 +1372,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
                 {passageOptions.map((passage) => (
                   <option key={passage} value={passage}>지문 {passage}</option>
                 ))}
-              </select>
+              </NativeSelect>
               <div className={`flex min-h-11 flex-wrap items-center gap-1 rounded-xl border bg-background px-1 ${testLocked ? 'pointer-events-none' : ''}`} title={lockTitle}>
                 <span className="px-2 text-xs text-muted-foreground">문항 수</span>
                 <Input

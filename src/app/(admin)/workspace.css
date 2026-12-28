@@ -4,6 +4,8 @@
   .admin-workspace {
     --admin-label: color-mix(in srgb, var(--muted-foreground) 66%, var(--foreground));
     font-variant-numeric: tabular-nums;
+    letter-spacing: -.02em;
+    word-break: keep-all;
   }
   .admin-workspace #admin-content {
     scroll-padding-block: 4.5rem 6rem;
@@ -21,6 +23,8 @@
   }
   .admin-workspace :where(h1) {
     text-wrap: balance;
+    line-height: 1.3;
+    font-weight: 700;
     letter-spacing: -.03em;
   }
   .admin-workspace :where(nav, aside) {
@@ -30,7 +34,7 @@
     border-radius: 18px;
   }
   .admin-workspace :where([data-slot="tabs-trigger"]) {
-    border-radius: 12px;
+    border-radius: 14px;
   }
   .admin-workspace :where(th[aria-sort] button) {
     min-height: 44px;

@@ -9,14 +9,13 @@ import { lockStudent } from './students'
 
 export async function saveClinicEnrollment(context: TeacherTransaction, input: unknown) {
   const body = parseInput(z.object({
-    student_id: z.string().uuid(), clinic_slot_id: z.string().uuid().nullish(),
+    student_id: z.string().uuid(), clinic_slot_id: z.string().uuid(),
     start_date: z.preprocess(value => value === '' ? undefined : value, dateInput.optional()),
     action: z.enum(['enroll','unenroll']).optional(),
   }), input)
   const startDate = body.start_date ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
-  const slotId = body.clinic_slot_id ?? null
-  const action = body.action ?? (slotId ? 'enroll' : 'unenroll')
-  if (action === 'enroll' && !slotId) throw new SaveError('배정할 보충수업 요일이 필요합니다')
+  const slotId = body.clinic_slot_id
+  const action = body.action ?? 'enroll'
   await lockClinicStudent(context, body.student_id)
   return applyEnrollment(context, body.student_id, slotId, startDate, action)
 }
@@ -33,30 +32,25 @@ async function lockClinicStudent(context: TeacherTransaction, studentId: string)
   if (!active) throw new SaveError('재원 학생만 보충수업에 배정할 수 있습니다',422)
 }
 
-// A class inherits the common week until its first save, even if it has no students.
 function eligibleSlot(studentId:string) {
   return sql`exists (
     select 1 from public.class_student cs join public.class c on c.id=cs.class_id
     where cs.student_id=${studentId}::uuid and cs.left_at is null and cs.joined_at<=now()
       and c.teacher_id=s.teacher_id and c.archived_at is null
-      and (c.id=s.class_id or (s.class_id is null and not exists (
-        select 1 from public.clinic_slot own where own.teacher_id=s.teacher_id and own.class_id=c.id and not own.use_common
-      )))
+      and c.id=s.class_id
   )`
 }
 
-async function applyEnrollment(context: TeacherTransaction, studentId: string, slotId: string | null, startDate: string, action: 'enroll' | 'unenroll') {
-  if (slotId) {
-    const slot = (await context.tx.execute(sql`select s.id from public.clinic_slot s where s.id=${slotId}::uuid
-      and teacher_id=${context.teacherId}::uuid and is_active=true
-      and (${action} = 'unenroll' or ${eligibleSlot(studentId)})`)).rows[0]
-    if (!slot) throw new SaveError('활성 보충수업 요일을 찾을 수 없습니다',422)
-  }
+async function applyEnrollment(context: TeacherTransaction, studentId: string, slotId: string, startDate: string, action: 'enroll' | 'unenroll') {
+  const slot = (await context.tx.execute(sql`select s.id from public.clinic_slot s where s.id=${slotId}::uuid
+      and teacher_id=${context.teacherId}::uuid and is_active=true and s.class_id is not null and not s.use_common
+      and ${eligibleSlot(studentId)}`)).rows[0]
+  if (!slot) throw new SaveError('활성 클리닉 요일을 찾을 수 없습니다',422)
   if (action === 'unenroll') {
     await context.tx.execute(sql`update public.clinic_enrollment set end_date=greatest(start_date,${startDate}::date)
       where teacher_id=${context.teacherId}::uuid and student_id=${studentId}::uuid
         and (end_date is null or end_date>${startDate}::date)
-        ${slotId ? sql`and clinic_slot_id=${slotId}::uuid` : sql``}`)
+        and clinic_slot_id=${slotId}::uuid`)
     return { ok: true, enrollment: null }
   }
   const overlapping = (await context.tx.execute(sql`select * from public.clinic_enrollment
@@ -98,7 +92,7 @@ export async function studentClinic(context: TeacherTransaction, studentId: stri
   if (!active.rows.length) throw new SaveError('재원 중인 학생만 신청할 수 있어요.',403)
   const day = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
   async function snapshot() {
-    const { rows } = await tx.execute(sql`select s.id,s.weekday,s.class_id,c.name as class_name, ${eligibleSlot(studentId)} as eligible,s.starts_at::text,s.ends_at::text,
+    const { rows } = await tx.execute(sql`select s.id,s.weekday,c.name as class_name,s.starts_at::text,s.ends_at::text,
       bool_or(e.start_date<=${day}::date) as enrolled,
       bool_or(e.start_date>${day}::date or e.end_date is not null) as scheduled
       from public.clinic_slot s left join public.class c on c.id=s.class_id and c.teacher_id=s.teacher_id
@@ -106,10 +100,10 @@ export async function studentClinic(context: TeacherTransaction, studentId: stri
         on e.clinic_slot_id=s.id and e.student_id=${studentId}::uuid and e.teacher_id=s.teacher_id
         and (e.end_date is null or (e.end_date>${day}::date and e.end_date>e.start_date))
       where s.teacher_id=${teacherId}::uuid and s.is_active
-      and (s.class_id is null or (c.id is not null and c.archived_at is null))
+      and not s.use_common and c.archived_at is null and ${eligibleSlot(studentId)}
       group by s.id,c.name`)
-    const slots = rows.filter(row=>row.eligible || (row.class_id==null && (row.enrolled || row.scheduled))).map(row=>({
-      className:row.class_name == null ? null : String(row.class_name), legacy:!row.eligible,
+    const slots = rows.map(row=>({
+      className:String(row.class_name),
       id:String(row.id), weekday:weekdays.indexOf(String(row.weekday)),
       start:String(row.starts_at).slice(0,5), end:String(row.ends_at).slice(0,5),
       enrolled:row.enrolled===true, scheduled:row.scheduled===true,
@@ -133,7 +127,7 @@ export async function studentClinic(context: TeacherTransaction, studentId: stri
   // clinic_slot is read-only for the app role. Recheck the actual schedule
   // and enrollment in this transaction so a conflicting edit rolls back all days.
   const saved = await snapshot()
-  const expected=current.slots.filter(slot=>!slot.legacy || ids.has(slot.id) || slot.scheduled).map(slot=>({...slot,enrolled:ids.has(slot.id)}))
+  const expected=current.slots.map(slot=>({...slot,enrolled:ids.has(slot.id)}))
   if (JSON.stringify(saved.slots)!==JSON.stringify(expected)) {
     throw new SaveError('일정이 바뀌었어요. 닫은 뒤 최신 요일을 확인하고 다시 신청해 주세요.',409)
   }

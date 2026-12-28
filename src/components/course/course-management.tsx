@@ -1,3 +1,7 @@
+import { Input as FieldInput } from '@/components/ui/input'
+import { Textarea as FieldTextarea } from '@/components/ui/textarea'
+import { ViewStatus } from '@/components/ui/view-status'
+import { NativeSelect } from '@/components/ui/native-select'
 import {rosterAtDate} from '@/lib/week-roster'
 import {AssistantAttendance, AssistantTabs, AssistantRosterLink} from './assistant-week'
 import {AssistantRoster} from './assistant-roster'
@@ -126,7 +130,7 @@ export async function CourseManagement({params,embedded=false}:{params:CourseMan
       {day?<AssistantAttendance key={week.id+day} day={day} fields={fields}
         students={students.map(s=>({...s,arrival:attendance.data.find(a=>a.student_id===s.id),status:attendance.data.find(a=>a.student_id===s.id)?.status??''}))}
         historical={attendance.data.filter(a=>!ids.has(a.student_id)).length}/>:<p>수업일이 지정되지 않았습니다. 아래에서 입력할 날짜를 직접 선택하세요.</p>}
-      {!teacher && <details><summary className="min-h-11 content-center">다른 날짜 출결 입력</summary><ActionForm fields={{...fields,op:'attendance'}} label="출결 저장">{selector}<input className="h-11 min-w-0 max-w-full text-base sm:text-sm" type="date" name="date" aria-label="수업일" required defaultValue={week.start_date??''}/><select className="h-11 text-base sm:text-sm" name="attendance" aria-label="출결 상태"><option value="present">출석</option><option value="late">지각</option><option value="absent">결석</option></select></ActionForm></details>}
+      {!teacher && <details><summary className="min-h-11 content-center">다른 날짜 출결 입력</summary><ActionForm fields={{...fields,op:'attendance'}} label="출결 저장">{selector}<FieldInput className="h-11 min-w-0 max-w-full text-base sm:text-sm" type="date" name="date" aria-label="수업일" required defaultValue={week.start_date??''}/><NativeSelect className="h-11 text-base sm:text-sm" name="attendance" aria-label="출결 상태"><option value="present">출석</option><option value="late">지각</option><option value="absent">결석</option></NativeSelect></ActionForm></details>}
     </TabsContent>}
     <TabsContent forceMount className="data-[state=inactive]:hidden" value="sheets">
     {week&&!students.length?<p>이 주차에는 숙제지를 입력할 수 있는 학생이 없습니다.</p>:week ? <HomeworkSheets studentManaged={selected.learning_mode==='csat'} tasks={week.course_tasks} questions={tasks.data.filter(t=>t.kind==='question')} fields={fields} students={students}/> : <p>주차를 먼저 등록해 주세요.</p>}
@@ -137,14 +141,14 @@ export async function CourseManagement({params,embedded=false}:{params:CourseMan
         <summary className="min-h-11 cursor-pointer content-center font-semibold">현장 질문 기록</summary>
         <ActionForm fields={{...fields,op:'activity',kind:'question'}} label="현장 질문 등록">
           {selector}
-          <label>질문<input name="title" className="mt-1 block min-h-11 w-full text-base" placeholder="학생이 물어본 내용" required maxLength={1000}/></label>
-          <label>링크 (선택)<input name="url" className="mt-1 block min-h-11 w-full text-base" type="url" placeholder="https://"/></label>
+          <label>질문<FieldInput name="title" className="mt-1 block min-h-11 w-full text-base" placeholder="학생이 물어본 내용" required maxLength={1000}/></label>
+          <label>링크 (선택)<FieldInput name="url" className="mt-1 block min-h-11 w-full text-base" type="url" placeholder="https://"/></label>
         </ActionForm>
       </details>}
       {!pending.data.length && <p>모든 질문에 답변했어요.</p>}
       {pending.data.map(q=><details key={q.id}><summary className="min-h-11 cursor-pointer content-center break-words py-2">{name(q.student_id)} · {weekLabel(q.week_id)} · {q.title}</summary>
         <ActionForm fields={{...fields,weekId:q.week_id,op:'review',activity:q.id,version:q.updated_at,state:'confirmed'}} label="답변 등록">
-          <label>학생에게 보낼 답변<textarea name="staff_note" rows={3} required maxLength={3000} className="mt-1 w-full rounded-xl border p-3 text-base sm:text-sm"/></label>
+          <label>학생에게 보낼 답변<FieldTextarea name="staff_note" rows={3} required maxLength={3000} className="mt-1 w-full rounded-xl border p-3 text-base sm:text-sm"/></label>
         </ActionForm></details>)}</section>
     </TabsContent>
     <TabsContent forceMount className="data-[state=inactive]:hidden" value="add">
@@ -153,7 +157,7 @@ export async function CourseManagement({params,embedded=false}:{params:CourseMan
       </section>}
     </TabsContent>
     <TabsContent forceMount className="data-[state=inactive]:hidden" value="history">
-      <section><h2 className="font-bold">확인할 기록</h2>{records.every(t=>t.kind==='question'&&t.state!=='confirmed')&&<p>등록된 기록이 없습니다.</p>}
+      <section><h2 className="font-bold">확인할 기록</h2>{records.every(t=>t.kind==='question'&&t.state!=='confirmed')&&<ViewStatus>등록된 기록이 없습니다.</ViewStatus>}
       {records.filter(t=>t.kind!=='question'||t.state==='confirmed').map(t=><details key={t.id}><summary className="min-h-11 content-center">{t.student_id?name(t.student_id):'전체'} · {t.title} {t.kind!=='makeup'&&' · '+({open:'대기',submitted:'제출',confirmed:'완료',revise:'보완 요청'} as Record<string,string>)[t.state]}</summary>
         {t.url&&<a href={t.url} className="inline-flex min-h-11 items-center underline" target="_blank" rel="noreferrer">자료 보기</a>}{t.kind!=='makeup'&&<p>{t.response}</p>}<p>{t.staff_note}</p>
       </details>)}</section></TabsContent>
@@ -164,12 +168,12 @@ export async function CourseManagement({params,embedded=false}:{params:CourseMan
     <div className="grid grid-cols-1 gap-2 border-b pb-3 sm:grid-cols-2 sm:gap-4 sm:pb-5">
       <form key={classId} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
         <input type="hidden" name="role" value="assistant"/>
-        <label className="grid min-w-0 items-center gap-1 text-[13px] min-[390px]:grid-cols-[auto_minmax(0,1fr)] min-[390px]:gap-2 font-medium text-muted-foreground">담당 반<select className="w-full min-w-0 text-base text-foreground" name="classId" defaultValue={classId}>{classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label className="grid min-w-0 items-center gap-1 text-[13px] min-[390px]:grid-cols-[auto_minmax(0,1fr)] min-[390px]:gap-2 font-medium text-muted-foreground">담당 반<NativeSelect className="w-full min-w-0 text-base text-foreground" name="classId" defaultValue={classId}>{classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</NativeSelect></label>
         <Button className="min-h-11 w-20 px-2" variant="outline" type="submit">반 이동</Button>
       </form>
       {week&&<form key={week.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
         <input type="hidden" name="role" value="assistant"/><input type="hidden" name="classId" value={classId}/>
-        <label className="grid min-w-0 items-center gap-1 text-[13px] min-[390px]:grid-cols-[auto_minmax(0,1fr)] min-[390px]:gap-2 font-medium text-muted-foreground">수업 주차<select className="w-full min-w-0 text-base text-foreground" name="weekId" defaultValue={week.id}>{weekRows.data.map(w=><option key={w.id} value={w.id}>{weekLabel(w.id)} · {w.start_date??'날짜 미정'}</option>)}</select></label>
+        <label className="grid min-w-0 items-center gap-1 text-[13px] min-[390px]:grid-cols-[auto_minmax(0,1fr)] min-[390px]:gap-2 font-medium text-muted-foreground">수업 주차<NativeSelect className="w-full min-w-0 text-base text-foreground" name="weekId" defaultValue={week.id}>{weekRows.data.map(w=><option key={w.id} value={w.id}>{weekLabel(w.id)} · {w.start_date??'날짜 미정'}</option>)}</NativeSelect></label>
         <Button className="min-h-11 w-20 px-2" variant="outline" type="submit">주차 이동</Button>
       </form>}
     </div>

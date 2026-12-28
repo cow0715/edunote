@@ -1,4 +1,5 @@
 'use client'
+import { confirmAction } from '@/components/ui/confirm-action'
 
 import { use, useState } from 'react'
 import { errorMessage, runWithLoading } from '@/lib/async-ui'
@@ -20,7 +21,7 @@ import {
 import { useReportCard, useUpdateReportCard } from '@/hooks/use-report-cards'
 import { suggestGrade, buildAutoSummary } from '@/lib/report-card'
 import { ReportCardPreview, buildInsightLines } from '@/components/report-cards/report-card-preview'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 
 const defaultReportCardMessage = '{학생명} 학생 {기간명} 성적표입니다.\n{성적표링크}'
 
@@ -142,7 +143,7 @@ export default function ReportCardDetailPage({ params }: { params: Promise<{ stu
     }
 
     if (dirty || card.status !== 'published') {
-      const confirmed = window.confirm('현재 성적표를 저장하고 발급 완료 상태로 바꾼 뒤 링크를 전송합니다. 계속할까요?')
+      const confirmed = await confirmAction('현재 성적표를 저장하고 발급 완료 상태로 바꾼 뒤 링크를 전송합니다. 계속할까요?')
       if (!confirmed) return
       await saveCurrentCard('published')
     }

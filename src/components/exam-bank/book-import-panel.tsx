@@ -1,4 +1,5 @@
 'use client'
+import { ViewStatus } from '@/components/ui/view-status'
 
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -29,7 +30,7 @@ export function BookResult({ id }: { id: string }) {
   const overview = useQuery<Overview>({ queryKey: ['book-pdf', id], queryFn: () => api(`/api/book-pdf/${id}`), refetchInterval: (q) => q.state.data?.document.status === 'processing' ? 5_000 : false })
   const detail = useQuery<BookDraftUnit>({ queryKey: ['book-pdf-unit', id, unit], queryFn: () => api(`/api/book-pdf/${id}/units/${encodeURIComponent(unit!)}`), enabled: !!unit, staleTime: 0 })
   if (overview.error) return <p role="alert" className="text-destructive">{overview.error.message}</p>
-  if (!overview.data) return <p>처리 결과를 불러오는 중…</p>
+  if (!overview.data) return <ViewStatus loading>처리 결과를 불러오는 중…</ViewStatus>
   const { document: doc, units } = overview.data, manifest = doc.manifest
   const job = jobs.data?.find((j) => j.kind === 'bank_book' && j.target_id === id)
   const registration = bookReconciledRegistration(job)
@@ -65,7 +66,7 @@ export function BookResult({ id }: { id: string }) {
     </details>
     <Dialog open={!!unit} onOpenChange={(open) => { if (!open) setUnit(null) }}><DialogContent className="flex max-h-[95dvh] flex-col overflow-hidden shadow-none sm:max-w-[96vw]">
       <DialogHeader><DialogTitle>원본 및 자동 처리 결과</DialogTitle><DialogDescription>자동 대조 결과와 미통과 사유입니다. 사람이 확인해야 등록되는 절차는 없습니다.</DialogDescription></DialogHeader>
-      {detail.error ? <p role="alert" className="text-destructive">{detail.error.message}</p> : detail.data && detail.data.unit_key === unit ? <UnitResult id={id} unit={detail.data} /> : <p>불러오는 중…</p>}
+      {detail.error ? <p role="alert" className="text-destructive">{detail.error.message}</p> : detail.data && detail.data.unit_key === unit ? <UnitResult id={id} unit={detail.data} /> : <ViewStatus loading>불러오는 중…</ViewStatus>}
     </DialogContent></Dialog>
   </section>
 }

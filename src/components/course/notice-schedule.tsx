@@ -1,4 +1,5 @@
 'use client'
+import { NativeSelect } from '@/components/ui/native-select'
 import {useEffect,useState} from 'react'
 import {Input} from '@/components/ui/input'
 import {Button} from '@/components/ui/button'
@@ -32,9 +33,9 @@ export function NoticeSchedule({classes,base,overrides,triggers,initialClass}:{c
   return <section className="grid min-w-0 gap-4 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="text-lg font-semibold">발송 예정 <span className="text-sm font-normal text-muted-foreground">저장된 설정 기준 · 한국 시간</span></h2>
-      <select aria-label="예정 목록 수업" className="min-h-11 max-w-full rounded-xl border bg-background px-3" value={group} onChange={e=>setGroup(e.target.value)}>
+      <NativeSelect aria-label="예정 목록 수업" className="min-h-11 max-w-full rounded-xl border bg-background px-3" value={group} onChange={e=>setGroup(e.target.value)}>
         <option value="all">전체 수업</option>{classes.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}
-      </select>
+      </NativeSelect>
     </div>
     {!members?<div role="status">{members===null?'명부를 불러오지 못했어요.':'명부 확인 중…'} {members===null&&<Button variant="outline" onClick={()=>{setMembers(undefined);setReload(v=>v+1)}}>다시 시도</Button>}</div>:<>
       <div className="rounded-2xl border bg-card p-4">

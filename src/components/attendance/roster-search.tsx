@@ -1,3 +1,4 @@
+import { Input as FieldInput } from '@/components/ui/input'
 import { useRef } from 'react'
 import { ArrowUpNarrowWide, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -18,7 +19,7 @@ export function RosterSearch({query,onChange,count,priority,onPriority}:{
   return <div className="flex flex-wrap items-center gap-2">
     <div className="flex min-h-12 min-w-0 flex-[1_1_145px] items-center rounded-xl bg-muted pl-3 focus-within:ring-2 focus-within:ring-ring">
       <Search aria-hidden className="mr-2 size-5 shrink-0 text-muted-foreground"/>
-      <input ref={input} type="text" role="searchbox" aria-label="학생 이름 검색" placeholder="학생 이름 검색"
+      <FieldInput ref={input} type="text" role="searchbox" aria-label="학생 이름 검색" placeholder="학생 이름 검색"
         className="min-w-0 flex-1 bg-transparent text-base outline-none md:text-sm" value={query}
         onChange={event=>onChange(event.target.value)}
         onKeyDown={event=>{if(event.key==='Escape'&&query){event.stopPropagation();onChange('')}}}/>

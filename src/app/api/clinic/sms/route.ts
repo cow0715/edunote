@@ -42,19 +42,29 @@ export async function GET(request: Request) {
   const teacherId = await getTeacherId(supabase, user.id)
   if (!teacherId) return err('강사 정보 없음', 404)
 
-  const date = new URL(request.url).searchParams.get('date') ?? todayStr()
+  const params = new URL(request.url).searchParams
+  const classId = params.get('class_id')
+  const date = params.get('date') ?? todayStr()
   const weekday = weekdayFromDate(date)
   if (!weekday) return err('날짜 형식이 올바르지 않습니다')
 
-  const { data: slots, error: slotError } = await supabase
+  const { data: rawSlots, error: slotError } = await supabase
     .from('clinic_slot')
-    .select('*')
+    .select('*, class!clinic_slot_class_owner!inner(name,archived_at)').is('class.archived_at',null)
     .eq('teacher_id', teacherId)
     .eq('weekday', weekday)
     .eq('is_active', true)
     .order('starts_at')
 
   if (slotError) return err(slotError.message, 500)
+  const available=(rawSlots??[]).filter(slot=>!!slot.class_id)
+  if (!classId) {
+    return ok({ groups:available.map(slot=>({
+      class_id:slot.class_id, name:one(slot.class)?.name,
+      time:formatTime(slot.starts_at)+'–'+formatTime(slot.ends_at),
+    })) })
+  }
+  const slots=available.filter(slot=>slot.class_id===classId)
   if (!slots?.length) {
     return ok({
       date,
@@ -92,7 +102,7 @@ export async function GET(request: Request) {
   for (const row of (data ?? []) as EnrollmentRow[]) {
     const slot = byId.get(row.clinic_slot_id)
     if (!slot || row.end_date===row.start_date || !activeStudentIds.has(row.student_id)) continue
-    if (slot.class_id && !members.has(slot.class_id+':'+row.student_id)) continue
+    if (!slot.class_id || !members.has(slot.class_id+':'+row.student_id)) continue
     const student = one(row.student)
     if (!student) continue
     const entry = recipients.get(student.id) ?? {student,times:new Set<string>()}
@@ -118,7 +128,7 @@ export async function GET(request: Request) {
 
   return ok({
     date,
-    slot: clinicSlot,
+    slot: {id:clinicSlot.id,starts_at:clinicSlot.starts_at,ends_at:clinicSlot.ends_at},
     slot_label: slots.length === 1 ? label(clinicSlot) : '시간표 '+slots.length+'개',
     messages,
   })

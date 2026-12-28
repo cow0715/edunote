@@ -1,4 +1,5 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
 
 import { WordPractice } from './word-practice'
 import { ReportPicker } from '@/components/course/report-picker'
@@ -122,7 +123,7 @@ export function VocabTab({
       <div className="flex flex-col gap-2.5">
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[var(--share-disabled)]" />
-          <input
+          <FieldInput
             type="search" value={filter.search}
             onChange={(e) => onFilterChange({ search: e.target.value })}
             aria-label="단어장 검색" placeholder="단어, 뜻, 유의어, 반의어 검색"

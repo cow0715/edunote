@@ -80,7 +80,7 @@ export function FileUpload({
           ref.current.dispatchEvent(new Event('change', { bubbles: true }))
         }}
         className={cn(
-          'flex max-w-full items-center justify-center gap-3 rounded-xl border text-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50',
+          'flex max-w-full items-center justify-center gap-3 rounded-[14px] border text-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50',
           compact ? 'min-h-9 px-3 py-2 text-xs font-medium' : 'min-h-36 w-full flex-col border-dashed px-4 py-6 text-center',
           dragging ? 'border-ring bg-[var(--control-selected)]' : 'border-border bg-[var(--upload-bg)] hover:bg-[var(--control-bg)]',
         )}

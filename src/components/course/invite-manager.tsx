@@ -1,4 +1,5 @@
 'use client'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import {useState} from 'react'
 import {useRouter} from 'next/navigation'
@@ -59,10 +60,10 @@ export function InviteManager({students,classes,classId,invitation,focusId,editM
     <div className="flex flex-wrap gap-2">
       <Input aria-label="이름 검색" className="min-h-11 min-w-0 flex-[2] text-base" type="search" placeholder="이름, 번호 뒷자리" value={search}
         onChange={e=>{if(focused)setFilter('전체');setFocused(undefined);setSearch(e.target.value)}}/>
-      <select aria-label="수강반 필터" className="min-h-11 min-w-0 w-28 flex-1 rounded-xl border bg-background px-2 sm:max-w-56" value={classId}
+      <NativeSelect aria-label="수강반 필터" className="min-h-11 min-w-0 w-28 flex-1 rounded-xl border bg-background px-2 sm:max-w-56" value={classId}
         onChange={e=>router.push('/students?view=accounts&classId='+e.target.value)}>
         <option value="all">전체 반</option>{classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
-      </select>
+      </NativeSelect>
     </div>
     {focused&&visible.length>0&&<Button className="justify-self-start" variant="ghost" onClick={()=>setFocused(undefined)}>전체 학생 보기</Button>}
     {!focused&&filter==='안내 필요'&&<p className="text-xs text-muted-foreground">미가입 학생과 보호자를 학생별로 모았어요.</p>}

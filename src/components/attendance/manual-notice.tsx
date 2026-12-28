@@ -1,4 +1,5 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
 
 import { Bell } from 'lucide-react'
 import { useId } from 'react'
@@ -40,7 +41,7 @@ export function ManualNotice({name,time,onChange,disabled}:{
     {time!==undefined&&<>
       <label className="flex flex-wrap items-center justify-between gap-2 pt-1">
         실제 등원 시각
-        <input type="time" required value={time} disabled={disabled} onChange={e=>onChange(e.target.value)}
+        <FieldInput type="time" required value={time} disabled={disabled} onChange={e=>onChange(e.target.value)}
           className="dark:[color-scheme:dark] min-h-12 min-w-0 max-w-full rounded-xl border bg-background px-3 text-base tabular-nums" aria-invalid={invalid} aria-describedby={invalid?errorId:undefined}/>
       </label>
       {invalid&&<p id={errorId} role="alert" className="pt-2 text-destructive">{time?'현재보다 늦은 시각은 입력할 수 없어요.':'등원 시각을 입력해 주세요.'}</p>}

@@ -1,4 +1,5 @@
 'use client'
+import { ViewStatus } from '@/components/ui/view-status'
 
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { ReportPicker } from '@/components/course/report-picker'
@@ -6,7 +7,7 @@ import { ReportPicker } from '@/components/course/report-picker'
 export const CourseRecordTarget = createContext<{id: string | null; weekId?:string; hasResources?:boolean; onPick?: (id: string) => void}>({id:null})
 export function LessonMaterials({children}:{children:ReactNode}){
   const target=useContext(CourseRecordTarget)
-  return target.weekId&&!target.hasResources?<p className="text-sm text-[var(--share-body2)]">이 주차에 등록된 자료나 과제가 없어요.</p>:children
+  return target.weekId&&!target.hasResources?<ViewStatus className="text-sm text-[var(--share-body2)]">이 주차에 등록된 자료나 과제가 없어요.</ViewStatus>:children
 }
 
 export function WeekContent({id,children}:{id:string;children:ReactNode}){

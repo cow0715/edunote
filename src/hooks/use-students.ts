@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { StudentWithEnrollments } from '@/lib/types'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 
 type StudentBody = {
   name: string

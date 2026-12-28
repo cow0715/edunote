@@ -1,4 +1,6 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import { useMemo, useState } from 'react'
 import { useSettingsEditState } from '@/components/grade/settings-edit-state'
@@ -66,12 +68,12 @@ export function ExamKeyForm({classId,weekId,tags}: ExamFormProps) {
       onSaved={()=>setDraft(prev=>Object.fromEntries(Object.entries(prev).filter(([key])=>key.startsWith(otherSize+'-'))))}>
       <div className="grid min-w-0 gap-2 @md:grid-cols-[1fr_10rem]">
         <label className="grid min-w-0 gap-1 font-medium">시험 이름
-          <input {...bind('title')} className={examControl} required maxLength={120} placeholder="주간 하프 A형 1회"/>
+          <FieldInput {...bind('title')} className={examControl} required maxLength={120} placeholder="주간 하프 A형 1회"/>
         </label>
         <label className="grid min-w-0 gap-1 font-medium">형식
-          <select className={examControl} value={size} onChange={e=>setSize(Number(e.target.value))}>
+          <NativeSelect className={examControl} value={size} onChange={e=>setSize(Number(e.target.value))}>
             <option value={12}>하프 · 12문항</option><option value={45}>풀 · 45문항</option>
-          </select>
+          </NativeSelect>
         </label>
       </div>
       {hasOtherDraft&&<p className="text-sm text-muted-foreground">{otherSize}문항 형식에도 작성 중인 답안이 있어요.</p>}
@@ -82,18 +84,18 @@ export function ExamKeyForm({classId,weekId,tags}: ExamFormProps) {
         </div>
         {defaults.map((type,i)=><div key={i} className="contents">
           <b className="row-span-2 text-center tabular-nums @xs:row-span-1">{i+1}</b>
-          <select required {...bind('answer'+i)} className={examControl} aria-label={(i+1)+'번 정답'}>
+          <NativeSelect required {...bind('answer'+i)} className={examControl} aria-label={(i+1)+'번 정답'}>
             <option value="">정답</option>{[1,2,3,4,5].map(n=><option key={n}>{n}</option>)}
-          </select>
-          <select {...bind('points'+i,String(size===45?getDefaultMockExamPoints(i+1):2))} className={examControl} aria-label={(i+1)+'번 배점'}>
+          </NativeSelect>
+          <NativeSelect {...bind('points'+i,String(size===45?getDefaultMockExamPoints(i+1):2))} className={examControl} aria-label={(i+1)+'번 배점'}>
             <option value="2">2점</option><option value="3">3점</option>
-          </select>
+          </NativeSelect>
           <div className="col-span-2 mb-2 min-w-0 @xs:col-span-1 @xs:mb-0">
             {tags.length
-              ? <select required {...bind('tagId'+i,type)} className={examControl} aria-label={(i+1)+'번 유형'}>
+              ? <NativeSelect required {...bind('tagId'+i,type)} className={examControl} aria-label={(i+1)+'번 유형'}>
                   <option value="">유형 선택</option>{options}
-                </select>
-              : <input required {...bind('type'+i,type)} className={examControl} aria-label={(i+1)+'번 유형'} list="course-types" placeholder="유형 입력" maxLength={40}/>}
+                </NativeSelect>
+              : <FieldInput required {...bind('type'+i,type)} className={examControl} aria-label={(i+1)+'번 유형'} list="course-types" placeholder="유형 입력" maxLength={40}/>}
           </div>
         </div>)}
       </div>
@@ -119,10 +121,10 @@ export function MissingExamTypes({classId,weekId,tags,exam,missing}: ExamFormPro
       disabled={!dirty} onPendingChange={setSaving} onSaved={()=>setPicked({})}>
       {missing.map(({index,type})=><label key={index} className="grid min-w-0 items-center gap-1 sm:grid-cols-2">
         <span className="break-words text-sm">{index+1}번 · {type}</span>
-        <select name={'tagId'+index} aria-label={(index+1)+'번 연결할 유형'} className={examControl}
+        <NativeSelect name={'tagId'+index} aria-label={(index+1)+'번 연결할 유형'} className={examControl}
           value={picked[index] ?? ''} onChange={e=>setPicked({...picked,[index]:e.target.value})}>
           <option value="">유형 선택</option>{options}
-        </select>
+        </NativeSelect>
       </label>)}
     </ActionForm>
   </details>

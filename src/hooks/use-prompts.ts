@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 
 export function usePrompt(key: string) {
   return useQuery<string | null>({

@@ -1,8 +1,9 @@
 'use client'
+import { confirmAction } from '@/components/ui/confirm-action'
 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTransition } from 'react'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { Button } from '@/components/ui/button'
 
 export function FamilyReview(){
@@ -16,8 +17,8 @@ export function FamilyReview(){
     <h2 className="font-semibold">보호자 번호 중복 · {data.length}건</h2>
     <p className="mt-1 text-muted-foreground">같은 가족인지 확인해 주세요. 연결하면 보호자가 두 학생의 리포트를 볼 수 있어요.</p>
     {data.map(row=>{
-      function decide(allow:boolean){
-        if(allow&&!window.confirm(row.name+' 학생을 '+row.other+' 학생의 '+row.role+' 계정에 연결할까요?'))return
+      async function decide(allow:boolean){
+        if(allow&&!await confirmAction(row.name+' 학생을 '+row.other+' 학생의 '+row.role+' 계정에 연결할까요?'))return
         start(async()=>{
           try{
             const ok=await (await import('./family-review-actions')).reviewFamily(row.id,allow)

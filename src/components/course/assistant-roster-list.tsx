@@ -1,4 +1,5 @@
 'use client'
+import { ViewStatus } from '@/components/ui/view-status'
 
 import {useState, type ReactNode} from 'react'
 import {RosterSearch,searchRoster} from '@/components/attendance/roster-search'
@@ -11,7 +12,7 @@ export function AssistantRosterList({items}:{items:Item[]}){
   const unlinked=items.filter(item=>!item.linked)
   const visible=searchRoster(onlyUnlinked?unlinked:items,query,item=>item.name)
   const shown=new Set(visible.map(item=>item.id))
-  if(!items.length)return <p className="py-8 text-center text-muted-foreground">등록된 학생이 없습니다.</p>
+  if(!items.length)return <ViewStatus className="py-8 text-center text-muted-foreground">등록된 학생이 없습니다.</ViewStatus>
   return <section aria-label="학생 목록">
     <RosterSearch query={query} onChange={setQuery} count={visible.length} priority={false}/>
     <div className="flex flex-wrap gap-2 border-b py-2">

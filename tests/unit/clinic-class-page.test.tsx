@@ -7,7 +7,7 @@ const save = vi.hoisted(()=>vi.fn())
 vi.mock('@/hooks/use-clinic',()=>{
   const classes = [{id:'a',name:'기본반'},{id:'b',name:'심화반'},{id:'c',name:'신규반'}]
   const students = classes.slice(0,2).map((c,i)=>({id:c.id,name:'학생'+i,classes:[c]}))
-  const slots = [null,'b'].map((class_id,i)=>({id:String(i),class_id,weekday:'mon',is_active:true,starts_at:i?'16:00':'18:00',ends_at:'19:00'}))
+  const slots = ['a','b'].map((class_id,i)=>({id:String(i),class_id,weekday:'mon',is_active:true,starts_at:i?'16:00':'18:00',ends_at:'19:00'}))
   return {
     useClinic:()=>({data:{classes,students,slots,enrollments:students.map((s,i)=>({student_id:s.id,clinic_slot_id:String(i),start_date:'2020-01-01'}))}}),
     useSaveClinicSlots:()=>({mutate:save}),
@@ -29,6 +29,7 @@ it('반 선택은 시간표와 배정 명단을 함께 바꾸고 미저장 변�
   const scope=screen.getByLabelText('적용 반') as HTMLSelectElement
   const select=(value:string)=>fireEvent.change(scope,{target:{value}})
   const start=()=>screen.getByLabelText('월 시작 시각') as HTMLInputElement
+  select('a')
   expect(start().value).toBe('18:00')
   select('b')
   expect(start().value).toBe('16:00')
@@ -41,11 +42,14 @@ it('반 선택은 시간표와 배정 명단을 함께 바꾸고 미저장 변�
   expect(save.mock.calls[0][0]).toMatchObject({class_id:'b',slots:expect.arrayContaining([expect.objectContaining({starts_at:'15:30'})])})
 })
 
-it('학생이 없는 반에도 공통 시간표를 복사해 저장할 수 있다',()=>{
+it('학생이 없는 반은 빈 시간표에서 직접 요일을 연다',()=>{
   render(<ClinicPage/>)
   fireEvent.change(screen.getByRole('combobox'),{target:{value:'c'}})
   fireEvent.click(screen.getByText('운영 설정'))
-  fireEvent.click(screen.getByRole('button',{name:'이 반만 저장'}))
+  expect(screen.queryByLabelText('월 시작 시각')).toBeNull()
+  expect(screen.queryByText('공통 시간표')).toBeNull()
+  fireEvent.click(screen.getByRole('button',{name:'수 운영'}))
+  fireEvent.click(screen.getByRole('button',{name:'시간표 저장'}))
   expect(save.mock.calls[0][0].class_id).toBe('c')
   expect(save.mock.calls[0][0].slots).toHaveLength(7)
 })
@@ -67,7 +71,7 @@ it('명단에서 한 학생의 배정만 열고 예외 출석은 변경한 학�
   fireEvent.click(screen.getByRole('button',{name:'학생1 배정 변경'}))
   expect(screen.getByRole('button',{name:'학생1 월요일 해제'})).toBeTruthy()
   fireEvent.click(screen.getByRole('button',{name:'창 닫기'}))
-  fireEvent.change(screen.getByLabelText('반 선택'),{target:{value:'common'}})
+  fireEvent.change(screen.getByLabelText('반 선택'),{target:{value:'a'}})
   fireEvent.click(screen.getByText('출석 관리'))
   expect(screen.getByText('QR 15:20')).toBeTruthy()
   expect(screen.getByText(/확인 필요/)).toBeTruthy()

@@ -1,3 +1,4 @@
+import { NativeSelect } from '@/components/ui/native-select'
 import { VocabResult } from './vocab-result'
 import { RetryFocus } from './retry-focus'
 import { ReviewWords } from './vocab-history'
@@ -49,8 +50,8 @@ export function StaffVocabReview({rounds,fields,submitAction}:Props) {
   return <ActionForm submitAction={submitAction} fields={{...fields,op:'vocabReview'}} label="판정 저장">
     {round.filter(item=>item.verdict==='review').map(item=><label className="grid min-w-0 gap-3 rounded-[20px] border bg-background p-4" key={item.id}>
       <strong className="break-words text-2xl">{item.word}</strong><span className="text-sm text-muted-foreground">등록된 뜻 · {item.meaning || '미등록'}</span><span className="break-words rounded-xl bg-secondary p-3 font-bold">학생 답 · {item.answer}</span>
-      <select className="min-h-12 w-full rounded-xl border bg-background px-3 text-base" name={'decision-'+item.id} required defaultValue=""><option value="" disabled>판정 선택</option>
-        <option value="correct">정답 인정</option><option value="wrong">오답</option></select>
+      <NativeSelect className="min-h-12 w-full rounded-xl border bg-background px-3 text-base" name={'decision-'+item.id} required defaultValue=""><option value="" disabled>판정 선택</option>
+        <option value="correct">정답 인정</option><option value="wrong">오답</option></NativeSelect>
     </label>)}
   </ActionForm>
 }

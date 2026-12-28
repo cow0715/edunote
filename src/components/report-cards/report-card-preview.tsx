@@ -1,4 +1,5 @@
 'use client'
+import { Textarea as FieldTextarea } from '@/components/ui/textarea'
 
 import { schoolLabel } from '@/lib/school-directory'
 import { Minus, Square, BookOpen, BookText, ClipboardCheck, PenLine, X as XIcon, Plus } from 'lucide-react'
@@ -499,7 +500,7 @@ export function ReportCardPreview({ student, card, metrics, previous, academy, c
                   <span className="mt-[5px] w-2 h-2 rounded-full shrink-0" style={{ background: line.color }} />
                   {isEditable ? (
                     <div className="flex-1 flex items-start gap-1.5">
-                      <textarea
+                      <FieldTextarea
                         value={line.text}
                         onChange={(e) => onInsightChange!(i, e.target.value)}
                         className="flex-1 text-sm text-gray-700 leading-relaxed bg-transparent border-none outline-none resize-none p-0 min-h-[20px] print:appearance-none"

@@ -1,4 +1,6 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import { useSearchParams } from 'next/navigation'
 import { ActionForm } from './action-form'
@@ -7,10 +9,10 @@ type Student = { id: string; name: string }
 
 export function RecordStudentSelect({ students }: { students: Student[] }) {
   return <label className="flex min-w-0 flex-wrap items-center gap-2">학생
-    <select className="h-11 min-w-0 max-w-full text-base sm:text-sm" name="studentId" required defaultValue="">
+    <NativeSelect className="h-11 min-w-0 max-w-full text-base sm:text-sm" name="studentId" required defaultValue="">
       <option value="" disabled>학생 선택</option>
       {students.map(student => <option key={student.id} value={student.id}>{student.name}</option>)}
-    </select>
+    </NativeSelect>
   </label>
 }
 
@@ -37,7 +39,7 @@ export function MakeupRecord({ fields, students, weekLabel }: {
         </p>}
         {!recipient && <RecordStudentSelect students={students}/>}
         <label className="min-w-0">유튜브 링크
-          <input className="mt-1 block h-11 w-full min-w-0 text-base sm:text-sm" type="url" inputMode="url"
+          <FieldInput className="mt-1 block h-11 w-full min-w-0 text-base sm:text-sm" type="url" inputMode="url"
             name="url" required autoComplete="off" spellCheck={false} placeholder="https://youtu.be/…"/>
         </label>
         <p className="text-xs text-muted-foreground">학생의 수업 화면에 링크만 표시합니다. 문자는 따로 발송하지 않습니다.</p>

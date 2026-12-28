@@ -1,4 +1,5 @@
 'use client'
+import { toast } from '@/components/ui/feedback'
 
 import { useEffect, useState } from 'react'
 import { myClinic } from '@/app/course/clinic-actions'
@@ -65,8 +66,8 @@ export function StudentClinic() {
       const result = await myClinic({version,ids:draft})
       if (!result.data) return setMessage(result.error)
       setSchedule(result.data)
-      setMessage(result.data.conflict ? '일정이 바뀌었어요. 최신 요일을 확인하고 다시 선택해 주세요.'
-        : draft.length ? '매주 참석할 요일을 저장했어요.' : '클리닉 신청을 취소했어요.')
+      if(result.data.conflict)setMessage('일정이 바뀌었어요. 최신 요일을 확인하고 다시 선택해 주세요.')
+      else toast.success(draft.length?'매주 참석할 요일을 저장했어요':'클리닉 신청을 취소했어요')
       closeSheet()
     } catch {
       setMessage(retry)
@@ -76,7 +77,7 @@ export function StudentClinic() {
   }
 
 
-  const summary = (items:typeof slots) => items.length ? '매주 '+items.map(s=>(s.className ? s.className+' ' : s.legacy ? '기존 공통 ' : '')+days[s.weekday]+'요일').join(' · ') : '미신청'
+  const summary = (items:typeof slots) => items.length ? '매주 '+items.map(s=>s.className+' '+days[s.weekday]+'요일').join(' · ') : '미신청'
   const chosen = slots.filter(slot=>draft?.includes(slot.id))
   return <Sheet open={draft!==null} onOpenChange={open=>{
     if (busy) return
@@ -91,7 +92,7 @@ export function StudentClinic() {
         <span className="min-w-0 flex-1">
           <span className="block text-[17px] font-bold">클리닉</span>
           {enrolled.map(slot=><span key={slot.id} className="block text-[13px] text-[var(--share-body2)] tabular-nums">
-            {slot.className || (slot.legacy ? '기존 공통' : '')} 매주 {days[slot.weekday]}요일 · <span className="whitespace-nowrap">{slot.start}–{slot.end}</span>
+            {slot.className} 매주 {days[slot.weekday]}요일 · <span className="whitespace-nowrap">{slot.start}–{slot.end}</span>
           </span>)}
         </span>
         <span className="max-w-[55%] rounded-xl bg-[var(--share-blue-bg)] px-3 py-2 text-right text-[13px] font-bold text-[var(--share-blue-deep)]">{enrolled.length?'요일 변경':'요일 신청'}
@@ -114,9 +115,8 @@ export function StudentClinic() {
             <span className="grid size-6 place-items-center rounded-full border border-[var(--share-muted)] peer-checked:border-transparent peer-checked:bg-[var(--share-blue-solid)]">
               {checked && <Check size={16} color="white" aria-hidden/>}
             </span>
-            <span className="min-w-0 flex-1 wrap-anywhere font-bold">{slot.className || (slot.legacy ? '기존 공통' : '')} {days[slot.weekday]}요일</span>
+            <span className="min-w-0 flex-1 wrap-anywhere font-bold">{slot.className} {days[slot.weekday]}요일</span>
             <span className="font-semibold tabular-nums">{slot.start}–{slot.end}</span>
-            {slot.legacy && <span className="w-full text-xs">해제하면 공통 시간표에 다시 신청할 수 없어요.</span>}
             {slot.scheduled && <span className="w-full text-xs">변경 예정 · 선생님께 문의하세요</span>}
           </label>
         })}

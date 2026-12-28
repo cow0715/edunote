@@ -1,10 +1,12 @@
 'use client'
+import { ViewStatus } from '@/components/ui/view-status'
+import { confirmAction } from '@/components/ui/confirm-action'
 
 import { useState } from 'react'
 import { errorMessage, runWithLoading } from '@/lib/async-ui'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { Trash2, ChevronDown, ChevronUp, FileText, BarChart2, Loader2, BookOpen } from 'lucide-react'
 import { QuestionList } from './question-list'
 import { ExplanationUploadDialog } from './explanation-upload-dialog'
@@ -76,15 +78,15 @@ export function ExamList({ selectedId, onOpenBook, onRegister }: { selectedId?: 
     },
   })
 
-  if (isLoading) return <p className="text-sm text-muted-foreground">불러오는 중...</p>
+  if (isLoading) return <ViewStatus loading className="text-sm text-muted-foreground">불러오는 중...</ViewStatus>
   if (error) return <div role="alert"><p>{error.message}</p><Button onClick={() => void refetch()}>다시 불러오기</Button></div>
-  if (!exams?.length) return <div className="space-y-3"><p className="text-sm text-muted-foreground">등록된 자료가 없습니다.</p>{onRegister && <Button onClick={onRegister}>자료 등록</Button>}</div>
+  if (!exams?.length) return <div className="space-y-3"><ViewStatus className="text-sm text-muted-foreground">등록된 자료가 없습니다.</ViewStatus>{onRegister && <Button onClick={onRegister}>자료 등록</Button>}</div>
   const visible = exams.filter((exam) => kind === 'all' || (kind === 'book' ? exam.material_kind === 'textbook' : exam.material_kind !== 'textbook'))
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2" aria-label="자료 종류 필터">{[['all','전체'],['exam','기출'],['book','교재']].map(([value,label]) => <Button key={value} aria-pressed={kind === value} variant={kind === value ? 'secondary' : 'ghost'} className="min-h-11" onClick={() => setKind(value)}>{label}</Button>)}</div>
-      {!visible.length && <p className="text-sm text-muted-foreground">이 종류에 등록된 자료가 없습니다.</p>}
+      {!visible.length && <ViewStatus className="text-sm text-muted-foreground">이 종류에 등록된 자료가 없습니다.</ViewStatus>}
       {visible.map((exam) => {
         const isExpanded = expandedId === exam.id
         const qCount = exam.exam_bank_question?.[0]?.count ?? 0
@@ -132,7 +134,7 @@ export function ExamList({ selectedId, onOpenBook, onRegister }: { selectedId?: 
                 </button>
                 )}
                 <button
-                  onClick={() => { if (confirm('이 자료와 모든 문항을 삭제하시겠습니까?')) deleteMutation.mutate(exam.id) }}
+                  onClick={async () => { if (await confirmAction('이 자료와 모든 문항을 삭제하시겠습니까?')) deleteMutation.mutate(exam.id) }}
                   aria-label={`${exam.title} 삭제`}
                   className="min-h-11 min-w-11 rounded-xl p-3 text-muted-foreground hover:bg-muted hover:text-destructive"
                 >

@@ -5,7 +5,7 @@ import hoverStyles from '@/components/ui/backoffice-interactions.module.css'
 
 import { useEffect, useMemo, useState } from 'react'
 import { CheckCircle2, FileText, Loader2, MessageSquare, RefreshCw, Search, Send, Users } from 'lucide-react'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { errorMessage, runWithLoading } from '@/lib/async-ui'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'

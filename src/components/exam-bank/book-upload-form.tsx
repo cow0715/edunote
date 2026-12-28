@@ -3,7 +3,7 @@ import { BOOK_FILE_BUDGET_USD } from '@/lib/pdf-import/cost-limits'
 
 import { useId, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { createClient } from '@/lib/supabase/client'
 import { examPdfUploadPath } from '@/lib/pdf-import/client'
 import { bookFileHints, bookTitle } from '@/lib/book-pdf/catalog'

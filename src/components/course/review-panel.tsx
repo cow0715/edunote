@@ -1,7 +1,9 @@
 'use client'
+import { confirmAction } from '@/components/ui/confirm-action'
+import { NativeSelect } from '@/components/ui/native-select'
 import {useEffect,useState,useTransition,type Dispatch,type SetStateAction} from 'react'
 import {useRouter} from 'next/navigation'
-import {toast} from 'sonner'
+import {toast} from '@/components/ui/feedback'
 
 import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
@@ -69,10 +71,10 @@ export function ReviewPanel({id,selected,onSelect,onAsset,readable,review,enable
   problems.push(...inspectionIssues(id,copy,options?.origin))
   if(options?.categories.length&&category&&!options.categories.some(c=>c.code===category))problems.push('카테고리를 다시 선택하세요.')
   if(dirty)problems.push('변경한 문구를 저장하세요.')
-  function run(action:'submit'|'refresh'|'retry'){
+  async function run(action:'submit'|'refresh'|'retry'){
     if(action==='submit'&&problems.length)return
-    if(action==='submit'&&copy.format==='image'&&!asset&&!confirm('저장한 이미지를 SOLAPI에 업로드할까요?'))return
-    if(action!=='refresh'&&!confirm(action==='submit'?'저장한 공통 문구를 SOLAPI에 등록하고 카카오 검수를 요청할까요?':'등록된 버전의 검수를 요청할까요?'))return
+    if(action==='submit'&&copy.format==='image'&&!asset&&!await confirmAction('저장한 이미지를 SOLAPI에 업로드할까요?'))return
+    if(action!=='refresh'&&!await confirmAction(action==='submit'?'저장한 공통 문구를 SOLAPI에 등록하고 카카오 검수를 요청할까요?':'등록된 버전의 검수를 요청할까요?'))return
     start(async()=>{
       try{
         let fileId=asset
@@ -117,10 +119,10 @@ export function ReviewPanel({id,selected,onSelect,onAsset,readable,review,enable
       {latest.status==='PENDING'&&<Button disabled={!enabled||pending} onClick={()=>run('retry')}>등록본 검수 요청</Button>}
     </div>:<div className="grid min-w-0 gap-3">
         <label className="grid gap-1 font-medium">카테고리
-          <select className="min-h-11 min-w-0 rounded-xl border bg-background px-3" disabled={!options||pending} value={category} onChange={e=>options?.categories.length?onSelect(e.target.value):setDemo(e.target.value)}>
+          <NativeSelect className="min-h-11 min-w-0 rounded-xl border bg-background px-3" disabled={!options||pending} value={category} onChange={e=>options?.categories.length?onSelect(e.target.value):setDemo(e.target.value)}>
             <option value="">{options?'목록에서 선택':'불러오는 중…'}</option>
             {list.map(item=><option key={item.code} value={item.code}>{item.name}</option>)}
-          </select>
+          </NativeSelect>
         </label>
         {!options?.categories.length&&<p className="text-xs text-muted-foreground">{options?.online?'목록 조회 실패 · API 권한과 허용 IP를 확인하세요.':'연동 전 예시 목록입니다. 실제 검수에 사용되지 않습니다.'} <button className="min-h-11 underline" type="button" onClick={()=>setReload(v=>v+1)}>다시 조회</button></p>}
         <div className="rounded-xl bg-muted p-3 text-sm" role="status">

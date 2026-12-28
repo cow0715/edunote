@@ -1,4 +1,7 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
+import { confirmAction } from '@/components/ui/confirm-action'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import { startTransition, useActionState, useEffect, useState } from 'react'
 import { ChevronDown, CircleCheck, Download, LoaderCircle, QrCode, RefreshCw, Settings2, X } from 'lucide-react'
@@ -68,14 +71,14 @@ export function ClassQrSettings({ classId, name, weeks }: { classId: string; nam
               end.setCustomValidity((start.value||end.value)&&(!start.value||!end.value||start.value>=end.value)?'시작과 종료를 순서대로 입력하거나 모두 비워 주세요.':'')
             }}>
               <label className="grid min-w-0 gap-2 font-medium">신규 등록 · 수강 시작 주차
-                <select name="week" className="min-h-12 w-full min-w-0 rounded-xl bg-muted px-3 text-base" defaultValue={state.url?state.week??'':weeks.find(w=>w.id===weekId)?.id??weeks[0]?.id}>
+                <NativeSelect name="week" className="min-h-12 w-full min-w-0 rounded-xl bg-muted px-3 text-base" defaultValue={state.url?state.week??'':weeks.find(w=>w.id===weekId)?.id??weeks[0]?.id}>
                   <option value="">신규 등록 닫기 · 출석만 허용</option>
                   {weeks.map(w=><option key={w.id} value={w.id}>{w.week_number}주차 · {w.start_date}</option>)}
-                </select>
+                </NativeSelect>
               </label>
               <div className="grid grid-cols-2 gap-3 max-[359px]:grid-cols-1">
                 {(['starts','ends'] as const).map(key=><label key={key} className="grid min-w-0 gap-2 font-medium">{key==='starts'?'수업 시작':'수업 종료'}
-                  <input type="time" name={key} defaultValue={state[key]} className="min-h-12 w-full min-w-0 rounded-xl bg-muted px-2 text-base dark:[color-scheme:dark]"/>
+                  <FieldInput type="time" name={key} defaultValue={state[key]} className="min-h-12 w-full min-w-0 rounded-xl bg-muted px-2 text-base dark:[color-scheme:dark]"/>
                 </label>)}
               </div>
               <p className="break-keep text-[13px] leading-5 text-muted-foreground">시작 60분 전부터 종료 30분 후까지 출석할 수 있어요. 시작 시각이 지나면 지각으로 기록해요. 두 칸을 비우면 수업일 하루 종일 출석할 수 있어요.</p>
@@ -88,8 +91,10 @@ export function ClassQrSettings({ classId, name, weeks }: { classId: string; nam
               <ChevronDown aria-hidden className="ml-auto size-5 text-muted-foreground transition-transform group-open:rotate-180"/>
             </summary>
             <p className="mb-3 text-sm leading-5 text-destructive">기존 인쇄물과 진행 중인 등록이 무효화돼요.</p>
-            <form action={submit} className="grid grid-cols-2 gap-3" onSubmit={e=>{
-              if(!window.confirm('기존 인쇄물과 진행 중인 등록이 무효화됩니다. 계속할까요?'))e.preventDefault()
+            <form action={submit} className="grid grid-cols-2 gap-3" onSubmit={async e=>{
+              e.preventDefault()
+              const form=new FormData(e.currentTarget,(e.nativeEvent as SubmitEvent).submitter)
+              if(await confirmAction('기존 인쇄물과 진행 중인 등록이 무효화됩니다. 계속할까요?'))startTransition(()=>submit(form))
             }}>
               <input type="hidden" name="week" value={state.week??''}/>
               <input type="hidden" name="starts" value={state.starts??''}/>

@@ -1,4 +1,6 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
+import { confirmAction } from '@/components/ui/confirm-action'
 
 import { AutoTextarea } from '../../components/homepage/auto-textarea'
 import { HomepageSelect } from '../../components/homepage/homepage-select'
@@ -134,7 +136,7 @@ function QuestionForm({ busy, onCreate }: { busy: boolean; onCreate: (form: HTML
     {visible && <p id="publication" className={s.publication} role="note">
       운영자 검토 후 질문 제목과 내용, 답변을 홈페이지에 공개하는 데 동의합니다.
     </p>}
-    <input className={s.subject} name="title" aria-label="제목" placeholder="제목" required maxLength={120} readOnly={busy} />
+    <FieldInput className={s.subject} name="title" aria-label="제목" placeholder="제목" required maxLength={120} readOnly={busy} />
     <AutoTextarea name="body" aria-label="질문 내용" placeholder="질문 내용" required maxLength={2500} rows={6} readOnly={busy} />
     <div className={s.attachment}>
       <label className={s.picker}>
@@ -205,8 +207,8 @@ export function Questions({ privacy = { contact: '', url: '' }, initialView, can
     return () => window.removeEventListener('beforeunload', warn)
   }, [write])
 
-  function canLeave() {
-    return !busy && (!write || !draft() || window.confirm('작성한 질문이 사라집니다. 작성을 그만둘까요?'))
+  async function canLeave() {
+    return !busy && (!write || !draft() || await confirmAction('작성한 질문이 사라집니다. 작성을 그만둘까요?'))
   }
 
   function refresh(target: Position = page) {
@@ -333,15 +335,15 @@ export function Questions({ privacy = { contact: '', url: '' }, initialView, can
       <header>
         <a href={board}><ArrowLeft size={18} />추지혜 영어</a>
         {nonce && !checking && !failed && <button type="button" disabled={busy} aria-label="질문 게시판 로그아웃"
-          title="질문 게시판 로그아웃" onClick={() => { if (canLeave()) void submit({ kind: 'logout' }) }}>
+          title="질문 게시판 로그아웃" onClick={async () => { if (await canLeave()) void submit({ kind: 'logout' }) }}>
           <LogOut size={20} aria-hidden="true" />
         </button>}
       </header>
       <h1 ref={title} tabIndex={-1}>질문과 답변</h1>
       <nav aria-label="내 질문 메뉴">
-        <Link href={mine} aria-current={!write ? 'page' : undefined} onClick={event => {
-          if (!write || !canLeave()) event.preventDefault()
-          else setMessage('')
+        <Link href={mine} aria-current={!write ? 'page' : undefined} onClick={async event => {
+          event.preventDefault()
+          if(write && await canLeave()){setMessage('');router.push(mine)}
         }}>내 질문</Link>
         <Link href={compose} aria-current={write ? 'page' : undefined} onClick={event => { if (write || busy) event.preventDefault(); else setMessage('') }}>질문하기</Link>
       </nav>

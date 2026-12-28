@@ -1,3 +1,4 @@
+import { ViewStatus } from '@/components/ui/view-status'
 import {allowed} from '@/lib/week-policy'
 import {onlineList} from '@/app/course/online/service'
 import { classifyCourseItems } from '@/lib/course-taxonomy'
@@ -281,7 +282,7 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
 type View = 'allTasks' | 'lessons' | 'tasks' | 'home' | 'score' | 'analysis' | 'wrongnote'
 export async function CourseSummary({ studentId, periodId, parent=false, view = 'home',sheets,overview }: { overview?: WeeklyOverview; sheets?:WeeklySheet[]; parent?:boolean; studentId: string; periodId?: string; view?: View }) {
   const course = await loadCourse(studentId, periodId,parent)
-  if (!course) return view==='tasks'?<Card title={parent?'이번 주 시험':'이번 주 할 일'}><p className="text-sm">선택한 기간에 등록된 수업이 없어요.</p></Card>:null
+  if (!course) return view==='tasks'?<Card title={parent?'이번 주 시험':'이번 주 할 일'}><ViewStatus className="text-sm">선택한 기간에 등록된 수업이 없어요.</ViewStatus></Card>:null
   const { own, weeks, exams, activities, attempts } = course
   if(view==='allTasks')return WeeklyWork(course,studentId,true)
   if (view==='tasks') return (await WeeklyWork(course,studentId,false,sheets,overview)) ?? <Card title={own?'이번 주 할 일':'이번 주 시험'}><p className="text-sm">{own?'이번 주에 등록된 할 일이 없어요.':'이번 주에 등록된 시험이 없어요.'}</p></Card>
@@ -293,7 +294,7 @@ export async function CourseSummary({ studentId, periodId, parent=false, view = 
         ? '첫 답안을 제출하면 유형별 정답률과 복습할 문제를 볼 수 있어요.'
         : '이 기간에 공개된 모의고사 결과가 아직 없어요.'}</p>
     </Card>
-    if (!results.length) return <p>아직 확인할 수 있는 모의고사 결과가 없어요.</p>
+    if (!results.length) return <ViewStatus>아직 확인할 수 있는 모의고사 결과가 없어요.</ViewStatus>
     if (view === 'wrongnote' && !own) return null
     const chronological = [...results].reverse().sort((a, b) => a.date.localeCompare(b.date))
     if (view === 'score') return <CourseExamRecords chronological={chronological} weeks={weeks} own={own}/>
@@ -304,7 +305,7 @@ export async function CourseSummary({ studentId, periodId, parent=false, view = 
     {(own || exams.length>0 || activities.length>0) && <section className="grid gap-3 rounded-[20px] bg-[var(--share-card)] p-5">
     <div className="flex items-center justify-between"><h2 className="font-extrabold">{view==='lessons'?'주차별 수업 자료':'내 수업'}</h2>{view!=='lessons'&&(own?<Link href="/course/account" className="inline-flex min-h-11 shrink-0 items-center px-2 text-xs font-semibold text-[var(--share-blue-deep)]">내 계정</Link>:<Link href="/course" className="text-xs">학생 로그인</Link>)}</div>
     <LessonMaterials>
-    {view==='lessons' && !activities.some(t=>t.kind!=='question') && <p className="text-sm">등록된 수업 자료가 없어요.</p>}
+    {view==='lessons' && !activities.some(t=>t.kind!=='question') && <ViewStatus className="text-sm">등록된 수업 자료가 없어요.</ViewStatus>}
     {(weeks??[]).map(week=>{
       const list=view==='lessons'?[]:exams.filter(e=>e.week_id===week.id && attempts.some(a=>a.exam_id===e.id))
       const tasks=activities.filter(t=>t.week_id===week.id&&t.kind!=='question')

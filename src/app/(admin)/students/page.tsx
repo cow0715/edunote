@@ -1,4 +1,7 @@
 'use client'
+import { ViewStatus } from '@/components/ui/view-status'
+import { confirmAction } from '@/components/ui/confirm-action'
+import { NativeSelect } from '@/components/ui/native-select'
 import { schoolLabel, schoolSearchText } from '@/lib/school-directory'
 import {directPortalEnabled} from '@/lib/direct-portal'
 
@@ -24,7 +27,7 @@ import { useClasses } from '@/hooks/use-classes'
 import { Student, StudentWithEnrollments } from '@/lib/types'
 import * as XLSX from 'xlsx'
 import { buildStudentWorkbook } from '@/lib/student-export'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 
 type SortKey = 'name' | 'school' | 'grade' | 'class' | 'joined_at' | 'left_at'
 type SortDir = 'asc' | 'desc'
@@ -91,7 +94,7 @@ function parseStoredListState(raw: string): StoredListState | null {
 }
 
 export default function StudentsPage(){
-  return <Suspense fallback={<p>학생 명부 불러오는 중…</p>}><StudentList/></Suspense>
+  return <Suspense fallback={<ViewStatus loading>학생 명부 불러오는 중…</ViewStatus>}><StudentList/></Suspense>
 }
 
 function StudentList() {
@@ -243,8 +246,8 @@ function StudentList() {
     setDetailId(s.id)
   }
 
-  function handleDelete(id: string) {
-    if (confirm('학생을 삭제하시겠습니까? 관련 데이터가 모두 삭제됩니다.')) {
+  async function handleDelete(id: string) {
+    if (await confirmAction('학생을 삭제하시겠습니까? 관련 데이터가 모두 삭제됩니다.')) {
       deleteStudent.mutate(id)
     }
   }
@@ -308,7 +311,7 @@ function StudentList() {
         <Button className="min-h-11" variant="secondary" aria-expanded={showFilters} aria-controls="student-filters" onClick={()=>setShowFilters(!showFilters)}>필터·정렬{filtersUsed?' '+filtersUsed:''}</Button>
         {hasFilter&&<Button variant="ghost" className="min-h-11 px-2" onClick={resetFilters}>초기화</Button>}
         <div id="student-filters" className={'basis-full grid-cols-2 gap-2 max-sm:[&_select]:text-base '+(showFilters?'grid sm:grid-cols-4':'hidden')}>
-        <select
+        <NativeSelect
           aria-label="학년 필터" value={searchGrade}
           onChange={(e) => setSearchGrade(e.target.value)}
           className="min-h-11 min-w-0 max-w-full rounded-xl border border-input bg-background px-2 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
@@ -317,8 +320,8 @@ function StudentList() {
           {gradeOptions.map((g) => (
             <option key={g} value={g}>{g}</option>
           ))}
-        </select>
-        <select
+        </NativeSelect>
+        <NativeSelect
           aria-label="반 필터" value={searchClass}
           onChange={(e) => setSearchClass(e.target.value)}
           className="min-h-11 min-w-0 max-w-full rounded-xl border border-input bg-background px-2 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
@@ -327,8 +330,8 @@ function StudentList() {
           {classes.map((c) => (
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
-        </select>
-        <select
+        </NativeSelect>
+        <NativeSelect
           aria-label="재원 상태 필터" value={searchStatus}
           onChange={(e) => setSearchStatus(e.target.value as 'all' | 'active' | 'withdrawn')}
           className="min-h-11 min-w-0 max-w-full rounded-xl border border-input bg-background px-2 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
@@ -336,7 +339,7 @@ function StudentList() {
           <option value="all">전체 상태</option>
           <option value="active">재원·미배정</option>
           <option value="withdrawn">퇴원</option>
-        </select>
+        </NativeSelect>
         <Button className="min-h-11 px-2" variant="ghost" onClick={handleExportExcel} disabled={!students?.length}><Download/>엑셀 내보내기</Button>
         </div>
       </div>

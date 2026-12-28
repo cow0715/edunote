@@ -1,4 +1,5 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
 
 import { AnswerPhotoDialog } from './answer-photo-dialog'
 import { useCaptureRuntime } from './capture-runtime'
@@ -6,7 +7,7 @@ import { useCaptureRuntime } from './capture-runtime'
 import { useEffect, useState } from 'react'
 import { Camera, Lock } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { runWithLoading } from '@/lib/async-ui'
 import { GradeRow } from '@/hooks/use-grade'
 import { cn } from '@/lib/utils'
@@ -159,7 +160,7 @@ export function VocabSheetContent({ row, weekId, weekScoreId, vocabAnswers, voca
 
             const renderAnswerControls = (a: VocabAnswerRow, inputClass: string) => (
               <>
-                <input
+                <FieldInput
                   aria-label={a.number+"번 단어 답안"}
                   className={cn(
                     'min-h-11 min-w-0 border-b border-border bg-transparent text-base sm:min-h-8 sm:text-sm outline-none focus:border-[var(--share-blue)] px-0.5',

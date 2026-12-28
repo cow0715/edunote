@@ -1,4 +1,5 @@
 'use client'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import { useState, type FormEvent } from 'react'
 import { Archive, ChevronDown, Pencil, Plus, Search, X } from 'lucide-react'
@@ -66,10 +67,10 @@ function NameEditor({ edit, areas, tags, onSaved, onCancel }: {
       </label>
       {edit.kind === 'type' && edit.tag && <label className="grid min-w-0 gap-1.5 text-[13px] font-semibold">
         소속 영역
-        <select value={areaId} onChange={event => setAreaId(event.target.value)} disabled={pending}
+        <NativeSelect value={areaId} onChange={event => setAreaId(event.target.value)} disabled={pending}
           className="h-11 w-full min-w-0 rounded-xl border border-input bg-[var(--share-box-on-card)] px-2 text-base font-normal md:text-sm">
           {areas.map(area => <option key={area.id} value={area.id}>{area.name}</option>)}
-        </select>
+        </NativeSelect>
       </label>}
     </div>
     {(duplicate || error) && <p role="alert" className="text-sm text-[var(--share-red-deep)]">

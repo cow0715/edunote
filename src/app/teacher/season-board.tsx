@@ -1,4 +1,6 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
+import { ViewStatus } from '@/components/ui/view-status'
 
 import { ArrowLeft, ArrowRight, PenLine, Search } from 'lucide-react'
 import type { Item } from '@/components/homepage/studio/catalog'
@@ -65,14 +67,14 @@ export function SeasonBoard({kind,params,notices}:Props){
         <input type="hidden" name="board" value={kind}/>
         {resources&&grade&&<input type="hidden" name="grade" value={grade}/>}
         {category&&<input type="hidden" name="category" value={category}/>}
-        <input type="search" name="q" aria-label={questions?'질문 검색':resources?'자료 검색':'공지 검색'} placeholder={questions?'질문 검색':resources?'자료 검색':'공지 검색'} defaultValue={query}/>
+        <FieldInput type="search" name="q" aria-label={questions?'질문 검색':resources?'자료 검색':'공지 검색'} placeholder={questions?'질문 검색':resources?'자료 검색':'공지 검색'} defaultValue={query}/>
         <button aria-label="검색"><Search size={20}/></button>
       </form>
       <div className="boardList">
         {visible.map(r=><a key={r.id} href={href({id:r.id})}><small>{r.category}　{r.date}</small><strong>{r.title}</strong><ArrowRight size={18}/></a>)}
         {!resources&&!visible.length&&<p>{query||category?'검색 결과가 없습니다.':'등록된 글이 없습니다.'}</p>}
       </div>
-      {resources&&!visible.length&&<div className="gate"><b>{grade?'고'+grade+' ':''}{category||'수업'} 자료</b><p>검색 결과가 없습니다.</p></div>}
+      {resources&&!visible.length&&<div className="gate"><b>{grade?'고'+grade+' ':''}{category||'수업'} 자료</b><ViewStatus>검색 결과가 없습니다.</ViewStatus></div>}
       {questions&&<a className="return" href="/teacher#contact">수강 문의 <ArrowRight size={17}/></a>}
     </>}
   </main>

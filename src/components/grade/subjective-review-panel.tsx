@@ -1,11 +1,12 @@
 'use client'
+import { confirmAction } from '@/components/ui/confirm-action'
 
 import { questionLabel } from '@/lib/question-presentation'
 
 import { useEffect, useRef, useState } from 'react'
 import { Check, X } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { cn } from '@/lib/utils'
 import { ExamQuestion } from '@/lib/types'
 import { GradeRow } from '@/hooks/use-grade'
@@ -334,7 +335,7 @@ export function SubjectiveReviewPanel({
       <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pr-28">
         {onDone && pendingCount === 0 && <Button type="button" variant="outline" onClick={onDone}>성적표로</Button>}
         <p className="text-sm text-muted-foreground">{pendingCount ? `미저장 판정 ${pendingCount}건` : needsReviewTotal ? '정답 또는 오답을 선택하세요.' : '검토를 마쳤습니다.'}</p>
-        {pendingCount > 0 && <Button type="button" variant="ghost" onClick={() => { if (window.confirm('저장하지 않은 판정을 모두 취소할까요?')) setOverrides(new Map()) }}>변경 모두 취소</Button>}
+        {pendingCount > 0 && <Button type="button" variant="ghost" onClick={async () => { if (await confirmAction('저장하지 않은 판정을 모두 취소할까요?')) setOverrides(new Map()) }}>변경 모두 취소</Button>}
         <Button
           onClick={() => confirm.mutate()}
           disabled={confirm.isPending || pendingCount === 0}

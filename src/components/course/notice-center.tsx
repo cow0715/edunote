@@ -1,4 +1,8 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
+import { Textarea as FieldTextarea } from '@/components/ui/textarea'
+import { confirmAction } from '@/components/ui/confirm-action'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import {NoticeSchedule} from './notice-schedule'
 import {fieldsFor,preflight} from '@/lib/notice-planning'
@@ -16,7 +20,7 @@ import {useRef,useState,useTransition} from 'react'
 import Link from 'next/link'
 import {useRouter} from 'next/navigation'
 import {Bell,BellOff,Check,ChevronRight} from 'lucide-react'
-import {toast} from 'sonner'
+import {toast} from '@/components/ui/feedback'
 import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog'
@@ -45,9 +49,9 @@ export function NoticeCenter({lessonsEnabled=false,showHistory,smsError,canRead=
   const [tab,setTab]=useState((classId!=='all'||showHistory)?2:5)
   const [previewOnly,setPreviewOnly]=useState(false)
   const [expandedRule,setExpandedRule]=useState<Kind>()
-  function navigate(next:number){
-    if(next===tab||pending||!leaveEditor())return
-    setPreviewOnly(false)
+  async function navigate(next:number){
+    if(next===tab||pending||(hasEdits&&!await confirmAction('수정 중인 문구를 취소할까요?')))return
+    leaveEditor()
     setTab(next)
   }
   const [draft,setDraft]=useState(local??base)
@@ -90,20 +94,20 @@ export function NoticeCenter({lessonsEnabled=false,showHistory,smsError,canRead=
     const item=draft.rules[k]
     const off=!item.student&&!item.parent
     return <>
-              <select aria-label={events[k][0]+' 받는 사람'} className={select} value={item.student?(item.parent?'both':'student'):item.parent?'parent':'off'} onChange={e=>change(k,{student:['both','student'].includes(e.target.value),parent:['both','parent'].includes(e.target.value)})}>
+              <NativeSelect aria-label={events[k][0]+' 받는 사람'} className={select} value={item.student?(item.parent?'both':'student'):item.parent?'parent':'off'} onChange={e=>change(k,{student:['both','student'].includes(e.target.value),parent:['both','parent'].includes(e.target.value)})}>
                 <option value="off">사용 안 함</option><option value="both">학생 + 보호자</option><option value="student">학생만</option><option value="parent">보호자만</option>
-              </select>
-              {k==='weekly'?<select aria-label="리포트 요일" className={select} disabled={off} value={draft.weekday} onChange={e=>setDraft({...draft,weekday:Number(e.target.value)})}>{[...'일월화수목금토'].map((day,i)=><option key={day} value={i}>{day}요일</option>)}</select>:
-                <select className={select} aria-label={events[k][0]+' 발송 시점'} disabled={off} value={item.time?'time':'now'} onChange={e=>change(k,{time:e.target.value==='time'?'18:00':''})}><option value="now">발생 즉시</option><option value="time">시간 지정</option></select>}
-              {(item.time||k==='weekly')&&<input disabled={off} className="min-h-11 min-w-0 rounded-xl border bg-background px-2" type="time" aria-label={events[k][0]+' 시각'} value={item.time} onChange={e=>change(k,{time:e.target.value})}/>}
+              </NativeSelect>
+              {k==='weekly'?<NativeSelect aria-label="리포트 요일" className={select} disabled={off} value={draft.weekday} onChange={e=>setDraft({...draft,weekday:Number(e.target.value)})}>{[...'일월화수목금토'].map((day,i)=><option key={day} value={i}>{day}요일</option>)}</NativeSelect>:
+                <NativeSelect className={select} aria-label={events[k][0]+' 발송 시점'} disabled={off} value={item.time?'time':'now'} onChange={e=>change(k,{time:e.target.value==='time'?'18:00':''})}><option value="now">발생 즉시</option><option value="time">시간 지정</option></NativeSelect>}
+              {(item.time||k==='weekly')&&<FieldInput disabled={off} className="min-h-11 min-w-0 rounded-xl border bg-background px-2" type="time" aria-label={events[k][0]+' 시각'} value={item.time} onChange={e=>change(k,{time:e.target.value})}/>}
     </>
   }
   function deadline(k:'mock'|'vocab'){
     return <>
-          <select className={select} aria-label={events[k][0]+' 기한'} value={draft.rules[k].retryDays??3} onChange={e=>change(k,{retryDays:Number(e.target.value)})}>
+          <NativeSelect className={select} aria-label={events[k][0]+' 기한'} value={draft.rules[k].retryDays??3} onChange={e=>change(k,{retryDays:Number(e.target.value)})}>
             {Array.from({length:31},(_,day)=><option key={day} value={day}>{day?day+'일 후':'당일'}</option>)}
-          </select>
-          <input type="time" className="min-h-11 rounded-xl border bg-background px-2" aria-label={events[k][0]+' 마감 시각'} value={draft.rules[k].retryTime??'21:00'} onChange={e=>change(k,{retryTime:e.target.value})}/>
+          </NativeSelect>
+          <FieldInput type="time" className="min-h-11 rounded-xl border bg-background px-2" aria-label={events[k][0]+' 마감 시각'} value={draft.rules[k].retryTime??'21:00'} onChange={e=>change(k,{retryTime:e.target.value})}/>
     </>
   }
   const designKey:TalkKey=editingParent?'guardian':kind
@@ -117,16 +121,16 @@ export function NoticeCenter({lessonsEnabled=false,showHistory,smsError,canRead=
   const editing=!!before
   const banner=scope!=='all'?undefined:editing&&imageDraft!==undefined?imageDraft?.src:banners[designKey]
   const draftIssues=editing?preflight(designKey,copyFor(draft,designKey),'000000',!!banner,true):[]
+  const hasEdits=!!before&&(imageDraft!==undefined||JSON.stringify(before)!==JSON.stringify(draft))
   function leaveEditor(){
-    if(before&&(imageDraft!==undefined||JSON.stringify(before)!==JSON.stringify(draft))&&!confirm('수정 중인 문구를 취소할까요?'))return false
     if(before)setDraft(before)
     setBefore(null)
     setChecking(false)
     setPreviewOnly(false)
-    return true
   }
-  function choose(key:TalkKey){
-    if(key===designKey||!leaveEditor())return
+  async function choose(key:TalkKey){
+    if(key===designKey||(hasEdits&&!await confirmAction('수정 중인 문구를 취소할까요?')))return
+    leaveEditor()
     setKind(key==='guardian'?'invite':key)
     setParentDraft(key==='guardian')
   }
@@ -137,8 +141,8 @@ export function NoticeCenter({lessonsEnabled=false,showHistory,smsError,canRead=
     setChecking(false)
     if(unedited)applyPreset()
   }
-  function applyPreset(){
-    if(!unedited&&!confirm('현재 편집 중인 문구를 추천 시안으로 바꿀까요? 설정을 저장하기 전까지 기존 설정은 유지됩니다.'))return
+  async function applyPreset(){
+    if(!unedited&&!await confirmAction('현재 편집 중인 문구를 추천 시안으로 바꿀까요? 설정을 저장하기 전까지 기존 설정은 유지됩니다.'))return
     if(kind==='invite'){
       editTemplate({text:preset.body,template:''})
     }else{
@@ -204,14 +208,15 @@ export function NoticeCenter({lessonsEnabled=false,showHistory,smsError,canRead=
     {tab===5&&JSON.stringify(draft)!==JSON.stringify(local??base)&&<p className={muted}>저장하지 않은 변경사항은 예상 일정에서 제외됩니다.</p>}
     {tab===5&&<NoticeSchedule classes={classes} initialClass={classId} base={base} overrides={overrides} triggers={triggers}/>}
     {tab!==2&&tab!==5&&!editing&&<div className={'z-10 flex flex-wrap items-center gap-2 bg-background py-1 sm:sticky sm:top-0 '+(tab===0&&JSON.stringify(draft)!==JSON.stringify(local??base)?'max-sm:sticky max-sm:top-0':'')}>
-      {Object.keys(overrides).length?<select className={select} aria-label="기존 예외 설정 확인" value={scope} onChange={e=>{
-        if(JSON.stringify(draft)!==JSON.stringify(local??base)&&!confirm('저장하지 않은 변경사항을 버릴까요?'))return
-        setChecking(false);setScope(e.target.value);setDraft(overrides[e.target.value]??base)
+      {Object.keys(overrides).length?<NativeSelect className={select} aria-label="기존 예외 설정 확인" value={scope} onChange={async e=>{
+        const nextScope=e.target.value
+        if(JSON.stringify(draft)!==JSON.stringify(local??base)&&!await confirmAction('저장하지 않은 변경사항을 버릴까요?'))return
+        setChecking(false);setScope(nextScope);setDraft(overrides[nextScope]??base)
       }}>
         <option value="all">전체 공통 · 기존 예외 {Object.keys(overrides).length}개</option>
         {classes.filter(c=>overrides[c.id]).map(c=><option key={c.id} value={c.id}>{c.name} 예외</option>)}
-      </select>:<b className="text-sm">전체 수업 공통</b>}
-      {local&&<Button disabled={pending} variant="outline" onClick={()=>{if(confirm('이 반의 예외 설정을 삭제하고 공통 설정을 적용할까요?'))run(async()=>{await saveNotice(scope,null);setScope('all');setDraft(base);router.refresh()})}}>공통 설정으로 복원</Button>}
+      </NativeSelect>:<b className="text-sm">전체 수업 공통</b>}
+      {local&&<Button disabled={pending} variant="outline" onClick={async ()=>{if(await confirmAction('이 반의 예외 설정을 삭제하고 공통 설정을 적용할까요?'))run(async()=>{await saveNotice(scope,null);setScope('all');setDraft(base);router.refresh()})}}>공통 설정으로 복원</Button>}
       {JSON.stringify(draft)!==JSON.stringify(scope==='all'?base:local??base)&&<span role="status" className="text-sm font-semibold text-primary">저장하지 않은 변경사항</span>}
       {tab===0&&JSON.stringify(draft)!==JSON.stringify(local??base)&&<Button variant="ghost" disabled={pending} onClick={()=>setDraft(local??base)}>변경 취소</Button>}
       {((tab!==1&&tab!==0)||checking||JSON.stringify(draft)!==JSON.stringify(local??base))&&<Button disabled={pending} className="ml-auto" onClick={save}><Check size={16}/>{pending?'저장 중…':'설정 저장'}</Button>}
@@ -261,9 +266,9 @@ export function NoticeCenter({lessonsEnabled=false,showHistory,smsError,canRead=
             </button>)}
         </div>
         <div className="min-w-0">
-          <select className={select+' mb-3 w-full sm:hidden'} disabled={pending} aria-label="알림 선택" value={designKey} onChange={e=>choose(e.target.value as TalkKey)}>
+          <NativeSelect className={select+' mb-3 w-full sm:hidden'} disabled={pending} aria-label="알림 선택" value={designKey} onChange={e=>choose(e.target.value as TalkKey)}>
             {[...kinds.filter(k=>k!=='mock'),'guardian' as const].map(k=><option key={k} value={k}>{k==='guardian'?'보호자 가입 안내':k==='invite'?'학생 가입 안내':events[k][0]}</option>)}
-          </select>
+          </NativeSelect>
 
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-semibold">{preset.title} <span className={muted}>{reviewStatus(designKey)}</span></h2>
@@ -288,17 +293,17 @@ export function NoticeCenter({lessonsEnabled=false,showHistory,smsError,canRead=
                 }}>검수본으로 초안 채우기</Button>}
               </div>
               {kind!=='invite'&&<label className="grid gap-2 text-sm font-semibold">템플릿 유형
-                <select className={select+' w-full'} disabled={pending} value={rule.format??(rule.headline?'title':'plain')} onChange={e=>{
+                <NativeSelect className={select+' w-full'} disabled={pending} value={rule.format??(rule.headline?'title':'plain')} onChange={e=>{
                   const format=e.target.value as Rule['format']
                   change(kind,{format,headline:format==='title'||format==='list'?rule.headline||preset.title:''})
                 }}>
                   <option value="plain">기본형</option><option value="title">강조형</option>
                   <option value="image">이미지형</option>
                   {preset.items?.length&&<option value="list">리스트형</option>}
-                </select>
+                </NativeSelect>
               </label>}
               {rule.format==='image'&&(scope==='all'?<BannerEditor key={designKey} disabled={pending} src={banner} onChange={setImageDraft}/>:<p className={muted}>이미지는 전체 공통 설정에서 관리합니다.</p>)}
-      <label className="text-sm font-semibold">알림톡 문구 초안<textarea ref={bodyRef} value={rule.text} maxLength={1000} className="mt-2 block w-full rounded-xl border bg-background p-3 text-sm font-normal" rows={6} onChange={e=>editTemplate({text:e.target.value})}/></label>
+      <label className="text-sm font-semibold">알림톡 문구 초안<FieldTextarea ref={bodyRef} value={rule.text} maxLength={1000} className="mt-2 block w-full rounded-xl border bg-background p-3 text-sm font-normal" rows={6} onChange={e=>editTemplate({text:e.target.value})}/></label>
       <section className="grid min-w-0 gap-2 text-sm">
         <h3 className="font-semibold">자동 입력 항목</h3>
         <p className={muted}>본문에 넣을 위치를 누르고 항목을 선택하세요. 회색 글씨는 예시예요.</p>
@@ -318,13 +323,13 @@ export function NoticeCenter({lessonsEnabled=false,showHistory,smsError,canRead=
           <label>버튼 연결 주소<Input type="url" maxLength={300} value={signupCopy.url} onChange={e=>setDraft({...draft,signupButtons:{...draft.signupButtons,[signupRole]:{label:signupCopy.button,url:e.target.value.trim()}}})}/></label>
         </div>:<p className={muted}>{preset.button} · 개인별 인증 화면으로 자동 연결돼요.</p>:<>
           <label className="grid gap-1">연결 화면
-            <select className={select+' w-full'} value={rule.buttonUrl===autoLink?'auto':rule.buttonUrl===videoTemplate?'video':rule.buttonUrl||rule.buttonLabel?'url':'none'}
+            <NativeSelect className={select+' w-full'} value={rule.buttonUrl===autoLink?'auto':rule.buttonUrl===videoTemplate?'video':rule.buttonUrl||rule.buttonLabel?'url':'none'}
               onChange={e=>editTemplate(e.target.value==='none'?{buttonLabel:'',buttonUrl:''}:{buttonLabel:rule.buttonLabel||preset.button,buttonUrl:e.target.value==='auto'?autoLink:e.target.value==='video'?videoTemplate:''})}>
               {kind==='makeup'&&<option value="video">이번 수업 유튜브 영상 바로 열기</option>}
               <option value="auto">{screens[kind][0]}</option>
               <option value="url">직접 URL 입력</option>
               <option value="none">버튼 없음</option>
-            </select>
+            </NativeSelect>
           </label>
           {(rule.buttonLabel||rule.buttonUrl)&&<>
             <label>버튼 이름<Input maxLength={14} value={rule.buttonLabel??''} onChange={e=>editTemplate({buttonLabel:e.target.value})}/></label>
@@ -374,8 +379,8 @@ export function NoticeCenter({lessonsEnabled=false,showHistory,smsError,canRead=
     {tab===2&&<section className={panel}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">발송 이력 · {logs.length}건</h2>
       <Button variant="outline" disabled={pending} onClick={()=>start(()=>router.refresh())}>{pending?'조회 중…':'상태 새로고침'}</Button>
       <div className="flex w-full flex-wrap gap-1">{['전체','보류','알림톡','문자','미발송','미가입','가입 완료'].map(v=><Button key={v} className="min-h-11" variant={channel===v?'secondary':'ghost'} aria-pressed={channel===v&&!onlyErrors} onClick={()=>{setChannel(v);setOnlyErrors(false)}}>{v}</Button>)}</div>
-      <select className={select} aria-label="이력 수업 필터" value={classId} onChange={e=>router.push('/notifications?view=history&classId='+e.target.value)}>
-        <option value="all">전체 수업</option>{classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
+      <NativeSelect className={select} aria-label="이력 수업 필터" value={classId} onChange={e=>router.push('/notifications?view=history&classId='+e.target.value)}>
+        <option value="all">전체 수업</option>{classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</NativeSelect>
       <Input className="w-full sm:max-w-60" aria-label="발송 이력 검색" placeholder="학생 이름, 알림 종류 검색" value={logQuery} onChange={e=>setLogQuery(e.target.value)}/>
       {(logQuery||channel!=='전체'||onlyErrors)&&<Button variant="ghost" onClick={()=>{setLogQuery('');setChannel('전체');setOnlyErrors(false)}}>검색·상태 초기화</Button>}</div>
       <p className={'my-3 '+muted}>최근 300건 기준 · 보류 건은 자동 발송되지 않습니다. <Link href="/messages" className="underline">이전 문자 내역 전체 보기</Link></p>

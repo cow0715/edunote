@@ -1,4 +1,6 @@
 'use client'
+import { ViewStatus } from '@/components/ui/view-status'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import { useSettingsEditState } from './settings-edit-state'
 import { useState } from 'react'
@@ -14,7 +16,7 @@ function PdfSourcePage({ url }: { url: string }) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [attempt, setAttempt] = useState(0)
   return <div className="h-[45vh] min-h-72 overflow-auto rounded-lg border bg-white lg:h-[65vh]">
-    {status === 'loading' && <p role="status" className="p-4 text-sm text-gray-600">원문 페이지를 불러오는 중…</p>}
+    {status === 'loading' && <ViewStatus loading role="status" className="p-4 text-sm text-gray-600">원문 페이지를 불러오는 중…</ViewStatus>}
     {status === 'error' ? <div role="alert" className="space-y-3 p-4 text-sm text-gray-700"><p>원문 페이지를 표시하지 못했습니다. 다시 시도하거나 원본 PDF를 새 탭에서 열어 주세요.</p><Button variant="outline" onClick={() => { setStatus('loading'); setAttempt(v => v + 1) }}>페이지 다시 불러오기</Button></div>
       : <Image title="선택한 PDF 원문" alt="선택한 PDF 원문 페이지" src={`${url}&view=page&attempt=${attempt}`} width={900} height={1300} unoptimized className="h-auto w-full" onLoad={() => setStatus('ready')} onError={() => setStatus('error')} />}
   </div>
@@ -82,9 +84,9 @@ export function AnswerReviewPanel({ draft, weekId, onConfirm, saving }: {
       <aside aria-label="PDF 원문" className="min-w-0 space-y-3 rounded-xl border bg-muted/30 p-3 lg:sticky lg:top-4">
         <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-semibold">PDF 원문</h4>
           {source && <a href={sourcesUrl(sourceView.index, sourceView.page)} target="_blank" rel="noopener noreferrer" className="text-sm underline underline-offset-4">새 탭에서 보기</a>}</div>
-        <label className="block text-sm"><span className="sr-only">원본 자료 선택</span><select aria-label="원본 자료 선택" className="min-h-11 w-full rounded-md border bg-background px-2" value={sourceView.index} onChange={e => setSourceView({ index: Number(e.target.value), page: 1 })}>
+        <label className="block text-sm"><span className="sr-only">원본 자료 선택</span><NativeSelect aria-label="원본 자료 선택" className="min-h-11 w-full rounded-md border bg-background px-2" value={sourceView.index} onChange={e => setSourceView({ index: Number(e.target.value), page: 1 })}>
           {draft.sources.map((s, i) => <option key={i} value={i}>{s.role === 'answers' ? '정답·해설지' : s.role === 'questions' ? '문제지' : '통합 자료'} · {s.fileName}</option>)}
-        </select></label>
+        </NativeSelect></label>
         {source && <>
           <div className="flex items-center justify-between gap-2 text-sm"><Button variant="outline" size="sm" disabled={sourceView.page <= 1} onClick={() => setSourceView(v => ({ ...v, page: v.page - 1 }))}>이전 쪽</Button>
             <span aria-live="polite">{sourceView.page} / {source.pageCount}쪽</span><Button variant="outline" size="sm" disabled={sourceView.page >= source.pageCount} onClick={() => setSourceView(v => ({ ...v, page: v.page + 1 }))}>다음 쪽</Button></div>
@@ -124,9 +126,9 @@ export function AnswerReviewPanel({ draft, weekId, onConfirm, saving }: {
               placeholder={a.question_style === 'objective' ? '1~5' : a.question_style === 'find_error' ? '기호:수정어 (예: b:struggle)' : '원문을 확인하고 입력'}
               onChange={event => update(i, a.question_style === 'objective' ? { correct_answer: Number(event.target.value) || 0, manual: true } : { correct_answer_text: event.target.value, manual: true })} /></label>
             <details className="text-sm"><summary className="min-h-11 cursor-pointer py-3 text-muted-foreground">답안 유형·소문항 수정</summary><div className="flex flex-wrap items-end gap-3">
-            <label className="space-y-1 text-sm"><span className="block">답안 유형</span><select aria-label={`${questionLabel(q)} 답안 유형`} className="min-h-11 rounded-md border bg-background px-2" value={a.keep_existing && previous ? previous.question_style : a.question_style} disabled={a.keep_existing} onChange={event => update(i, { question_style: event.target.value as ReviewAction['question_style'], manual: true })}>
+            <label className="space-y-1 text-sm"><span className="block">답안 유형</span><NativeSelect aria-label={`${questionLabel(q)} 답안 유형`} className="min-h-11 rounded-md border bg-background px-2" value={a.keep_existing && previous ? previous.question_style : a.question_style} disabled={a.keep_existing} onChange={event => update(i, { question_style: event.target.value as ReviewAction['question_style'], manual: true })}>
               {Object.entries(styleNames).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-            </select></label>
+            </NativeSelect></label>
             <label className="w-24 space-y-1 text-sm"><span className="block">소문항</span><Input aria-label={`${questionLabel(q)} 소문항`} maxLength={1} value={a.sub_label ?? ''} disabled={a.keep_existing} onChange={event => update(i, { sub_label: event.target.value.toLowerCase() || null, keep_existing: false, manual: true })} /></label>
             </div></details>
           </div>

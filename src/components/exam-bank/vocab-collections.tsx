@@ -1,4 +1,6 @@
 'use client'
+import { ViewStatus } from '@/components/ui/view-status'
+import { confirmAction } from '@/components/ui/confirm-action'
 
 import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -12,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { Trash2, ChevronDown, ChevronUp, Loader2, BookOpen, Sparkles, Download } from 'lucide-react'
 import { confirmAiWork } from './constants'
 import type {
@@ -325,8 +327,8 @@ export function VocabCollections() {
 
             <Button
               className="w-full"
-              onClick={() => {
-                if (confirmAiWork()) generateMutation.mutate({ force: false })
+              onClick={async () => {
+                if (await confirmAiWork()) generateMutation.mutate({ force: false })
               }}
               disabled={generateMutation.isPending || months.length === 0}
             >
@@ -353,8 +355,8 @@ export function VocabCollections() {
                   <Button
                     size="sm"
                     className="h-8 text-xs"
-                    onClick={() => {
-                      if (confirmAiWork()) generateMutation.mutate({ force: true })
+                    onClick={async () => {
+                      if (await confirmAiWork()) generateMutation.mutate({ force: true })
                     }}
                     disabled={generateMutation.isPending}
                   >
@@ -373,7 +375,7 @@ export function VocabCollections() {
               <Button variant="outline" onClick={() => void reloadList()}>다시 시도</Button>
             </div>
           ) : isLoading ? (
-            <p className="px-3 py-6 text-sm text-gray-400">단어장을 불러오는 중...</p>
+            <ViewStatus loading className="px-3 py-6 text-sm text-gray-400">단어장을 불러오는 중...</ViewStatus>
           ) : !collections?.length ? (
             <p className="px-3 py-6 text-sm text-gray-400">생성된 단어장이 없습니다.</p>
           ) : (
@@ -397,9 +399,9 @@ export function VocabCollections() {
                       className="grid size-11 shrink-0 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-500 disabled:opacity-40"
                       disabled={deleteMutation.isPending}
                       title="단어장 삭제"
-                      onClick={(event) => {
+                      onClick={async (event) => {
                         event.stopPropagation()
-                        if (window.confirm(`"${collection.title}" 단어장을 삭제할까요?`)) {
+                        if (await confirmAction(`"${collection.title}" 단어장을 삭제할까요?`)) {
                           deleteMutation.mutate(collection.id)
                         }
                       }}
@@ -421,7 +423,7 @@ export function VocabCollections() {
             <Button variant="outline" onClick={() => void reloadDetail()}>다시 시도</Button>
           </div>
         ) : selectedId && detailLoading && !selectedCollection ? (
-          <p role="status" className="p-4 text-sm text-muted-foreground">단어 불러오는 중…</p>
+          <ViewStatus loading role="status" className="p-4 text-sm text-muted-foreground">단어 불러오는 중…</ViewStatus>
         ) : !selectedCollection ? (
           <div className="flex min-h-24 items-center justify-center text-sm text-muted-foreground lg:min-h-[360px]">
             단어장을 선택하거나 새로 생성하세요.

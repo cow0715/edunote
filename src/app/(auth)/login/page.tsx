@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { kakaoButton, KakaoSymbol } from '@/components/course/kakao-button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { runWithLoading } from '@/lib/async-ui'
 
 function Notice({message}:{message:string}){

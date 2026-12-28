@@ -1,4 +1,5 @@
 'use client'
+import { confirmAction } from '@/components/ui/confirm-action'
 
 // 일괄 사진 채점 — 학생 수만큼 사진을 한 번에 넣고, 이름 자동 매칭을 확인한 뒤, 병렬로 채점한다.
 //
@@ -204,14 +205,14 @@ export function VocabBatchGradeDialog({ open, onOpenChange, weekId, students, on
    * - 사진을 넣어둔 상태(매칭 확인 중)나 실패 건이 남은 상태면 confirm — 닫으면 목록이 사라진다
    * - 그 외(빈 상태, 전부 완료)는 바로 닫힘
    */
-  function requestClose() {
+  async function requestClose() {
     if (isBusy) return
     const pendingCount = items.filter((it) => it.status !== 'done').length
     if (items.length > 0 && pendingCount > 0) {
       const msg = phase === 'done'
         ? `채점하지 못한 답안지 ${errorCount}장이 있습니다. 완료된 ${doneCount}명의 결과는 유지됩니다.\n창을 닫으시겠습니까?`
         : `창을 닫으면 답안지 ${items.length}장의 학생 확인이 초기화됩니다.\n닫으시겠습니까?`
-      if (!window.confirm(msg)) return
+      if (!await confirmAction(msg)) return
     }
     onOpenChange(false)
   }

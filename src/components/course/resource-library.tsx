@@ -1,4 +1,7 @@
 'use client'
+import { ViewStatus } from '@/components/ui/view-status'
+import { Input as FieldInput } from '@/components/ui/input'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Search, FileText, ImageIcon, Link2 } from 'lucide-react'
@@ -59,7 +62,7 @@ export function ResourceLibrary({posts, showPublicResources = false, feedback, m
       </button>
       <h1 className="text-[22px] font-extrabold tracking-tight">자료실</h1>
     </header>
-    {feedback ?? (!rows.length ? <p className="py-6 text-center text-[var(--share-muted)]">등록된 자료가 없어요.</p> : <>
+    {feedback ?? (!rows.length ? <ViewStatus className="py-6 text-center text-[var(--share-muted)]">등록된 자료가 없어요.</ViewStatus> : <>
       {kinds.length===1&&weeks.length>1&&<div role="group" aria-label="최근 주차 자료" className="mb-4 grid grid-cols-3 gap-2">
         {weeks.filter(w=>w!==null).slice(-3).map(w=><button type="button" key={w} aria-pressed={week===String(w)}
           onClick={()=>setWeek(week===String(w)?'':String(w))}
@@ -81,17 +84,17 @@ export function ResourceLibrary({posts, showPublicResources = false, feedback, m
       <div className="grid grid-cols-2 gap-2 md:grid-cols-[1fr_144px_144px]">
         <label className="col-span-2 flex min-h-14 items-center gap-2 rounded-2xl bg-[var(--share-card)] px-3 focus-within:ring-2 focus-within:ring-[var(--share-blue)] md:col-span-1">
           <Search size={18} className="shrink-0 text-[var(--share-muted)]" aria-hidden/>
-          <input type="search" aria-label="자료 검색" placeholder="제목, 파일명, 내용 검색" className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none"
+          <FieldInput type="search" aria-label="자료 검색" placeholder="제목, 파일명, 내용 검색" className="min-h-11 min-w-0 flex-1 bg-transparent text-base outline-none"
             value={query} onChange={e => setQuery(e.target.value)}/>
         </label>
-        <select aria-label="주차" className="min-h-11 min-w-0 rounded-xl bg-[var(--share-card)] px-2 text-base" value={week} onChange={e => setWeek(e.target.value)}>
+        <NativeSelect aria-label="주차" className="min-h-11 min-w-0 rounded-xl bg-[var(--share-card)] px-2 text-base" value={week} onChange={e => setWeek(e.target.value)}>
           <option value="">전체 주차</option>
           {weeks.map(value => <option key={String(value)} value={String(value)}>{value === null ? '주차 구분 없음' : value+'주차'}</option>)}
-        </select>
-        <select aria-label="자료 종류" className="min-h-11 min-w-0 rounded-xl bg-[var(--share-card)] px-2 text-base" value={kind} onChange={e => setKind(e.target.value)}>
+        </NativeSelect>
+        <NativeSelect aria-label="자료 종류" className="min-h-11 min-w-0 rounded-xl bg-[var(--share-card)] px-2 text-base" value={kind} onChange={e => setKind(e.target.value)}>
           <option value="">전체 종류</option>
           {kinds.map(value => <option key={value}>{value}</option>)}
-        </select>
+        </NativeSelect>
       </div>
       <div className="flex min-h-12 items-center justify-between">
         <span role="status" className="font-semibold text-[var(--share-body)]">자료 {visible.length}개</span>

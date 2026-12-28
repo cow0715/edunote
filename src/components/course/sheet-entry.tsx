@@ -1,8 +1,9 @@
 'use client'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react'
 import { SettingsEditContext, useSettingsEditState } from '@/components/grade/settings-edit-state'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { courseAction } from '@/app/course/actions'
 import { Input } from '@/components/ui/input'
 import { usePanelRefresh } from './course-panel'
@@ -105,9 +106,9 @@ export function StudentList({rows:source}:{rows:SheetRow[]}) {
           const matches=rows.filter(r=>r.name.includes(text.trim())&&(group==='전체'||r.group===group))
           if(text.trim()&&matches.length===1)setSelection(matches[0].id)
           }}/>
-          <select aria-label="숙제 확인 상태" className="min-h-11 rounded-xl border bg-background px-2 text-base font-medium sm:text-sm" value={group} onChange={event=>setGroup(event.target.value)}>
+          <NativeSelect aria-label="숙제 확인 상태" className="min-h-11 rounded-xl border bg-background px-2 text-base font-medium sm:text-sm" value={group} onChange={event=>setGroup(event.target.value)}>
             {groups.map(g=><option key={g} value={g}>{g} {g==='전체'?rows.length:rows.filter(row=>row.group===g).length}</option>)}
-          </select>
+          </NativeSelect>
         </div>
         {wide&&filtered.length>0&&<div role="group" aria-label="숙제지 학생 명단" className="grid max-h-[min(58dvh,36rem)] min-w-0 gap-1 overflow-y-auto overscroll-contain">
           {filtered.map(row=><button key={row.id} type="button" aria-current={selected?.id===row.id} onClick={()=>setSelection(row.id)}

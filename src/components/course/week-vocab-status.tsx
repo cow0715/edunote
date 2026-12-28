@@ -1,3 +1,4 @@
+import { ViewStatus } from '@/components/ui/view-status'
 import {rosterAtDate} from '@/lib/week-roster'
 import { createServiceClient } from '@/lib/supabase/service'
 import { roundStatus, type QuizRound, type SelfMark } from '@/lib/course-vocab-quiz'
@@ -26,7 +27,7 @@ export async function WeekVocabStatus({classId,weekId,assistant=false,archived=f
   const db = createServiceClient()
   const tests = await db.from('vocab_test').select('id,title,is_active').eq('week_id',weekId).order('created_at',{ascending:false})
   if (tests.error) throw tests.error
-  if (!tests.data.length) return <section className="mb-5 rounded-2xl border p-5"><h2 className="font-bold">주차 단어시험 현황</h2><p className="mt-2 text-sm text-muted-foreground">등록된 단어시험이 없습니다.</p></section>
+  if (!tests.data.length) return <section className="mb-5 rounded-2xl border p-5"><h2 className="font-bold">주차 단어시험 현황</h2><ViewStatus className="mt-2 text-sm text-muted-foreground">등록된 단어시험이 없습니다.</ViewStatus></section>
   const [members,checks,notices] = await Promise.all([
     db.from('class_student').select('student_id,joined_at,student!inner(name)').eq('class_id',classId).is('left_at',null).lte('joined_at',new Date().toISOString()),
     db.from('course_vocab_check').select('student_id,test_id,revision,marked_items,online_rounds,student!inner(name)').in('test_id',tests.data.map(test=>test.id)),

@@ -1,4 +1,5 @@
 'use client'
+import { ViewStatus } from '@/components/ui/view-status'
 
 import { Suspense } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -15,7 +16,7 @@ import { bankTab, type BankTab } from '@/lib/exam-bank-navigation'
 // ── 메인 페이지 ──────────────────────────────────────────────────────────
 
 export default function ExamBankPage() {
-  return <Suspense fallback={<p className="text-sm text-muted-foreground">문제은행을 불러오는 중…</p>}><BankContents /></Suspense>
+  return <Suspense fallback={<ViewStatus loading className="text-sm text-muted-foreground">문제은행을 불러오는 중…</ViewStatus>}><BankContents /></Suspense>
 }
 function BankContents() {
   const router = useRouter(), pathname = usePathname(), params = useSearchParams()

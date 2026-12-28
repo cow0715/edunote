@@ -1,4 +1,5 @@
 'use client'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import { useId, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
@@ -57,7 +58,7 @@ export function AnalysisTrendChart({ types, allTypes, weeks, onTagClick, improve
     <div className="min-w-0">
       <p className="mb-2 text-[13px]" style={{ color: T.muted }}>유형 분류 · 선택 기간 누적 기준</p>
       {availableTypes.length > 3 ? (
-        <select
+        <NativeSelect
           aria-label="정답률 그래프 유형 선택" value={selected.id} onChange={(event) => setSelectedId(event.target.value)}
           className="min-h-11 w-full min-w-0 rounded-[14px] px-3 text-[13px] font-semibold"
           style={{ background: T.control, color: T.onControl }}
@@ -70,7 +71,7 @@ export function AnalysisTrendChart({ types, allTypes, weeks, onTagClick, improve
               </optgroup>
             )
           })}
-        </select>
+        </NativeSelect>
       ) : <div className="pb-1 [&>div]:flex [&>div]:w-full [&_button]:min-h-11 [&_button]:min-w-0 [&_button]:flex-1" role="group" aria-label="정답률 추이를 볼 유형">
         <Segmented value={selected.id} size="sm" onChange={setSelectedId} options={availableTypes.map((type) => ({
           value: type.id,

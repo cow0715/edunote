@@ -1,3 +1,4 @@
+import { confirmAction } from '@/components/ui/confirm-action'
 // ── 공용 상수 / 유틸 ──────────────────────────────────────────────────────
 
 export const QUESTION_TYPE_LABELS: Record<string, string> = {
@@ -50,8 +51,8 @@ export async function safeJson(res: Response): Promise<{ ok: boolean; data: Reco
 
 const AI_WORK_CONFIRM_MESSAGE = 'AI 작업은 시간이 오래 걸릴 수 있습니다. 실행할까요?'
 
-export function confirmAiWork() {
-  return window.confirm(AI_WORK_CONFIRM_MESSAGE)
+export async function confirmAiWork() {
+  return await confirmAction(AI_WORK_CONFIRM_MESSAGE)
 }
 
 // ── 난이도 색상 ────────────────────────────────────────────────────────────

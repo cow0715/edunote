@@ -1,4 +1,6 @@
 'use client'
+import { ViewStatus } from '@/components/ui/view-status'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import { useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -91,13 +93,13 @@ export function CostDashboard() {
       <div><p className="mb-2 text-xs font-semibold text-[var(--share-muted)]">운영 현황 / 비용</p><h1 className="text-[23px] font-bold tracking-tight">비용 대시보드</h1><p className="mt-1 text-sm text-[var(--share-muted)]">서비스별 사용량과 비용을 한곳에서 확인하세요.</p></div>
       <div className="cost-filters grid w-full grid-cols-[minmax(0,1fr)_auto] gap-2 sm:flex sm:w-auto sm:flex-wrap">
         <Input className="h-11 min-w-0 w-full sm:h-9 sm:w-40" type="month" aria-label="조회 월" value={month} onChange={e => setMonth(e.target.value)} />
-        <select aria-label="환경" className={`${selectStyle} h-11 sm:h-9`} value={environment} onChange={e => setEnvironment(e.target.value)}>{Object.entries(environmentLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
+        <NativeSelect aria-label="환경" className={`${selectStyle} h-11 sm:h-9`} value={environment} onChange={e => setEnvironment(e.target.value)}>{Object.entries(environmentLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</NativeSelect>
         <Button className="col-span-2 h-11 w-full sm:h-9 sm:w-auto" variant="outline" onClick={() => { void query.refetch(); void sync() }}>새로고침</Button>
       </div>
     </div>
     <p className="text-xs text-[var(--share-muted)]">{month === koreanMonth() ? '앱 최근 기록은 15초, 업체 보고서는 5분마다 자동 갱신합니다.' : '과거 월은 새로고침으로 갱신할 수 있습니다.'} Claude 조직 보고서 UTC · 앱 기능 기록 한국 시간{query.dataUpdatedAt > 0 && <> · 조회 {new Date(query.dataUpdatedAt).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul' })}</>}</p>
     <CostOverview environment={environment} usage={query.data?.usage ?? []} snapshots={connections.data?.snapshots ?? []} report={query.data?.claudeReport ?? null} tail={query.data?.claudeTail ?? []} loading={query.isPending} tracking={query.data?.tracking ?? false} failed={!!query.error} />
-    {query.isPending && <p role="status">비용 데이터를 불러오는 중입니다.</p>}
+    {query.isPending && <ViewStatus loading role="status">비용 데이터를 불러오는 중입니다.</ViewStatus>}
     {query.error && <p role="alert" className="rounded-xl bg-[var(--share-red-bg)] p-4 text-sm text-[var(--share-red)]">{query.error.message}</p>}
     {connections.error && <p role="alert" className="text-sm text-[var(--share-red)]">{connections.error.message}</p>}
     {providerRefresh.error && <p role="alert" className="text-sm text-[var(--share-red)]">{providerRefresh.error.message}</p>}
@@ -115,9 +117,9 @@ export function CostDashboard() {
     <section><h2 className="text-[15px] font-extrabold">비용·예산 등록</h2>
       <p className="mt-2 text-xs text-[var(--share-muted)]">선택한 월·환경의 업체별 총액을 입력합니다. 같은 항목은 덮어씁니다. 충전액과 실제 사용액은 별도로 관리하세요.</p>
       <form onSubmit={save} className="mt-4 flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-xs">업체<select className={selectStyle} value={provider} onChange={e => setProvider(e.target.value)}>{services.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-        <label className="grid gap-1 text-xs">종류<select className={selectStyle} value={kind} onChange={e => setKind(e.target.value)}>{Object.entries(kindLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-        <label className="grid gap-1 text-xs">통화<select className={selectStyle} value={currency} onChange={e => setCurrency(e.target.value)}><option>USD</option><option>KRW</option></select></label>
+        <label className="grid gap-1 text-xs">업체<NativeSelect className={selectStyle} value={provider} onChange={e => setProvider(e.target.value)}>{services.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</NativeSelect></label>
+        <label className="grid gap-1 text-xs">종류<NativeSelect className={selectStyle} value={kind} onChange={e => setKind(e.target.value)}>{Object.entries(kindLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</NativeSelect></label>
+        <label className="grid gap-1 text-xs">통화<NativeSelect className={selectStyle} value={currency} onChange={e => setCurrency(e.target.value)}><option>USD</option><option>KRW</option></NativeSelect></label>
         <label className="grid gap-1 text-xs">금액<Input className="w-36" type="number" required min="0" max="1000000000000" step="0.000001" value={amount} onChange={e => setAmount(e.target.value)} /></label>
         <label className="grid gap-1 text-xs">메모<Input maxLength={200} value={note} onChange={e => setNote(e.target.value)} placeholder="청구서 기준·갱신일 등" /></label>
         <Button type="submit" disabled={saving || !query.data}>{saving ? '저장 중…' : '저장'}</Button>

@@ -1,11 +1,14 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
+import { confirmAction } from '@/components/ui/confirm-action'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import React, { useMemo, useState } from 'react'
 import { useNowTick } from '@/hooks/use-now-tick'
 import { isSchedulePast as isSchedulePastAt } from '@/lib/sms-schedule'
 import { CalendarCheck, Check, Copy, Loader2, RefreshCw, Send, X, XCircle } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { errorMessage, runOrReport, runWithLoading } from '@/lib/async-ui'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -76,11 +79,13 @@ function formatDateLabel(date: string) {
   return d.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' })
 }
 
-export function ClinicSmsSheet({children, date = getToday()}: {children?: React.ReactNode; date?: string}) {
-  return <ClinicDaySheet key={date} date={date}>{children}</ClinicDaySheet>
+type ClinicSmsProps = {children?:React.ReactNode;date:string;classId:string;classNameLabel:string}
+
+export function ClinicSmsSheet(props: ClinicSmsProps) {
+  return <ClinicDaySheet key={props.date+props.classId} {...props}/>
 }
 
-function ClinicDaySheet({children, date}: {children?: React.ReactNode; date: string}) {
+function ClinicDaySheet({children,date,classId,classNameLabel}: ClinicSmsProps) {
   const [open, setOpen] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [edited, setEdited] = useState(false)
@@ -104,13 +109,13 @@ function ClinicDaySheet({children, date}: {children?: React.ReactNode; date: str
   const busy = sendingAll || Object.values(sendStatus).includes('sending')
   const pending = messages.filter(m => m.message.trim() && sendStatus[m.student_id] !== 'success' && selectedRecipients[m.student_id]?.size)
   const scheduleInvalid = scheduleEnabled && (!scheduleDate || !scheduleTime)
-  const canDiscard = () => !edited || window.confirm('작성한 내용과 수신자 선택을 초기화할까요?')
+  const canDiscard = async () => !edited || await confirmAction('작성한 내용과 수신자 선택을 초기화할까요?')
 
   async function loadMessages() {
-    if (busy || loading || !canDiscard()) return
+    if (busy || loading || !await canDiscard()) return
     setLoadError('')
     await runWithLoading(setLoading, async () => {
-      const res = await fetch(`/api/clinic/sms?date=${encodeURIComponent(date)}`)
+      const res = await fetch(`/api/clinic/sms?date=${encodeURIComponent(date)}&class_id=${encodeURIComponent(classId)}`)
       if (!res.ok) throw new Error((await res.json()).error ?? '클리닉 문자 대상을 불러오지 못했습니다')
       const data = await res.json() as ClinicSmsResponse
       setEdited(false)
@@ -134,8 +139,8 @@ function ClinicDaySheet({children, date}: {children?: React.ReactNode; date: str
     }, (e) => setLoadError(errorMessage(e, '클리닉 문자 대상을 불러오지 못했습니다')))
   }
 
-  function handleOpen(nextOpen: boolean) {
-    if (!nextOpen && (busy || !canDiscard())) return
+  async function handleOpen(nextOpen: boolean) {
+    if (!nextOpen && (busy || !await canDiscard())) return
     setOpen(nextOpen)
     if (nextOpen) void loadMessages()
     if (!nextOpen) {
@@ -227,14 +232,14 @@ function ClinicDaySheet({children, date}: {children?: React.ReactNode; date: str
     setMessages((prev) => prev.map((m) => m.student_id === studentId ? { ...m, message: text } : m))
   }
 
-  function applyTemplateToAll() {
+  async function applyTemplateToAll() {
     const text = templateMessage.trim()
     if (!text) {
       toast.error('공통 문자 내용을 입력해주세요')
       return
     }
     const hasEditedMessages = messages.some((m) => m.message.trim() && sendStatus[m.student_id] !== 'success')
-    if (hasEditedMessages && !window.confirm('작성된 학생별 문자를 공통 내용으로 덮어쓸까요?')) return
+    if (hasEditedMessages && !await confirmAction('작성된 학생별 문자를 공통 내용으로 덮어쓸까요?')) return
     setEdited(true)
     setMessages((prev) => prev.map((m) => sendStatus[m.student_id] === 'success' ? m : { ...m, message: text }))
     toast.success(`${messages.length}명에게 공통 문자를 적용했습니다`)
@@ -328,7 +333,7 @@ function ClinicDaySheet({children, date}: {children?: React.ReactNode; date: str
     if (busy || scheduleInvalid) return
     if (pending.length === 0) return
     const totalTargets = pending.reduce((sum, m) => sum + (selectedRecipients[m.student_id]?.size ?? 0), 0)
-    const confirmed = window.confirm(
+    const confirmed = await confirmAction(
       `${pending.length}명 ${totalTargets}건에게 ${scheduleEnabled ? '예약 발송' : '전체 발송'}하시겠습니까?`
     )
     if (!confirmed) return
@@ -354,7 +359,7 @@ function ClinicDaySheet({children, date}: {children?: React.ReactNode; date: str
         <SheetHeader className="px-5 py-4 border-b shrink-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0 basis-44 grow">
-              <SheetTitle>{relativeDateLabel} 클리닉 안내 문자</SheetTitle>
+              <SheetTitle>{classNameLabel} · {relativeDateLabel} 클리닉 안내 문자</SheetTitle>
               <p className="mt-1 text-xs text-muted-foreground">
                 {formatDateLabel(date)}{slotLabel ? ` · ${slotLabel}` : ''}
               </p>
@@ -416,20 +421,20 @@ function ClinicDaySheet({children, date}: {children?: React.ReactNode; date: str
             </label>
             {scheduleEnabled && (
               <div className="flex flex-wrap gap-2">
-                <input
+                <FieldInput
                   aria-label="예약 날짜" type="date"
                   value={scheduleDate}
                   min={new Date().toISOString().slice(0, 10)}
                   onChange={(e) => setScheduleDate(e.target.value)}
                   className="flex-1 rounded-xl border border-input bg-card px-3 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
                 />
-                <select aria-label="예약 시간"
+                <NativeSelect aria-label="예약 시간"
                   value={scheduleTime}
                   onChange={(e) => setScheduleTime(e.target.value)}
                   className="flex-1 rounded-xl border border-input bg-card px-3 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
                 >
                   {TIME_OPTIONS.map((time) => <option key={time} value={time}>{time}</option>)}
-                </select>
+                </NativeSelect>
               </div>
             )}
             {scheduleEnabled && isSchedulePast && (
@@ -550,8 +555,8 @@ function ClinicDaySheet({children, date}: {children?: React.ReactNode; date: str
                         </Button>
                         <Button
                           size="sm"
-                          onClick={() => {
-                            if (window.confirm(m.student_name + ' 학생 관련 문자 ' + keys.size + '건을 ' + (scheduleEnabled ? scheduleDate + ' ' + scheduleTime + '에 예약' : '지금 발송') + '할까요?')) void sendOne(m)
+                          onClick={async () => {
+                            if (await confirmAction(m.student_name + ' 학생 관련 문자 ' + keys.size + '건을 ' + (scheduleEnabled ? scheduleDate + ' ' + scheduleTime + '에 예약' : '지금 발송') + '할까요?')) void sendOne(m)
                           }}
                           disabled={busy || !m.message.trim() || keys.size === 0 || status === 'sending' || status === 'success' || (scheduleEnabled && (!scheduleDate || !scheduleTime || isSchedulePast))}
                           className={`h-7 text-xs ${status === 'success' ? 'bg-green-500 text-white hover:bg-green-500' : ''}`}

@@ -1,4 +1,5 @@
 'use client'
+import { NativeSelect } from '@/components/ui/native-select'
 import { useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -52,7 +53,7 @@ export function RegistrationPanel({ documentId, materialId, showHistory, onOpenB
       <BookBundleHistory bundles={bundles} jobs={jobs} onOpenBook={openBook} />
       <PdfImportJobList excludedTargetIds={bundles.flatMap(b => b.files.map(f => f.document_id))} onOpenBook={openBook} onOpenMaterial={onOpenMaterial} />
       {documents.length > 0 && <details className="text-sm"><summary className="min-h-11 cursor-pointer py-3">교재별 결과 찾기</summary>
-        <label className="block space-y-2 text-sm">결과를 확인할 교재<select value="" onChange={(e) => openBook(e.target.value)} className="min-h-11 w-full rounded-xl border bg-background px-3 text-base"><option value="" disabled>교재 선택</option>{documents.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}</select></label>
+        <label className="block space-y-2 text-sm">결과를 확인할 교재<NativeSelect value="" onChange={(e) => openBook(e.target.value)} className="min-h-11 w-full rounded-xl border bg-background px-3 text-base"><option value="" disabled>교재 선택</option>{documents.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}</NativeSelect></label>
       </details>}
     </section>
     <BulkExplanationDialog open={bulkOpen} onOpenChange={setBulkOpen} />

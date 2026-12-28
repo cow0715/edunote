@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import type { MockExam, MockExamDetail, MockExamQuestion } from '@/lib/types'
 
 type CreateMockExamBody = {

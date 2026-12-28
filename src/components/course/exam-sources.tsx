@@ -1,4 +1,6 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
+import { ViewStatus } from '@/components/ui/view-status'
 
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -89,11 +91,11 @@ function LibraryPicker({classId,weekId}: SourceProps) {
   </div>
   return <div className="grid gap-2">
     <form className="flex gap-2" onSubmit={event=>{event.preventDefault();go('');search(term.trim())}}>
-      <input type="search" aria-label="시험 검색" className="min-w-0 flex-1 rounded-xl border bg-background px-3 text-base" value={term} onChange={event=>setTerm(event.target.value)} placeholder="시험명 검색" maxLength={120}/>
+      <FieldInput type="search" aria-label="시험 검색" className="min-w-0 flex-1 rounded-xl border bg-background px-3 text-base" value={term} onChange={event=>setTerm(event.target.value)} placeholder="시험명 검색" maxLength={120}/>
       <Button type="submit" className="min-h-11">검색</Button>
     </form>
     {notice&&<p role="status">{notice}</p>}
-    {page.isPending?<p role="status">자료를 불러오는 중…</p>:page.isError?
+    {page.isPending?<ViewStatus loading role="status">자료를 불러오는 중…</ViewStatus>:page.isError?
       <p role="alert">자료를 불러올 수 없습니다. <Button className="min-h-11" onClick={()=>void page.refetch()}>다시 시도</Button></p>:
       <>
         {!page.data.items.some(ready)&&<p className="py-2 text-sm text-muted-foreground">현재 목록에 배정 가능한 시험이 없습니다.</p>}

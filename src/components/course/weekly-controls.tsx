@@ -1,4 +1,6 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
+import { NativeSelect } from '@/components/ui/native-select'
 import {useMemo,useRef,useState} from 'react'
 import {useSettingsEditState} from '@/components/grade/settings-edit-state'
 import {examControl,typeOptions} from './exam-key-form'
@@ -42,10 +44,10 @@ export function Policy({scope,value,date,kind,legacyMock=[],now=0,caption}:{capt
 function Mode({name,title,initial}:{name:string;title:string;initial:string}){
  const [mode,set]=useState(initial.includes('T')?'time':initial)
  return <div className="grid gap-2 py-2"><label className="grid gap-1 text-sm font-medium">{title}
- <select required name={name} className="h-11 min-w-0 rounded-xl border bg-background px-3 text-base sm:text-sm" value={mode} onChange={e=>set(e.target.value)}>
+ <NativeSelect required name={name} className="h-11 min-w-0 rounded-xl border bg-background px-3 text-base sm:text-sm" value={mode} onChange={e=>set(e.target.value)}>
  {!initial&&<option disabled value="">공개 범위 선택</option>}<option value="closed">{name==='parent'?'비공개':'입력 전'}</option><option value="open">{name==='parent'?'공개':'입력 열기'}</option>
- {name==='parent'?<option value="after">두 시험 마감 시</option>:<option value="ended">입력 마감</option>}<option value="time">수업일 시각 예약</option></select></label>
- {mode==='time'&&<input required type="time" aria-label={title+' 예약 시각'} className="h-11 min-w-0 rounded-xl border px-3 text-base sm:text-sm" name={name+'Time'} defaultValue={initial.slice(11,16)}/>}</div>
+ {name==='parent'?<option value="after">두 시험 마감 시</option>:<option value="ended">입력 마감</option>}<option value="time">수업일 시각 예약</option></NativeSelect></label>
+ {mode==='time'&&<FieldInput required type="time" aria-label={title+' 예약 시각'} className="h-11 min-w-0 rounded-xl border px-3 text-base sm:text-sm" name={name+'Time'} defaultValue={initial.slice(11,16)}/>}</div>
 }
 export function OmrSheet({size}:{size:number}){
  const layout=courseOmrLayout(size)
@@ -131,16 +133,16 @@ export function Correction({scope,exam,items,tags,rows}:{scope:Scope;exam:string
            const patch=(v:Partial<CourseItem>)=>setDraft(prev=>prev.map((r,j)=>j===i?{...r,...v}:r))
            return <div key={i} className="grid grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2 border-b py-2 text-sm sm:grid-cols-[2rem_4rem_4rem_minmax(0,1fr)]">
              <span className="row-span-2 text-center tabular-nums sm:row-span-1">{i+1}번</span>
-             <select className={examControl} aria-label={i+1+'번 정답'} name={'answer'+i} value={q.answer} onChange={e=>patch({answer:+e.target.value})}>
+             <NativeSelect className={examControl} aria-label={i+1+'번 정답'} name={'answer'+i} value={q.answer} onChange={e=>patch({answer:+e.target.value})}>
                {[1,2,3,4,5].map(n=><option key={n} value={n}>{'①②③④⑤'[n-1]}</option>)}
-             </select>
-             <select className={examControl} aria-label={i+1+'번 배점'} name={'points'+i} value={q.points} onChange={e=>patch({points:+e.target.value})}>
+             </NativeSelect>
+             <NativeSelect className={examControl} aria-label={i+1+'번 배점'} name={'points'+i} value={q.points} onChange={e=>patch({points:+e.target.value})}>
                <option value="2">2점</option><option value="3">3점</option>
-             </select>
+             </NativeSelect>
              <div className="col-span-2 min-w-0 sm:col-span-1">
-               {tags.length?<select required className={examControl} aria-label={i+1+'번 유형'} name={'tagId'+i} value={q.tagId??''} onChange={e=>patch({tagId:e.target.value||undefined})}>
+               {tags.length?<NativeSelect required className={examControl} aria-label={i+1+'번 유형'} name={'tagId'+i} value={q.tagId??''} onChange={e=>patch({tagId:e.target.value||undefined})}>
                  <option value="">유형 선택</option>{options}
-               </select>:<input required className={examControl} aria-label={i+1+'번 유형'} name={'type'+i} value={q.type} maxLength={40} onChange={e=>patch({type:e.target.value})}/>}
+               </NativeSelect>:<FieldInput required className={examControl} aria-label={i+1+'번 유형'} name={'type'+i} value={q.type} maxLength={40} onChange={e=>patch({type:e.target.value})}/>}
              </div>
            </div>
          })}

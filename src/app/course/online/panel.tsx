@@ -1,4 +1,6 @@
 'use client'
+import { ViewStatus } from '@/components/ui/view-status'
+import { confirmAction } from '@/components/ui/confirm-action'
 
 import {blockedNotice} from '@/lib/notice-center'
 import {useState} from 'react'
@@ -36,8 +38,8 @@ export function OnlinePanel({id,onPublished}:{id:string;onPublished:()=>void}){
     }catch{say('완료 여부를 확인할 수 없어요. 새로고침한 뒤 다시 확인하세요.')}
     finally{setBusy(false)}
   }
-  return <Sheet open={open} onOpenChange={v=>{
-    if(busy||(!v&&unsaved&&!window.confirm('저장하지 않은 정답과 보기 수정 내용을 닫을까요?')))return
+  return <Sheet open={open} onOpenChange={async v=>{
+    if(busy||(!v&&unsaved&&!await confirmAction('저장하지 않은 정답과 보기 수정 내용을 닫을까요?')))return
     warn(false);setOpen(v);say('')
   }}>
     <SheetTrigger asChild><Button variant="outline" className="min-h-12"><Smartphone/>온라인 시험</Button></SheetTrigger>
@@ -49,7 +51,7 @@ export function OnlinePanel({id,onPublished}:{id:string;onPublished:()=>void}){
       </header>
       {message&&<p role="status" className="border-b bg-muted px-5 py-3 text-sm">{message}</p>}
       {query.isError?<div className="p-5">시험을 열 수 없어요. 담당 반과 온라인 시험 설정을 확인하세요.<Button variant="outline" onClick={()=>void query.refetch()}>다시 불러오기</Button></div>:
-        query.data?<ExamEditor key={query.data.paper?.revision??'create'} view={query.data} busy={busy||query.isFetching} run={run} onEdit={()=>warn(true)} refresh={()=>void query.refetch()}/>:<p className="p-5">불러오는 중…</p>}
+        query.data?<ExamEditor key={query.data.paper?.revision??'create'} view={query.data} busy={busy||query.isFetching} run={run} onEdit={()=>warn(true)} refresh={()=>void query.refetch()}/>:<ViewStatus loading className="p-5">불러오는 중…</ViewStatus>}
     </SheetContent>
   </Sheet>
 }
@@ -111,7 +113,7 @@ function ExamEditor({view,busy,run,refresh,onEdit}:{view:View;busy:boolean;run:(
       </label>)}
       <p className="break-keep leading-6 text-muted-foreground">저장한 순서와 예문을 유지해요. 예문 선택은 기존 2지선다를 사용하고 예문 빈칸은 영어로 답해요.</p>
       <p className="rounded-xl bg-muted p-4 leading-6">{view.ai?'예문 뜻 검토와 보기 생성·검수에 GPT 비용이 발생합니다. 지적된 문제는 한 번 더 수정하고 검수해요.':'GPT 설정이 필요합니다.'} {p&&'기존 초안을 교체합니다.'}</p>
-      {p&&<Button variant="outline" className={primary} onClick={()=>{if(window.confirm('온라인 초안을 삭제하고 종이시험으로 돌아갈까요?'))void run({op:'discard'})}}>온라인 초안 취소</Button>}
+      {p&&<Button variant="outline" className={primary} onClick={async ()=>{if(await confirmAction('온라인 초안을 삭제하고 종이시험으로 돌아갈까요?'))void run({op:'discard'})}}>온라인 초안 취소</Button>}
     </div><div className={footer}><Button variant="action" className={primary} disabled={!view.ai} onClick={()=>void run({op:'prepare',mode})}>{busy?'준비 중…':'시험지 만들고 검수하기'}</Button></div></>:
     <><div className={content}>
       <div className="flex items-center justify-between"><strong>{mode==='written'?'주관식':'객관식'} · {items.length}문제</strong><Button variant="outline" className="min-h-11" onClick={()=>setEdit(true)}>방식 변경</Button></div>

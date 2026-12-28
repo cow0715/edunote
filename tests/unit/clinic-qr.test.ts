@@ -22,6 +22,7 @@ it('rechecks the fixed QR, enrollment and time window before recording only the 
     await db.exec(regular.slice(regular.indexOf('create function public.scan_class_attendance'),regular.indexOf('-- Use the same row lock')))
     await db.exec(sql('20261228000001_class_clinic_slots'))
     await db.exec(sql('20261228000002_clinic_qr_attendance'))
+    await db.exec(sql('20261229000001_class_only_clinic'))
     const id=(n:number)=>'00000000-0000-4000-8000-00000000000'+n
     const teacher=id(1),student=id(2),cls=id(3),other=id(4),slot=id(5)
     await db.exec(`
@@ -52,7 +53,10 @@ it('rechecks the fixed QR, enrollment and time window before recording only the 
     await db.exec('delete from week')
     expect((await scan()).status).toBe('duplicate')
     expect((await db.query('select * from clinic_attendance')).rows).toHaveLength(1)
-    await db.exec("update clinic_attendance set scanned_at=null,status='absent'; update clinic_slot set class_id=null")
+    await db.exec("update clinic_attendance set scanned_at=null,status='absent'; update clinic_slot set class_id=null,is_active=false")
+    expect((await scan()).status).toBe('holiday')
+    await expect(db.exec('update clinic_slot set is_active=true')).rejects.toThrow()
+    await db.exec(`update clinic_slot set class_id='${cls}',is_active=true`)
     expect((await scan()).status).toBe('review')
     expect((await db.query('select status,qr_review from clinic_attendance')).rows).toEqual([{status:'absent',qr_review:true}])
     await db.exec("update clinic_slot set starts_at=case when localtime<'12:00' then time '20:00' else time '02:00' end, ends_at=case when localtime<'12:00' then time '21:00' else time '03:00' end")

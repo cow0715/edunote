@@ -1,3 +1,5 @@
+import { Textarea as FieldTextarea } from '@/components/ui/textarea'
+import { ViewStatus } from '@/components/ui/view-status'
 import type { ComponentProps } from 'react'
 import { Home, BookOpen, Menu, PieChart, SquarePen, ChevronDown } from 'lucide-react'
 import Link from 'next/link'
@@ -64,10 +66,10 @@ export function CourseQuestions({ classes, weeks, questions, query, today, guide
           <span className="text-xs text-[var(--share-muted)]">{selected.name} · {options[0].week_number}주차</span>
           <strong className="text-[var(--share-blue-deep)]">{problem.label}</strong>
         </div>:<QuestionWeekPicker initial={focus?.id} options={options.map(w=>({value:w.id,label:w.week_number+'주차 · '+w.start_date}))}/>}
-        <label className="mt-2 text-sm font-semibold">질문 내용<textarea name="title" required rows={5} maxLength={problem?997-problem.label.length:1000}
+        <label className="mt-2 text-sm font-semibold">질문 내용<FieldTextarea name="title" required rows={5} maxLength={problem?997-problem.label.length:1000}
           placeholder={problem?'어떤 부분이 이해되지 않았나요?':'궁금한 내용을 적어 주세요.'} defaultValue={prompt&&!problem?'['+prompt+'] ':''}
           className="mt-2 w-full rounded-xl bg-[var(--share-box-on-card)] p-3 text-base font-normal"/></label>
-      </ActionForm>:<p>아직 질문할 수 있는 수업이 없어요.</p>}
+      </ActionForm>:<ViewStatus>아직 질문할 수 있는 수업이 없어요.</ViewStatus>}
     </section>:<>
     {(focus||question||weekId)&&<p className="flex justify-between text-sm">{focus?focus.week_number+'주차':''}{guide
       ? <button type="button" className="min-h-11" onClick={guide.onShowAll}>전체 질문 보기</button>
@@ -79,7 +81,7 @@ export function CourseQuestions({ classes, weeks, questions, query, today, guide
       {options.length && selected ? <ActionForm key={selected.id} fields={{op: guide ? 'guideQuestion' : 'ask', classId:selected.id}} label="질문 등록" submitAction={guide?.submitAction}>
         {guide && <p className="text-[13px] leading-relaxed text-[var(--share-body2)]">작성한 질문은 이 화면에만 표시되고 선생님께 전송되지 않아요.</p>}
         <QuestionWeekPicker key={focus?.id} initial={focus?.id} options={options.map(w=>({value:w.id,label:w.week_number+'주차 · '+w.start_date}))}/>
-        <label className="mt-2 text-sm font-semibold">질문 내용<textarea defaultValue={prompt?'['+prompt+'] ':''} placeholder="교재와 문제 번호, 궁금한 부분을 적어 주세요." className="mt-1 w-full rounded-xl bg-[var(--share-box-on-card)] p-3 text-base font-normal" name="title" rows={4} required maxLength={1000}/></label>
+        <label className="mt-2 text-sm font-semibold">질문 내용<FieldTextarea defaultValue={prompt?'['+prompt+'] ':''} placeholder="교재와 문제 번호, 궁금한 부분을 적어 주세요." className="mt-1 w-full rounded-xl bg-[var(--share-box-on-card)] p-3 text-base font-normal" name="title" rows={4} required maxLength={1000}/></label>
       </ActionForm> : <p>질문을 등록할 수업 주차가 없습니다.</p>}
     </details>}
     {!weekId&&!question&&(!!scoped.length||!!filter||page>1)&&<nav aria-label="답변 상태" className="flex gap-1.5">{[['all','전체'],['waiting','답변 대기'],['answered','답변 완료']].map(([value,name])=>{

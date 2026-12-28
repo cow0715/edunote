@@ -1,4 +1,7 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
+import { Textarea as FieldTextarea } from '@/components/ui/textarea'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -28,9 +31,9 @@ export function LearningLogFields(){
     <p role="status" className="text-sm text-muted-foreground">{days.filter(Boolean).length} / 5일 확인 · 미완료 {days.filter(d=>d==='미완료').length}일</p>
     {Array.from({length:questions},(_,i)=><fieldset key={i} className="grid min-w-0 gap-2 rounded-xl border p-3">
       <legend>질문 {i+1}</legend>
-      <label>문항 번호 <input name={'number'+i} inputMode="numeric" type="number" min="1" max="25" required className="w-20"/></label>
-      <label>질문 내용<textarea required name={'text'+i} maxLength={900} className="block w-full rounded-lg border p-2"/></label>
-      <label>답변 (선택)<textarea name={'answer'+i} maxLength={1000} className="block w-full rounded-lg border p-2"/></label>
+      <label>문항 번호 <FieldInput name={'number'+i} inputMode="numeric" type="number" min="1" max="25" required className="w-20"/></label>
+      <label>질문 내용<FieldTextarea required name={'text'+i} maxLength={900} className="block w-full rounded-lg border p-2"/></label>
+      <label>답변 (선택)<FieldTextarea name={'answer'+i} maxLength={1000} className="block w-full rounded-lg border p-2"/></label>
     </fieldset>)}
     <div className="flex flex-wrap gap-2 [&_button]:min-h-11 [&_button]:px-2">
       {questions<3&&<Button type="button" variant="outline" onClick={()=>setQuestions(questions+1)}>+ 질문 추가</Button>}
@@ -41,15 +44,15 @@ export function LearningLogFields(){
       <div className="grid min-w-0 gap-3 [&_input]:block [&_input]:w-full [&_label]:min-w-0">
         {days.map((_,i)=><fieldset key={i} className="grid min-w-0 gap-2 rounded-xl border p-3 sm:grid-cols-2">
           <legend>{i+1}일차</legend>
-          <label>푼 날<input name={'date'+i} type="date"/></label>
-          <label>걸린 시간<input name={'duration'+i} maxLength={40} placeholder="예: 18분"/></label>
-          <label>채점 <select name={'graded'+i}><option value="">미기입</option><option>완료</option><option>미완료</option></select></label>
-          <label>다시 볼 문항<input name={'review'+i} maxLength={80}/></label>
+          <label>푼 날<FieldInput name={'date'+i} type="date"/></label>
+          <label>걸린 시간<FieldInput name={'duration'+i} maxLength={40} placeholder="예: 18분"/></label>
+          <label>채점 <NativeSelect name={'graded'+i}><option value="">미기입</option><option>완료</option><option>미완료</option></NativeSelect></label>
+          <label>다시 볼 문항<FieldInput name={'review'+i} maxLength={80}/></label>
         </fieldset>)}
-        <label>맞힌 문항 수 (25개 중)<input type="number" min="0" max="25" name="correct"/></label>
-        <label>가장 오래 걸린 문항<input name="longest" type="number" min="1" max="25"/></label>
-        <label>이유<input name="reason" maxLength={500}/></label>
-        <label>선생님 확인<input name="teacher" maxLength={300}/></label>
+        <label>맞힌 문항 수 (25개 중)<FieldInput type="number" min="0" max="25" name="correct"/></label>
+        <label>가장 오래 걸린 문항<FieldInput name="longest" type="number" min="1" max="25"/></label>
+        <label>이유<FieldInput name="reason" maxLength={500}/></label>
+        <label>선생님 확인<FieldInput name="teacher" maxLength={300}/></label>
       </div>
     </details>
   </div>

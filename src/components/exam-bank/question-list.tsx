@@ -1,4 +1,7 @@
 'use client'
+import { ViewStatus } from '@/components/ui/view-status'
+import { Textarea as FieldTextarea } from '@/components/ui/textarea'
+import { confirmAction } from '@/components/ui/confirm-action'
 
 import { bankChoiceText } from '@/lib/bank-numbered-text'
 
@@ -16,7 +19,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { Trash2, Copy, ChevronRight, Plus, Pencil, Loader2, BookOpen } from 'lucide-react'
 import { QUESTION_TYPE_LABELS, DIFFICULTY_STYLE } from './constants'
 import { MarkdownText, buildQuestionCopyText, buildQuestionCopyHtml, buildExplanationCopyText, buildExplanationCopyHtml, copyRich } from './markdown'
@@ -60,7 +63,7 @@ export function QuestionList({ examId, bookMode = false }: { examId: string; boo
       </div>
 
       {error && <div role="alert"><p>{error.message}</p><Button variant="outline" onClick={() => void refetch()}>다시 불러오기</Button></div>}
-      {isLoading && <p className="text-sm text-gray-400">문항 로딩 중...</p>}
+      {isLoading && <ViewStatus loading className="text-sm text-gray-400">문항 로딩 중...</ViewStatus>}
       {!isLoading && !questions?.length && <p className="text-sm text-gray-400">문항 없음</p>}
 
       <div className="space-y-3">
@@ -69,8 +72,8 @@ export function QuestionList({ examId, bookMode = false }: { examId: string; boo
             key={q.id}
             question={q}
             onEdit={() => setEditTarget(q)}
-            onDelete={() => {
-              if (confirm(`${q.source_label ?? `${q.question_number}번`} 문항을 삭제하시겠습니까?`)) {
+            onDelete={async () => {
+              if (await confirmAction(`${q.source_label ?? `${q.question_number}번`} 문항을 삭제하시겠습니까?`)) {
                 deleteMutation.mutate(q.id)
               }
             }}
@@ -347,7 +350,7 @@ export const QuestionCard = memo(function QuestionCard({
                 ].map(({ key, label }) => (
                   <div key={key}>
                     <span className="text-[11px] font-semibold text-amber-700 uppercase tracking-wide">{label}</span>
-                    <textarea
+                    <FieldTextarea
                       className="mt-0.5 w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm text-gray-700 leading-relaxed resize-y focus:outline-none focus:ring-1 focus:ring-amber-400"
                       rows={key === 'translation' ? 6 : key === 'vocabulary' ? 3 : 3}
                       value={expDraft[key as keyof typeof expDraft]}

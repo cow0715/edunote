@@ -1,3 +1,4 @@
+import { NativeSelect } from '@/components/ui/native-select'
 import Image from 'next/image'
 import {videoExamples} from './notice-actions'
 import {autoLink,directLink,screens,videoTemplate} from '@/lib/talk-destinations'
@@ -71,9 +72,9 @@ export function TalkExample({id,rule,students=[],banner,preview,values,scope="al
       </div>
     </div>
     </div>
-      {!video&&!custom&&parent&&opening&&<div className="mx-auto grid max-w-[370px] gap-2 rounded-xl border p-3 text-sm"><b>실제 리포트 열기</b><select className="h-11 w-full rounded-xl border bg-background px-3 text-sm" aria-label="학부모 리포트 대상" value={child} onChange={e=>setChild(e.target.value)}>
+      {!video&&!custom&&parent&&opening&&<div className="mx-auto grid max-w-[370px] gap-2 rounded-xl border p-3 text-sm"><b>실제 리포트 열기</b><NativeSelect className="h-11 w-full rounded-xl border bg-background px-3 text-sm" aria-label="학부모 리포트 대상" value={child} onChange={e=>setChild(e.target.value)}>
         <option value="">이동할 학생을 선택하세요</option>{students.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
-      </select>
+      </NativeSelect>
         {child&&<a className="text-primary font-semibold" target="_blank" rel="noreferrer" href={href}>학부모 리포트 열기 ↗</a>}
         <button type="button" onClick={()=>{setOpening(false);setChild('')}}>닫기</button>
       </div>}
@@ -105,10 +106,10 @@ export function LinkPreview({id,url,students,scope}:{id:Exclude<TalkKey,'invite'
     </div>
     {(id==='mock'||id==='vocab')&&<p className="text-xs text-muted-foreground">미리보기는 로그인한 학생의 최근 시험을 열어요. 시험 기록이 없으면 ‘시험’ 탭이 열려요.</p>}
     <div className="border-t pt-3">보호자 · {screens[id][2]}</div>
-    <select aria-label="미리 볼 학부모 리포트" className="h-11 w-full min-w-0 rounded-xl border bg-background px-2" value={child} onChange={e=>setChild(e.target.value)}>
+    <NativeSelect aria-label="미리 볼 학부모 리포트" className="h-11 w-full min-w-0 rounded-xl border bg-background px-2" value={child} onChange={e=>setChild(e.target.value)}>
       <option value="">{students.length?'미리 볼 학생 선택':'등록된 학생 없음'}</option>
       {students.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}
-    </select>
+    </NativeSelect>
     {child&&<a className={linkStyle} target="_blank" rel="noreferrer" href={reportUrl(child,id)}>학부모 리포트 열기 ↗</a>}
   </div>
 }
@@ -126,10 +127,10 @@ function VideoPicker({scope,label}:{scope:string;label?:string}){
       start(async()=>{try{setOptions(await videoExamples(scope))}catch{setError(true)}})
     }}>{busy?'영상 확인 중…':label??(options?'닫기':'등록한 영상 미리보기')}</button>
     {error&&<p role="alert">영상 목록을 불러오지 못했어요. 다시 시도해 주세요.</p>}
-    {options&&(options.length?<select className="h-11 w-full min-w-0 rounded-xl border bg-background px-2 text-foreground" aria-label="미리 볼 영상" value={selected} onChange={e=>setSelected(e.target.value)}>
+    {options&&(options.length?<NativeSelect className="h-11 w-full min-w-0 rounded-xl border bg-background px-2 text-foreground" aria-label="미리 볼 영상" value={selected} onChange={e=>setSelected(e.target.value)}>
       <option value="">미리 볼 영상 선택</option>
       {options.map(row=><option key={row.id} value={row.id}>{row.label}</option>)}
-    </select>:<p role="status">최근 보강 기록에 유튜브 영상이 없어요. 수업 기록에서 유튜브 링크를 등록하세요.</p>)}
+    </NativeSelect>:<p role="status">최근 보강 기록에 유튜브 영상이 없어요. 수업 기록에서 유튜브 링크를 등록하세요.</p>)}
     {current&&<a href={current.url} className="py-3 font-semibold text-primary" target="_blank" rel="noreferrer">유튜브 열기 ↗</a>}
   </div>
 }

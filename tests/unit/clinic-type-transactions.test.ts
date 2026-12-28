@@ -36,6 +36,7 @@ describe('concept defaults and clinic enrollment transactions under RLS',()=>{
       create table clinic_attendance(teacher_id uuid,student_id uuid,date date,clinic_slot_id uuid,status text,unique(teacher_id,student_id,date));
     `)
     await db.exec(readFileSync('supabase/migrations/20261228000001_class_clinic_slots.sql','utf8'))
+    await db.exec(`update clinic_slot set class_id='${cls}' where teacher_id='${teacher}'`)
     orm=drizzle(db)
   },30_000)
   afterAll(async()=>{await db?.close()})
@@ -94,15 +95,17 @@ describe('concept defaults and clinic enrollment transactions under RLS',()=>{
     await db.exec('update class_student set left_at=null')
     expect((await db.query('select * from clinic_enrollment')).rows).toEqual(before)
   })
-  it('rolls back every unenrollment if one later update fails, including future starts',async()=>{
+  it('rejects unscoped removal and rolls back failed slot removal, including future starts',async()=>{
     await run(c=>saveClinicEnrollment(c,{student_id:student,clinic_slot_id:secondSlot,start_date:'2026-11-10'}))
+    await expect(run(c=>saveClinicEnrollment(c,{student_id:student,action:'unenroll'}))).rejects.toMatchObject({status:400})
     await db.exec(`create function fail_close() returns trigger language plpgsql as $$begin if new.clinic_slot_id='${secondSlot}' then raise exception 'injected';end if;return new;end$$;
       create trigger fail_close before update on clinic_enrollment for each row execute function fail_close();`)
-    await expect(run(c=>saveClinicEnrollment(c,{student_id:student,start_date:'2026-10-26',action:'unenroll'}))).rejects.toThrow()
+    await expect(run(c=>saveClinicEnrollment(c,{student_id:student,clinic_slot_id:secondSlot,start_date:'2026-10-26',action:'unenroll'}))).rejects.toThrow()
     expect((await db.query('select end_date from clinic_enrollment')).rows).toEqual([{end_date:null},{end_date:null}])
     await db.exec('drop trigger fail_close on clinic_enrollment')
-    await run(c=>saveClinicEnrollment(c,{student_id:student,start_date:'2026-10-26',action:'unenroll'}))
-    expect((await db.query('select end_date::text from clinic_enrollment order by start_date')).rows).toEqual([{end_date:'2026-10-26'},{end_date:'2026-11-10'}])
+    await run(c=>saveClinicEnrollment(c,{student_id:student,clinic_slot_id:secondSlot,start_date:'2026-10-26',action:'unenroll'}))
+    expect((await db.query('select end_date::text from clinic_enrollment order by start_date')).rows).toEqual([{end_date:null},{end_date:'2026-11-10'}])
+    await run(c=>saveClinicEnrollment(c,{student_id:student,clinic_slot_id:slot,start_date:'2026-10-26',action:'unenroll'}))
   })
   it('does not create a partial enrollment when insert fails and migration is repeatable',async()=>{
     await db.exec(`create function fail_enroll() returns trigger language plpgsql as $$begin raise exception 'injected';end$$;
@@ -148,7 +151,7 @@ describe('concept defaults and clinic enrollment transactions under RLS',()=>{
     await expect(save(future.version,[secondSlot])).rejects.toMatchObject({status:422})
   })
 
-  it('isolates class timetables, retains legacy assignments and separates same-day attendance',async()=>{
+  it('isolates class timetables, rejects shared assignments and separates same-day attendance',async()=>{
     const other=id(81), a=id(82), b=id(83)
     await db.exec(`
       update class_student set left_at=null where student_id='${student}';
@@ -159,13 +162,12 @@ describe('concept defaults and clinic enrollment transactions under RLS',()=>{
     const read=()=>run(c=>studentClinic(c,student))
     const save=(version:string,ids:string[])=>run(c=>studentClinic(c,student,{version,ids}))
     const initial=await save((await read()).version,[slot])
-    await db.exec(`insert into clinic_slot(id,teacher_id,class_id,weekday,starts_at) values
+    await db.exec(`update clinic_slot set class_id=null; insert into clinic_slot(id,teacher_id,class_id,weekday,starts_at) values
       ('${a}','${teacher}','${cls}','mon','15:00'),('${b}','${teacher}','${other}','mon','16:00')`)
     expect((await save(initial.version,[])).conflict).toBe(true)
     const fresh=await read()
-    expect(fresh.slots.map(s=>s.id)).toEqual([a,slot])
-    expect(fresh.slots[1]).toMatchObject({legacy:true,enrolled:true})
-    for(const bad of [b,secondSlot]){
+    expect(fresh.slots.map(s=>s.id)).toEqual([a])
+    for(const bad of [b,secondSlot,slot]){
       await expect(save(fresh.version,[bad])).rejects.toThrow()
       await expect(run(c=>saveClinicEnrollment(c,{student_id:student,clinic_slot_id:bad}))).rejects.toMatchObject({status:422})
     }
@@ -175,7 +177,7 @@ describe('concept defaults and clinic enrollment transactions under RLS',()=>{
     expect(both.slots.map(s=>s.enrolled)).toEqual([true,true])
     await db.exec(`insert into clinic_attendance values ('${teacher}','${student}',current_date,'${a}','present'),('${teacher}','${student}',current_date,'${b}','absent')`)
     await db.exec(`update clinic_slot set use_common=true,is_active=false where id='${a}'`)
-    expect((await read()).slots.map(s=>s.id).sort()).toEqual([slot,secondSlot,b].sort())
+    expect((await read()).slots.map(s=>s.id).sort()).toEqual([b])
     expect((await db.query('select * from clinic_attendance')).rows).toHaveLength(2)
     await expect(db.exec(`insert into clinic_slot(id,teacher_id,weekday) values ('${id(86)}','${teacher}','mon')`)).rejects.toThrow()
     await expect(db.exec(`insert into clinic_slot(id,teacher_id,class_id,weekday) values ('${id(87)}','${id(2)}','${cls}','mon')`)).rejects.toThrow()

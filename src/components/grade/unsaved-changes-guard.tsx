@@ -1,4 +1,5 @@
 'use client'
+import { confirmAction } from '@/components/ui/confirm-action'
 
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -27,6 +28,7 @@ export function UnsavedChangesGuard({ dirty, busy = false, preserveTabNavigation
     // Chromium's Navigation API also allows cancellation of same-document Back/Forward.
     // Other browsers still receive the link and full-document unload protections above.
     const navigation = (window as Window & { navigation?: EventTarget }).navigation
+    let disposed=false
     function protectTraversal(event: Event) {
       if ((event as Event & { navigationType?: string }).navigationType !== 'traverse' || !event.cancelable || allowNavigation.current) return
       const destination = (event as Event & { destination?: { url: string; sameDocument: boolean } }).destination
@@ -36,12 +38,24 @@ export function UnsavedChangesGuard({ dirty, busy = false, preserveTabNavigation
         current.hash = ''; next.hash = ''
         if (current.href === next.href) return
       }
-      if (busy || !window.confirm('저장하지 않은 변경이 있습니다. 저장하지 않고 이동할까요?')) event.preventDefault()
+      event.preventDefault()
+      if (busy) return
+      const key=(destination as {key?:string}|undefined)?.key
+      const historyApi=navigation as (EventTarget & {traverseTo?:(key:string)=>{finished:Promise<unknown>}})|undefined
+      if(!key||!historyApi?.traverseTo)return
+      void confirmAction('저장하지 않은 변경이 있습니다. 저장하지 않고 이동할까요?').then(async accepted=>{
+        if(!accepted||disposed)return
+        allowNavigation.current=true
+        try { await historyApi.traverseTo?.(key).finished }
+        catch { /* The browser may discard an old history entry. Stay on the current page. */ }
+        finally { allowNavigation.current=false }
+      })
     }
     document.addEventListener('click', protectLink, true)
     window.addEventListener('beforeunload', warn)
     navigation?.addEventListener('navigate', protectTraversal)
     return () => {
+      disposed=true
       document.removeEventListener('click', protectLink, true)
       window.removeEventListener('beforeunload', warn)
       navigation?.removeEventListener('navigate', protectTraversal)

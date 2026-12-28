@@ -1,3 +1,4 @@
+import { Input as FieldInput } from '@/components/ui/input'
 import {redirect} from 'next/navigation'
 import {createClient} from '@/lib/supabase/server'
 import {staffClasses} from '@/lib/course-access'
@@ -35,8 +36,8 @@ export default async function CourseAccount({searchParams}:{searchParams:Promise
     return <AccountShell staff title="조교 계정" description={user.email}>
       {classes.length?<Link href="/course/manage?role=assistant" className="font-semibold">담당 반으로</Link>:<p>담당 반이 없습니다. 강사에게 배정을 요청해 주세요.</p>}
       <form action={password} className="grid gap-3">
-        <label>새 비밀번호 (12자 이상)<input type="password" name="password" required minLength={12} maxLength={128} autoComplete="new-password" className="w-full rounded-xl border p-3"/></label>
-        <label>새 비밀번호 확인<input type="password" name="confirm" required minLength={12} maxLength={128} autoComplete="new-password" className="w-full rounded-xl border p-3"/></label>
+        <label>새 비밀번호 (12자 이상)<FieldInput type="password" name="password" required minLength={12} maxLength={128} autoComplete="new-password" className="w-full rounded-xl border p-3"/></label>
+        <label>새 비밀번호 확인<FieldInput type="password" name="confirm" required minLength={12} maxLength={128} autoComplete="new-password" className="w-full rounded-xl border p-3"/></label>
         <button className="min-h-11 rounded-xl bg-primary text-primary-foreground">비밀번호 변경</button>
         {query.changed&&<p role="status">{query.changed==='yes'?'비밀번호를 변경했어요.':'두 비밀번호와 길이를 확인하고 다시 시도해 주세요.'}</p>}
       </form>

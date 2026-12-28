@@ -1,4 +1,5 @@
 'use client'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import { fetchAllBankCopyRows } from '@/lib/bank-copy-pagination'
 
@@ -27,7 +28,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { Search, Copy, ChevronDown, Loader2, XCircle, Info } from 'lucide-react'
 import {
   DIFFICULTY_CRITERIA,
@@ -372,9 +373,9 @@ export function QuestionSearch() {
 
           {filters.kind === '교재' && <>
             <label className="min-w-48 text-xs text-muted-foreground">교재
-              <select aria-label="교재 필터" className="mt-1 h-11 w-full rounded-xl border bg-background px-2 text-sm" value={filters.book_code} onChange={(e) => setFilters((f) => ({ ...f, book_code: e.target.value }))}>
+              <NativeSelect aria-label="교재 필터" className="mt-1 h-11 w-full rounded-xl border bg-background px-2 text-sm" value={filters.book_code} onChange={(e) => setFilters((f) => ({ ...f, book_code: e.target.value }))}>
                 <option value="">전체 교재</option>{BOOK_CATALOG.map((book) => <option key={book.code} value={book.code}>{book.label}</option>)}
-              </select>
+              </NativeSelect>
             </label>
             <label className="w-24 text-xs text-muted-foreground">강
               <Input aria-label="강 필터" type="number" min={1} max={999} value={filters.chapter} onChange={(e) => setFilters((f) => ({ ...f, chapter: e.target.value }))} placeholder="전체" className="mt-1 h-11" />

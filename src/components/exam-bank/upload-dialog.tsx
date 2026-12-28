@@ -21,7 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { Upload, FileText } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { MONTHS, safeJson } from './constants'

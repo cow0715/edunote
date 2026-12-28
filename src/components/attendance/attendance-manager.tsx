@@ -1,4 +1,6 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
+import { confirmAction } from '@/components/ui/confirm-action'
 
 import { RosterSearch, searchRoster } from './roster-search'
 import { NoticeChoice, ManualNotice, todayInKorea, validArrival } from './manual-notice'
@@ -9,7 +11,7 @@ import { runOrReport } from '@/lib/async-ui'
 import { useSettingsEditState } from '@/components/grade/settings-edit-state'
 import { Check, ListFilter, CheckCheck, LoaderCircle, Bell, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { ClassStudent } from '@/lib/types'
 import { useAttendance, useSaveAttendance } from '@/hooks/use-attendance'
 
@@ -103,8 +105,8 @@ export function AttendanceManager({ classId, classStudents, defaultDate, schedul
     large&&priority&&!missingOnly?cs=>!cs.left_at&&!savedMap[cs.student_id]:undefined)
   const hiddenChanges=changedStudents.filter(cs=>!visibleStudents.includes(cs)).length
   useSettingsEditState('attendance', dirty, saveAttendance.isPending)
-  function changeDate(next: string) {
-    if (saveAttendance.isPending || (dirty && !window.confirm('출결 변경을 저장하지 않고 날짜를 바꿀까요?'))) return
+  async function changeDate(next: string) {
+    if (saveAttendance.isPending || (dirty && !await confirmAction('출결 변경을 저장하지 않고 날짜를 바꿀까요?'))) return
     setIndividual({}); setManual({}); setNotify({})
     setQuery(''); setMissingOnly(false); setStatusMap({}); setSavedMap({}); setDate(next)
   }
@@ -196,9 +198,9 @@ export function AttendanceManager({ classId, classStudents, defaultDate, schedul
     })
   }
 
-  function retryNotice(cs:ClassStudent){
+  async function retryNotice(cs:ClassStudent){
     const row=recordByStudent.get(cs.student_id)
-    if(blocked||dirty||!row||!window.confirm((cs.student?.name??'학생')+' 학생의 미발송 번호에만 알림톡을 다시 요청할까요?'))return
+    if(blocked||dirty||!row||!await confirmAction((cs.student?.name??'학생')+' 학생의 미발송 번호에만 알림톡을 다시 요청할까요?'))return
     saveAttendance.mutate({date,records:[{student_id:cs.student_id,status:row.status,expected:row.status,retry:true}]},{
       onSuccess:()=>toast.success('알림 재시도를 요청했어요. 학생별 결과를 확인해 주세요.')
     })
@@ -224,7 +226,7 @@ export function AttendanceManager({ classId, classStudents, defaultDate, schedul
             </div>
           ) : (
             /* 자유 선택: date input */
-            <input
+            <FieldInput
               disabled={saveAttendance.isPending || isLoading}
               type="date"
               value={date}

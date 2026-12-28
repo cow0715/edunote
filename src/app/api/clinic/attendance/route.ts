@@ -22,9 +22,10 @@ export async function GET(request: Request) {
   if (!weekday) return err('날짜 형식이 올바르지 않습니다')
 
   const classId = new URL(request.url).searchParams.get('class_id')
+  if (!classId) return err('반을 선택해 주세요.')
   const query = supabase.from('clinic_slot').select('*').eq('teacher_id', teacherId)
     .eq('weekday', weekday).eq('is_active', true)
-  const { data: slot, error: slotError } = await (classId ? query.eq('class_id',classId) : query.is('class_id',null)).maybeSingle()
+  const { data: slot, error: slotError } = await query.eq('class_id',classId).maybeSingle()
 
 
   if (slotError) return err(slotError.message, 500)
@@ -78,7 +79,7 @@ export async function POST(request: Request) {
     .eq('is_active', true)
     .single()
 
-  if (slotError || !slot) return err('활성 보충수업 요일을 찾을 수 없습니다', 422)
+  if (slotError || !slot?.class_id) return err('활성 보충수업 요일을 찾을 수 없습니다', 422)
   if (slot.weekday !== weekday) return err('선택한 날짜와 보충수업 요일이 맞지 않습니다', 422)
 
   const { data: enrollments, error: enrollmentError } = await supabase

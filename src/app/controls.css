@@ -1,0 +1,78 @@
+/* Shared application controls. Keep OS pickers and native form semantics. */
+:root {
+  --notice-surface: #242a33;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23667382' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+@media screen {
+  .dark {
+    --notice-surface: #373e48;
+    --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23abb5c1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+  select[data-slot="native-select"]:not([multiple],[size]) {
+    appearance: none;
+    background-image: var(--select-arrow);
+    background-size: 16px 16px;
+    background-position: right 12px center;
+    background-repeat: no-repeat;
+    padding-right: 36px;
+    text-overflow: ellipsis;
+  }
+  [data-slot="native-select"] option { background:var(--popover); color:var(--popover-foreground); }
+  [data-slot="select-trigger"] > svg:last-child { width:16px; height:16px; opacity:1; color:var(--share-muted); }
+  :is(input[type=date],input[type=time],input[type=datetime-local]) { min-width:0; font-variant-numeric:tabular-nums; }
+  .dark :is(input[type=date],input[type=time],input[type=datetime-local],select) { color-scheme:dark; }
+  :is([data-slot=native-select],input[type=date],input[type=time],input[type=datetime-local]):focus-visible {
+    outline: 3px solid color-mix(in srgb,var(--ring) 35%,transparent); outline-offset:2px;
+  }
+  [data-sonner-toaster] [data-sonner-toast].app-toast {
+    background:var(--notice-surface); color:#fff; border:0; border-radius:18px;
+    padding:16px 20px; gap:12px; line-height:1.5; box-shadow:0 6px 20px #0001;
+    word-break:keep-all; overflow-wrap:anywhere;
+  }
+  .app-toast [data-title] { font-size:15px; font-weight:600; }
+  .app-toast [data-description] { color:#e5e8eb; }
+  [data-slot=sheet-footer] { padding-bottom:max(16px,env(safe-area-inset-bottom)); }
+  [data-slot=sheet-content] > button[data-slot="sheet-close"],
+  :is([data-slot=sheet-content],[data-slot=dialog-content]) > button.absolute {
+    display:grid; place-items:center; width:40px; height:40px; top:6px; right:6px;
+    border-radius:50%; color:var(--muted-foreground);
+  }
+  .app-confirm {
+    margin:auto; width:min(calc(100% - 32px),380px); max-height:85dvh; overflow:auto;
+    border-radius:24px; background:var(--card); color:var(--foreground); padding:24px; pointer-events:auto;
+  }
+  .app-confirm::backdrop { background:rgb(15 23 32 / 45%); }
+  .app-confirm h2 { font-size:19px; font-weight:700; line-height:1.5; white-space:pre-line; overflow-wrap:anywhere; }
+  .app-confirm footer { display:flex; gap:8px; margin-top:24px; }
+  .app-confirm button { flex:1; min-height:48px; border-radius:14px; font-weight:600; color:var(--foreground); background:var(--muted); }
+  .app-confirm button:last-child { color:white; background:var(--share-blue-solid); }
+  .app-confirm[data-danger=true] button:last-child { background:#c52c3a; }
+}
+@media (forced-colors: active) {
+  select[data-slot="native-select"]:not([multiple],[size]) { appearance:auto; background-image:none; padding-right:8px; }
+}
+@media (pointer:coarse) {
+  :where(button[data-slot=button], [data-slot=select-trigger], select[data-slot=native-select], input[type=time], input[type=date]) { min-height:44px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  :is([data-slot=dialog-content],[data-slot=sheet-content],[data-slot=dialog-overlay],[data-slot=sheet-overlay],[data-sonner-toast]) { transition:none!important; animation:none!important; }
+}
+
+@media screen {
+  :where(.admin-workspace, [data-slot=sheet-content], [data-slot=dialog-content], .learner-app)
+    :where(input[type=checkbox],input[type=radio],input[type=range]) {accent-color:var(--share-blue-solid)}
+  /* Interactive rows and calendar cells retain their own layout. */
+  :where(.admin-workspace,.learner-app,[data-slot=sheet-content],[data-slot=dialog-content]) :where(button:not([data-slot])) {
+    -webkit-tap-highlight-color:transparent;
+    touch-action:manipulation;
+    &:focus-visible {outline:2px solid var(--ring);outline-offset:2px}
+    &:enabled:active {opacity:.78}
+    &:disabled {cursor:not-allowed}
+  }
+  [data-slot=view-status] {color:var(--share-muted);overflow-wrap:anywhere}
+  :where([data-slot=select-item],[data-slot=dropdown-menu-item]) {min-height:40px}
+  [data-slot=select-item][data-state=checked] {background:var(--share-blue-bg);color:var(--share-blue-deep);font-weight:600}
+  [data-slot=sheet-content] > [data-slot=sheet-header] {padding-right:48px}
+  [data-slot=sheet-content] > [data-slot=sheet-footer] {background:var(--card)}
+  [data-slot=dialog-content]:has(>button.absolute) [data-slot=dialog-title] {padding-right:28px}
+}

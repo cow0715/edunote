@@ -6,7 +6,7 @@ import { useState, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { errorMessage, runWithLoading } from '@/lib/async-ui'
 import { Copy, Loader2 } from 'lucide-react'
 

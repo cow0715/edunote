@@ -64,7 +64,7 @@ function ObjectiveMarks({ q, answer, disabled, onChange }: {
                     ? 'bg-emerald-500 text-white'
                     : result === false
                       ? 'bg-rose-500 text-white'
-                      : 'bg-indigo-600 text-white'
+                      : 'bg-blue-600 text-white'
                   : isAccepted && !q.is_void
                     ? 'bg-white text-emerald-600 ring-1 ring-inset ring-emerald-400 hover:bg-emerald-50'
                     : 'bg-muted text-muted-foreground hover:bg-accent',

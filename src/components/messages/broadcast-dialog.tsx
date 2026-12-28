@@ -1,4 +1,7 @@
 'use client'
+import { Input as FieldInput } from '@/components/ui/input'
+import { confirmAction } from '@/components/ui/confirm-action'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import { useState, useMemo } from 'react'
 import { useNowTick } from '@/hooks/use-now-tick'
@@ -12,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useClasses } from '@/hooks/use-classes'
 import { useQueryClient } from '@tanstack/react-query'
 import { Student } from '@/lib/types'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { runWithLoading } from '@/lib/async-ui'
 
 type ClassWithStudents = { id: string; name: string; students: Student[] }
@@ -72,7 +75,7 @@ export function BroadcastDialog() {
   async function handleOpen(v: boolean) {
     if (!v && sending) return
     if (!v && step !== 'result' && (message.trim() || selectedKeys.size) &&
-        !window.confirm('선택한 수신자와 작성한 문자를 지우고 닫을까요?')) return
+        !await confirmAction('선택한 수신자와 작성한 문자를 지우고 닫을까요?')) return
     setOpen(v)
     if (v) { reset(); if (!loadingStudents) await loadStudents() }
   }
@@ -212,7 +215,7 @@ export function BroadcastDialog() {
       return
     }
     if (sending || !selectedRecipients.length || !message.trim()) return
-    if (!window.confirm(selectedRecipients.length + '건을 ' + (scheduleEnabled ? scheduleDate + ' ' + scheduleTime + '에 예약' : '지금 발송') + '할까요?')) return
+    if (!await confirmAction(selectedRecipients.length + '건을 ' + (scheduleEnabled ? scheduleDate + ' ' + scheduleTime + '에 예약' : '지금 발송') + '할까요?')) return
     await runWithLoading(setSending, async () => {
       const targets = selectedRecipients.map((r) => {
         const s = allStudents.find((s) => s.id === r.studentId)!
@@ -465,20 +468,20 @@ export function BroadcastDialog() {
                 </label>
                 {scheduleEnabled && (
                   <div className="flex flex-wrap gap-2">
-                    <input
+                    <FieldInput
                       aria-label="예약 날짜" type="date"
                       disabled={sending} value={scheduleDate}
                       min={new Date().toISOString().slice(0, 10)}
                       onChange={(e) => setScheduleDate(e.target.value)}
                       className="flex-1 rounded-xl border border-input bg-card px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
                     />
-                    <select aria-label="예약 시간"
+                    <NativeSelect aria-label="예약 시간"
                       disabled={sending} value={scheduleTime}
                       onChange={(e) => setScheduleTime(e.target.value)}
                       className="flex-1 rounded-xl border border-input bg-card px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
                     >
                       {TIME_OPTIONS.map((t) => <option key={t} value={t}>{t}</option>)}
-                    </select>
+                    </NativeSelect>
                   </div>
                 )}
                 {scheduleEnabled && isSchedulePast && (

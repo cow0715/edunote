@@ -1,4 +1,5 @@
 'use client'
+import { ViewStatus } from '@/components/ui/view-status'
 
 import { useState } from 'react'
 import { ArrowRight } from 'lucide-react'
@@ -10,7 +11,7 @@ export function MockLearningAnalysis({ sample }: { sample: MockLearningSample })
   const [planOpen, setPlanOpen] = useState(false)
   const insight = buildMockLearningInsight(sample.records)
   const { latest, focus } = insight
-  if (!latest) return <p className="py-6 text-[13px]" style={{ color: T.muted }}>공개된 모의고사 결과가 아직 없어요.</p>
+  if (!latest) return <ViewStatus className="py-6 text-[13px]" style={{ color: T.muted }}>공개된 모의고사 결과가 아직 없어요.</ViewStatus>
   const maxLost = Math.max(1, ...insight.types.map(type => type.lostPoints))
   return <div className="space-y-4 pb-8 pt-5">
     <section aria-label="모의고사 보완 인사이트" className="px-1.5">

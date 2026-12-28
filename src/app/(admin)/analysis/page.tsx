@@ -1,4 +1,5 @@
 'use client'
+import { ViewStatus } from '@/components/ui/view-status'
 import { schoolLabel } from '@/lib/school-directory'
 import {directPortalEnabled} from '@/lib/direct-portal'
 
@@ -14,7 +15,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import { Users, Copy, Check, Trash2, Link2, StickyNote, TrendingUp, BookOpen, ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react'
 import { LineChart, Line, XAxis, ResponsiveContainer, Tooltip } from 'recharts'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { cn } from '@/lib/utils'
 
 type SortColumn = 'name' | 'vocab' | 'reading' | 'homework'
@@ -24,7 +25,7 @@ type SortDirection = 'asc' | 'desc'
 function AttendanceBadge({ status }: { status?: string }) {
   if (!status) return <span className="inline-flex h-6 w-9 items-center justify-center rounded text-[10px] font-medium bg-gray-100 text-gray-400">-</span>
   const map: Record<string, { label: string; cls: string }> = {
-    present: { label: '출석', cls: 'bg-indigo-50 text-indigo-600' },
+    present: { label: '출석', cls: 'bg-blue-50 text-blue-600' },
     late:    { label: '지각', cls: 'bg-yellow-50 text-yellow-600' },
     absent:  { label: '결석', cls: 'bg-red-50 text-red-500' },
   }
@@ -43,7 +44,7 @@ function CopyPhone({ phone }: { phone: string | null }) {
     setTimeout(() => setCopied(false), 2000)
   }
   return (
-    <button onClick={handleCopy} className="flex items-center gap-1 text-sm text-gray-700 hover:text-indigo-600 transition-colors group">
+    <button onClick={handleCopy} className="flex items-center gap-1 text-sm text-gray-700 hover:text-blue-600 transition-colors group">
       <span>{phone}</span>
       {copied ? <Check className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 text-gray-400" />}
     </button>
@@ -156,7 +157,7 @@ function MemoTab({ studentId }: { studentId: string }) {
       </div>
 
       {isLoading ? (
-        <p className="text-xs text-gray-400 text-center py-4">불러오는 중...</p>
+        <ViewStatus loading className="text-xs text-gray-400 text-center py-4">불러오는 중...</ViewStatus>
       ) : !memos?.length ? (
         <p className="text-xs text-gray-400 text-center py-6">작성된 메모가 없습니다</p>
       ) : (
@@ -253,7 +254,7 @@ function StudentSheet({
               href={`/share/${student.share_token}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-indigo-600 transition-colors border rounded-md px-2.5 py-1.5"
+              className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-blue-600 transition-colors border rounded-md px-2.5 py-1.5"
             >
               <Link2 className="h-3.5 w-3.5" />
               공유 링크
@@ -277,14 +278,14 @@ function StudentSheet({
         </SheetHeader>
 
         <Tabs defaultValue="scores" className="flex-1 flex flex-col min-h-0">
-          <TabsList className="shrink-0 w-full rounded-none border-b bg-transparent h-10 px-4 justify-start gap-1">
-            <TabsTrigger value="scores" className="text-xs data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-500 rounded-none">
+          <TabsList className="shrink-0 w-full">
+            <TabsTrigger value="scores" className="text-sm">
               <TrendingUp className="h-3.5 w-3.5 mr-1" />성적 이력
             </TabsTrigger>
-            <TabsTrigger value="attendance" className="text-xs data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-500 rounded-none">
+            <TabsTrigger value="attendance" className="text-sm">
               <BookOpen className="h-3.5 w-3.5 mr-1" />출결 이력
             </TabsTrigger>
-            <TabsTrigger value="memos" className="text-xs data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-indigo-500 rounded-none">
+            <TabsTrigger value="memos" className="text-sm">
               <StickyNote className="h-3.5 w-3.5 mr-1" />강사 메모
             </TabsTrigger>
           </TabsList>
@@ -293,7 +294,7 @@ function StudentSheet({
             {/* 성적 이력 */}
             <TabsContent value="scores" className="mt-0 p-4 flex flex-col gap-3">
               {weeks.length === 0 ? (
-                <p className="text-sm text-gray-400 text-center py-8">등록된 주차가 없습니다</p>
+                <ViewStatus className="text-sm text-gray-400 text-center py-8">등록된 주차가 없습니다</ViewStatus>
               ) : (
                 <>
                   {chartData.length >= 2 && (
@@ -311,7 +312,7 @@ function StudentSheet({
                         </LineChart>
                       </ResponsiveContainer>
                       <div className="flex items-center gap-3 mt-1">
-                        <span className="flex items-center gap-1 text-[10px] text-gray-500"><span className="inline-block w-4 h-0.5 bg-indigo-500 rounded" />{student.name}</span>
+                        <span className="flex items-center gap-1 text-[10px] text-gray-500"><span className="inline-block w-4 h-0.5 bg-blue-500 rounded" />{student.name}</span>
                         <span className="flex items-center gap-1 text-[10px] text-gray-400"><span className="inline-block w-4 border-t border-dashed border-gray-300" />반 평균</span>
                       </div>
                     </div>
@@ -366,7 +367,7 @@ function StudentSheet({
             {/* 출결 이력 */}
             <TabsContent value="attendance" className="mt-0 p-4">
               {weeks.length === 0 ? (
-                <p className="text-sm text-gray-400 text-center py-8">등록된 주차가 없습니다</p>
+                <ViewStatus className="text-sm text-gray-400 text-center py-8">등록된 주차가 없습니다</ViewStatus>
               ) : (
                 <div className="rounded-xl border overflow-hidden">
                   <table className="w-full text-sm">
@@ -427,7 +428,7 @@ function SortHeader({
   return (
     <button
       onClick={() => onSort(column)}
-      className={cn('flex items-center gap-0.5 hover:text-indigo-600 transition-colors', active && 'text-indigo-600', className)}
+      className={cn('flex items-center gap-0.5 hover:text-blue-600 transition-colors', active && 'text-blue-600', className)}
     >
       {label}
       {active ? (
@@ -483,7 +484,7 @@ const StudentRow = memo(function StudentRow({
     <tr
       className={cn(
         'border-t cursor-pointer transition-colors', hoverStyles.row,
-        selected && 'bg-indigo-50'
+        selected && 'bg-blue-50'
       )}
       aria-selected={selected}
       onClick={() => onSelect(student)}
@@ -624,7 +625,7 @@ export default function AnalysisPage() {
     <div className="flex flex-col h-full">
       {/* 헤더 */}
       <div className="flex items-center gap-2 mb-5">
-        <Users className="h-6 w-6 text-indigo-600" />
+        <Users className="h-6 w-6 text-blue-600" />
         <div>
           <h1 className="text-2xl font-bold text-gray-900">학생 현황</h1>
           <p className="mt-0.5 text-sm text-gray-500">반별 학생 누적 성적 및 출결 현황</p>
@@ -669,7 +670,7 @@ export default function AnalysisPage() {
       ) : students.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed py-20 text-center">
           <Users className="mb-3 h-10 w-10 text-gray-300" />
-          <p className="text-sm text-gray-500">등록된 학생이 없습니다</p>
+          <ViewStatus className="text-sm text-gray-500">등록된 학생이 없습니다</ViewStatus>
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border bg-white">

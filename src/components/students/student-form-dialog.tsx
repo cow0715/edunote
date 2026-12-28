@@ -1,4 +1,6 @@
 'use client'
+import { confirmAction } from '@/components/ui/confirm-action'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import { SchoolField } from './school-field'
 import { useEffect, useState } from 'react'
@@ -110,7 +112,7 @@ export function StudentFormDialog({ onSaved,actions,removeAction,description,ros
       setError('phone',{message:'이미 등록된 학생 번호입니다. 명부를 확인하세요.'},{shouldFocus:true})
       return
     }
-    if((!editTarget||editTarget.name!==values.name)&&others.some(s=>s.name.trim()===values.name.trim())&&!confirm('같은 이름의 학생이 있습니다. 다른 학생이 맞나요?'))return
+    if((!editTarget||editTarget.name!==values.name)&&others.some(s=>s.name.trim()===values.name.trim())&&!await confirmAction('같은 이름의 학생이 있습니다. 다른 학생이 맞나요?'))return
     if (isEdit && editTarget) {
       try{
         await updateStudent.mutateAsync({ id: editTarget.id, ...values })
@@ -175,11 +177,11 @@ export function StudentFormDialog({ onSaved,actions,removeAction,description,ros
           {!isEdit&&<div className="space-y-3">
             <div className="space-y-2">
               <Label htmlFor="student-class">수강 반</Label>
-              <select id="student-class" className="h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-base sm:text-sm"
+              <NativeSelect id="student-class" className="h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-base sm:text-sm"
                 {...register('class_id')}>
                 <option value="">나중에 배정</option>
                 {classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+              </NativeSelect>
             </div>
             {classId&&<div className="space-y-2">
               <Label htmlFor="student-start">수강 시작일</Label>

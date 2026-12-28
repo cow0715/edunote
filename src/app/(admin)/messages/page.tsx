@@ -1,4 +1,5 @@
 'use client'
+import { NativeSelect } from '@/components/ui/native-select'
 
 import { useState, useMemo } from 'react'
 import { MessageSquare, Search, BookOpen, ChevronDown, CalendarCheck } from 'lucide-react'
@@ -20,9 +21,7 @@ type TodayWeek = {
 }
 
 type TodayClinicSms = {
-  slot: { id: string } | null
-  slot_label: string | null
-  messages: { student_id: string }[]
+  groups: {class_id:string;name:string;time:string}[]
 }
 
 function getLocalDate(daysFromToday = 0) {
@@ -114,23 +113,23 @@ function ClinicShortcut({ date, label }: { date: string; label: string }) {
   })
 
   if (isLoading) return <div className="h-16 w-40 animate-pulse rounded-xl bg-gray-100" />
-  if (!data?.slot) return null
+  if (!data?.groups.length) return null
 
-  return (
-    <ClinicSmsSheet date={date}>
+  return data.groups.map(group=>(
+    <ClinicSmsSheet key={group.class_id} date={date} classId={group.class_id} classNameLabel={group.name}>
       <div className="flex items-center gap-3 rounded-xl bg-card border border-border shadow-none px-4 py-3 cursor-pointer hover:bg-[var(--control-bg)] transition-colors">
         <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-blue-50">
           <CalendarCheck className="h-4 w-4 text-blue-600" />
         </div>
         <div>
-          <p className="text-sm font-semibold text-gray-900">{label} 클리닉</p>
+          <p className="text-sm font-semibold text-gray-900">{label} 클리닉 · {group.name}</p>
           <p className="text-xs text-gray-400">
-            {data.slot_label ? `${formatClinicDate(date)} · ${data.slot_label} · ${data.messages.length}명` : '대상자 문자 발송'}
+            {formatClinicDate(date)} · {group.time}
           </p>
         </div>
       </div>
     </ClinicSmsSheet>
-  )
+  ))
 }
 
 function ClinicShortcuts() {
@@ -243,7 +242,7 @@ export default function MessagesPage() {
           />
         </div>
         {classNames.length > 0 && (
-          <select
+          <NativeSelect
             aria-label="메시지 수업 필터"
             value={classFilter}
             onChange={(e) => setClassFilter(e.target.value)}
@@ -253,7 +252,7 @@ export default function MessagesPage() {
             {classNames.map((name) => (
               <option key={name} value={name}>{name}</option>
             ))}
-          </select>
+          </NativeSelect>
         )}
       </div>
 

@@ -1,4 +1,6 @@
 'use client'
+import { ViewStatus } from '@/components/ui/view-status'
+import { Input as FieldInput } from '@/components/ui/input'
 
 import Image from 'next/image'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -287,7 +289,7 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
       <h2 className="flex items-center gap-2 text-[15px] font-extrabold"><Megaphone size={17} aria-hidden/>공지사항</h2>
       <button className="min-h-11 px-1 font-semibold text-[var(--share-muted)]" onClick={e=>open(e.currentTarget)} aria-label="공지사항 전체 보기">전체 보기</button>
     </div>
-    {feedback??(notices.length?notices.slice(0,2).map(post=>row(post,true)):<p className="pb-3 text-[var(--share-muted)]">등록된 공지가 없어요.</p>)}
+    {feedback??(notices.length?notices.slice(0,2).map(post=>row(post,true)):<ViewStatus className="pb-3 text-[var(--share-muted)]">등록된 공지가 없어요.</ViewStatus>)}
     </>}
     {onResources&&<button type="button" className={PRESS_ROW+' flex min-h-12 w-full items-center gap-2 border-t border-[var(--share-line)] font-bold'} onClick={onResources}>
       <FolderOpen aria-hidden size={17}/>자료실 <ChevronRight className="ml-auto" aria-hidden size={16}/>
@@ -310,10 +312,10 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
           <DialogClose aria-label="닫기" className="-mr-2 ml-auto grid size-11 place-items-center"><X size={20}/></DialogClose>
         </div>
         {message&&<p role="status" className="px-5 pt-3 text-sm">{message}</p>}
-        {feedback?<div className="p-5">{feedback}</div>:!notices.length?<p className="p-5 text-sm">등록된 공지가 없어요.</p>:
+        {feedback?<div className="p-5">{feedback}</div>:!notices.length?<ViewStatus className="p-5 text-sm">등록된 공지가 없어요.</ViewStatus>:
           <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden md:grid-cols-[40%_minmax(0,1fr)]">
             <div className={(selected?'hidden md:block ':'')+'overflow-y-auto overscroll-contain p-4 text-[15px] md:border-r md:border-[var(--share-line)]'}>
-              <input type="search" aria-label="공지 검색" value={search} placeholder="제목, 분류, 내용 검색" onChange={e=>{setSearch(e.target.value);select('')}}
+              <FieldInput type="search" aria-label="공지 검색" value={search} placeholder="제목, 분류, 내용 검색" onChange={e=>{setSearch(e.target.value);select('')}}
                 className="mb-2 min-h-12 w-full rounded-xl bg-[var(--share-box)] px-4 text-base"/>
               <p role="status" className="px-3 py-2 text-xs font-semibold text-[var(--share-muted)]">{matching.length?'공지 '+matching.length+'개 · 읽지 않음 '+matching.filter(post=>post.unread).length+'개':'일치하는 공지가 없어요.'}</p>
               {matching.map(post=>row(post))}

@@ -1,4 +1,5 @@
 'use client'
+import { confirmAction } from '@/components/ui/confirm-action'
 
 import { schoolLabel, schoolSearchText } from '@/lib/school-directory'
 import hoverStyles from '@/components/ui/backoffice-interactions.module.css'
@@ -23,7 +24,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react'
-import { toast } from 'sonner'
+import { toast } from '@/components/ui/feedback'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -329,7 +330,7 @@ export default function MockExamsPage() {
   }
 
   async function handleDeleteExam(examId: string, examTitle: string) {
-    const confirmed = window.confirm(
+    const confirmed = await confirmAction(
       [
         `"${examTitle}" 모의고사를 삭제할까요?`,
         '',
@@ -503,7 +504,7 @@ export default function MockExamsPage() {
     setReportRecipients((prev) => ({ ...prev, [recipient]: !prev[recipient] }))
   }
 
-  function handleSendPublishedReports() {
+  async function handleSendPublishedReports() {
     const recipients = (Object.keys(reportRecipients) as MockExamReportRecipient[]).filter((key) => reportRecipients[key])
     const message = reportMessageTemplate.trim()
     if (publishedResults.length === 0) {
@@ -523,7 +524,7 @@ export default function MockExamsPage() {
       return
     }
 
-    const confirmed = window.confirm(
+    const confirmed = await confirmAction(
       `발행된 성적표 ${publishedResults.length}명을 ${recipients.map((recipient) => reportRecipientLabels[recipient]).join(', ')}에게 전송할까요?`,
     )
     if (!confirmed) return

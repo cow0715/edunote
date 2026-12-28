@@ -1,4 +1,5 @@
 'use client'
+import { confirmAction } from '@/components/ui/confirm-action'
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { runOrReport } from '@/lib/async-ui'
@@ -484,7 +485,7 @@ export function ExamPhotoBatchDialog({ open, onOpenChange, weekId, students, que
 
   async function finalize() {
     if (!onFinalize || !job || isBusy || !gradedRows.length || remainingReview || pendingRows.length || reviewWrites || reviewSaveError) return
-    if (errorCount && !window.confirm(`처리 실패 ${errorCount}명을 제외하고 ${gradedRows.length}명만 확정할까요?`)) return
+    if (errorCount && !await confirmAction(`처리 실패 ${errorCount}명을 제외하고 ${gradedRows.length}명만 확정할까요?`)) return
     setPhase('saving')
     setBatchError('')
     try {
@@ -497,7 +498,7 @@ export function ExamPhotoBatchDialog({ open, onOpenChange, weekId, students, que
   }
 
   async function closeJob() {
-    if (!job || !window.confirm('진행 중인 작업을 종료할까요? 저장된 사진은 보관됩니다.')) return
+    if (!job || !await confirmAction('진행 중인 작업을 종료할까요? 저장된 사진은 보관됩니다.')) return
     setPhase('saving')
     setBatchError('')
     try {
@@ -562,10 +563,10 @@ export function ExamPhotoBatchDialog({ open, onOpenChange, weekId, students, que
   }
 
   /** 닫기 요청 처리 — vocab 다이얼로그와 같은 규칙 */
-  function requestClose() {
+  async function requestClose() {
     if (isBusy || reviewWrites) return
     if (job) {
-      if (reviewSaveError && !window.confirm('저장하지 못한 수정이 있습니다. 창을 닫을까요?')) return
+      if (reviewSaveError && !await confirmAction('저장하지 못한 수정이 있습니다. 창을 닫을까요?')) return
       onOpenChange(false)
       return
     }
@@ -574,7 +575,7 @@ export function ExamPhotoBatchDialog({ open, onOpenChange, weekId, students, que
       const msg = phase === 'done'
         ? `인식하지 못한 답안지 ${errorCount}장이 있습니다. 완료된 ${doneCount}명의 답안은 유지됩니다.\n창을 닫으시겠습니까?`
         : `창을 닫으면 답안지 ${items.length}장의 학생 확인이 초기화됩니다.\n닫으시겠습니까?`
-      if (!window.confirm(msg)) return
+      if (!await confirmAction(msg)) return
     }
     onOpenChange(false)
   }
@@ -644,7 +645,7 @@ export function ExamPhotoBatchDialog({ open, onOpenChange, weekId, students, que
               onClick={async () => { if (pickFiles) await addFiles(await pickFiles(true)); else inputRef.current?.click() }}
               className={cn(
                 'mb-4 flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed py-6 transition-colors',
-                dragOver ? 'border-indigo-400 bg-indigo-50/60' : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50/60'
+                dragOver ? 'border-blue-400 bg-blue-50/60' : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50/60'
               )}
             >
               <ImagePlus className="h-5 w-5 text-gray-400" />
