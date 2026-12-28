@@ -287,7 +287,7 @@ export function VocabCollections() {
   return (
     <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
       <div className="space-y-3">
-        <div className="rounded-[20px] bg-card p-4 border border-gray-100/80">
+        <div className="rounded-panel bg-card p-4 border border-gray-100/80">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-gray-900">기출 어휘 생성</h2>
             <BookOpen className="h-4 w-4 text-blue-600" />
@@ -368,7 +368,7 @@ export function VocabCollections() {
           </div>
         </div>
 
-        <div className="rounded-[20px] bg-card p-2 border border-gray-100/80">
+        <div className="rounded-panel bg-card p-2 border border-gray-100/80">
           {listError && !collections ? (
             <div role="alert" className="flex flex-wrap items-center gap-2 p-3 text-sm">
               단어장 목록을 불러오지 못했어요.
@@ -416,7 +416,7 @@ export function VocabCollections() {
         </div>
       </div>
 
-      <div className="rounded-[20px] bg-card border border-gray-100/80 overflow-hidden">
+      <div className="rounded-panel bg-card overflow-hidden">
         {selectedId && detailError && !selectedCollection ? (
           <div role="alert" className="flex flex-wrap items-center gap-2 p-4 text-sm">
             단어를 불러오지 못했어요.

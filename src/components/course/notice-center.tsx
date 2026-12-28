@@ -29,7 +29,7 @@ import {NoticeControls,ExternalMessage,type ExternalKey} from './notice-controls
 import {channels,type DispatchMap} from '@/lib/notice-dashboard'
 import {saveNotice} from './notice-actions'
 
-const panel='min-w-0 rounded-[20px] border bg-card p-4 sm:p-5'
+const panel='min-w-0 rounded-panel bg-card p-4 sm:p-5'
 const select='min-w-0 min-h-11 max-w-full rounded-xl border bg-background px-3 text-sm'
 const muted='text-sm text-muted-foreground'
 const groups:[string,Kind[]][]=[['숙제',['homework','check','again']],['시험',['vocab','overdue']],['출결·보강',['absent','makeup']],['학습 소식',['answer','weekly']]]

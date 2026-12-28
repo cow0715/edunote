@@ -34,7 +34,7 @@ export function WordCards({words,title,fields,submitAction=courseAction}: Props)
     <header className="flex items-center justify-between gap-3 text-sm"><strong className="flex items-center gap-2"><BookOpen size={18} aria-hidden/>{title}</strong>
       <span className="shrink-0 tabular-nums text-muted-foreground">선택 {answered} / {words.length}</span></header>
     <progress aria-label="문항 위치" className="h-2 w-full overflow-hidden rounded-full accent-[var(--share-blue)] [&::-webkit-progress-bar]:bg-[var(--share-line-strong)] [&::-webkit-progress-value]:bg-[var(--share-blue)]" value={index+1} max={words.length}/>
-    <div className="grid min-w-0 grid-cols-1 gap-2 rounded-[20px] bg-[var(--share-card)] p-4 @min-[32rem]:gap-5 @min-[32rem]:p-6 [@media(max-height:680px)]:p-2.5 [overflow-wrap:anywhere]">
+    <div className="grid min-w-0 grid-cols-1 gap-2 rounded-panel bg-[var(--share-card)] p-4 @min-[32rem]:gap-5 @min-[32rem]:p-6 [@media(max-height:680px)]:p-2.5 [overflow-wrap:anywhere]">
       <div aria-live="polite" className="grid min-h-28 min-w-0 content-center gap-2 text-center @min-[32rem]:min-h-24 @min-[32rem]:gap-2">
         <span className="text-xs font-semibold text-muted-foreground">{index+1}번째 단어 / {words.length}</span>
         <h3 className={'min-w-0 [overflow-wrap:anywhere] font-extrabold leading-tight tracking-tight '+(current.word.length>20?'text-[clamp(1.5rem,5.5cqi,2.5rem)]':'text-[clamp(1.75rem,8vw,3rem)]')} lang="en">{current.word}</h3>

@@ -126,7 +126,7 @@ function StatTile({
   hint: string
 }) {
   return (
-    <div className="rounded-[20px] bg-card/95 p-5 ring-1 ring-blue-100/70">
+    <div className="rounded-panel bg-card/95 p-5 ring-1 ring-blue-100/70">
       <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">{label}</div>
       <div className="mt-3 text-4xl font-extrabold tracking-tight text-slate-900">{value}</div>
       <div className="mt-2 text-sm text-slate-500">{hint}</div>
@@ -164,13 +164,13 @@ function HeroSummary({ summary }: { summary: TextCompareResult['summary'] }) {
   return (
     <Card className="overflow-hidden rounded-[32px] border-0 bg-card/80">
       <CardContent className="space-y-6 p-0">
-        <div className="bg-[linear-gradient(180deg,var(--legacy-wash)_0%,var(--card)_100%)] px-8 py-8">
+        <div className="bg-card p-5 sm:p-8">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
-              <div className="text-sm font-semibold uppercase tracking-[0.2em] text-[var(--legacy-blue)]">
+              <div className="text-sm font-semibold uppercase tracking-[0.2em] text-[var(--share-blue-deep)]">
                 Exam Transformation Report
               </div>
-              <h1 className="text-2xl font-bold text-foreground">
+              <h1 className="text-page font-bold text-foreground">
                 시험 변형 분석
               </h1>
               <p className="mt-4 text-base leading-7 text-slate-600">
@@ -217,7 +217,7 @@ function HeroSummary({ summary }: { summary: TextCompareResult['summary'] }) {
             <Badge
               key={pattern}
               variant="secondary"
-              className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[var(--legacy-blue)]"
+              className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[var(--share-blue-deep)]"
             >
               {pattern}
             </Badge>
@@ -317,7 +317,7 @@ function PassageCard({ passage }: { passage: TextCompareResult['passages'][numbe
             <Badge
               key={type}
               variant="secondary"
-              className="rounded-full bg-[#2463EB]/10 px-3 py-1 text-xs font-semibold text-[var(--legacy-blue)]"
+              className="rounded-full bg-[var(--share-blue-bg)] px-3 py-1 text-xs font-semibold text-[var(--share-blue-deep)]"
             >
               {type}
             </Badge>
@@ -344,7 +344,7 @@ function PassageCard({ passage }: { passage: TextCompareResult['passages'][numbe
                 <ul className="mt-3 space-y-2 text-sm leading-6 text-slate-600">
                   {passage.addedContent.map((item) => (
                     <li key={item} className="flex gap-2">
-                      <span className="mt-1 text-[var(--legacy-blue)]">•</span>
+                      <span className="mt-1 text-[var(--share-blue-deep)]">•</span>
                       <span>{item}</span>
                     </li>
                   ))}
@@ -360,7 +360,7 @@ function PassageCard({ passage }: { passage: TextCompareResult['passages'][numbe
                     <div className="text-sm leading-6 text-slate-700">{item.original}</div>
                   </div>
                   <div className="mt-3 flex items-center gap-2">
-                    <Badge className="rounded-full bg-[#2463EB]/15 px-2.5 py-0.5 text-xs font-semibold text-[var(--legacy-blue)]">
+                    <Badge className="rounded-full bg-[var(--share-blue-bg)] px-2.5 py-0.5 text-xs font-semibold text-[var(--share-blue-deep)]">
                       시험
                     </Badge>
                     <div className="text-sm leading-6 text-slate-900">{item.exam}</div>
@@ -390,7 +390,7 @@ function QuestionAnalysisSection({ analysis }: { analysis: TextCompareResult['qu
       <Card className="rounded-[20px] border-0 bg-card/95">
         <CardContent className="space-y-5 p-6">
           <div className="flex items-center gap-2 text-slate-900">
-            <Target className="h-5 w-5 text-[var(--legacy-blue)]" />
+            <Target className="h-5 w-5 text-[var(--share-blue-deep)]" />
             <div className="text-lg font-bold">문항 유형 분포</div>
           </div>
           <div className="space-y-4">
@@ -433,7 +433,7 @@ function QuestionAnalysisSection({ analysis }: { analysis: TextCompareResult['qu
         <Card className="rounded-[20px] border-0 bg-card/95">
           <CardContent className="space-y-4 p-6">
             <div className="flex items-center gap-2 text-slate-900">
-              <AlertTriangle className="h-5 w-5 text-[var(--legacy-blue)]" />
+              <AlertTriangle className="h-5 w-5 text-[var(--share-blue-deep)]" />
               <div className="text-lg font-bold">고난도 문항</div>
             </div>
             <div className="space-y-4">
@@ -462,7 +462,7 @@ function StrategySection({ strategies }: { strategies: TextCompareResult['teachi
       {strategies.map((item) => (
         <Card key={item.priority} className="rounded-[20px] border-0 bg-card/95">
           <CardContent className="grid gap-4 p-6 lg:grid-cols-[80px_1fr_1fr] lg:items-start">
-            <div className="flex h-16 w-16 items-center justify-center rounded-[20px] bg-[linear-gradient(180deg,#2463EB_0%,#3B82F6_100%)] text-2xl font-extrabold text-white">
+            <div className="flex h-16 w-16 items-center justify-center rounded-[20px] bg-[var(--share-blue-solid)] text-2xl font-extrabold text-white">
               {item.priority}
             </div>
             <div>
@@ -470,7 +470,7 @@ function StrategySection({ strategies }: { strategies: TextCompareResult['teachi
               <div className="mt-3 text-sm leading-7 text-slate-600">{item.description}</div>
             </div>
             <div className="rounded-[20px] bg-blue-50/70 p-5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--legacy-blue)]">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--share-blue-deep)]">
                 <Sparkles className="h-4 w-4" />
                 설명회 멘트
               </div>

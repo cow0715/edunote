@@ -18,7 +18,7 @@ export function VocabResult({title, correct, total, passed, wrong, right, childr
   wrong:MarkedWord[]; right:MarkedWord[]; children?:ReactNode
 }) {
   return <section className="grid min-w-0 gap-3 pb-3 [overflow-wrap:anywhere]">
-    <div role="status" className="rounded-[20px] bg-[var(--share-card)] p-5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
+    <div role="status" className="rounded-panel bg-[var(--share-card)] p-5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-bold">{title} 결과</h3>
         <span className="flex items-center gap-1 text-sm font-bold text-[var(--share-blue-deep)]">

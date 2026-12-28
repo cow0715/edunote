@@ -583,7 +583,7 @@ export function ExamPhotoBatchDialog({ open, onOpenChange, weekId, students, que
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) requestClose(); else onOpenChange(v) }}>
       <DialogContent
-        className="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)_auto] rounded-[20px] shadow-none sm:max-w-2xl overflow-hidden p-0"
+        className="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)_auto] rounded-panel shadow-none sm:max-w-2xl overflow-hidden p-0"
         showCloseButton={false}
         onEscapeKeyDown={(event) => { if (isBusy) event.preventDefault() }}
         onInteractOutside={(event) => { if (isBusy) event.preventDefault() }}
@@ -607,7 +607,7 @@ export function ExamPhotoBatchDialog({ open, onOpenChange, weekId, students, que
         <div className="min-h-0 overflow-y-auto px-4 py-4 sm:px-5">
           {statusDetails}
           {prepareOcr && (phase === 'uploading' || phase === 'reading' || phase === 'grading' || phase === 'saving') && (
-            <div role="status" className="mb-4 flex items-center gap-3 rounded-xl border bg-card p-4 text-sm">
+            <div role="status" className="mb-4 flex items-center gap-3 rounded-panel bg-card p-4 text-sm">
               <Loader2 className="size-5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden />
               {phase === 'uploading' ? `사진 저장 ${items.filter((item) => item.photoPath).length} / ${items.length}장`
                 : phase === 'reading' ? `사진 처리 ${doneCount + errorCount} / ${items.length}장` : PHASE_TITLES[phase]}

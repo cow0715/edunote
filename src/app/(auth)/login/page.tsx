@@ -63,7 +63,8 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[448px] flex-col justify-center break-keep px-6 py-10 text-foreground">
+    <main className="mx-auto flex min-h-dvh w-full max-w-[448px] flex-col justify-center break-keep px-4 py-10 text-foreground">
+      <div className="rounded-panel bg-card px-5 py-7 sm:p-8">
       <header className="mb-7">
         <p className="mb-2 text-sm font-semibold text-muted-foreground">추지혜영어 · 수업 관리</p>
         <h1 className="text-[26px] font-bold tracking-tight">{link?'강사 계정 연결':'강사·조교 로그인'}</h1>
@@ -78,7 +79,7 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">이메일</Label>
-              <Input className="min-h-12 rounded-xl bg-background text-base" disabled={loading}
+              <Input className="min-h-12 text-base" disabled={loading}
                 id="email"
                 type="email"
                 autoComplete="username"
@@ -89,7 +90,7 @@ export default function LoginPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">비밀번호</Label>
-              <Input className="min-h-12 rounded-xl bg-background text-base" disabled={loading}
+              <Input className="min-h-12 text-base" disabled={loading}
                 id="password"
                 type="password" autoComplete="current-password"
                 value={form.password}
@@ -110,6 +111,7 @@ export default function LoginPage() {
             </Link>
           </p>}
         </section>
+    </div>
     </main>
   )
 }

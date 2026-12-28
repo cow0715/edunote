@@ -1,13 +1,5 @@
 'use client'
 
-// 오답 탭.
-//
-// design_handoff_share_report/README.md "4. 오답" 이 원본이다.
-//   · 상단 세그먼트 "진단평가 N | 단어 N".
-//   · 진단평가 최상단은 파랑 CTA(다시 풀기), 단어 최상단은 다크 CTA(재시험).
-//   · 주차 아코디언 — 최신 주차는 부모가 자동으로 펼쳐 준다.
-//   · 목록 탐색(검색·필터)은 단어 탭이 담당한다. 여기서는 링크로 넘긴다.
-
 import { useMemo, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { Card, EmptyNote } from '../share-components'

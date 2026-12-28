@@ -627,7 +627,7 @@ export default function AnalysisPage() {
       <div className="flex items-center gap-2 mb-5">
         <Users className="h-6 w-6 text-blue-600" />
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">학생 현황</h1>
+          <h1 className="text-page font-bold text-gray-900">학생 현황</h1>
           <p className="mt-0.5 text-sm text-gray-500">반별 학생 누적 성적 및 출결 현황</p>
         </div>
       </div>

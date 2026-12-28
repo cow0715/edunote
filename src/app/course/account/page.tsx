@@ -59,7 +59,7 @@ export default async function CourseAccount({searchParams}:{searchParams:Promise
         <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden/>
         <span className="font-semibold">카카오계정으로 로그인 중</span>
       </section>
-      <div className="divide-y rounded-[24px] bg-card px-5 py-2">
+      <div className="divide-y rounded-panel bg-card px-5 py-2">
         <h2 className="py-3 text-lg font-bold">앱 및 로그인 설정</h2>
         {!assistant && <div className="py-1 [@media(display-mode:standalone)]:hidden">
           <StudentInstall studentKey="account" manual/><StudentInstallButton/>

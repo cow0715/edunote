@@ -1,12 +1,5 @@
 'use client'
 
-// 홈 탭 — "이번 주 한 줄 → 코멘트 → 할 일 → 기간 요약".
-//
-// design_handoff_share_report/README.md "1. 홈" 이 원본이다.
-//   · 대시보드가 아니다. 카드 4장뿐이고 순서가 곧 정보 위계다.
-//   · 카테고리(시험/단어/과제)를 색으로 구분하지 않는다. 파랑=액션/긍정, 빨강=주의.
-//   · 스탯 카드 격자·히어로 숫자·이모지 칩·과제 바차트는 전부 이 구조로 대체됐다.
-
 import { useState, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { Card, EmptyState } from '../share-components'
@@ -79,7 +72,7 @@ export function ThisWeekCard({ report, periodLabel, compact = false }: {
   const weekLabel = getWeekLabel(week)
   const eyebrowLabel = compact ? `${week.week_number}주차` : weekLabel.includes(periodLabel) ? weekLabel : `${periodLabel} ${weekLabel}`
   return (
-    <div className="rounded-[20px] bg-[var(--share-card)] px-[22px] pt-[22px] pb-5" style={riseStyle(0)}>
+    <div className="rounded-panel bg-[var(--share-card)] px-[22px] pt-[22px] pb-5" style={riseStyle(0)}>
       <div className="mb-3.5 flex items-center justify-between gap-3">
         <span className="min-w-0 truncate text-[13px] font-bold tracking-[0.08em] text-[var(--share-blue-deep)]">
           최근 수업 · {eyebrowLabel}
@@ -118,7 +111,7 @@ export function CommentCard({ memo, date, older }: {
 }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className="rounded-[20px] bg-[var(--share-card)] px-[22px] py-5" style={riseStyle(1)}>
+    <div className="rounded-panel bg-[var(--share-card)] px-[22px] py-5" style={riseStyle(1)}>
       <div className="mb-2.5 flex items-center justify-between">
         <span className="text-[13px] font-bold tracking-[0.08em] text-[var(--share-muted)]">선생님 코멘트</span>
         {date && <span className="text-[13px] text-[var(--share-muted)]">{fmtShortDate(date)}</span>}

@@ -349,7 +349,7 @@ export default function ReportDispatchPage() {
         <section>
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <h1 className="text-2xl font-bold text-foreground">성적표 발송</h1>
+              <h1 className="text-page font-bold text-foreground">성적표 발송</h1>
               <p className="mt-2 text-sm font-medium text-muted-foreground">
                 월별 성적표와 모의고사 성적표를 같은 흐름으로 검수하고 링크 문자로 일괄 전송합니다.
               </p>
@@ -366,7 +366,7 @@ export default function ReportDispatchPage() {
                   onClick={() => changeKind(tab.value)}
                   className={cn(
                     'min-h-11 rounded-xl px-2 py-2 text-sm font-semibold transition', hoverStyles.choice, hoverStyles.compactChoice,
-                    kind === tab.value ? 'bg-background text-foreground dark:bg-accent dark:text-accent-foreground' : 'text-slate-500 hover:text-[var(--legacy-blue)]',
+                    kind === tab.value ? 'bg-background text-foreground dark:bg-accent dark:text-accent-foreground' : 'text-slate-500 hover:text-[var(--share-blue-deep)]',
                   )}
                 >
                   {tab.label}
@@ -380,7 +380,7 @@ export default function ReportDispatchPage() {
           <Card className="min-w-0 rounded-[20px] border-0 bg-card">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
-                <FileText className="h-5 w-5 text-[var(--legacy-blue)]" />
+                <FileText className="h-5 w-5 text-[var(--share-blue-deep)]" />
                 발송 조건
               </CardTitle>
             </CardHeader>
@@ -521,7 +521,7 @@ export default function ReportDispatchPage() {
               <CardHeader className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                   <CardTitle className="flex items-center gap-2 text-lg">
-                    <Users className="h-5 w-5 text-[var(--legacy-blue)]" />
+                    <Users className="h-5 w-5 text-[var(--share-blue-deep)]" />
                     발송 대상 검수
                   </CardTitle>
                   <p className="mt-1 text-sm font-medium text-muted-foreground">
@@ -588,7 +588,7 @@ export default function ReportDispatchPage() {
                                   {item.class.name}{item.class.class_type === 'special' ? ' · 특강' : ''}
                                 </Badge>
                               )}
-                              <Badge className={itemReportStatus(item) === 'missing' ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-[var(--legacy-blue)]'}>
+                              <Badge className={itemReportStatus(item) === 'missing' ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-[var(--share-blue-deep)]'}>
                                 {itemReportStatus(item) === 'missing' ? '생성 필요' : itemReportStatus(item) === 'draft' ? '임시저장' : '발급됨'}
                               </Badge>
                               {itemSentCount(item) > 0 && <Badge variant="outline">전송 {itemSentCount(item)}회</Badge>}
@@ -598,13 +598,13 @@ export default function ReportDispatchPage() {
                               <span>{schoolLabel(student?.school) ?? '학교 미입력'}</span>
                               {phones.length > 0 ? phones.map((entry) => (
                                 <span key={entry.recipient}>{recipientLabels[entry.recipient]} {entry.phone}</span>
-                              )) : <span className="text-[var(--legacy-red)]">선택한 수신자 연락처 없음</span>}
+                              )) : <span className="text-[var(--share-red-deep)]">선택한 수신자 연락처 없음</span>}
                               {!includeResend && itemSentCount(item) > 0 && <span className="text-amber-600">이미 전송되어 기본 제외</span>}
                             </div>
                           </div>
                           <div className="flex items-center justify-end gap-2">
                             {item.report_url ? (
-                              <span className="max-w-56 truncate text-xs font-bold text-[var(--legacy-blue)]">{item.report_url}</span>
+                              <span className="max-w-56 truncate text-xs font-bold text-[var(--share-blue-deep)]">{item.report_url}</span>
                             ) : (
                               <span className="text-xs font-bold text-amber-600">전송 시 자동 생성</span>
                             )}

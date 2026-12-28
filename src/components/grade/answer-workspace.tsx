@@ -46,7 +46,7 @@ export function AnswerWorkspace({ open, busy, onClose, children, description = '
         // Nested dialogs/popovers handle Escape themselves; never close their parent editor.
         if (event.key === 'Escape' && !event.defaultPrevented && !busy && !(event.target as HTMLElement).closest('[role="dialog"], [role="listbox"]')) onClose()
       }}
-      className="scroll-mt-4 sticky top-4 flex h-[calc(100dvh-2rem)] min-w-0 flex-col overflow-y-auto overscroll-contain rounded-xl border border-border bg-background">
+      className="scroll-mt-4 sticky top-4 flex h-[calc(100dvh-2rem)] min-w-0 flex-col overflow-y-auto overscroll-contain rounded-panel bg-card">
       {children}
     </section>
   )

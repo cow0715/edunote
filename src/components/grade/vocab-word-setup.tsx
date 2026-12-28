@@ -1555,7 +1555,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
         </div>
 
 
-      <details className="rounded-xl border bg-card px-4 py-2">
+      <details className="rounded-panel bg-card px-4 py-2">
         <summary className="cursor-pointer py-1 text-xs font-semibold">보충 시험지 인쇄</summary>
         <div className="flex flex-wrap items-center justify-between gap-3 py-2"><p className="text-xs text-muted-foreground">현재 검색·지문 범위에서 {clinicPickCount}문항을 무작위로 뽑아 인쇄합니다. 정규 시험 구성은 바뀌지 않습니다.</p>            <Button
               variant="outline"

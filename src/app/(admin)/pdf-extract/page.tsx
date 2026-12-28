@@ -146,7 +146,7 @@ export default function PdfExtractPage() {
   return (
     <div className="mx-auto min-w-0 max-w-4xl space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-foreground">PDF 텍스트 추출</h1>
+        <h1 className="text-page font-bold text-foreground">PDF 텍스트 추출</h1>
         <p className="mt-1 text-sm text-gray-600">
           시험지 PDF 또는 이미지(JPG·PNG·WEBP)를 업로드하면 텍스트로 변환합니다.
         </p>

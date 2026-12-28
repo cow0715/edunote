@@ -138,7 +138,7 @@ LLM 관련 파일과 `vitest.config.ts`는 갤러리 작업과 동시에 다른 
 
 ## 작업 규칙과 대화 보존의 한계
 
-`AGENTS.md`가 원본 규칙이다. UI는 `design.md`와 `학습 리포트 디자인 벤치마킹/design_handoff_share_report/README.md`를 따른다. `src/lib/`의 순수 로직 변경에는 유닛테스트가 필요하다. `npm run test:parse`는 실제 LLM 과금이므로 사용자 요청 없이 실행하지 않는다. DB 스키마 변경에는 migration SQL이 필요하며 개발/운영 DB가 분리돼 있다.
+`AGENTS.md`가 원본 규칙이다. 현재 UI 기준은 [design.md](../../design.md)를 따른다. `src/lib/`의 순수 로직 변경에는 유닛테스트가 필요하다. `npm run test:parse`는 실제 LLM 과금이므로 사용자 요청 없이 실행하지 않는다. DB 스키마 변경에는 migration SQL이 필요하며 개발/운영 DB가 분리돼 있다.
 
 2026-10-07 사용자는 이번 인계를 위한 새 브랜치 생성·커밋·푸시를 명시적으로 요청했다. 이후 추가 커밋/푸시/배포는 새로운 요청 범위를 확인한다. 이번 작업은 운영 배포나 PR 머지를 포함하지 않는다.
 

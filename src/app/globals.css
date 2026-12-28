@@ -14,6 +14,11 @@
 }
 
 @theme inline {
+  --radius-panel: var(--surface-radius);
+  --radius-control: var(--control-radius);
+  --text-page: clamp(1.625rem, 1.35rem + 1vw, 1.875rem);
+  --text-page--line-height: 1.3;
+  --text-page--letter-spacing: -.035em;
   --color-blue-50: #e8f3ff;
   --color-blue-500: #3182f6;
   --color-blue-600: #1967d9;
@@ -83,7 +88,7 @@
   --popover-foreground: var(--share-ink);
 
   /* ── Primary — shared blue ── */
-  --primary:            #1967D9;
+  --primary:            var(--share-blue-solid);
   --primary-foreground: oklch(1 0 0);
 
   /* ── Secondary ── */
@@ -104,7 +109,7 @@
   /* ── Border / Input / Ring ── */
   --border:             var(--share-line-strong);
   --input:              var(--share-line-strong);
-  --ring:               #3182F6;
+  --ring:               var(--share-blue);
 
   /* ── Charts ── */
   --chart-1: #3182F6;
@@ -146,7 +151,7 @@
 }
 
 /* ── share 리포트 모션 ───────────────────────────────────────────────────
-   design_handoff_share_report/README.md "모션" 표. 종류를 적게 유지한다. */
+   모션 기준은 docs/design/student-parent.md를 따른다. */
 @keyframes share-rise {
   from { opacity: 0; transform: translateY(14px); }
   to   { opacity: 1; transform: none; }
@@ -240,7 +245,6 @@ html:has(.report-content dialog[open]) { overflow: hidden; }
   gap: .75rem;
   width: 100%;
   min-height: 64px;
-  border: 1px solid var(--share-line-strong);
   border-radius: 16px;
   padding: .875rem;
   background: var(--share-box-on-card);

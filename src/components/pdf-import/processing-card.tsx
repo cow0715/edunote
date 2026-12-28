@@ -12,7 +12,7 @@ export function ProcessingCard({ title, kind, status, attention, progress, actio
   details?: ReactNode
 }) {
   return (
-    <article className="min-w-0 space-y-3 rounded-[20px] bg-card p-4 text-sm">
+    <article className="min-w-0 space-y-3 rounded-panel bg-card p-4 text-sm">
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1.5 sm:flex-1 sm:basis-48">
           <p className="text-xs font-medium text-muted-foreground">{kind}</p>

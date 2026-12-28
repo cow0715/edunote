@@ -66,7 +66,7 @@ export function ResourceLibrary({posts, showPublicResources = false, feedback, m
       {kinds.length===1&&weeks.length>1&&<div role="group" aria-label="최근 주차 자료" className="mb-4 grid grid-cols-3 gap-2">
         {weeks.filter(w=>w!==null).slice(-3).map(w=><button type="button" key={w} aria-pressed={week===String(w)}
           onClick={()=>setWeek(week===String(w)?'':String(w))}
-          className="grid gap-1 rounded-[20px] bg-[var(--share-card)] p-4 text-left text-[15px] aria-pressed:bg-[var(--share-blue-solid)] aria-pressed:text-[var(--share-on-solid)]">
+          className="grid gap-1 rounded-panel bg-[var(--share-card)] p-4 text-left text-[15px] aria-pressed:bg-[var(--share-blue-solid)] aria-pressed:text-[var(--share-on-solid)]">
           <FileText size={18} aria-hidden/><strong>{w}주차</strong><span className="text-xs">자료 {rows.filter(r=>r.week===w).length}개</span>
         </button>)}
       </div>}
@@ -74,7 +74,7 @@ export function ResourceLibrary({posts, showPublicResources = false, feedback, m
         {kinds.map(type=>{
           const Icon=type==='링크'?Link2:type==='이미지'?ImageIcon:FileText
           return <button key={type} type="button" aria-pressed={type===kind}
-            className="grid gap-1 rounded-[20px] bg-[var(--share-card)] p-4 text-left text-[15px] aria-pressed:bg-[var(--share-blue-solid)] aria-pressed:text-[var(--share-on-solid)]"
+            className="grid gap-1 rounded-panel bg-[var(--share-card)] p-4 text-left text-[15px] aria-pressed:bg-[var(--share-blue-solid)] aria-pressed:text-[var(--share-on-solid)]"
             onClick={()=>setKind(type===kind?'':type)}>
             <Icon size={18} aria-hidden/><strong>{type}</strong>
             <span className="text-xs">전체 {rows.filter(r=>r.kind===type).length}개</span>
@@ -104,7 +104,7 @@ export function ResourceLibrary({posts, showPublicResources = false, feedback, m
       {message && <p role="alert" className="sticky top-0 z-10 mb-3 rounded-xl bg-[var(--share-red-bg)] p-3 text-[var(--share-red-deep)]">{message}</p>}
       {!visible.length ? <p className="py-6 text-center text-[var(--share-muted)]">조건에 맞는 자료가 없어요.</p> :
         <div className="grid items-start gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <ul aria-label="자료 목록" className="min-w-0 divide-y divide-[var(--share-line-strong)] rounded-[20px] bg-[var(--share-card)] px-3 py-4">
+          <ul aria-label="자료 목록" className="min-w-0 divide-y divide-[var(--share-line-strong)] rounded-panel bg-[var(--share-card)] px-3 py-4">
             {visible.map(({post, week: number, kind: type}) => {
               const open = active?.id === post.id
               return <li key={post.id} className="min-w-0 py-3 first:pt-0">

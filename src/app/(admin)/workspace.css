@@ -4,6 +4,7 @@
   .admin-workspace {
     --admin-label: color-mix(in srgb, var(--muted-foreground) 66%, var(--foreground));
     font-variant-numeric: tabular-nums;
+    --roster-rule: var(--share-line);
     letter-spacing: -.02em;
     word-break: keep-all;
   }
@@ -35,6 +36,20 @@
   }
   .admin-workspace :where([data-slot="tabs-trigger"]) {
     border-radius: 14px;
+  }
+  .admin-workspace :where(table:not(.print-surface *, .published-record *)) {
+    font-variant-numeric: tabular-nums;
+  }
+  .admin-workspace :where(thead th[scope=col], th[aria-sort]):not(.print-surface *, .published-record *) {
+    color: var(--admin-label);
+    font-size: .8125rem;
+    font-weight: 600;
+  }
+  .admin-workspace :where(tbody tr.border-t, tbody.divide-y > tr):not(.print-surface *, .published-record *) {
+    border-color: var(--roster-rule);
+  }
+  .admin-workspace :where(tbody tr[aria-selected=true]):not(.print-surface *) {
+    background-color: var(--share-blue-bg);
   }
   .admin-workspace :where(th[aria-sort] button) {
     min-height: 44px;

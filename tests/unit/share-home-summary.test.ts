@@ -1,7 +1,7 @@
 // 홈 "이번 주 카드" 의 문장 규칙.
 //
 // 학부모가 첫 줄로 읽는 문장이라, 어떤 사실을 먼저 말하는지(우선순위)가 곧 UX 다.
-// 순서(design_handoff_share_report/README.md "① 이번 주 카드"):
+// 요약 문장 우선순위
 //   시험 만점 > 시험 없이 단어만 > 이 기간 첫 회차 > 두 지표가 움직인 방향.
 
 import { describe, expect, it } from 'vitest'

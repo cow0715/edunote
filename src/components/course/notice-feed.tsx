@@ -13,7 +13,7 @@ import type {Held} from '@/lib/notice-center'
 import {groupHistory,koreaDate,deliveryLabel,noticeTitle,needsReview,isHeld} from '@/lib/notice-dashboard'
 
 const field='h-11 min-w-0 max-w-full rounded-xl border bg-background px-3 text-sm max-sm:text-base'
-const surface='min-w-0 rounded-[20px] border bg-card p-4 sm:p-6'
+const surface='min-w-0 rounded-panel bg-card p-4 sm:p-6'
 const dateOptions={timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'} as const
 
 function Accounts({classId}:{classId:string}){

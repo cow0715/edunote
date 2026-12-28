@@ -26,7 +26,7 @@ body:has(.learner-app), .learner-app {
 .learner-app .report-content :where(h2,h3):is(.text-\[15px\],.text-base,.text-\[16px\]) {font-size:18px}
 .learner-app :is(.text-xs,.text-\[12px\]) {font-size:13px;line-height:1.45}
 .learner-app .text-sm {font-size:15px;line-height:1.45}
-.learner-app .rounded-\[20px\] {border-radius:24px}
+.learner-app .rounded-\[20px\] {border-radius:var(--surface-radius)}
 .learner-app :is(button,a).bg-\[var\(--share-blue-solid\)\]:not([aria-pressed]) {min-height:52px;border-radius:15px;font-size:16px}
 .learner-app .student-task-card {flex-wrap:wrap;border:0;background:transparent;padding:4px 0}
 .learner-app .student-task-card > span:nth-child(2) {min-width:55%}
@@ -37,7 +37,7 @@ body:has(.learner-app), .learner-app {
 .learner-app > nav[aria-label="주요 메뉴"] [aria-current=page] svg {stroke-width:2.6;fill:var(--share-blue-bg)}
 .learner-app > nav[aria-label="주요 메뉴"] [aria-current=page] {font-weight:750}
 .learner-app .learner-summary {font-size:clamp(25px,6.6vw,30px);letter-spacing:-.045em;line-height:1.33;font-weight:750;text-wrap:balance}
-.learner-app .learner-surface {background:var(--share-card);border-radius:24px;padding:22px 20px;min-width:0}
+.learner-app .learner-surface {background:var(--share-card);border-radius:var(--surface-radius);padding:22px 20px;min-width:0}
 .learner-app .learner-icon {display:grid;place-items:center;width:44px;height:44px;border-radius:16px;flex-shrink:0;color:var(--icon-color);background:color-mix(in srgb,var(--icon-color) 12%,var(--share-card))}
 .dark .learner-app .learner-icon {color:color-mix(in srgb,var(--icon-color) 60%,white)}
 .learner-app .learner-icon svg {stroke-width:2.3;fill:color-mix(in srgb,currentColor 13%,transparent)}
@@ -49,13 +49,13 @@ body:has(.learner-app), .learner-app {
 .learner-app .learner-icon[data-tone=files] {--icon-color:#bf8310}
 .learner-app .learner-icon[data-tone=work] {--icon-color:#566985}
 .learner-app .learner-icon[data-tone=trend] {--icon-color:#de5875}
-.learner-app .learner-task {background:var(--share-card);border-radius:24px;padding:clamp(10px,3vw,20px)}
+.learner-app .learner-task {background:var(--share-card);border-radius:var(--surface-radius);padding:clamp(10px,3vw,20px)}
 .learner-task .sticky.bg-background {background:var(--share-card)}
 .learner-task .student-task-card {border-radius:18px}
 .learner-app .learner-task form > button:is([type=submit],:not([type])).bg-primary {min-height:52px;border-radius:15px;font-size:16px}
 .learner-app [aria-label="주차별 탐색"] button {overflow-wrap:anywhere}
 .learner-app [aria-label="주차별 탐색"] .truncate {white-space:normal}
-.learner-app > nav[aria-label="주요 메뉴"] [aria-current=page] {color:var(--share-ink)}
+.learner-app > nav[aria-label="주요 메뉴"] [aria-current=page] {color:var(--share-blue-deep);font-weight:700}
 .learner-app .learner-task :is(input:not([type]),textarea,input[type=text]) {font-size:16px}
 .learner-app .learner-task fieldset {min-width:0}
 .learner-app[data-screen=home] > header h1 {font-size:22px}

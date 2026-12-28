@@ -99,12 +99,12 @@ export function BatchGradePanel(props: Props) {
         {phase !== 'pick' && (
           <div className="min-h-0 overflow-y-auto px-4 py-5 sm:px-6">
             <div className="mx-auto max-w-[520px] space-y-4">
-              {processing && <div role="status" className="space-y-3 rounded-[20px] bg-[var(--share-card)] p-4">
+              {processing && <div role="status" className="space-y-3 rounded-panel bg-[var(--share-card)] p-4">
                 <p className="flex items-center gap-2 text-sm font-semibold"><Loader2 className="size-4 animate-spin" />{phase === 'matching' ? '이름 확인' : kind === 'exam' ? '답안 판독' : '채점'} {completed} / {items.length}장</p>
                 <progress aria-label="처리 진행률" value={completed} max={Math.max(items.length, 1)} className="h-1.5 w-full accent-[var(--share-blue)]" />
               </div>}
               {phase === 'review' && <div className="flex items-center justify-between text-sm"><span className="font-semibold">답안 {items.length}장</span><span className={needsCheck ? 'text-[var(--share-red)]' : 'text-[var(--share-muted)]'}>{needsCheck ? `확인 필요 ${needsCheck}장` : '모든 답안지의 학생을 확인했습니다'}</span></div>}
-              {phase === 'done' && <div role="status" className="rounded-[20px] bg-[var(--share-card)] p-5"><p className="text-xl font-bold">{kind === 'exam' ? '답안 인식' : '채점 완료'} {done}명{failed > 0 ? ` · 실패 ${failed}건` : ''}</p>{failed > 0 && <p className="mt-2 text-sm">실패한 답안만 다시 시도하세요.</p>}</div>}
+              {phase === 'done' && <div role="status" className="rounded-panel bg-[var(--share-card)] p-5"><p className="text-xl font-bold">{kind === 'exam' ? '답안 인식' : '채점 완료'} {done}명{failed > 0 ? ` · 실패 ${failed}건` : ''}</p>{failed > 0 && <p className="mt-2 text-sm">실패한 답안만 다시 시도하세요.</p>}</div>}
               <ul className="space-y-3" aria-label="학생별 답안">
                 {ordered.map((item) => {
                   const index = items.findIndex((original) => original.id === item.id)

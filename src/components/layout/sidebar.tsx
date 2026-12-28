@@ -27,7 +27,7 @@ export function Sidebar() {
   }
 
   return (
-    <aside className="hidden h-dvh w-52 flex-col border-r bg-card md:flex xl:w-60">
+    <aside className="hidden h-dvh w-52 flex-col bg-card md:flex xl:w-60">
       <div className="flex items-center gap-2 px-5 py-5">
         <GraduationCap className="h-6 w-6 text-primary" />
         <span className="text-lg font-bold tracking-tight text-foreground">EduNote</span>
@@ -44,8 +44,8 @@ export function Sidebar() {
             className={cn(
               'flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
               pathname === href || pathname.startsWith(`${href}/`)
-                ? 'bg-primary/10 text-primary'
-                : 'text-gray-400 hover:bg-gray-100 hover:text-gray-600'
+                ? 'bg-[var(--share-blue-bg)] font-bold text-[var(--share-blue-deep)]'
+                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
             )}
           >
             <Icon className="h-4 w-4" />
@@ -55,7 +55,7 @@ export function Sidebar() {
 
         <Button
           variant="ghost"
-          className="w-full justify-start gap-3 text-gray-600"
+          className="w-full justify-start gap-3 text-muted-foreground"
           onClick={handleLogout}
         >
           <LogOut className="h-4 w-4" />

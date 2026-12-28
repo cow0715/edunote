@@ -74,7 +74,7 @@ function LibraryPicker({classId,weekId}: SourceProps) {
       setError('배정 결과를 확인할 수 없습니다. 주차 시험 목록을 새로고침해 주세요.')
     } finally {setBusy(false)}
   }
-  if(choice)return <div className="grid gap-3 rounded-xl bg-card p-4">
+  if(choice)return <div className="grid gap-3 rounded-panel bg-card p-4">
     <h3 className="font-bold">시험 배정 확인</h3>
     <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm [&_dt]:text-muted-foreground">
       <dt>대상</dt><dd>{destination||'반과 주차를 확인해 주세요.'}</dd>

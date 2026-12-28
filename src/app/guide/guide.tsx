@@ -37,7 +37,7 @@ function subscribe(callback: () => void) {
 }
 
 function Lessons() {
-  return <section className="grid gap-3 rounded-[20px] bg-[var(--share-card)] p-5">
+  return <section className="grid gap-3 rounded-panel bg-[var(--share-card)] p-5">
     <h2 className="font-extrabold">주차별 수업 자료</h2>
     <LessonMaterials>
       {weeks.map(({value}) => <WeekContent key={value} id={value}>

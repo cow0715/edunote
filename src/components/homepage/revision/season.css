@@ -1,5 +1,5 @@
 @font-face{font-family:JHE;src:url(/homepage-view/PretendardVariable.woff2) format('woff2');font-weight:100 900;font-display:swap}
-.jhe{--ink:#16212e;--paper:#fff;--accent:#1e4c8b;--line:#d9dfe7;--rust:var(--accent);--muted:#5f6b7a;--surface:#f3f4f6;--tint:#e6eef8;--night:#0f1a2b;background:var(--paper);color:var(--ink);font:16px/1.65 JHE,sans-serif;letter-spacing:-.025em;word-break:keep-all}
+.jhe{--ink:#191f28;--paper:#fff;--accent:#1967d9;--line:#e5e8eb;--rust:var(--accent);--muted:#4e5968;--surface:#f2f4f6;--tint:#e8f3ff;--night:#0f1a2b;background:var(--paper);color:var(--ink);font:16px/1.65 JHE,sans-serif;letter-spacing:-.025em;word-break:keep-all}
 .teacher-site{margin:0;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;background:#0f1a2b}
 .teacher-site #root,.teacher-site .jhe{display:flex;flex:1 0 auto;flex-direction:column;min-width:0}
 .teacher-site .jhe>main{flex:1 0 auto;min-width:0}
@@ -63,7 +63,7 @@
 .jhe .exam b{margin-right:18px}
 .jhe .exam{background:var(--tint);padding:10px 16px;font-size:14px}
 .jhe .covers,.jhe ol,.jhe .apps,.jhe .split{display:grid;grid-template-columns:repeat(4,1fr);gap:32px}
-.jhe .covers img{aspect-ratio:600/849;object-fit:contain;background:#eee2d3;box-shadow:1px 4px 10px #40291219}
+.jhe .covers img{aspect-ratio:600/849;object-fit:contain;background:#f2f4f6;box-shadow:1px 4px 10px #40291219}
 .jhe .covers p span{display:block;text-wrap:balance}
 .jhe .extra{line-height:1.65;display:grid;gap:14px}
 .jhe .extra b{display:inline-block;min-width:15em}
@@ -309,7 +309,7 @@
 }
 @media(max-width:620px){
 .jhe .apps{grid-template-columns:1fr;max-width:min(72vw,268px)}
-.jhe .apps img{height:auto;aspect-ratio: .59;border-radius:20px;object-position:center}
+.jhe .apps img{height:auto;aspect-ratio: .59;border-radius:24px;object-position:center}
 }
 
 .jhe .headline h1 span,.jhe .headline h1 em{display:block}
@@ -370,7 +370,7 @@
 .jhe .hero .portrait{position:absolute;right:0;bottom:0;width:min(42%,420px);height:90%;max-width:none;aspect-ratio:auto;outline:none;background:#b9bcc3;border-radius:28px 28px 0 0;overflow:hidden}
 .jhe .hero .portrait img{width:100%;height:auto;object-fit:contain;object-position:top;inset:0}
 .jhe .headline h1{display:grid;gap:10px;margin:18px 0 28px}
-.jhe .headline h1 span{font-size:36px;font-weight:600;letter-spacing:.04em;color:#16212e;margin:0}
+.jhe .headline h1 span{font-size:36px;font-weight:600;letter-spacing:.04em;color:#191f28;margin:0}
 .jhe .headline h1 em{font-size:clamp(48px,6.1vw,76px);font-weight:800;letter-spacing:-.015em;line-height:1.08}
 .jhe .headline p{justify-content:flex-start}
 .jhe .headline p:before{display:block}
@@ -406,7 +406,7 @@
 .jhe .highlights b{transform:none}
 .jhe .highlights strong{font-size:22px;color:var(--accent);font-weight:800}
 .jhe .reviewGrid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
-.jhe #reviews .reviewGrid article{position:relative;display:flex;flex-direction:column;max-width:none;margin:0;background:var(--surface);border-radius:20px;padding:52px 40px 40px}
+.jhe #reviews .reviewGrid article{position:relative;display:flex;flex-direction:column;max-width:none;margin:0;background:var(--surface);border-radius:24px;padding:52px 40px 40px}
 .jhe .reviewGrid article:before{content:'“';position:absolute;top:6px;left:40px;font-size:48px;line-height:1.2;color:var(--accent);opacity:.2}
 .jhe .reviewGrid article h2{font-size:22px;margin:0 0 12px}
 .jhe .reviewGrid article p{font-size:16px;line-height:1.8;margin:0 0 20px}
@@ -501,7 +501,7 @@
 }
 
 
-.jhe .headline h1>span{font-family:inherit;font-size:36px;font-weight:700;letter-spacing:.02em;color:#16212e}
+.jhe .headline h1>span{font-family:inherit;font-size:36px;font-weight:700;letter-spacing:.02em;color:#191f28}
 .jhe .pageBand:not(.groupedBand) h1::after{content:"";display:block;width:24px;height:2px;background:#9fc1f0;margin:16px auto 0}
 .jhe .groupedBand{height:200px;display:flex;flex-direction:column;justify-content:center;gap:16px;padding-inline:0}
 .jhe .groupTitle{font-size:36px;font-weight:700;line-height:1.2}
@@ -518,8 +518,8 @@
 .jhe .methodPage .steps dt b{font-size:28px;color:var(--accent)}
 .jhe .methodPage .judgementIntro{font-size:15px;color:var(--muted)}
 .jhe .methodPage .judgement>div{display:grid;grid-template-columns:56px minmax(0,1fr);align-items:center;gap:12px;padding:0}
-.jhe .methodPage .judgement dt{padding:6px 0;text-align:center;border-radius:8px;background:#f3f4f6;color:var(--muted)}
-.jhe .methodPage .judgement div:first-child dt{background:#1e4c8b;color:white}
+.jhe .methodPage .judgement dt{padding:6px 0;text-align:center;border-radius:8px;background:#f2f4f6;color:var(--muted)}
+.jhe .methodPage .judgement div:first-child dt{background:#1967d9;color:white}
 .jhe .methodPage .judgement dd{margin:0;font-size:16px}
 .jhe .nextPage{display:flex;justify-content:flex-end;padding-block:48px 24px;color:var(--accent);font-size:15px}
 .jhe .footerLinks{display:flex;align-items:center;gap:32px}

@@ -455,7 +455,7 @@ export default function ModelCompare() {
   return (
     <div className="space-y-6">
         {/* 함수 선택 */}
-        <div className="rounded-2xl bg-card p-5">
+        <div className="rounded-panel bg-card p-5">
           <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">API 함수</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {FUNCTIONS.map((fn) => (
@@ -481,7 +481,7 @@ export default function ModelCompare() {
         {/* 입력 + 모델 선택 */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {/* 입력 */}
-          <div className="rounded-2xl bg-card p-5">
+          <div className="rounded-panel bg-card p-5">
             <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">입력</p>
             {currentFn.inputType === 'file' ? (
               <fieldset disabled={isRunning} className="min-w-0"><FileUpload label="분석 파일 선택" description="PDF 또는 이미지" accept={currentFn.accept ?? '.pdf,image/*'} inputRef={fileInputRef} fileName={file?.name} onChange={(e) => e.target.files?.[0] && setFile(e.target.files[0])} /></fieldset>
@@ -497,7 +497,7 @@ export default function ModelCompare() {
           </div>
 
           {/* 모델 선택 */}
-          <div className="rounded-2xl bg-card p-5">
+          <div className="rounded-panel bg-card p-5">
             <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">모델 선택</p>
             <div className="space-y-2">
               {MODELS.map((model) => {
@@ -547,7 +547,7 @@ export default function ModelCompare() {
 
         {/* 현재 실행 결과 (로딩 중에만 표시) */}
         {isRunning && Object.keys(results).length > 0 && (
-          <div className="rounded-2xl bg-card p-5">
+          <div className="rounded-panel bg-card p-5">
             <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">실행 중</p>
             <div className="flex gap-4">
               {MODELS.filter((m) => selectedModels.has(m.id)).map((model) => {

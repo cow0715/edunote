@@ -83,7 +83,7 @@ export function ExamBatchReview({ rows, questions, previews, busy, onEdit, onVer
         const preview = previews.get(row.student_id)
         const label = `${row.student_name} · ${questionLabel(question)}`
         return (
-          <section key={`${row.student_id}:${question.id}`} className="space-y-3 rounded-xl border bg-card p-4">
+          <section key={`${row.student_id}:${question.id}`} className="space-y-3 rounded-panel bg-card p-4">
             <h3 className="text-sm font-semibold">{label}</h3>
             <p className="break-words text-sm text-muted-foreground">모범답안 · {question.correct_answer_text || '미등록'}</p>
             {question.grading_criteria && <p className="break-words text-sm text-muted-foreground">채점 기준 · {question.grading_criteria}</p>}

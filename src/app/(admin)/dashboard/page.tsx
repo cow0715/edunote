@@ -64,12 +64,12 @@ export default function DashboardPage() {
     <div className="course-workspace">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-3">
         <div>
-          <h1 className="text-2xl leading-tight font-bold tracking-tight text-foreground">수업 목록</h1>
+          <h1 className="text-page leading-tight font-bold tracking-tight text-foreground">수업 목록</h1>
           {allClasses&&<p className="mt-1 text-sm tabular-nums text-muted-foreground">운영 중 {activeCount}개 · 보관 {archiveCount}개</p>}
         </div>
         <div className="flex items-center gap-1">
           <AdminTour page="list"/>
-          <Button data-admin-tour="create" className="min-h-12 bg-card px-3 font-semibold hover:bg-accent" onClick={handleCreate}>
+          <Button data-admin-tour="create" variant="action" className="min-h-12 px-4 font-semibold" onClick={handleCreate}>
             <Plus className="size-4" />
             수업 생성
           </Button>
@@ -109,11 +109,11 @@ export default function DashboardPage() {
         ) : isLoading ? (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {[...Array(3)].map((_, i) => (
-              <div key={i} className="h-40 rounded-[20px] bg-card animate-pulse motion-reduce:animate-none" />
+              <div key={i} className="h-40 rounded-panel bg-card animate-pulse motion-reduce:animate-none" />
             ))}
           </div>
         ) : classes?.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-[20px] bg-card py-12 text-center">
+          <div className="flex flex-col items-center justify-center rounded-panel bg-card py-12 text-center">
             <BookOpen className="mb-3 h-10 w-10 text-[var(--share-muted2)]" />
             <p className="text-sm text-muted-foreground">{query ? '검색 결과가 없어요' : filter === 'archived' ? '보관된 반이 없어요' : '아직 운영 중인 수업이 없어요'}</p>
             <Button variant="outline" className="mt-4 min-h-11" onClick={query ? clearSearch : handleCreate} hidden={!query && filter === 'archived'}>
@@ -123,18 +123,18 @@ export default function DashboardPage() {
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {classes?.map((cls) => (
-              <Card key={cls.id} className={`relative min-w-0 gap-4 rounded-[20px] border-0 py-5 shadow-none ${styles.classCard}`}>
-                <Link data-admin-tour="open" href={`/dashboard/${cls.id}`} className="absolute inset-0 z-0 cursor-pointer rounded-[20px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-accent" aria-label={`${cls.name} 수업 열기`} />
+              <Card key={cls.id} className={`relative min-w-0 gap-4 rounded-panel border-0 py-5 shadow-none ${styles.classCard}`}>
+                <Link data-admin-tour="open" href={`/dashboard/${cls.id}`} className="absolute inset-0 z-0 cursor-pointer rounded-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-accent" aria-label={`${cls.name} 수업 열기`} />
                 <CardHeader className="pointer-events-none gap-1 px-5 pr-16">
                   <CardTitle className="flex flex-wrap items-center gap-2 text-lg leading-snug">
                     <span className="min-w-0 wrap-anywhere">{cls.name}</span>
                     {cls.class_type === 'special' && (
-                      <span className="rounded-full bg-[var(--share-box)] px-2 py-0.5 text-[10px] font-medium text-[var(--share-body2)]">
+                      <span className="rounded-full bg-[var(--share-box)] px-2 py-0.5 text-xs font-medium text-[var(--share-body2)]">
                         특강
                       </span>
                     )}
                     {cls.archived_at && (
-                      <span className="rounded-full bg-[var(--share-box)] px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                      <span className="rounded-full bg-[var(--share-box)] px-2 py-0.5 text-xs font-medium text-muted-foreground">
                         보관됨
                       </span>
                     )}

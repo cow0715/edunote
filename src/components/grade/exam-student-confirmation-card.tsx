@@ -27,7 +27,7 @@ export function ExamStudentConfirmationCard({ number, previewUrl, mimeType, stud
   const isPdf = mimeType === 'application/pdf'
 
   return (
-    <article aria-label={`사진 ${number} 학생 확인`} className="overflow-hidden rounded-[20px] bg-[var(--share-card)] text-[var(--share-ink)]">
+    <article aria-label={`사진 ${number} 학생 확인`} className="overflow-hidden rounded-panel bg-[var(--share-card)] text-[var(--share-ink)]">
       <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-3">
         <p className="text-sm font-semibold">답안지 {String(number).padStart(2, '0')}</p>
         <span className={confirmed ? 'flex items-center gap-1 text-xs font-medium text-[var(--share-blue)]' : 'text-xs font-medium text-[var(--share-muted)]'}>

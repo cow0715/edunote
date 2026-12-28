@@ -25,13 +25,13 @@
 .page button:disabled { opacity: .6; cursor: wait; }
 .page p { color: var(--share-body2); font-size: 16px; line-height: 1.7; }
 .page .status { padding: 20px 0; color: var(--blue); font-weight: 600; }
-.notice { margin-top: 28px; padding: clamp(28px, 6vw, 52px) clamp(20px, 5vw, 40px); background: var(--share-card); border-radius: 24px; }
+.notice { margin-top: 28px; padding: clamp(28px, 6vw, 52px) clamp(20px, 5vw, 40px); background: var(--share-card); border-radius: var(--surface-radius); }
 .notice > svg { color: var(--blue); margin-bottom: 20px; }
 .notice h2 { font-size: clamp(21px, 3.5vw, 25px); line-height: 1.35; font-weight: 720; letter-spacing: -.035em; }
 .notice p { margin-top: 12px; }
 .action { justify-content: center; width: fit-content; gap: 9px; font-size: 16px; background: var(--share-blue-solid); color: var(--share-on-solid); border-radius: 15px; min-height: 52px; padding: 12px 22px; font-weight: 680; }
 .notice .action { margin-top: 28px; }
-.composer { margin-top: 16px; padding: 8px 20px 20px; border-radius: 24px; background: var(--share-card); }
+.composer { margin-top: 16px; padding: 8px 20px 20px; border-radius: var(--surface-radius); background: var(--share-card); }
 .composer :is(input, textarea) { font-family: inherit; letter-spacing: inherit; color: inherit; }
 .options, .attachment {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
@@ -44,7 +44,7 @@
 .page .fileError { color: var(--share-red-deep); }
 .composer :is(.subject, textarea) {
   display: block; width: 100%; border: 0; border-radius: 0; background: var(--share-box);
-  border-radius: 14px; margin-top: 12px; padding: 12px 14px; font-size: 16px; line-height: 1.65;
+  border-radius: var(--control-radius); margin-top: 12px; padding: 12px 14px; font-size: 16px; line-height: 1.65;
 }
 .composer .subject { font-size: 17px; font-weight: 660; }
 .composer textarea { min-height: 148px; }
@@ -101,7 +101,7 @@
   border: 0; border-radius: 15px; background: #fee500; color: rgb(0 0 0 / 85%);
 }
 .kakaoLogin img { display: block; height: 48px; width: auto; max-width: 100%; object-fit: contain; }
-.page article { border-radius: 24px; padding: 20px; background: var(--share-card); }
+.page article { border-radius: var(--surface-radius); padding: 20px; background: var(--share-card); }
 .page .policy { margin-top: 28px; border-top: 1px solid var(--line); }
 .page .policy summary { font-size: 15px; color: var(--share-body2); }
 .page .policy p { font-size: 14px; padding-bottom: 14px; }
@@ -122,7 +122,7 @@
 }
 .pages { margin-top: 20px; justify-content: space-between; font-size: 14px; }
 .pages button:disabled { color: var(--share-body2); }
-.confirm { background: var(--share-box); border-radius: 14px; padding: 16px; margin-bottom: 18px; }
+.confirm { background: var(--share-box); border-radius: var(--control-radius); padding: 16px; margin-bottom: 18px; }
 .confirm .actions { margin-bottom: 0; }
 .page .confirm p { font-size: 15px; padding-bottom: 14px; }
 @media (max-width: 480px) {

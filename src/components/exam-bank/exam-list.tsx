@@ -91,7 +91,7 @@ export function ExamList({ selectedId, onOpenBook, onRegister }: { selectedId?: 
         const isExpanded = expandedId === exam.id
         const qCount = exam.exam_bank_question?.[0]?.count ?? 0
         return (
-          <div key={exam.id} className="rounded-[20px] border bg-card overflow-hidden">
+          <div key={exam.id} className="rounded-panel bg-card overflow-hidden">
             <div className="flex flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-[var(--control-bg)]">
               {/* 아이콘 */}
               <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-muted shrink-0">

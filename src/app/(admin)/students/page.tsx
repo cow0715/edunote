@@ -273,7 +273,7 @@ function StudentList() {
     <div>
       <div className="flex flex-wrap gap-3 items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">{accounts?'카카오 가입 현황':'학생 관리'}</h1>
+          <h1 className="text-page font-bold text-foreground">{accounts?'카카오 가입 현황':'학생 관리'}</h1>
           {!accounts&&<p role="status" className="mt-1 text-sm text-muted-foreground">
             {isLoading?"학생 목록 불러오는 중…":students?"전체 "+students.length+"명":""}{!studentsError&&!classLoading&&!classError&&hasFilter&&` · 검색 결과 ${filtered.length}명`}
           </p>}
@@ -314,7 +314,7 @@ function StudentList() {
         <NativeSelect
           aria-label="학년 필터" value={searchGrade}
           onChange={(e) => setSearchGrade(e.target.value)}
-          className="min-h-11 min-w-0 max-w-full rounded-xl border border-input bg-background px-2 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+          className="min-h-11 min-w-0 max-w-full rounded-control border-transparent bg-card px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
         >
           <option value="">전체 학년</option>
           {gradeOptions.map((g) => (
@@ -324,7 +324,7 @@ function StudentList() {
         <NativeSelect
           aria-label="반 필터" value={searchClass}
           onChange={(e) => setSearchClass(e.target.value)}
-          className="min-h-11 min-w-0 max-w-full rounded-xl border border-input bg-background px-2 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+          className="min-h-11 min-w-0 max-w-full rounded-control border-transparent bg-card px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
         >
           <option value="">전체 반</option>
           {classes.map((c) => (
@@ -334,7 +334,7 @@ function StudentList() {
         <NativeSelect
           aria-label="재원 상태 필터" value={searchStatus}
           onChange={(e) => setSearchStatus(e.target.value as 'all' | 'active' | 'withdrawn')}
-          className="min-h-11 min-w-0 max-w-full rounded-xl border border-input bg-background px-2 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+          className="min-h-11 min-w-0 max-w-full rounded-control border-transparent bg-card px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
         >
           <option value="all">전체 상태</option>
           <option value="active">재원·미배정</option>
@@ -347,7 +347,7 @@ function StudentList() {
 
       <div className="mt-4">
         {studentsError||(searchClass&&classError)?(
-          <div role="alert" className="flex flex-wrap items-center justify-center gap-3 rounded-[20px] bg-card p-6 text-sm">
+          <div role="alert" className="flex flex-wrap items-center justify-center gap-3 rounded-panel bg-card p-6 text-sm">
             {studentsError?'학생 목록을 불러오지 못했어요.':'선택한 반의 명단을 불러오지 못했어요.'}
             <Button variant="outline" onClick={()=>void (studentsError?reloadStudents():reloadClass())}>다시 조회</Button>
           </div>
@@ -358,7 +358,7 @@ function StudentList() {
             ))}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-[20px] bg-card py-16 text-center">
+          <div className="flex flex-col items-center justify-center rounded-panel bg-card py-16 text-center">
             <Users className="mb-3 h-10 w-10 text-gray-300" />
             <p className="text-sm text-gray-500">
               {students?.length === 0 ? '등록된 학생이 없어요' : '검색 결과가 없어요'}
@@ -370,7 +370,7 @@ function StudentList() {
             )}
           </div>
         ) : (
-          <div className={styles.roster+" rounded-[20px] bg-card"}>
+          <div className={styles.roster+" rounded-panel bg-card"}>
             <table className="w-full text-sm">
               <thead className={'border-b bg-muted '+(showFilters?'':'max-lg:hidden!')}>
                 <tr>

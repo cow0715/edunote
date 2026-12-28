@@ -4,7 +4,7 @@
 // 데이터 로딩 · 공통 상태 · 헤더/탭바/기간 시트만 담당하고, 화면은 tabs/* 가 그린다.
 // 파생 데이터 계산은 use-share-model.ts 로 빠져 있다.
 //
-// 디자인 원본: 학습 리포트 디자인 벤치마킹/design_handoff_share_report/README.md
+// 학생·학부모 화면 기준은 docs/design/student-parent.md를 따른다.
 // 색상은 공통 라이트/다크 토큰을 따른다.
 
 import { schoolLabel } from '@/lib/school-directory'

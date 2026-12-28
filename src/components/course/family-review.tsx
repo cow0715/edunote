@@ -13,7 +13,7 @@ export function FamilyReview(){
     queryFn:async()=> (await import('./family-review-actions')).pendingFamilies()})
   if(isError)return <Button variant="outline" onClick={()=>refetch()}>보호자 연결 요청 다시 불러오기</Button>
   if(!data?.length)return null
-  return <section className="my-4 rounded-2xl border bg-card p-4 text-sm" aria-busy={busy}>
+  return <section className="my-4 rounded-panel bg-card p-4 text-sm" aria-busy={busy}>
     <h2 className="font-semibold">보호자 번호 중복 · {data.length}건</h2>
     <p className="mt-1 text-muted-foreground">같은 가족인지 확인해 주세요. 연결하면 보호자가 두 학생의 리포트를 볼 수 있어요.</p>
     {data.map(row=>{

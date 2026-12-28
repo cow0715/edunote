@@ -1,12 +1,5 @@
 'use client'
 
-// 기록 탭 — "회차별 기록".
-//
-// design_handoff_share_report/README.md "2. 기록" 이 원본이다.
-// 홈에 있던 추이 그래프는 홈 요약 카드로 옮겨갔고, 여기는 회차 아코디언 + 출결만 남는다.
-//   · 기간 그룹 헤더 → 회차 아코디언(기본 펼침은 최신 회차 하나).
-//   · 이 탭만 "이 기간 / 전체 기간" 스코프를 오간다 (scope=all 로 따로 받아온다).
-
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { AttendanceCalendar, Card, EmptyState } from '../share-components'

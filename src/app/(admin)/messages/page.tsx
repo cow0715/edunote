@@ -215,7 +215,7 @@ export default function MessagesPage() {
     <div>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">메시지</h1><p className="mt-1 text-sm text-muted-foreground">일반·클리닉 문자 내역 · <a className="font-semibold text-foreground underline underline-offset-4" href="/notifications?view=history">가입 초대 및 수업 알림 이력 보기</a></p>
+          <h1 className="text-page font-bold text-foreground">메시지</h1><p className="mt-1 text-sm text-muted-foreground">일반·클리닉 문자 내역 · <a className="font-semibold text-foreground underline underline-offset-4" href="/notifications?view=history">가입 초대 및 수업 알림 이력 보기</a></p>
 
         </div>
         <BroadcastDialog />

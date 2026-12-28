@@ -207,19 +207,19 @@ export default function ClinicPage() {
   if(isLoading)return <div role="status">클리닉을 불러오고 있어요.</div>
   if(!data)return <Button variant="outline" onClick={()=>void refetch()}>클리닉 다시 불러오기</Button>
   if(!classes.length)return <section className="rounded-3xl bg-card p-6">
-    <h1 className="text-2xl font-bold">클리닉</h1>
+    <h1 className="text-page font-bold">클리닉</h1>
     <p className="mt-3 text-muted-foreground">먼저 수업 관리에서 반을 등록해 주세요.</p>
   </section>
   return <div className="min-w-0 space-y-5 text-foreground">
     <header className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-bold">클리닉</h1>
+      <h1 className="text-page font-bold">클리닉</h1>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" className="min-h-11" onClick={()=>open('attendance')}><ScanLine/>출석 관리</Button>
         <Button variant="outline" className="min-h-11" onClick={()=>open('settings')}><Settings2/>운영 설정</Button>
       </div>
     </header>
     {isError&&<button role="alert" onClick={()=>void refetch()}>명단을 갱신하지 못했어요. 다시 시도</button>}
-    <section className="min-w-0 space-y-5 rounded-[20px] bg-card p-4 sm:p-6">
+    <section className="min-w-0 space-y-5 rounded-panel bg-card p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold">신청 명단</h2>
         <NativeSelect aria-label="반 선택" className={selectStyle} value={filter} onChange={e=>{setFilter(e.target.value);setDay(undefined);setSearch('')}}>

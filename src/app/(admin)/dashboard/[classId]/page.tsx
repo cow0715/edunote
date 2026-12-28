@@ -675,7 +675,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
 
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 wrap-anywhere">
-          <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold text-foreground">{cls.name}</h1><AdminTour page="classroom"/></div>
+          <div className="flex flex-wrap items-center gap-2"><h1 className="text-page font-bold text-foreground">{cls.name}</h1><AdminTour page="classroom"/></div>
           {cls.description && <p className="mt-1 text-sm text-muted-foreground">{cls.description}</p>}
           <p className="mt-1 text-xs text-muted-foreground">
             {new Date(cls.start_date).toLocaleDateString('ko-KR')} ~{' '}
@@ -711,7 +711,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
       />
 
       {/* 학생 섹션 */}
-      <div className="mb-4 rounded-[20px] bg-card p-4 sm:p-5">
+      <div className="mb-4 rounded-panel bg-card p-4 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold">
             학생 {!studentsLoading&&!studentsError&&<span className="text-sm font-medium text-muted-foreground">{classStudents.length}명</span>}
@@ -786,7 +786,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
       </div>
 
       {/* 달력 섹션 */}
-      <div className="rounded-[20px] bg-card p-4">
+      <div className="rounded-panel bg-card p-4">
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <h2 data-admin-tour="calendar" className="mr-auto text-base font-bold">수업 일정</h2>
           {scheduledWeeks.length > 0 && (

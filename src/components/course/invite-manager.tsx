@@ -73,7 +73,7 @@ export function InviteManager({students,classes,classId,invitation,focusId,editM
         onChange={()=>setPicked(checked?picked.filter(id=>!eligible.some(r=>r.m.id===id)):[...new Set([...picked,...eligible.map(r=>r.m.id)])])}/>
       안내가 필요한 학생 {eligible.length}명 모두 선택
     </label>}
-    <ul className="min-w-0 divide-y rounded-xl border bg-card empty:hidden">{visible.map(({m,group,pending,attention})=>{
+    <ul className="min-w-0 divide-y rounded-panel bg-card empty:hidden">{visible.map(({m,group,pending,attention})=>{
       const state=(role:string,label:string,base:string)=>{
         const status=base==='연결 완료'?'가입 완료':base
         return <span key={role} className="inline-flex flex-wrap items-center gap-1">

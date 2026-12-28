@@ -125,7 +125,7 @@ export default function WeekDetailPage({ params, view = 'home' }: { view?: 'home
   }
 
   if (isLoading) return <div role="status" aria-label="주차 불러오는 중" className="h-8 w-48 motion-safe:animate-pulse rounded bg-muted" />
-  if (isError && !week) return <div role="alert" className="rounded-[20px] bg-card p-6"><p className="text-sm">주차 정보를 불러오지 못했습니다.</p><Button variant="outline" className="mt-3" onClick={() => void refetch()}>다시 시도</Button></div>
+  if (isError && !week) return <div role="alert" className="rounded-panel bg-card p-6"><p className="text-sm">주차 정보를 불러오지 못했습니다.</p><Button variant="outline" className="mt-3" onClick={() => void refetch()}>다시 시도</Button></div>
   if (!week) return <p className="text-sm text-muted-foreground">주차 정보를 찾을 수 없습니다</p>
 
   const previousTasks=taskList(weeks.find(w=>w.week_number===week.week_number-1))
@@ -314,13 +314,13 @@ export default function WeekDetailPage({ params, view = 'home' }: { view?: 'home
       <ChevronRight className="size-4 rotate-180" />{cls?.name} · {weekDisplay} 홈
     </Link>
     <div className="mt-2 mb-5 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="shrink-0 text-2xl font-bold">{dialogName}</h1>
+      <h1 className="shrink-0 text-page font-bold">{dialogName}</h1>
       <div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link href={base+(recording?'/settings':'/records')}>{recording?'수업 준비':'수업 기록'}</Link></Button>
         {!legacy&&<Button asChild variant="action" className="min-h-11"><Link href={base}>수업 가이드에서 다음 단계 보기</Link></Button>}
       </div>
     </div>
     <SettingsEditContext.Provider value={reportPanel}>
-      <section className="min-w-0 rounded-[20px] bg-card pt-4">{editor}</section>
+      <section className="min-w-0 rounded-panel bg-card pt-4">{editor}</section>
     </SettingsEditContext.Provider>
   </div>
   return (
@@ -341,7 +341,7 @@ export default function WeekDetailPage({ params, view = 'home' }: { view?: 'home
       {/* 헤더 */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[23px] leading-[1.32] font-bold tracking-[-0.025em] text-foreground">{weekDisplay}</h1>
+          <h1 className="text-page leading-[1.32] font-bold tracking-[-0.025em] text-foreground">{weekDisplay}</h1>
           <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
             {week.start_date && <span>{new Date(week.start_date+'T00:00:00').toLocaleDateString('ko-KR')}</span>}
             {week.vocab_total > 0 && <span>단어 {week.vocab_total}개</span>}
@@ -356,7 +356,8 @@ export default function WeekDetailPage({ params, view = 'home' }: { view?: 'home
           <Button variant="outline" onClick={() => { reset({ start_date: week.start_date ?? '', vocab_total: week.vocab_total, homework_total: week.homework_total }); setBasicError(null); setSettingsOpen(true) }}>
             <Settings className="mr-2 h-4 w-4" />
             설정
-          </Button>          </>}
+          </Button>
+          </>}
         </div>
       </div>
 

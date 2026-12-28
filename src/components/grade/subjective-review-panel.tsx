@@ -146,7 +146,7 @@ export function SubjectiveReviewPanel({
     return <p className="text-sm text-gray-400 text-center py-6">서술형 문항이 없습니다.</p>
   }
 
-  if (!rows.some(row => row.reading_present && row.answers.some(answer => subjectiveQuestions.some(question => question.id === answer.exam_question_id) && answer.student_answer_text?.trim()))) return <div className="rounded-[20px] bg-card px-5 py-8 text-center" role="status"><p className="text-sm font-semibold text-foreground">검토할 답안이 없습니다</p><p className="mt-2 text-xs text-muted-foreground">학생 답안을 입력하고 채점한 뒤 서술형 판정을 확인해 주세요.</p></div>
+  if (!rows.some(row => row.reading_present && row.answers.some(answer => subjectiveQuestions.some(question => question.id === answer.exam_question_id) && answer.student_answer_text?.trim()))) return <div className="rounded-panel bg-card px-5 py-8 text-center" role="status"><p className="text-sm font-semibold text-foreground">검토할 답안이 없습니다</p><p className="mt-2 text-xs text-muted-foreground">학생 답안을 입력하고 채점한 뒤 서술형 판정을 확인해 주세요.</p></div>
 
   const pendingCount = overrides.size
 

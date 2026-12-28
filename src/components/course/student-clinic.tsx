@@ -86,7 +86,7 @@ export function StudentClinic() {
     if (!history.state?.clinicSheet) history.pushState({clinicSheet:true},'',location.href)
     setDraft(enrolled.map(slot=>slot.id))
   }}>
-    <div className="rounded-[24px] bg-[var(--share-card)]">
+    <div className="rounded-panel bg-[var(--share-card)]">
       <SheetTrigger disabled={busy} className="flex min-h-20 w-full items-center gap-2 rounded-2xl px-3 py-3 text-left text-sm min-[360px]:gap-3 min-[360px]:px-4">
         <CalendarDays size={21} className="hidden shrink-0 text-[var(--share-blue-deep)] min-[360px]:block" aria-hidden/>
         <span className="min-w-0 flex-1">

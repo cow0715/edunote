@@ -1,8 +1,8 @@
 'use client'
 
 // 단어 탭의 단어 행.
-// design_handoff_share_report/README.md "5. 단어": #N 회색 / 단어 15px 800 + 출제유형 배지
-// / 뜻 13px / 유·반 칩. 배지는 전부 회색이고, 색은 오답 상태에만 쓴다.
+// 번호, 단어와 출제 유형, 뜻, 유의어와 반의어를 표시한다.
+// 배지는 전부 회색이고, 색은 오답 상태에만 쓴다.
 
 import { memo } from 'react'
 import { VocabStudyItem } from './share-utils'

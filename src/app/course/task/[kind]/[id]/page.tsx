@@ -116,7 +116,7 @@ export default async function StudentTaskPage({params}:{params:Promise<{kind:str
     {check ? <><StudentVocabQuiz dedicated rounds={rounds} fields={fields}/>
       {!rounds.length && <details className="mt-4"><summary className="min-h-11">자가채점 수정</summary>{selfCheck}</details>}</> : selfCheck}
     {online?.published_at&&response?.status==='graded'&&response.verdicts&&
-      <details className="my-4 rounded-[20px] border bg-card px-4">
+      <details className="my-4 rounded-panel bg-card px-4">
         <summary className="cursor-pointer py-4 font-semibold">첫 시험 결과 · {response.verdicts.filter(Boolean).length} / {online.items.length}개</summary>
         <ol className="divide-y">{online.items.map((q,i)=><li key={q.id} className="grid gap-1 break-words py-4 text-sm">
           <p className="font-semibold">{i+1}. {q.prompt}</p>

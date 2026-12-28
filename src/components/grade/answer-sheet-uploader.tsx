@@ -107,7 +107,7 @@ function AnswerSheetUploaderContent({ weekId, savedFilePath, autoAnalyze }: Prop
       <p className="text-sm text-muted-foreground">PDF에서 문항과 정답을 가져옵니다. 정답을 확인하고 확정하면 채점에 사용할 수 있습니다.</p>
     </div>
     <PdfImportJobList weekId={weekId} />
-    <details open={!draft} className="rounded-[20px] border bg-card p-4">
+    <details open={!draft} className="rounded-panel bg-card p-4">
       <summary className="min-h-11 cursor-pointer py-2 font-semibold">1. 자료 올리기{draft && <span className="ml-3 text-sm font-normal text-muted-foreground">새 자료를 올리려면 펼쳐 주세요</span>}</summary>
     <section className="space-y-4 pt-3" aria-label="시험 자료 가져오기">
       <div><p className="text-sm text-muted-foreground">문제지와 정답·해설지를 한 세트로 등록합니다. 검토 후 확정하기 전에는 채점에 반영되지 않습니다.</p></div>

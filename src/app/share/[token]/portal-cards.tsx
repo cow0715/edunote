@@ -53,7 +53,7 @@ export function PortalAttendance({data,parent}:{data:ShareData;parent?:boolean})
       <strong>최근 {latestIssue.kind} {status[latestIssue.status]} · {latestIssue.date}</strong>
       <span className="font-semibold text-[var(--share-blue-deep)]">해당 월 지각·결석 확인하기 →</span>
     </button>}
-    <div className="rounded-[24px] bg-[var(--share-card)] px-3 py-5" role="group" aria-label={title+' 달력 · '+monthName(month)}>
+    <div className="rounded-panel bg-[var(--share-card)] px-3 py-5" role="group" aria-label={title+' 달력 · '+monthName(month)}>
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-1">
         {months.length>1?<ReportPicker title="월별 출결 선택" value={month} options={months.map(m=>({value:m,label:monthName(m)}))} className="bg-[var(--share-box)]" onPick={m=>{setSelected(m);setOnlyIssues(false);setDayFilter('')}}/>:<h3 className="font-bold">{monthName(month)}</h3>}
         <span className="text-[13px] font-semibold text-[var(--share-body2)]">출석 {rows.length-issues.length} · 지각 {rows.filter(r=>r.status==='late').length} · 결석 {rows.filter(r=>r.status==='absent').length}</span>

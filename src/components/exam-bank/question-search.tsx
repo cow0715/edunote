@@ -321,7 +321,7 @@ export function QuestionSearch() {
   return (
     <div className="space-y-4">
       {/* ── 상단 필터 패널 ── */}
-      <div className="rounded-[20px] bg-card border border-border p-4 space-y-3">
+      <div className="rounded-panel bg-card border border-border p-4 space-y-3">
 
         {/* 키워드 검색 */}
         <div className="relative">
@@ -598,7 +598,7 @@ export function QuestionSearch() {
         </div>
       )}
 
-      {isError && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-[20px] bg-card p-4 text-sm">
+      {isError && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-panel bg-card p-4 text-sm">
         문항을 불러오지 못했어요.
         <Button variant="outline" onClick={() => void refetch()}>다시 시도</Button>
       </div>}

@@ -7,8 +7,8 @@
 .hm {
   --edge: var(--share-line-strong, #e5e8eb);
   --rule: var(--share-line, #eef1f4);
-  --sheet: var(--share-canvas, white);
-  --wash: var(--share-card, #f9fafb);
+  --sheet: var(--share-card, white);
+  --wash: var(--share-box-on-card, #f5f7fa);
   --ink: var(--share-ink, #191f28);
   --body: var(--share-body2, #4e5968);
   --muted: var(--share-muted, #6b7684);
@@ -30,7 +30,7 @@
 .hm svg { flex-shrink: 0 }
 .hm h1, .hm h2, .hm h3, .hm p, .hm dl, .hm dd { margin: 0 }
 .hm h1, .hm h2, .hm h3 { display: flex; gap: 8px; align-items: center }
-.hm h1 { font-size: 23px; line-height: 1.32; font-weight: 700 }
+.hm h1 { font-size: clamp(26px, 2vw, 30px); line-height: 1.32; font-weight: 700 }
 .hm h2 { font-size: 20px; font-weight: 700 }
 .hm h3 { font-size: 15px; font-weight: 800 }
 .hm h3 svg { color: var(--body) }
@@ -41,7 +41,7 @@
   min-height: 42px;
   padding: 8px 13px;
   border: 1px solid var(--edge);
-  border-radius: 12px;
+  border-radius: var(--control-radius, 14px);
   font: inherit;
   font-size: 14px;
   letter-spacing: inherit;
@@ -155,7 +155,7 @@
   align-items: center;
   gap: 8px;
   padding: 13px 16px;
-  border-radius: 12px;
+  border-radius: var(--control-radius, 14px);
   color: var(--accent);
   background: var(--tint);
   font-size: 14px;
@@ -170,7 +170,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   background: var(--wash);
   padding: 18px 0;
-  border-radius: 20px;
+  border-radius: var(--surface-radius, 24px);
 }
 .hm .hm-stats button {
   display: grid;
@@ -226,7 +226,7 @@
 .hm .hm-empty { display: grid; justify-items: center; gap: 12px; color: var(--muted); padding-block: 40px }
 .hm .hm-record { display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--rule); padding: 10px 0 }
 .hm .hm-record .hm-body { flex: 1; min-width: 0; padding-block: 6px }
-.hm .hm-body img { width: 60px; height: 60px; object-fit: cover; border-radius: 12px; background: var(--wash) }
+.hm .hm-body img { width: 60px; height: 60px; object-fit: cover; border-radius: var(--control-radius, 14px); background: var(--wash) }
 .hm .hm-body img[data-image^="book-"] { object-fit: cover; width: 45px }
 .hm .hm-body img[data-image="book-syntax"] { object-position: 8% center }
 .hm .hm-body img[data-image="book-final"] { object-position: 94% center }
@@ -244,7 +244,7 @@
   margin: auto;
   padding: 0;
   border: 0;
-  border-radius: 20px;
+  border-radius: var(--surface-radius, 24px);
   color: inherit;
   background: var(--sheet);
   overscroll-behavior: contain;
@@ -342,7 +342,7 @@
   padding-block: 6px;
   cursor: pointer;
 }
-.hm .hm-options label { padding-inline: 12px; border-radius: 12px; border: 1px solid var(--edge) }
+.hm .hm-options label { padding-inline: 12px; border-radius: var(--control-radius, 14px); border: 1px solid var(--edge) }
 .hm .hm-options label:has(:checked) { color: var(--accent); background: var(--tint); border-color: transparent }
 /* Keep native radio semantics and arrow keys under the two-option selector. */
 .hm .hm-audience fieldset .hm-options {

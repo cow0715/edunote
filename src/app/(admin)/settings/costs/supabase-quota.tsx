@@ -28,7 +28,7 @@ export function SupabaseQuota({ snapshots, environment }: { snapshots: CostSnaps
     return value != null && Number.isFinite(value) ? new Date(value * 1000).toLocaleDateString('ko-KR', { timeZone: 'UTC' }) : null
   }
   const start = cycle('console_cycle_start'), end = cycle('console_cycle_end')
-  return <section aria-label="Supabase 무료 한도" className="rounded-[20px] bg-[var(--share-card)] p-5">
+  return <section aria-label="Supabase 무료 한도" className="rounded-panel bg-[var(--share-card)] p-5">
     <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-[15px] font-extrabold">Supabase 무료 한도</h2><span className={`text-xs ${muted}`}>마지막 수집값 기준 · {environment === 'production' ? '운영' : environment === 'development' ? '개발' : '테스트'}</span></div>
     {warnings.length > 0 && <p role="alert" className="mt-3 text-sm font-semibold text-[var(--share-red)]">{warnings.map(item => `${item.label} ${item.usage!.percent}% · ${item.usage!.level}${item.snapshot?.status !== 'ok' ? ' (이전 값)' : ''}`).join(' / ')} — 용량 정리가 필요합니다.</p>}
     <div className="mt-4 grid gap-3 sm:grid-cols-2">{items.map(item => <div key={item.metric} data-cost-tone={item.tone} className="cost-tile">

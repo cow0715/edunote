@@ -39,9 +39,9 @@ Claude 전용 사항(자동 검증 훅)만 CLAUDE.md 에 따로 둔다. 규칙�
   `.fails` 를 떼고 정상 테스트로 바꾼다.
 
 ## 디자인 시스템
-- **design.md 준수 필수:** 모든 UI 변경은 `design.md`에 정의된 사양을 우선한다.
-- design.md가 존재하면 그 파일을 읽고, 그 요구사항에 따라 코드를 수정한다.
-- 색상, 그림자, 타이포그래피, 간격 등의 모든 시각적 결정은 design.md에 명시된 사항을 따른다.
+- UI 변경 전에 `design.md`와 `docs/design/components.md`를 읽고, design.md 표에 따라 해당 화면의 필수 문서를 확인한다. 공통 UI 변경은 두 역할의 기준을 모두 확인한다.
+- 백오피스를 포함한 모든 역할에 같은 토스 스타일을 적용한다. 색상·타이포그래피·간격·그림자·조작은 공통 기준을 우선하고 화면별 문서는 업무 흐름과 배치에 사용한다. 관련 CSS와 컴포넌트에서 실제 적용 범위를 확인한다.
+- `docs/design/archive/`, 작업 일지, 과거 시안과 handoff 문서를 시각 기준으로 사용하지 않는다. 변경 시 현행 항목을 갱신하고 기능 규칙은 `docs/specs/`에 분리한다.
 
 ## 새 세션에서 운영 기준 확인
 - 운영 기준 작업은 파일을 수정하기 전에 `git rev-parse --show-toplevel`, `git status -sb`, `git rev-parse HEAD`로 현재 작업 폴더, 브랜치 또는 detached HEAD 상태, HEAD 커밋과 미커밋 변경을 확인한다.

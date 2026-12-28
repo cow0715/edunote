@@ -9,7 +9,7 @@ import {Button} from '@/components/ui/button'
 import {channels,channelKeys,type DispatchMap,type Channel} from '@/lib/notice-dashboard'
 import {setNoticePaused} from './notice-actions'
 
-const box='min-w-0 rounded-[20px] border bg-card p-4 sm:p-6'
+const box='min-w-0 rounded-panel bg-card p-4 sm:p-6'
 export function NoticeControls({dispatch,connected,fallback,navigate}:{dispatch:DispatchMap;connected:boolean;fallback:boolean;navigate:(n:number)=>void}){
   const [pending,start]=useTransition()
   const router=useRouter()

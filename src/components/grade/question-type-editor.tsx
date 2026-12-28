@@ -252,7 +252,7 @@ export function QuestionTypeEditor({ weekId }: Props) {
   useSettingsEditState('questions', dirty, save.isPending || generateSourceImage.isPending)
 
   if (isError && !questions.length) {
-    return <div role="alert" className="flex flex-wrap items-center gap-3 rounded-[20px] bg-card p-4 text-sm">
+    return <div role="alert" className="flex flex-wrap items-center gap-3 rounded-panel bg-card p-4 text-sm">
       문항을 불러오지 못했어요.
       <Button variant="outline" onClick={() => void refetch()}>다시 시도</Button>
     </div>
@@ -309,7 +309,7 @@ export function QuestionTypeEditor({ weekId }: Props) {
             : (editRow.correct_answer_text || q.correct_answer_text || '미설정')
 
           return (
-            <div key={q.id} className="overflow-hidden rounded-[20px] bg-card/95 shadow-none dark:border dark:border-white/5 dark:bg-slate-900/90">
+            <div key={q.id} className="overflow-hidden rounded-panel bg-card/95 shadow-none dark:border dark:border-white/5 dark:bg-slate-900/90">
               <div className="flex items-start justify-between gap-3 px-4 py-4">
                 <div className="min-w-0 flex-1 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -356,7 +356,7 @@ export function QuestionTypeEditor({ weekId }: Props) {
                   </div>
 
                   <div className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,0.65fr)]">
-                    <div className="space-y-4 rounded-[20px] bg-white p-4 shadow-none dark:border dark:border-white/5 dark:bg-slate-900/80">
+                    <div className="space-y-4 rounded-panel bg-card p-4 dark:border dark:border-white/5 dark:bg-slate-900/80">
                       <div>
                         <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">문제와 해설</p>
                         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -397,7 +397,7 @@ export function QuestionTypeEditor({ weekId }: Props) {
                       </div>
                     </div>
 
-                    <div className="space-y-4 rounded-[20px] bg-white p-4 shadow-none dark:border dark:border-white/5 dark:bg-slate-900/80">
+                    <div className="space-y-4 rounded-panel bg-card p-4 dark:border dark:border-white/5 dark:bg-slate-900/80">
                       <div>
                         <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">정답 설정</p>
                         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">

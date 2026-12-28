@@ -19,7 +19,7 @@ export function MobileGradeCards({ rows, vocabTotal, readingTotal, homeworkTotal
   onOpen: (type: 'vocab' | 'exam', studentIndex: number) => void
 }) {
  return <div className="space-y-3 md:hidden" aria-label="학생별 모바일 성적표">
-  {rows.map((row,index)=><fieldset key={row.student_id} disabled={saving} className="min-w-0 space-y-3 rounded-[20px] border border-border bg-card p-4">
+  {rows.map((row,index)=><fieldset key={row.student_id} disabled={saving} className="min-w-0 space-y-3 rounded-panel bg-card p-4">
    <legend className="sr-only">{row.student_name} 성적</legend>
    <div className="flex flex-wrap items-center justify-between gap-2">
     <div className="flex min-w-0 flex-wrap items-center gap-2"><h3 className="min-w-0 break-words font-semibold">{row.student_name}</h3>{onOpenAttendance && <AttendanceStatus studentName={row.student_name} status={attendanceStatuses?.get(row.student_id)} />}</div>

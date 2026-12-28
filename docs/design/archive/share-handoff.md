@@ -1,3 +1,5 @@
+> **보관본** · 당시 작업 기록입니다. 현재 UI는 [디자인 기준](../../../design.md)을 따릅니다.
+
 # Handoff: EduNote 학생/학부모 공유 리포트 (share 페이지) 리디자인
 
 ## Overview

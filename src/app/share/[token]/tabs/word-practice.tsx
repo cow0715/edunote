@@ -34,7 +34,7 @@ export function WordPractice({items,review,busy}:{items:VocabStudyItem[];review:
     </section>
   }
   const card=round.queue[0]
-  return <section className="grid gap-3 rounded-[20px] bg-[var(--share-card)] p-4 [overflow-wrap:anywhere]">
+  return <section className="grid gap-3 rounded-panel bg-[var(--share-card)] p-4 [overflow-wrap:anywhere]">
     <div className="flex items-center justify-between text-sm font-semibold">
       <span>암기 확인 · {round.total-round.queue.length} / {round.total}</span>
       <button type="button" className="min-h-11 px-2" onClick={()=>setRound(null)}>연습 종료</button>

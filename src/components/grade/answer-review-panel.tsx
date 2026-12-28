@@ -64,7 +64,7 @@ export function AnswerReviewPanel({ draft, weekId, onConfirm, saving }: {
   }
 
 
-  return <section aria-label="정답 검토" className="space-y-4 rounded-[20px] border bg-card p-4 text-foreground">
+  return <section aria-label="정답 검토" className="space-y-4 rounded-panel bg-card p-4 text-foreground">
     <div><h3 className="text-base font-semibold">{confirmed ? '확정한 정답 자료' : '2. 정답 확인하기'}</h3>
       <p className="mt-1 text-sm text-muted-foreground">{confirmed ? '확정 기록과 원본 자료를 보관하고 있습니다.' : '확인이 필요한 정답부터 원문과 대조해 주세요. 입력한 내용은 확정 전까지 채점에 반영되지 않습니다.'}</p></div>
     {!confirmed && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted p-3">

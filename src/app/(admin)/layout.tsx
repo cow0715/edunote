@@ -26,11 +26,11 @@ export default async function AdminLayout({
 
     return (
       <div className="flex min-h-screen items-center justify-center bg-background px-4">
-        <div className="w-full max-w-md rounded-[20px] bg-card p-8 text-center">
+        <div className="w-full max-w-md rounded-panel bg-card p-8 text-center">
           <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-muted text-xl font-bold text-foreground">
             EN
           </div>
-          <h1 className="text-2xl font-bold text-foreground">
+          <h1 className="text-page font-bold text-foreground">
             {isBlocked ? '사용이 제한된 계정입니다' : '관리자 승인 대기 중입니다'}
           </h1>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">

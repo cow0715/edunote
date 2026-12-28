@@ -12,7 +12,7 @@ export function AccountShell({ title, description, children, staff=false }: {
 }) {
   return (
     <main className={staff?"flex min-h-dvh flex-col bg-muted/40 px-3 py-5 text-foreground sm:px-6 sm:py-12":"learner-app flex min-h-dvh flex-col px-5 py-8"}>
-      <div className={staff?"mx-auto my-auto w-full max-w-[440px] break-keep rounded-[24px] border bg-card px-5 py-6 text-card-foreground shadow-sm sm:p-8":"mx-auto my-auto w-full max-w-[440px] min-w-0 py-8"}>
+      <div className={staff?"mx-auto my-auto w-full max-w-[440px] break-keep rounded-panel bg-card px-5 py-6 text-card-foreground sm:p-8":"mx-auto my-auto w-full max-w-[440px] min-w-0 rounded-panel bg-card px-5 py-7 sm:p-8"}>
         <header className="mb-6">
           <div className="mb-7 flex items-center gap-2 text-sm font-bold text-[var(--share-blue-deep)]">
             <GraduationCap aria-hidden className="size-6" />추지혜영어

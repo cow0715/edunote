@@ -5,7 +5,11 @@
 .roster th:not([aria-sort]) { display: none; }
 .roster th { padding: 0; }
 .roster th button { padding: .6rem .45rem; }
-.roster th[aria-sort]:not([aria-sort="none"]) { color: var(--primary); }
+.roster th[aria-sort]:not([aria-sort="none"]) { color: var(--share-blue-deep); }
+.roster tbody tr:focus-within { background: var(--share-blue-bg); }
+@media (hover:hover) {
+  .roster tbody tr:hover { background: var(--share-box-on-card); }
+}
 .roster tbody tr {
   display:grid; grid-template-columns:minmax(0,1fr) auto auto;
   grid-template-areas: "name status actions" "classes school actions" "student student student" "father father father" "mother mother mother" "joined left left";

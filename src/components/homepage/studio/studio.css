@@ -11,10 +11,10 @@
 .hp-editor h1{font-size:26px;font-weight:750;letter-spacing:-.045em}
 .hp-editor small{font-size:13px;color:var(--share-muted,#526071)}
 .hp-editor .hp-row,.hp-editor .hp-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.hp-editor .hp-tools {display:flex;flex-direction:column;gap:14px;background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:20px;min-width:0;margin:0}
+.hp-editor .hp-tools {display:flex;flex-direction:column;gap:14px;background:var(--shade);border:0;border-radius:var(--surface-radius,24px);padding:20px;min-width:0;margin:0}
 .hp-tools label{display:grid;gap:6px;font-weight:650;font-size:14px}
-.hp-tools :is(input:not([type=checkbox]),textarea){width:100%;font-size:15px;font-weight:450;resize:vertical;background:var(--paper);padding:10px 12px;border:1px solid var(--line);border-radius:12px;min-height:44px}
-.hp-tools button{padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--paper);min-height:42px;min-width:42px;font-weight:650;font-size:14px}
+.hp-tools :is(input:not([type=checkbox]),textarea){width:100%;font-size:15px;font-weight:450;resize:vertical;background:var(--paper);padding:10px 12px;border:1px solid var(--line);border-radius:var(--control-radius,14px);min-height:44px}
+.hp-tools button{padding:8px 12px;border:1px solid var(--line);border-radius:var(--control-radius,14px);background:var(--paper);min-height:44px;min-width:42px;font-weight:650;font-size:14px}
 .hp-tools button:disabled {opacity:.45;cursor:default}
 .hp-editor button[aria-pressed=true]{color:var(--share-blue-deep,#1b64da);background:var(--share-blue-bg,#e8f3ff);border-color:transparent}
 @media(max-width:900px){

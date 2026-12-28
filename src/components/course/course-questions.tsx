@@ -57,7 +57,7 @@ export function CourseQuestions({ classes, weeks, questions, query, today, guide
         className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-[var(--share-blue-solid)] px-4 text-sm font-bold text-[var(--share-on-solid)] active:scale-[.98]">
         {!writing&&<SquarePen size={16} aria-hidden/>}{writing?'내 질문':'질문 작성'}</Link>}
     </div>
-    {writing?<section className="rounded-[20px] bg-[var(--share-card)] p-4">
+    {writing?<section className="rounded-panel bg-[var(--share-card)] p-4">
       <p className="mb-3 text-sm text-[var(--share-body2)]">{problem?"문제 번호가 자동으로 첨부돼요. 풀이에서 막힌 부분을 적어 주세요.":"수업 주차를 선택하고 교재 이름과 문제 번호를 함께 적어 주세요."}</p>
       {!problem&&classes.length>1&&<nav aria-label="질문할 반" className="flex flex-wrap gap-x-4">{classes.map(c=>
         <Link key={c.id} prefetch={false} href={path+'?write=1&classId='+c.id} aria-current={c.id===selected?.id?'page':undefined} className="flex min-h-11 items-center text-sm aria-[current=page]:font-bold aria-[current=page]:text-[var(--share-blue-deep)]">{c.name}</Link>)}</nav>}
@@ -74,7 +74,7 @@ export function CourseQuestions({ classes, weeks, questions, query, today, guide
     {(focus||question||weekId)&&<p className="flex justify-between text-sm">{focus?focus.week_number+'주차':''}{guide
       ? <button type="button" className="min-h-11" onClick={guide.onShowAll}>전체 질문 보기</button>
       : <Link prefetch={false} href={path}>전체 질문 보기</Link>}</p>}
-    {guide&&<details open={!!prompt} className="group rounded-[20px] bg-[var(--share-card)] open:p-4">
+    {guide&&<details open={!!prompt} className="group rounded-panel bg-[var(--share-card)] open:p-4">
       <summary className="flex min-h-14 cursor-pointer list-none items-center justify-center gap-2 rounded-[14px] bg-[var(--share-blue-solid)] px-4 text-sm font-bold text-[var(--share-on-solid)] group-open:justify-start group-open:bg-transparent group-open:px-0 group-open:text-[var(--share-ink)] [&::-webkit-details-marker]:hidden">
         <SquarePen size={17} aria-hidden/>질문 작성<ChevronDown aria-hidden size={17} className="hidden group-open:ml-auto group-open:block group-open:rotate-180"/>
       </summary>

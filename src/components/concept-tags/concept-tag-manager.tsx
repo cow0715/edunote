@@ -116,11 +116,11 @@ export function ConceptTagManager() {
   const [edit, setEdit] = useState<Edit | null>(null)
 
   if (categories.isLoading || tagList.isLoading) {
-    return <div role="status" className="rounded-[20px] bg-card p-5 text-sm text-muted-foreground">문제 유형을 불러오고 있어요.</div>
+    return <div role="status" className="rounded-panel bg-card p-5 text-sm text-muted-foreground">문제 유형을 불러오고 있어요.</div>
   }
 
   if (!categories.data || !tagList.data) {
-    return <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] bg-card p-5 text-sm">
+    return <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-panel bg-card p-5 text-sm">
       문제 유형을 불러오지 못했어요.
       <Button type="button" className="h-11" onClick={() => { void categories.refetch(); void tagList.refetch() }}>다시 불러오기</Button>
     </div>
@@ -151,7 +151,7 @@ export function ConceptTagManager() {
       {query && <Button type="button" variant="ghost" size="icon" aria-label="검색어 지우기"
         disabled={!!edit} className="absolute right-0 top-0 size-11" onClick={() => setQuery('')}><X/></Button>}
     </div>}
-    <div className="divide-y divide-[var(--share-line-strong)] rounded-[20px] bg-card px-4 sm:px-5">
+    <div className="divide-y divide-[var(--share-line-strong)] rounded-panel bg-card px-4 sm:px-5">
       {rows.map(({area, types}) => {
         const open = expanded === area.id
         const editing = edit?.area?.id === area.id

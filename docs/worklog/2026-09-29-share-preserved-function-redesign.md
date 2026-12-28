@@ -125,7 +125,7 @@
 3. 우선 오답의 목록/읽기 밀도와 복귀 상태만 변경하여 사용성 확인한다.
 4. 그 다음 단어의 긴 참고 내용과 필터 표시를 개선한다.
 5. 홈·기록·분석은 지표 삭제 없이 타이포·간격·근거 표시를 조절한다.
-6. 승인된 시각 변경은 design.md와 원본 handoff에 동기화하고, 코드 수정 뒤 npm run check를 통과시킨다. 커밋·푸시는 별도 요청 전 수행하지 않는다.
+6. 승인된 시각 변경은 [현재 기준](../../design.md)에 따라 문서에 반영하고, 코드 수정 뒤 npm run check를 통과시킨다. 커밋·푸시는 별도 요청 전 수행하지 않는다.
 
 확인 파일: share-client.tsx, tabs/home-tab.tsx, tabs/score-tab.tsx, tabs/analysis-tab.tsx, tabs/wrongnote-tab.tsx, tabs/vocab-tab.tsx, wrong-answer-card.tsx, vocab-word-card.tsx, reading-review.tsx, retake/[weekId]/page.tsx, design.md, handoff README.
 

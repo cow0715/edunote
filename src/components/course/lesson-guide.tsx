@@ -72,7 +72,7 @@ export function LessonGuide({base,classId,weekId,date,policy,titles,rows,legacyM
     return {step:3,title:name+' · 대상 '+present.length+'명 전원 제출 완료',hint:'채점 결과를 확인한 뒤 입력을 마감하세요. 마감 후에는 새 답안을 제출할 수 없어요.',action:<Policy {...settings} kind={kind} caption={name+' 마감'}/>}
   }
   const guide=next()
-  return <section aria-label="수업 진행 가이드" className="grid min-w-0 gap-3 rounded-2xl border bg-card p-4">
+  return <section aria-label="수업 진행 가이드" className="grid min-w-0 gap-3 rounded-panel bg-card p-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <button data-admin-tour="progress" type="button" className="min-h-11 text-sm font-semibold" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
         수업 진행 가이드 · {steps[guide.step]} {expanded?'접기':'펼치기'}

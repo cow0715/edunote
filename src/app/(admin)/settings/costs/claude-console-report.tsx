@@ -3,7 +3,7 @@ import { reconcileClaude, type ClaudeReport } from '@/lib/costs/claude-report'
 import { estimateMoney } from '@/lib/costs/estimate'
 import type { UsageGroup } from '@/lib/costs/model'
 
-const panel = 'rounded-[20px] bg-[var(--share-card)] p-5 sm:p-6'
+const panel = 'rounded-panel bg-[var(--share-card)] p-5 sm:p-6'
 const muted = 'text-[var(--share-muted)]'
 const usd = (n: number) => estimateMoney(n, 'USD')
 const count = (n: number) => n.toLocaleString('ko-KR')

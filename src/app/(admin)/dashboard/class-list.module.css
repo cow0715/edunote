@@ -11,7 +11,7 @@
 
 .statusButton[aria-pressed='true'] {
   font-weight: 700;
-  color: var(--control-on-selected);
+  color: var(--share-blue-deep);
   background-color: var(--control-selected);
 }
 
@@ -26,7 +26,7 @@
 }
 
 .classCard:has(a:focus-visible) {
-  background-color: var(--share-box);
+  background-color: var(--share-blue-bg);
 }
 
 @media (hover: hover) {
@@ -36,7 +36,7 @@
   }
 
   .classCard:hover {
-    outline: 1px solid var(--border);
+    background-color: color-mix(in srgb, var(--share-blue-bg) 45%, var(--card));
   }
 }
 

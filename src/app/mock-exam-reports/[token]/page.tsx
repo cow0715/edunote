@@ -108,7 +108,7 @@ function performanceTone(value: number | null | undefined) {
   return {
     label: '우선',
     chip: 'bg-[var(--share-red-bg)] text-[var(--share-red-deep)]',
-    bar: 'bg-[#FF4D4D]',
+    bar: 'bg-[var(--share-red-deep)]',
     tile: 'bg-[var(--share-red-bg)]',
   }
 }

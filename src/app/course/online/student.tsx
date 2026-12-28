@@ -116,7 +116,7 @@ export function OnlineTest({id,title,items,initial}:Props){
   if(sent)return <Waiting id={id} failed={false}/>
   const blank=q.source==='example'
   return <main className="learner-app mx-auto min-h-dvh w-full max-w-xl px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-8">
-    <header className="mb-5 rounded-[20px] bg-card px-4 pb-4 pt-2">
+    <header className="mb-5 rounded-panel bg-card px-4 pb-4 pt-2">
       <div className="flex items-center justify-between gap-3">
         <h1 className="min-w-0 text-lg font-bold [overflow-wrap:anywhere]">{title}</h1>
         <Button variant="ghost" className="min-h-12 shrink-0" onClick={()=>go(review?index:items.length)} disabled={sending}><LayoutGrid/>{review?'문제로':'전체'}</Button>
@@ -146,7 +146,7 @@ export function OnlineTest({id,title,items,initial}:Props){
         }}>{sending?<WriteStatus>답안 제출 중…</WriteStatus>:remaining.length?'미입력 '+remaining.length+'개 포함해 제출':'최종 제출'}</Button>
       </div>
     </section>:<section>
-      <div className="mb-4 rounded-[20px] bg-card p-5">
+      <div className="mb-4 rounded-panel bg-card p-5">
         <p className="text-sm text-muted-foreground">{index+1}번 · {blank?'빈칸에 맞는 영어 표현':q.source==='example_choice'?'문맥에 맞는 영어 표현':q.source==='example_meaning'?'괄호 안 표현의 뜻':'단어의 뜻'}{q.options.length?'을 고르세요':'을 쓰세요'}</p>
         <h2 lang="en" className={'mt-3 break-words font-semibold '+(q.source.startsWith('example')?'text-xl leading-[1.7]':'text-3xl leading-tight')}>
           {q.prompt.split(/(\([^)]+\))/).map((t,i)=>i%2?<span key={i} className="text-primary">{t}</span>:t)}

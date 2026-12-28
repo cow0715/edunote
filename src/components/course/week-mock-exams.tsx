@@ -43,7 +43,7 @@ export async function WeekMockExams({classId,weekId,teacher,date,resultsOnly=fal
     exams={exams.data.map(exam=>({...exam,items:classifyCourseItems(exam.items as CourseItem[],tags)}))}
     recipients={roster.data} attempts={attempts.data}/>
   if (!teacher&&!exams.data.length) return <p className="py-4 text-sm text-muted-foreground">이번 주에 배정된 모의고사가 없습니다.</p>
-  return <section id="mock-exams" className="grid min-w-0 grid-cols-1 gap-5 rounded-[20px] bg-card p-4 sm:p-6 text-card-foreground">
+  return <section id="mock-exams" className="grid min-w-0 grid-cols-1 gap-5 rounded-panel bg-card p-4 sm:p-6 text-card-foreground">
     {teacher&&settings?.data&&<div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted px-3 py-2">
       <AdminTour page="mock"/>
       <span data-admin-tour="policy" className="text-sm font-medium">{exams.data.length?'학생 답안':'등록 후 답안'} · {state}</span>
@@ -62,26 +62,26 @@ export async function WeekMockExams({classId,weekId,teacher,date,resultsOnly=fal
       <h3 className="font-semibold">학생용 PDF <span className="text-sm font-normal text-muted-foreground">선택</span></h3>
       <WeekFiles classId={classId} weekId={weekId} exam/>
     </section>}
-    {exams.data.length>0&&<h3 data-admin-tour="submitted" className="font-semibold">학생별 제출 · 채점 결과</h3>}
+    {exams.data.length>0&&<h3 data-admin-tour="submitted" className="text-xl font-bold tracking-tight">학생별 제출 · 채점 결과</h3>}
     {exams.data.map(exam=>{
       const keys=exam.items as CourseItem[]
       const missing = tags.length ? keys.flatMap((item,index)=>
         courseItemTag(item,tags,keys.length,index) ? [] : [{index,type:item.type}]) : []
       const submitted=new Map(attempts.data.filter(a=>a.exam_id===exam.id).map(a=>[a.student_id,a]))
       const students=new Map(roster.data.filter(r=>r.exam_id===exam.id).map(r=>[r.student_id,(r.student as unknown as {name:string}).name]))
-      return <article key={exam.id} className="grid min-w-0 grid-cols-1 gap-2 border-t pt-3"><div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"><h3 className="text-base font-bold">{exam.title}</h3>
+      return <article key={exam.id} className="grid min-w-0 grid-cols-1 gap-4 border-t border-[var(--share-line)] pt-5"><div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"><h3 className="text-base font-bold">{exam.title}</h3>
         <p className="text-sm text-muted-foreground">{keys.length===45?'풀':'하프'} · {keys.length}문항 · 제출 {submitted.size}명 · 미제출 {students.size-submitted.size}명</p>{teacher&&<OmrSheet size={keys.length}/>}</div>
         {teacher && missing.length>0 && <MissingExamTypes classId={classId} weekId={weekId} exam={exam.id} tags={tags} missing={missing}/>}
-        <div className="overflow-x-auto rounded-xl border"><table className={styles.results}>
+        <div className="overflow-x-auto"><table className={styles.results}>
           <caption className="sr-only">{exam.title} 학생별 채점 현황</caption>
-          <thead className="bg-muted"><tr>{['학생','OMR','제출 시각','오답 복습률','최초 점수','정답 수'].map(h=><th key={h} scope="col" className="px-3 py-2">{h}</th>)}</tr></thead>
+          <thead><tr>{['학생','OMR','제출 시각','오답 복습률','최초 점수','정답 수'].map(h=><th key={h} scope="col" className="px-3 py-2">{h}</th>)}</tr></thead>
           <tbody>{Array.from(students).sort((a,b)=>a[1].localeCompare(b[1],'ko')).map(([id,name])=>{
             const a=submitted.get(id)
             const result=a && gradeCourseAttempt(keys,a.answers)
             const retry=result && mockRetryProgress(result.wrong,a.retry_rounds)
-            return <tr key={id} className="border-t [&>td]:px-3 [&>td]:py-2"><th scope="row" className="px-3 py-2">{name}</th><td data-label="답안">{a?'제출':'미제출'}</td>
+            return <tr key={id} className="border-t border-[var(--share-line)] hover:bg-muted/50 [&>td]:px-3 [&>td]:py-3"><th scope="row" className="px-3 py-2">{name}</th><td data-label="답안">{a?'제출':'미제출'}</td>
               <td data-label="제출 시각">{a?new Date(a.submitted_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'—'}</td>
-              <td data-admin-tour="review" data-label="오답 복습률">{retry ? retry.label : result?'오답 없음':'대기'}</td><td data-label="최초 점수">{result?result.score+' / '+result.total+'점':'—'}</td><td data-label="정답 수">{result?result.correct+' / '+keys.length:'—'}</td></tr>
+              <td data-admin-tour="review" data-label="오답 복습률">{retry ? retry.label : result?'오답 없음':'대기'}</td><td data-label="최초 점수" className="font-bold text-[var(--share-blue-deep)]">{result?result.score+' / '+result.total+'점':'—'}</td><td data-label="정답 수">{result?result.correct+' / '+keys.length:'—'}</td></tr>
           })}</tbody></table></div>
         {!students.size && <p>이 회차에 배정된 응시 대상이 없습니다.</p>}
         {teacher&&<Correction scope={{classId,weekId}} exam={exam.id} items={keys} tags={tags} rows={Array.from(submitted,([id,a])=>({name:students.get(id)??'학생',answers:a.answers}))}/>}

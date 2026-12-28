@@ -302,7 +302,7 @@ export async function CourseSummary({ studentId, periodId, parent=false, view = 
     return <CourseWrongNote results={[...chronological].reverse()} periodId={periodId}/>
   }
   return <>{view==='home'&&await WeeklyWork(course,studentId)}
-    {(own || exams.length>0 || activities.length>0) && <section className="grid gap-3 rounded-[20px] bg-[var(--share-card)] p-5">
+    {(own || exams.length>0 || activities.length>0) && <section className="grid gap-3 rounded-panel bg-[var(--share-card)] p-5">
     <div className="flex items-center justify-between"><h2 className="font-extrabold">{view==='lessons'?'주차별 수업 자료':'내 수업'}</h2>{view!=='lessons'&&(own?<Link href="/course/account" className="inline-flex min-h-11 shrink-0 items-center px-2 text-xs font-semibold text-[var(--share-blue-deep)]">내 계정</Link>:<Link href="/course" className="text-xs">학생 로그인</Link>)}</div>
     <LessonMaterials>
     {view==='lessons' && !activities.some(t=>t.kind!=='question') && <ViewStatus className="text-sm">등록된 수업 자료가 없어요.</ViewStatus>}

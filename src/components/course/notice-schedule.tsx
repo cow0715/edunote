@@ -38,7 +38,7 @@ export function NoticeSchedule({classes,base,overrides,triggers,initialClass}:{c
       </NativeSelect>
     </div>
     {!members?<div role="status">{members===null?'명부를 불러오지 못했어요.':'명부 확인 중…'} {members===null&&<Button variant="outline" onClick={()=>{setMembers(undefined);setReload(v=>v+1)}}>다시 시도</Button>}</div>:<>
-      <div className="rounded-2xl border bg-card p-4">
+      <div className="rounded-panel bg-card p-4">
         <h3 className="font-semibold">다음 주간 학습 리포트 · 대상 {plan.scheduled.length}건</h3>
         <div className="my-3 flex flex-wrap items-center gap-3">
           <Input className="min-h-11 max-w-xs" aria-label="예정 대상 검색" placeholder="학생 이름, 수업, 번호 뒷자리" value={search} onChange={e=>setSearch(e.target.value)}/>
@@ -51,7 +51,7 @@ export function NoticeSchedule({classes,base,overrides,triggers,initialClass}:{c
         </div>)}</div>
         {!rows.length&&<p className="py-4 text-center text-muted-foreground">{plan.scheduled.length?'조건에 맞는 대상이 없습니다.':'주간 리포트 대상이 없습니다.'}</p>}
       </div>
-      <div className="rounded-2xl border bg-card p-4">
+      <div className="rounded-panel bg-card p-4">
         <h3 className="font-semibold">조건별 알림 · {rules.size}개</h3>
         <p className="my-2 text-xs text-muted-foreground">대상과 시간이 같은 수업을 묶어 표시합니다.</p>
         {Array.from(rules,([key,{rule:r,groups}])=><div key={key} className="grid items-start gap-1 border-t py-3 md:grid-cols-3">

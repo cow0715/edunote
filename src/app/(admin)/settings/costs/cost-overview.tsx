@@ -11,7 +11,7 @@ import { type ClaudeReport } from '@/lib/costs/claude-report'
 import { ClaudeConsoleReport } from './claude-console-report'
 
 export type CostSnapshot = { provider: string; amount: number | null; currency: string; metric: string; updated_at: string; status: string }
-const panel = 'rounded-[20px] bg-[var(--share-card)] p-5 sm:p-6'
+const panel = 'rounded-panel bg-[var(--share-card)] p-5 sm:p-6'
 const muted = 'text-[var(--share-muted)]'
 const count = (n: number) => n.toLocaleString('ko-KR')
 const featureNames: Record<string, string> = {

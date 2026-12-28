@@ -278,7 +278,7 @@ export function splitQuestionTexts(questions: StructuredQuestionParts[]): { shar
 // ── 홈 탭: 이번 주 카드 ─────────────────────────────────────────────────────
 //
 // 홈 첫 카드는 "이번 주가 어땠나" 를 한 문장으로 먼저 말하고, 그 아래 팩트를 점 리스트로
-// 붙인다 (design_handoff_share_report/README.md "① 이번 주 카드").
+// 붙인다.
 // 문장은 학부모가 읽으므로 평가 어조를 피하고 사실만 적는다.
 
 export type WeeklyMetric = {

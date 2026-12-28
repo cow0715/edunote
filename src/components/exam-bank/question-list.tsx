@@ -198,7 +198,7 @@ export const QuestionCard = memo(function QuestionCard({
   const hasChoiceRates = q.choice_rates && q.choice_rates.some((r) => r != null)
 
   return (
-    <div className="rounded-[20px] bg-card border border-gray-100/80 overflow-hidden">
+    <div className="rounded-panel bg-card overflow-hidden">
       {/* 헤더 */}
       <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-2">
         <div className="flex items-center gap-2 flex-wrap">

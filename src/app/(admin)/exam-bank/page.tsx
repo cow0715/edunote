@@ -36,7 +36,7 @@ function BankContents() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">문제은행</h1>
+        <h1 className="text-page font-bold">문제은행</h1>
           {tab !== 'import' && <Button className="min-h-11" onClick={() => navigate('import')}>
             <Upload className="mr-2 h-4 w-4" />
             자료 등록

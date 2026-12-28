@@ -72,7 +72,7 @@ export function WeekFiles({classId,weekId,exam=false}:{classId:string;weekId:str
            {!sharing&&<Button size="sm" variant="outline" className="min-h-11" disabled={busy} onClick={()=>{setSharing(f.key);setTitle(label);setMessage('')}}>학생에게 공개</Button>}
          </div>}
        </div>
-       {sharing===f.key&&<form className="grid gap-3 rounded-[20px] bg-card p-4" onSubmit={async event=>{
+       {sharing===f.key&&<form className="grid gap-3 rounded-panel bg-card p-4" onSubmit={async event=>{
          event.preventDefault()
          if(!title.trim()||busy)return
          setBusy(true)

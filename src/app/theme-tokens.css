@@ -1,5 +1,7 @@
 /* Shared appearance tokens. Screen-only dark rules keep printed output light. */
 :root {
+  --surface-radius: 24px;
+  --control-radius: 14px;
   --upload-bg: #F5F7FA;
   --control-selected: #FFFFFF;
   --control-on-selected: #191F28;
@@ -89,27 +91,6 @@
   --share-panel: #101113;
   --share-blue-solid: #2466CA;
   --share-on-solid: #FFFFFF;
-  }
-}
-
-:root {
-  --legacy-ink: #1A1C1E;
-  --legacy-blue: #2463EB;
-  --legacy-muted: #8B95A1;
-  --legacy-subtle: #94A3B8;
-  --legacy-bright: #F8FAFC;
-  --legacy-red: #FF4D4D;
-  --legacy-wash: #EBF3FF;
-}
-@media screen {
-  :root.dark {
-    --legacy-ink: #E5E8EB;
-    --legacy-blue: #85B6FF;
-    --legacy-muted: #ABB5C1;
-    --legacy-subtle: #ABB5C1;
-    --legacy-bright: #E5E8EB;
-    --legacy-red: #EB8D95;
-    --legacy-wash: #1B1D21;
   }
 }
 

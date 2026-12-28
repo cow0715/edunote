@@ -27,7 +27,7 @@ export async function WeekVocabStatus({classId,weekId,assistant=false,archived=f
   const db = createServiceClient()
   const tests = await db.from('vocab_test').select('id,title,is_active').eq('week_id',weekId).order('created_at',{ascending:false})
   if (tests.error) throw tests.error
-  if (!tests.data.length) return <section className="mb-5 rounded-2xl border p-5"><h2 className="font-bold">주차 단어시험 현황</h2><ViewStatus className="mt-2 text-sm text-muted-foreground">등록된 단어시험이 없습니다.</ViewStatus></section>
+  if (!tests.data.length) return <section className="mb-5 rounded-panel bg-card p-5"><h2 className="font-bold">주차 단어시험 현황</h2><ViewStatus className="mt-2 text-sm text-muted-foreground">등록된 단어시험이 없습니다.</ViewStatus></section>
   const [members,checks,notices] = await Promise.all([
     db.from('class_student').select('student_id,joined_at,student!inner(name)').eq('class_id',classId).is('left_at',null).lte('joined_at',new Date().toISOString()),
     db.from('course_vocab_check').select('student_id,test_id,revision,marked_items,online_rounds,student!inner(name)').in('test_id',tests.data.map(test=>test.id)),
@@ -36,8 +36,8 @@ export async function WeekVocabStatus({classId,weekId,assistant=false,archived=f
   if (members.error || checks.error || notices.error) throw members.error || checks.error || notices.error
   const rosterIdsSet=rosterIds?new Set(rosterIds):null
   const current = new Map(rosterAtDate(members.data,date??null,checks.data.map(c=>c.student_id)).filter(m=>!rosterIdsSet||rosterIdsSet.has(m.student_id)).map(m=>[String(m.student_id),(m.student as unknown as {name:string}).name]))
-  return <section className="grid gap-5 rounded-[20px] bg-card p-4 sm:p-6">
-    <header className="flex items-center justify-between gap-3"><h2 className="text-[15px] font-bold">이번 주 단어 시험</h2><RefreshStatus/></header>
+  return <section className="grid gap-5 rounded-panel bg-card p-4 sm:p-6">
+    <header className="flex items-center justify-between gap-3"><h2 className="text-xl font-bold">이번 주 단어 시험</h2><RefreshStatus/></header>
     {!tests.data.some(t=>t.is_active||checks.data.some(c=>c.test_id===t.id))&&<p>진행 중인 시험이나 저장된 결과가 없습니다.</p>}
     {tests.data.map(test=>{
       const saved = new Map(checks.data.filter(c=>c.test_id===test.id).map(c=>[String(c.student_id),c]))

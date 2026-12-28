@@ -218,3 +218,23 @@ it('flags attendance outside the class roster without adding students to the que
   expect(screen.queryByText(/눌러 상세 보기/)).toBeNull()
   expect(screen.getByRole('link',{name:'모의고사 등록하기',description:'등록된 시험이 없습니다.'})).toBeTruthy()
 })
+
+it('keeps the roster available while checking mock answers and switching to vocabulary on desktop',()=>{
+  vi.stubGlobal('matchMedia',vi.fn(()=>({matches:true,addEventListener:vi.fn(),removeEventListener:vi.fn()})))
+  try {
+    open()
+    const mock=screen.getByRole('button',{name:'학생 모의고사 상세'})
+    fireEvent.click(mock)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('complementary',{name:'학생 모의고사 채점 결과'})).toBeTruthy()
+    expect(screen.getByText('②')).toBeTruthy()
+    expect(screen.getByText('①')).toBeTruthy()
+    expect(mock.closest('tr')?.dataset.current).toBe('true')
+    const vocab=screen.getByRole('button',{name:'학생 단어 시험 상세'})
+    fireEvent.click(vocab)
+    expect(screen.getByText('틀린 문항 · 7번')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button',{name:'채점 결과 닫기'}))
+    expect(document.activeElement).toBe(vocab)
+    expect(mutate).not.toHaveBeenCalled()
+  } finally { vi.unstubAllGlobals() }
+})

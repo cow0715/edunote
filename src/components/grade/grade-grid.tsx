@@ -475,7 +475,7 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
 
   if (isLoading) return <div role="status" aria-label="성적표 조회 중" className="h-40 motion-safe:animate-pulse rounded-[20px] bg-muted" />
 
-  if (isError && !data) return <div role="alert" className="rounded-[20px] bg-card p-6 text-sm"><p>채점 데이터를 불러오지 못했습니다.</p><Button variant="outline" className="mt-3" onClick={() => void refetch()}>다시 시도</Button></div>
+  if (isError && !data) return <div role="alert" className="rounded-panel bg-card p-6 text-sm"><p>채점 데이터를 불러오지 못했습니다.</p><Button variant="outline" className="mt-3" onClick={() => void refetch()}>다시 시도</Button></div>
 
   const entryDirtyCount=new Set([...Object.keys(dirtyFields).filter(key=>key.endsWith(':homework_done')).map(key=>key.slice(0,-14))]).size
   const entryBusy=saving || savingEntries
@@ -570,7 +570,7 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
       {attendanceQuery.isError && <p role="alert" className="text-sm text-[var(--share-red-deep)]">출결 조회 실패 · <button className="min-h-11 px-2 font-semibold underline" onClick={()=>void attendanceQuery.refetch()}>다시 조회</button></p>}
       {/* 일괄 사진 처리 */}
         <div className="grid grid-cols-2 items-center gap-2 pt-2 sm:flex sm:flex-wrap sm:justify-end">
-          <div className="col-span-2 mr-auto flex items-baseline gap-2"><h2 className="text-base font-bold text-foreground">학생별 성적</h2></div>
+          <div className="col-span-2 mr-auto flex items-baseline gap-2"><h2 className="text-xl font-bold text-foreground">학생별 성적</h2></div>
 
           {onOpenAttendance && <Button className="h-12 gap-2 text-sm sm:h-10" variant="outline" onClick={onOpenAttendance} disabled={entryBusy || pendingDrafts > 0}><CalendarCheck2 aria-hidden="true" className="size-4" />출결 관리</Button>}
           {questions.length > 0 && (
@@ -680,7 +680,7 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
         onUpdate={updateRow} onScoreSave={saveMetadata} onHomeworkValidity={setHomeworkInvalid}
         onOpen={(type,studentIndex) => changeSheet({ type, studentId: rows[studentIndex].student_id })} />
       {/* 테이블 */}
-      <div className={cn("hidden overflow-x-auto rounded-xl border border-border bg-background md:block", active && sheetView && "min-[1200px]:[&_[data-grade-secondary]]:hidden min-[1200px]:[&_th]:w-auto min-[1200px]:[&_td]:whitespace-nowrap min-[1200px]:[&_[data-grade-student]]:min-w-20 min-[1200px]:[&_td]:py-2  min-[1200px]:[&_td]:px-1.5 min-[1200px]:[&_th]:px-2")}>
+      <div className={cn("hidden overflow-x-auto rounded-panel bg-card px-3 md:block", active && sheetView && "min-[1200px]:[&_[data-grade-secondary]]:hidden min-[1200px]:[&_th]:w-auto min-[1200px]:[&_td]:whitespace-nowrap min-[1200px]:[&_[data-grade-student]]:min-w-20 min-[1200px]:[&_td]:py-2  min-[1200px]:[&_td]:px-1.5 min-[1200px]:[&_th]:px-2")}>
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-card">
@@ -841,7 +841,7 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
           {sheetRow && sheetView && (
             <>
               {/* 헤더: 학생명 + 이전/다음 */}
-              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b sticky top-0 bg-background z-10 px-3 py-2 sm:px-4">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b sticky top-0 bg-card z-10 px-3 py-2 sm:px-4">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <h3 className="max-w-full break-all text-base font-semibold">{sheetRow.student_name}</h3>
                   <span className="text-xs text-gray-400">{sheetIndex + 1}/{rows.length}</span>
@@ -918,7 +918,7 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
               )}
               </fieldset>
               </div>
-              <div className="sticky bottom-0 z-10 mt-auto space-y-2 border-t border-border bg-background px-4 py-3 min-[1200px]:pr-24 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              <div className="sticky bottom-0 z-10 mt-auto space-y-2 border-t border-border bg-card px-4 py-3 min-[1200px]:pr-24 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                 {failedStudents.size > 0 && <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-[var(--share-red)]"><span>저장 실패 · {rows.filter(row => failedStudents.has(row.student_id)).map(row => row.student_name).join(', ')} · 답안 보관 중</span><Button size="sm" variant="outline" disabled={saving || pendingDrafts > 0} onClick={() => persistDraft(rowsRef.current.filter(row => failedStudents.has(row.student_id)))}>다시 저장</Button></div>}
                 <div className="flex items-center justify-between gap-3">
                   <p role="status" className="text-xs text-muted-foreground">{workspaceBusy ? '저장 중…' : sheetView.type === 'exam' && Object.keys(capture([sheetRow.student_id], ['answers', 'reading_present', 'reading_correct'])).length ? '변경됨' : '저장됨'}</p>

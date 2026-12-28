@@ -22,7 +22,7 @@ export default function NaverCostKeySetup() {
     finally { setSaving(false) }
   }
   return <main className="mx-auto max-w-lg space-y-4 p-6">
-    <h1 className="text-[23px] font-bold">네이버 비용 조회 설정</h1>
+    <h1 className="text-page font-bold">네이버 비용 조회 설정</h1>
     <p className="text-sm text-muted-foreground">로컬 개발 서버의 관리자만 저장할 수 있습니다. 키는 서버의 비공개 환경변수 파일에 저장합니다.</p>
     <form className="space-y-4" onSubmit={save}>
       <label className="grid gap-2 text-sm">Access Key

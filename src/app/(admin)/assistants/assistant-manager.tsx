@@ -47,7 +47,7 @@ export function AssistantDirectory({scope,initialClass}:{scope?:string;initialCl
   </div>
   if(!data)return <ViewStatus loading role="status" className="p-5">조교 명단을 불러오는 중…</ViewStatus>
   return <section className={scope?"grid max-h-full content-start gap-5 overflow-y-auto p-5":"grid gap-5"}>
-    {scope?<h2 className="text-xl font-bold">조교 관리</h2>:<h1 className="text-2xl font-bold">조교 관리</h1>}
+    {scope?<h2 className="text-xl font-bold">조교 관리</h2>:<h1 className="text-page font-bold">조교 관리</h1>}
     {editing===null?<><Button className="min-h-11 rounded-xl" disabled={!data.classes.length} onClick={()=>{setShow(false);setEditing('')}}>이메일 계정 발급</Button>
     {!data.classes.length&&<p>먼저 운영할 반을 등록해 주세요.</p>}
     {data.rows.map(r=><button key={r.auth_id} className="grid gap-1 rounded-[20px] border p-4 text-left hover:bg-muted" onClick={()=>{setShow(false);setEditing(r.auth_id)}}>

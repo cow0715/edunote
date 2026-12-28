@@ -1,6 +1,6 @@
 # 공유 리포트(share 페이지) 전면 리디자인
 
-원본 사양: `학습 리포트 디자인 벤치마킹/design_handoff_share_report/README.md`
+당시 사양은 [보관본](../design/archive/share-handoff.md)에 있다. 현재는 [design.md](../../design.md)를 따른다.
 
 정보 구조를 **"이번 주 한 줄 → 할 일 → 기간 요약 → 코멘트"** 로 바꾸고,
 색을 카테고리 구분이 아니라 **의미(파랑=선택/긍정, 빨강=주의)** 에만 쓰도록 정리했다.

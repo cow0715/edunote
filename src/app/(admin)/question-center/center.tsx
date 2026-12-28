@@ -74,7 +74,7 @@ export function QuestionCenter({owner,classes,website,demo}:{owner:string;classe
   }
   return <div className="mx-auto max-w-4xl space-y-5 pb-14" onInput={()=>notify('')}>
     <header className="flex items-center justify-between gap-2">
-      <h1 className="text-2xl font-bold tracking-tight">질문 관리</h1>
+      <h1 className="text-page font-bold tracking-tight">질문 관리</h1>
       <button className={control+' flex items-center gap-2'} disabled={locked||list.isFetching} onClick={()=>{void count.refetch();if(course)void list.refetch();drafts.refresh()}}><RefreshCw size={15}/>새로고침</button>
     </header>
     <nav aria-label="질문 분류" className="grid grid-cols-2 gap-1 rounded-[18px] bg-muted p-1 sm:flex">
