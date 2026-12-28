@@ -6,7 +6,7 @@ import { SheetEntry, StudentList } from './sheet-entry'
 
 const noticeLabels: Record<string,string> = {
   get pending() { return pendingNoticeLabel('homework') }, sending:'접수 확인 중', accepted:'접수', delivered:'전달 완료', failed:'실패',
-  no_config:'템플릿 설정 필요', no_phone:'명부 번호 누락 또는 오류', unknown:'SOLAPI 확인 필요', superseded:'후속 기록으로 대체',
+  skipped:'미발송 · 가입 및 수강 상태 확인', no_config:'템플릿 설정 필요', no_phone:'명부 번호 누락 또는 오류', unknown:'SOLAPI 확인 필요', superseded:'후속 기록으로 대체',
 }
 
 import { SavedLearningLog } from './learning-log'

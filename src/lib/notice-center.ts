@@ -61,7 +61,7 @@ export function maskPhone(raw:string|null){
   return phone?phone.slice(0,3)+'-****-'+phone.slice(-4):'미등록'
 }
 export type Member={classIds:string[];guardians:ReturnType<typeof guardianContacts>;confirmed:boolean;linked:boolean;id:string;name:string;status:string;phone:string;verified:string;parents:string[];invited:boolean}
-export type Held={studentId?:string;classId:string;id:string;name:string;kind:Kind | "sms";detail:string;date:string;status:string}
+export type Held={account?:'가입 완료'|'미가입'|'가입 확인 필요'|'번호 변경 · 확인 필요';reason?:string;studentId?:string;classId:string;id:string;name:string;kind:Kind | "sms" | "blocked";detail:string;date:string;status:string}
 export function plannedTime(config:Config,kind:Kind,time:Date){
   const kst=new Date(time.getTime()+9*3600000)
   const rule=config.rules[kind]
@@ -116,4 +116,12 @@ export const defaultSignup:SignupText={
 export function signupMessage(parent:boolean,link:string,sms:SignupText=defaultSignup,name='김민수'){
   const title=sms[parent?'parent':'student'].trim().replaceAll('#{학생명}',()=>name)
   return title+'\n'+link+'\n본인만 사용하세요. 인증번호를 타인에게 알려주지 마세요.'
+}
+
+export const blockedNotice:Record<string,string>={
+  inactive:'미발송 · 수강 종료 또는 대상 아님',
+  no_phone:'미발송 · 번호 확인 필요',
+  unregistered:'미발송 · 미가입',
+  before_signup:'미발송 · 가입·인증 전 기록',
+  phone_changed:'미발송 · 번호 변경 또는 재인증 필요',
 }

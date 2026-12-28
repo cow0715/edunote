@@ -1,3 +1,4 @@
+vi.mock('server-only',()=>({}))
 import {beforeEach,expect,it,vi} from 'vitest'
 import {courseSignupReadiness,sendCourseSignup} from '@/components/course/signup-alimtalk-actions'
 import {readFileSync} from 'node:fs'

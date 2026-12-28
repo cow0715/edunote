@@ -1,4 +1,5 @@
 import 'server-only'
+import { noticeRecipients } from './notice-recipients'
 import { after } from 'next/server'
 import { createServiceClient } from './supabase/service'
 import { hashToken } from './course-access'
@@ -69,6 +70,18 @@ export async function dispatchAttendance({id,revision,previous}:Event){
     if(prior.data.length){
       for(const key of recipients.keys())if(!prior.data.some(r=>r.recipient===key&&r.state==='failed'))recipients.delete(key)
       if(!recipients.size){outcome='no_phone';return}
+    }
+    const permissions=await noticeRecipients('attendance',id,[row.student_id],true,revision)
+    if(!permissions.length)return
+    for(const [key,phone] of recipients){
+      const allowed=permissions.some(r=>r.mobile===phone&&(
+        (r.recipient_role==='mother'&&phone===koreanKakaoMobile(student.mother_phone))||
+        (r.recipient_role==='father'&&phone===koreanKakaoMobile(student.father_phone))))
+      if(!allowed)recipients.delete(key)
+    }
+    if(!recipients.size){
+      outcome=permissions.find(r=>r.reason&&r.reason!=='no_phone')?.reason??'skipped'
+      return
     }
     const fallback_enabled=process.env.COURSE_ATTENDANCE_SMS_RELEASE==='approved'
     const results=await Promise.all([...recipients].map(async([recipient,phone])=>{

@@ -1,7 +1,9 @@
+import {blockedNotice} from '@/lib/notice-center'
 import type { Attendance } from '@/lib/types'
 
 export type Arrival=Pick<Attendance,'manual_arrival'|'scanned_at'|'qr_partial'|'qr_notice'|'qr_review'>
 const states:Record<string,string>={
+  ...blockedNotice,
   pending:'알림 대기',sending:'발송 중',accepted:'발송 접수',delivered:'전달 완료',unknown:'발송 확인 필요',
   disabled:'발송 설정 전',failed:'발송 실패',no_phone:'수신 번호 없음',skipped:'발송 취소'
 }

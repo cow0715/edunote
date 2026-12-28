@@ -1,7 +1,8 @@
+import {signupAccount,signupReceipts} from '@/lib/signup-history'
 import {lessonDispatchEnabled} from '@/lib/course-retry-delivery'
 import {noticeOwner} from './notice-data'
 import {NoticeCenter} from './notice-center'
-import {defaults,type Held} from '@/lib/notice-center'
+import {blockedNotice,defaults,type Held} from '@/lib/notice-center'
 
 export async function NoticePage({requested,showHistory}:{requested?:string;showHistory?:boolean}){
   const {db,classes,teacher}=await noticeOwner()
@@ -12,9 +13,9 @@ export async function NoticePage({requested,showHistory}:{requested?:string;show
     .eq('student.teacher_id',teacher).order('sent_at',{ascending:false}).limit(300)
   if(classId!=='all')sms.eq('week.class_id',classId)
   const [students,settings,logs,weeks,texts]=await Promise.all([
-    db.from('student').select('id,name').eq('teacher_id',teacher),
+    db.from('student').select('id,name,phone,mother_phone,father_phone').eq('teacher_id',teacher),
     db.from('course_notice_settings').select('scope,config').eq('teacher_id',teacher).not('scope','like','asset:%'),
-    ids.length?db.from('course_notice_hold').select('id,class_id,student_id,kind,event_key,detail,created_at').in('class_id',ids).order('created_at',{ascending:false}).limit(300):{data:[],error:null},
+    ids.length?db.from('course_notice_hold').select('id,class_id,student_id,kind,event_key,detail,created_at,blocked_reason').in('class_id',ids).order('created_at',{ascending:false}).limit(300):{data:[],error:null},
     ids.length?db.from('week').select('id,class_id').in('class_id',ids):{data:[],error:null},
     sms.returns<{id:string;student_id:string;sent_at:string;message_type:string|null;week:{class_id:string}|null}[]>(),
   ])
@@ -33,18 +34,40 @@ export async function NoticePage({requested,showHistory}:{requested?:string;show
   if(homework.error||attempts.error)throw homework.error||attempts.error
   const homeworkStatus=new Map<string,string>(homework.data.map(n=>[n.id,n.status] as const))
   const mockStatus=new Map<string,string|null>(attempts.data.map(n=>[[n.student_id,n.exam_id,n.retry_count].join(':'),n.retry_notice] as const))
+  const people=new Map(students.data.map(s=>[s.id,s] as const))
+  const invites=logs.data.filter(r=>r.kind==='invite'&&r.event_key.startsWith('signup-v1:')&&people.has(r.student_id))
+  const signupIds=[...new Set(invites.map(r=>r.student_id))]
+  const [receipts,accounts]=await Promise.all([
+    signupReceipts(invites,teacher),
+    Promise.all(Array.from({length:Math.ceil(signupIds.length/80)},async(_,i)=>{
+      const batch=signupIds.slice(i*80,i*80+80)
+      const [members,contacts]=await Promise.all([
+        db.from('course_membership').select('student_id,kakao_id').in('student_id',batch),
+        db.from('course_contact_link').select('student_id,relation,roster_phone,kakao_id').in('student_id',batch),
+      ])
+      if(members.error||contacts.error)return
+      return {members:members.data,contacts:contacts.data}
+    })),
+  ])
   const history:Held[]=logs.data.map(r=>{
     const entry:Held={classId:r.class_id,id:r.id,name:name(r.student_id),kind:r.kind,detail:r.detail,date:r.created_at,status:'승인 대기'}
     if(r.kind==='invite'&&r.event_key.startsWith('signup-v1:')){
-      const [result,detail]=r.detail.split('|')
-      entry.status=result
-      entry.detail=detail
+      const result=receipts.get(r)
+      entry.status=result?.status??'unknown'
+      entry.reason=result?.reason
+      entry.detail=r.detail.split('|')[1]?.split(' · ').slice(0,2).join(' · ')??'가입 안내'
+      entry.account=signupAccount(r,people.get(r.student_id),accounts[Math.floor(signupIds.indexOf(r.student_id)/80)])
       entry.studentId=r.student_id
     }
     const status=['homework','check','again'].includes(r.kind)?homeworkStatus.get(r.event_key)
       :r.kind==='mock'?mockStatus.get(r.student_id+':'+r.event_key):null
     if(status&&status!=='pending'){
       entry.status=status
+      entry.studentId=r.student_id
+    }
+    if(r.blocked_reason){
+      entry.status='blocked'
+      entry.reason=blockedNotice[r.blocked_reason]??'미발송 · 대상 확인 필요'
       entry.studentId=r.student_id
     }
     if(r.kind==='vocab')vocabHolds.set([r.class_id,r.student_id,r.event_key].join(':'),entry)
@@ -70,7 +93,7 @@ export async function NoticePage({requested,showHistory}:{requested?:string;show
         if(!source)continue
         const held=vocabHolds.get([source.class_id,r.student_id,r.test_id,r.round_number].join(':'))
         if(held){
-          held.status=r.delivery_status
+          if(held.status!=='blocked')held.status=r.delivery_status
           held.studentId=r.student_id
         }else{
           history.push({studentId:r.student_id,classId:source.class_id,id:r.student_id+r.test_id,name:name(r.student_id),kind:'vocab',detail:'기존 단어 재시험',date:r.created_at,status:r.delivery_status})

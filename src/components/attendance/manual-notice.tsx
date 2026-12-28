@@ -20,7 +20,7 @@ export function NoticeChoice({name,kind,checked,onChange,disabled}:{
   name:string;kind:'등원'|'출결 정정';checked:boolean;onChange:(send:boolean)=>void;disabled:boolean
 }){
   return <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 text-sm font-medium">
-    <span className="inline-flex items-center gap-2"><Bell aria-hidden className="size-4 shrink-0 text-muted-foreground"/>학부모 {kind} 알림톡</span>
+    <span className="inline-flex items-center gap-2"><Bell aria-hidden className="size-4 shrink-0 text-muted-foreground"/><span>학부모 {kind} 알림톡{checked&&<small className="block break-keep text-xs text-muted-foreground">등원 시점에 가입·인증된 보호자만 수신</small>}</span></span>
     <span className="relative flex shrink-0">
       <input aria-label={name+' 학부모에게 '+kind+' 알림톡 보내기'} type="checkbox" className="peer absolute inset-0 size-full cursor-pointer opacity-0" checked={checked} disabled={disabled}
         onChange={e=>onChange(e.target.checked)}/>

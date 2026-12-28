@@ -145,9 +145,21 @@ export function NoticeCenter({lessonsEnabled=false,showHistory,smsError,canRead=
       change(kind,{text:preset.body,template:'',listLabels:undefined,format:preset.format,headline:preset.format==='image'?'':preset.title,buttonLabel:preset.button,buttonUrl:kind==='makeup'?videoTemplate:autoLink})
     }
   }
-  const title=(h:Held)=>h.kind==='sms'?'문자':events[h.kind][0]
+  const title=(h:Held)=>h.kind==='sms'?'문자':h.kind==='blocked'?'알림톡':events[h.kind][0]
   const needsReview=(h:Held)=>['failed','unknown','no_phone','skipped','no_config'].includes(h.status)
-  const logs=history.filter(h=>channel==='전체'||(channel==='보류'?h.status==='승인 대기':channel==='문자'?h.kind==='sms':h.kind!=='sms'&&h.status!=='승인 대기')).filter(h=>[h.name,h.detail,title(h)].join(' ').includes(logQuery.trim())).filter(h=>!onlyErrors||needsReview(h)).sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))
+  const deliveryLabel=(h:Held)=>h.status==='blocked'?h.reason??'미발송':h.account
+    ? ({accepted:'접수 · 결과 대기',delivered:'수신 완료',failed:'발송 실패',unknown:'결과 확인 필요'} as Record<string,string>)[h.status]??'결과 확인 필요'
+    : labels[h.status]??h.status
+  const logs=history.filter(h=>{
+    if(onlyErrors&&!needsReview(h))return false
+    if(channel==='미발송'&&h.status!=='blocked')return false
+    if(channel==='미가입'||channel==='가입 완료'){
+      if(h.account!==channel)return false
+    }else if(channel==='보류'&&h.status!=='승인 대기')return false
+    else if(channel==='문자'&&h.kind!=='sms')return false
+    else if(channel==='알림톡'&&(h.kind==='sms'||h.status==='승인 대기'))return false
+    return [h.name,h.detail,title(h),deliveryLabel(h),h.account,h.reason].join(' ').includes(logQuery.trim())
+  }).sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))
   function run(work:()=>Promise<void>){
     start(async()=>{try{await work()}catch{toast.error('처리하지 못했어요. 새로고침 후 다시 확인해 주세요.')}})
   }
@@ -359,20 +371,24 @@ export function NoticeCenter({lessonsEnabled=false,showHistory,smsError,canRead=
           </div>
         </div>
     </section>}
-    {tab===2&&<section className={panel}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">보류 및 처리 기록 · {logs.length}건</h2>
-      <div className="flex w-full flex-wrap gap-1">{['전체','보류','알림톡','문자'].map(v=><Button key={v} className="min-h-11" variant={channel===v?'secondary':'ghost'} aria-pressed={channel===v&&!onlyErrors} onClick={()=>{setChannel(v);setOnlyErrors(false)}}>{v}</Button>)}</div>
+    {tab===2&&<section className={panel}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">발송 이력 · {logs.length}건</h2>
+      <Button variant="outline" disabled={pending} onClick={()=>start(()=>router.refresh())}>{pending?'조회 중…':'상태 새로고침'}</Button>
+      <div className="flex w-full flex-wrap gap-1">{['전체','보류','알림톡','문자','미발송','미가입','가입 완료'].map(v=><Button key={v} className="min-h-11" variant={channel===v?'secondary':'ghost'} aria-pressed={channel===v&&!onlyErrors} onClick={()=>{setChannel(v);setOnlyErrors(false)}}>{v}</Button>)}</div>
       <select className={select} aria-label="이력 수업 필터" value={classId} onChange={e=>router.push('/notifications?view=history&classId='+e.target.value)}>
         <option value="all">전체 수업</option>{classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>
       <Input className="w-full sm:max-w-60" aria-label="발송 이력 검색" placeholder="학생 이름, 알림 종류 검색" value={logQuery} onChange={e=>setLogQuery(e.target.value)}/>
       {(logQuery||channel!=='전체'||onlyErrors)&&<Button variant="ghost" onClick={()=>{setLogQuery('');setChannel('전체');setOnlyErrors(false)}}>검색·상태 초기화</Button>}</div>
       <p className={'my-3 '+muted}>최근 300건 기준 · 보류 건은 자동 발송되지 않습니다. <Link href="/messages" className="underline">이전 문자 내역 전체 보기</Link></p>
+      {history.some(h=>h.account)&&<p className="mb-3 break-keep text-sm leading-6 text-muted-foreground">수신 완료는 솔라피의 전달 결과이며 열람 여부는 알 수 없어요. 가입 상태는 현재 계정 연결 기준이에요.</p>}
       {smsError&&<p role="alert">문자 기록을 불러오지 못했습니다. 이전 문자 내역에서 확인해 주세요.</p>}
       {logs.some(needsReview)&&<p className={muted}>실패한 건은 연락처를 확인하세요. 결과가 불명확하면 SOLAPI 내역을 먼저 확인하세요. 문자는 자동 발송되지 않아요.</p>}
       {logs.map(h=><div key={h.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-3 text-sm"><div className="min-w-0 break-words">
         <b>{[h.name,title(h),classes.find(c=>c.id===h.classId)?.name].filter(Boolean).join(' · ')}</b><p className={muted}>{h.detail}</p>
+        {h.reason&&h.status!=='blocked'&&<p className="text-sm text-destructive">{h.reason}</p>}
         <span className="text-xs text-muted-foreground">{new Date(h.date).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})}</span></div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-muted px-3 py-1 text-xs">{labels[h.status]??h.status}</span>
+          <span className={'rounded-full px-3 py-1 text-xs font-semibold '+(needsReview(h)?'bg-destructive/10 text-destructive':'bg-muted')}>{deliveryLabel(h)}</span>
+          {h.account&&<span className={'rounded-full border px-3 py-1 text-xs font-semibold '+(h.account==='가입 완료'?'bg-primary text-primary-foreground':'')}>{h.account}</span>}
           {needsReview(h)&&h.studentId&&<Button variant="outline" className="min-h-11" aria-label={h.name+' 연락처 확인'} onClick={()=>setContact(h.studentId)}>연락처 확인</Button>}
         </div></div>)}
       {contact&&<NoticeContact id={contact} close={()=>setContact(undefined)}/>}
@@ -382,8 +398,8 @@ export function NoticeCenter({lessonsEnabled=false,showHistory,smsError,canRead=
       <Button className="min-h-11 justify-self-start" variant="outline" onClick={()=>{setTab(0);setExpandedRule('weekly')}}>주간 리포트 요일·시각 설정</Button>
       <details className="border-t">
         <summary className="cursor-pointer py-4 font-semibold">발송 방식 및 연결 상태</summary>
-        <p>가입 안내와 수업 알림은 알림톡만 사용해요. 실패하면 발송 이력에서 연락처를 확인하세요. 문자 대체는 중지되어 있어요.</p>
-        <p className="mt-4">카카오 · SOLAPI 발신 채널 및 API 키 · {connected?'환경변수 등록됨':'설정 필요'} / 수업 알림은 카카오 가입 학생 본인에게만 발송</p>
+        <p>가입 안내를 제외한 알림톡은 수강 중인 학생 또는 해당 학생의 보호자가 계정을 연결하고 명부 번호를 인증한 경우에만 보내요. 가입 전 알림은 다시 보내지 않아요.</p>
+        <p className="mt-4">카카오 · SOLAPI 발신 채널 및 API 키 · {connected?'환경변수 등록됨':'설정 필요'}</p>
       </details>
       <Link className="text-primary" href="/settings/costs">월별 비용 관리 →</Link></section>}
     <Dialog open={!!dialog} onOpenChange={v=>{if(!v&&!pending)setDialog(null)}}><DialogContent className="admin-panel max-h-[90dvh] overflow-auto">

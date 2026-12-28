@@ -1,5 +1,6 @@
 'use client'
 
+import {blockedNotice} from '@/lib/notice-center'
 import {useState} from 'react'
 import {useQuery} from '@tanstack/react-query'
 import {ChevronLeft,Smartphone,X} from 'lucide-react'
@@ -11,7 +12,7 @@ import {conflicts,problem,type Mode,type Item} from './model'
 
 type View=Awaited<ReturnType<typeof viewExam>>
 const status:Record<string,string>={none:'미응시',draft:'응시 중',submitted:'제출 완료',grading:'채점 중',graded:'채점 완료',failed:'채점 지연'}
-const delivery:Record<string,string>={none:'미발송',sending:'접수 확인 중',delivered:'전달 완료',accepted:'발송 접수',unknown:'발송 확인 필요',failed:'발송 실패',no_phone:'번호 확인'}
+const delivery:Record<string,string>={...blockedNotice,skipped:'미발송 · 대상 변경',none:'미발송',sending:'접수 확인 중',delivered:'전달 완료',accepted:'발송 접수',unknown:'발송 확인 필요',failed:'발송 실패',no_phone:'번호 확인'}
 const field='min-h-12 text-base md:text-sm'
 const primary='min-h-12 w-full'
 const kind:Record<string,string>={word:'원본',antonym:'반의어',synonym:'유의어',derivative:'파생어',example:'예문 빈칸',example_choice:'예문 선택',example_meaning:'예문 뜻'}

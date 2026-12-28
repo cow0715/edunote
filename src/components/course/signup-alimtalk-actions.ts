@@ -4,6 +4,7 @@ import { staffClasses, hashToken } from '@/lib/course-access'
 import { createServiceClient } from '@/lib/supabase/service'
 import { classSignupDelivery } from '@/lib/course-signup-alimtalk'
 import { koreanKakaoMobile } from '@/lib/course-kakao-phone'
+import { signupReceipts } from '@/lib/signup-history'
 import { validSelection } from '@/lib/signup-dispatch'
 import type { InviteRole } from '@/lib/notice-center'
 
@@ -47,6 +48,7 @@ export async function guardianHistory(classId:string){
     .select('student_id,event_key,detail,created_at,student(mother_phone,father_phone)')
     .eq('kind','invite').in('class_id',classes).order('created_at',{ascending:false})
   if(error)throw error
+  const receipts=await signupReceipts(data.filter(r=>/^signup-v1:(mother|father)(:|$)/.test(r.event_key)),staff.ownerId)
   const history:Record<string,string>={}
   for(const row of data){
     const student=Array.isArray(row.student)?row.student[0]:row.student
@@ -55,8 +57,8 @@ export async function guardianHistory(classId:string){
       const phone=koreanKakaoMobile(role==='mother'?student.mother_phone:student.father_phone)
       const prefix='signup-v1:'+role
       if(!phone||![prefix,prefix+':'+hashToken(row.student_id+':'+phone).slice(0,16)].includes(row.event_key))continue
-      const state=row.detail.split('|')[0]
-      const label=state==='failed'?'접수 실패':state==='accepted'?'접수 완료':state==='delivered'?'전달 완료':'이력 확인 필요'
+      const state=receipts.get(row)?.status
+      const label=state==='failed'?'발송 실패':state==='accepted'?'접수 · 결과 대기':state==='delivered'?'수신 완료':'이력 확인 필요'
       history[row.student_id+':'+role]??=new Date(row.created_at).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'})+' '+label
     }
   }

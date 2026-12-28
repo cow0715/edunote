@@ -4,8 +4,9 @@ import { koreanKakaoMobile } from '@/lib/course-kakao-phone'
 import {courseTemplate} from '@/lib/course-retry-delivery'
 
 const mocks = vi.hoisted(() => ({
-  fetch: vi.fn(), getMessages: vi.fn(), rpc: vi.fn(), update: vi.fn(), recordUsage: vi.fn(), from: vi.fn(),
+  recipients:vi.fn(),allowed:vi.fn(),fetch: vi.fn(), getMessages: vi.fn(), rpc: vi.fn(), update: vi.fn(), recordUsage: vi.fn(), from: vi.fn(),
 }))
+vi.mock('@/lib/notice-recipients',()=>({noticeRecipients:mocks.recipients,studentNoticeAllowed:mocks.allowed}))
 vi.mock('solapi', async (load) => ({
   ...await load<typeof import('solapi')>(),
   SolapiMessageService: class { getMessages = mocks.getMessages },
@@ -27,6 +28,8 @@ it('normalizes a consented Korean Kakao mobile number and rejects missing or unu
 describe('course retry Alimtalk', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    mocks.recipients.mockResolvedValue([{mobile:'01012345678'}])
+    mocks.allowed.mockResolvedValue(true)
     vi.stubEnv('SOLAPI_SENDER','02-1234-5678')
     vi.stubEnv('COURSE_ALIMTALK_RELEASE','approved')
     vi.stubGlobal('fetch',mocks.fetch)
@@ -70,6 +73,7 @@ describe('course retry Alimtalk', () => {
     vi.stubEnv('VERCEL_ENV','production')
     vi.stubEnv('NODE_ENV','production')
     vi.stubEnv('COURSE_REVIEW_TEACHER_ID','teacher')
+    if(missing!=='none')mocks.recipients.mockResolvedValue([])
     vi.stubEnv('COURSE_ALIMTALK_RELEASE','')
     const latest={n:2,id:'new',channel:'test',origin:'https://student.chujihye.com',copy:{url:'#{이동경로}'},status:'APPROVED'}
     mocks.from.mockImplementation((table:string)=>{
@@ -82,6 +86,13 @@ describe('course retry Alimtalk', () => {
     expect(mocks.fetch).toHaveBeenCalledTimes(missing==='none'?1:0)
     expect(mocks.rpc).toHaveBeenCalledTimes(missing==='none'?1:0)
     if(missing==='none')expect(JSON.parse(mocks.fetch.mock.calls[0][1].body).message.to).toBe('01012345678')
+  })
+  it('rechecks eligibility after a claim before sending or counting usage',async()=>{
+    mocks.allowed.mockResolvedValue(false)
+    await dispatchCourseRetryNotice('test','student')
+    expect(mocks.fetch).not.toHaveBeenCalled()
+    expect(mocks.recordUsage).not.toHaveBeenCalled()
+    expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({delivery_status:'skipped'}))
   })
   it('does not need an SMS sender for Kakao-only delivery',()=>{
     vi.stubEnv('SOLAPI_SENDER','')
@@ -131,6 +142,17 @@ describe('course retry Alimtalk', () => {
     expect(message.kakaoOptions).toMatchObject({templateId:'homework',variables:{'#{이동경로}':'course?notice=check~01234567-1234-1234-1234-123456789abc','#{확인단계}':'재확인','#{미완료항목}':'듣기'}})
     expect(message.to).toBe('01012345678')
     expect(finish).toHaveBeenCalledWith('id','notice')
+  })
+  it('blocks a homework notice when the verified account is missing',async()=>{
+    vi.stubEnv('SOLAPI_HOMEWORK_TEMPLATE_ID','homework')
+    mocks.allowed.mockResolvedValue(false)
+    const changes:unknown[]=[]
+    const q={select:()=>q,eq:()=>q,update:(v:unknown)=>{changes.push(v);return q},
+      maybeSingle:()=>({data:{phone:'01012345678',revision:1,course_homework_sheet:{revision:1,week_id:'w',student_id:'s'}}})}
+    mocks.from.mockReturnValue(q)
+    await dispatchHomeworkNotice('event','s')
+    expect(changes).toEqual([{status:'sending'},{status:'skipped'}])
+    expect(mocks.fetch).not.toHaveBeenCalled()
   })
   it('does not send a stale reminder after the sheet was received',async()=>{
     vi.stubEnv('SOLAPI_HOMEWORK_TEMPLATE_ID','homework')

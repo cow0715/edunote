@@ -1,3 +1,4 @@
+import {noticeRecipients,studentNoticeAllowed} from './notice-recipients'
 import {courseSmsEnabled} from '@/lib/course-channel-policy'
 import {allowedCourseRecipient} from './course-delivery-guard'
 import {koreanKakaoMobile} from './course-kakao-phone'
@@ -34,31 +35,6 @@ export function lessonDispatchEnabled(){
     process.env.COURSE_ALIMTALK_RELEASE!=='disabled'
 }
 
-async function enrolledStudent(student:string,weekId:string){
-  const db=createServiceClient()
-  const teacher=process.env.COURSE_REVIEW_TEACHER_ID
-  if(!teacher||!weekId)return false
-  const [link,week]=await Promise.all([
-    db.from('course_membership').select('student_id').eq('student_id',student).not('kakao_id','is',null).maybeSingle(),
-    db.from('week').select('class_id,class!inner(teacher_id)').eq('id',weekId)
-      .eq('class.teacher_id',teacher).is('class.archived_at',null).maybeSingle(),
-  ])
-  if(link.error||week.error)throw Error('수업 알림 대상 확인 실패')
-  if(!link.data||!week.data)return false
-  const enrolled=await db.from('class_student').select('student_id')
-    .match({student_id:student,class_id:week.data.class_id}).is('left_at',null)
-    .lte('joined_at',new Date().toISOString()).maybeSingle()
-  if(enrolled.error)throw Error('수강 상태 조회 실패')
-  return !!enrolled.data
-}
-
-async function eligibleExam(student:string,table:'course_exam'|'vocab_test',id:string){
-  if(!lessonDispatchEnabled())return false
-  if(!process.env.VERCEL_ENV)return true
-  const {data,error}=await createServiceClient().from(table).select('week_id').eq('id',id).maybeSingle()
-  if(error)throw Error('수업 알림 시험 조회 실패')
-  return !!data && enrolledStudent(student,data.week_id)
-}
 async function finalStatus(id:string|null,status:ReturnType<typeof solapiDeliveryStatus>,key:string,secret:string){
   if(!id||status!=='accepted'||process.env.VERCEL_ENV!=='production')return status
   try{
@@ -128,7 +104,14 @@ export async function submitCourseAlimtalk(config: { key:string; secret:string; 
 
 async function sendNotice(key: NoticeKey, config: NonNullable<ReturnType<typeof deliveryConfig>>) {
   const db = createServiceClient()
-  if(!await eligibleExam(key.student_id,'vocab_test',key.test_id))return
+  const [candidate]=await noticeRecipients('vocab',key.test_id,[key.student_id],true)
+  if(!candidate)return
+  const expected=candidate.mobile
+  if(!expected){
+    const held=await db.from('course_vocab_retry_notice').update({delivery_status:candidate.reason==='no_phone'?'no_phone':'skipped'}).match(key).eq('delivery_status','pending')
+    if(held.error)throw held.error
+    return
+  }
   const templateId=await courseTemplate('vocab',key.student_id,config.pfId,config.templateId)
   if(!templateId)return
   const claim = await db.rpc('claim_course_retry_notice', { p_test_id: key.test_id, p_student_id: key.student_id })
@@ -139,7 +122,7 @@ async function sendNotice(key: NoticeKey, config: NonNullable<ReturnType<typeof 
   let status: keyof typeof retryDeliveryLabels = 'unknown'
   let messageId: string | null = null
   try {
-    if (!allowedCourseRecipient(phone)) status='skipped'
+    if (!allowedCourseRecipient(phone)||phone!==expected||!await studentNoticeAllowed('vocab',key.test_id,key.student_id,phone)) status='skipped'
     else {
       const response = await submitCourseAlimtalk({...config,templateId}, phone, { '#{이동경로}':noticePath('vocab',key.test_id).slice(1), '#{시험명}': title, '#{오답수}': String(mistakes) })
       if (response.ok) {
@@ -159,7 +142,7 @@ async function sendNotice(key: NoticeKey, config: NonNullable<ReturnType<typeof 
     delivery_status: status, provider_message_id: messageId, status_updated_at: new Date().toISOString(),
   }).match(key).eq('delivery_status','sending')
   if (saved.error) throw new Error('알림톡 발송 결과를 저장하지 못했습니다.')
-  await recordUsage({ provider: 'solapi', feature: '단어 재시험 알림톡 요청', units: 1 })
+  if(status!=='skipped')await recordUsage({ provider: 'solapi', feature: '단어 재시험 알림톡 요청', units: 1 })
 }
 
 export async function dispatchCourseRetryNotice(testId: string, studentId: string) {
@@ -185,13 +168,17 @@ export async function dispatchHomeworkNotice(id:string, studentId:string) {
     await db.from('course_homework_notice').update({status:'superseded'}).eq('id',id).eq('status','pending')
     return
   }
-  if(process.env.VERCEL_ENV&&!await enrolledStudent(studentId,sheet.week_id))return
   const claim=await db.from('course_homework_notice').update({status}).eq('id',id).eq('status','pending').select('stage,items').maybeSingle()
   if(claim.error) throw new Error('알림 상태 저장 실패')
   if(!claim.data||!phone||status!=='sending'||!key||!secret||!pfId||!templateId) return
   let result='unknown'
   let messageId=null
   try {
+    if(!await studentNoticeAllowed('homework',id,studentId,phone)){
+      const skipped=await db.from('course_homework_notice').update({status:'skipped'}).eq('id',id).eq('status','sending')
+      if(skipped.error)throw skipped.error
+      return
+    }
     const response=await submitCourseAlimtalk({key,secret,pfId,templateId},phone,{
       '#{이동경로}':noticePath((['homework','check','again'] as const)[claim.data.stage],sheet.week_id).slice(1),
       '#{확인단계}':['최초 확인','재확인','재재확인'][claim.data.stage],

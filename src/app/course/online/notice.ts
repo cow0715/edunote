@@ -1,4 +1,5 @@
 import 'server-only'
+import { noticeRecipients,studentNoticeAllowed } from '@/lib/notice-recipients'
 import { SolapiMessageService } from 'solapi'
 import { koreanKakaoMobile } from '@/lib/course-kakao-phone'
 import { noticePath } from '@/lib/notice-links'
@@ -13,7 +14,7 @@ export function delivery(){
   return key&&secret&&pfId&&templateId?{key,secret,pfId,templateId}:null
 }
 type Member={student_id:string;joined_at:string;student:{phone:string|null;name:string}}
-export async function roster(test:Exam){
+export async function roster(test:Exam,requested:string[]=[]){
   const db=createServiceClient()
   const [members,extras,attempts,notices]=await Promise.all([
     db.from('class_student').select('student_id,joined_at,student!inner(phone,name)').eq('class_id',test.week.class_id).is('left_at',null).lte('joined_at',now()),
@@ -22,6 +23,9 @@ export async function roster(test:Exam){
     db.from('course_online_notice').select('student_id,status').eq('test_id',test.id),
   ])
   if(!members.data||!extras.data||!attempts.data||!notices.data)throw Error('대상 확인 실패')
+  const ids=members.data.map(m=>m.student_id).filter(id=>!requested.length||requested.includes(id))
+  const permissions=await noticeRecipients('online',test.id,ids,requested.length>0)
+  const recipients=new Map(permissions.filter(r=>r.recipient_role==='student').map(r=>[r.sid,r]))
   const allowedExtra=new Set(extras.data.map(x=>x.student_id))
   const submissions=new Map(attempts.data.map(x=>[x.student_id,x] as const))
   const receipts=new Map(notices.data.map(x=>[x.student_id,x.status] as const))
@@ -33,15 +37,17 @@ export async function roster(test:Exam){
     if(!eligible&&!a)return []
     const phone=koreanKakaoMobile(m.student.phone)
     const status=receipts.get(id)??'none'
-    const canSend=eligible&&!!phone&&(!a||a.status==='draft')&&['none','failed'].includes(status)
-    return [{id,name:m.student.name,phone,canSend,status:phone||status!=='none'?status:'no_phone',state:String(a?.status??'none'),score:a?.verdicts?.filter(Boolean).length as number|undefined}]
+    const recipient=recipients.get(id)
+    const permitted=!!phone&&recipient?.mobile===phone
+    const canSend=eligible&&permitted&&(!a||a.status==='draft')&&['none','failed'].includes(status)
+    return [{id,name:m.student.name,phone,canSend,status:!permitted&&['none','failed','skipped'].includes(status)?recipient?.reason??'skipped':status,state:String(a?.status??'none'),score:a?.verdicts?.filter(Boolean).length as number|undefined}]
   }).sort((a,b)=>a.name.localeCompare(b.name,'ko'))
 }
 export async function send(test:Exam,targets:string[]){
   const config=delivery()
   if(!config||!isOpen(test)||!targets.length||targets.length>100)throw Error('발송 조건을 확인하세요.')
   const db=createServiceClient()
-  const members=(await roster(test)).filter(m=>m.canSend&&targets.includes(m.id))
+  const members=(await roster(test,targets)).filter(m=>m.canSend&&targets.includes(m.id))
   const total=members.length
   for(let i=0;i<total;i+=8){
     await Promise.all(members.slice(i,i+8).map(async m=>{
@@ -53,6 +59,10 @@ export async function send(test:Exam,targets:string[]){
       if(!claim.data)return
       let status='unknown',messageId:string|null=null
       try{
+        if(!await studentNoticeAllowed('online',test.id,m.id,m.phone)){
+          await table().update({status:'skipped',updated_at:now()}).match(key).eq('status','sending')
+          return
+        }
         const response=await submitCourseAlimtalk(config,m.phone,{
           '#{시험명}':test.title,'#{문항수}':String(test.item_count),'#{이동경로}':noticePath('vocab',test.id).slice(1),
         })
