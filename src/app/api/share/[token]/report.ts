@@ -220,7 +220,7 @@ export async function loadReport(token:string,periodId:string|null,allScope=fals
       .order('date', { ascending: false }),
     supabase
       .from('clinic_attendance')
-      .select('id, clinic_slot_id, date, status, clinic_slot(weekday, starts_at, ends_at)')
+      .select('id, clinic_slot_id, date, status, clinic_slot(class_id, weekday, starts_at, ends_at)')
       .eq('student_id', student.id)
       .eq('teacher_id', student.teacher_id)
       .order('date', { ascending: false }),
@@ -236,9 +236,13 @@ export async function loadReport(token:string,periodId:string|null,allScope=fals
     const period = selectedPeriodByClassId.get(row.class_id)
     return allScope || !period || includesDate(period, row.date)
   })
-  const clinicAttendance = (clinicAttendanceRecords ?? []).filter(row =>
-    allScope || !selectedPeriods.length || selectedPeriods.some(period => includesDate(period, row.date))
-  )
+  const clinicAttendance = (clinicAttendanceRecords ?? []).filter(row => {
+    const slot = Array.isArray(row.clinic_slot) ? row.clinic_slot[0] : row.clinic_slot
+    if (!slot?.class_id) return allScope || !selectedPeriods.length || selectedPeriods.some(period => includesDate(period, row.date))
+    if (!selectedClassIds.includes(slot.class_id)) return false
+    const period = selectedPeriodByClassId.get(slot.class_id)
+    return allScope || !period || includesDate(period, row.date)
+  })
   // scope=all 이면 기간 경계를 무시하고 그 반의 회차를 전부 준다.
   // 기간별 그룹 헤더는 week.class_period_id 로 클라이언트가 나눈다.
   // Match loadCourse for enrolled classes that have not set up a period yet.

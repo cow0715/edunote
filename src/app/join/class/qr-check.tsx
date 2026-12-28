@@ -7,7 +7,19 @@ import { AttendanceLogin } from '@/components/course/kakao-button'
 import { checkIn } from './actions'
 
 export function QrCheck({qr}:{qr:string}){
-  const [result,setResult]=useState<{message:string;time?:string;retry?:boolean;login?:string}>()
+  return <Scan key={qr} qr={qr}/>
+}
+
+function Scan({qr}:{qr:string}){
+  const [saving,setSaving]=useState(false)
+  async function choose(target:string){
+    if(saving)return
+    setSaving(true)
+    try {setResult(await checkIn(qr,target))}
+    catch {setResult({message:'출석 기록을 확인하지 못했어요.',retry:true})}
+    finally {setSaving(false)}
+  }
+  const [result,setResult]=useState<Awaited<ReturnType<typeof checkIn>>>()
   const started=useRef('')
   useEffect(()=>{
     // A link preview or a Next.js prefetch must never record an arrival.
@@ -21,10 +33,16 @@ export function QrCheck({qr}:{qr:string}){
     document.addEventListener('visibilitychange',scan)
     return ()=>document.removeEventListener('visibilitychange',scan)
   },[qr])
-  return <div role="status" className="grid justify-items-start gap-3 pb-3">
+  return <div role="status" className="grid w-full justify-items-start gap-3 pb-3">
     {!result?<LoaderCircle aria-hidden className="size-8 motion-safe:animate-spin"/>:
       result.time?<CircleCheck aria-hidden className="size-10 text-[var(--share-blue-deep)]"/>:<Info aria-hidden className="size-8 text-muted-foreground"/>}
     <p className="text-lg font-bold">{result?.message??'출석을 확인하고 있어요…'}</p>
+    {result?.choices?.map(option=><button key={option.id} type="button" disabled={saving}
+      className="flex min-h-14 w-full flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--share-blue-bg)] px-4 py-3 font-bold text-[var(--share-blue-deep)] disabled:opacity-60"
+      onClick={()=>void choose(option.id)}>
+      {option.label}<span className="text-sm tabular-nums">{option.time}</span>
+    </button>)}
+    {saving&&<span>출석을 저장하고 있어요…</span>}
     {result?.time&&<p className="text-sm text-muted-foreground">등원 시각 <b className="ml-1 text-lg tabular-nums text-foreground">{result.time}</b></p>}
     {result?.login&&<AttendanceLogin href={result.login}/>}
     {result?.retry&&<Button variant="outline" className="min-h-12" onClick={()=>location.reload()}>다시 확인</Button>}

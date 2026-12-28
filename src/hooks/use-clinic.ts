@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { ClinicAttendance, ClinicEnrollment, ClinicSlot, ClinicStudent, ClinicWeekday } from '@/lib/types'
 
 export type ClinicOverview = {
+  classes: { id:string; name:string }[]
   slots: ClinicSlot[]
   enrollments: ClinicEnrollment[]
   students: ClinicStudent[]
@@ -52,22 +53,22 @@ export function useClinic() {
 export function useSaveClinicSlots() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (slots: {
+    mutationFn: async ({class_id, slots, use_common}: {class_id:string|null; use_common?:boolean; slots: {
       weekday: ClinicWeekday
       starts_at: string
       ends_at: string
       is_active: boolean
-    }[]) => {
+    }[]}) => {
       const res = await fetch('/api/clinic/slots', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ slots }),
+        body: JSON.stringify({ class_id, slots, use_common }),
       })
       if (!res.ok) throw new Error((await res.json()).error ?? '보충수업 요일 저장 실패')
       return res.json()
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['clinic'] })
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['clinic'] })
       qc.invalidateQueries({ queryKey: ['clinic-attendance'] })
       toast.success('보충수업 요일이 저장되었습니다')
     },
@@ -92,21 +93,21 @@ export function useSaveClinicEnrollment() {
       if (!res.ok) throw new Error((await res.json()).error ?? '보충수업 배정 실패')
       return res.json()
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['clinic'] })
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['clinic'] })
       qc.invalidateQueries({ queryKey: ['clinic-attendance'] })
     },
     onError: (e: Error) => toast.error(e.message),
   })
 }
 
-export function useClinicAttendance(date: string) {
+export function useClinicAttendance(date: string, classId: string|null = null) {
   return useQuery<ClinicAttendanceResponse>({
-    queryKey: ['clinic-attendance', date],
+    queryKey: ['clinic-attendance', date, classId],
     refetchOnWindowFocus: 'always',
-    refetchInterval: 30000,
+    refetchInterval: 10000,
     queryFn: async () => {
-      const res = await fetch(`/api/clinic/attendance?date=${encodeURIComponent(date)}`)
+      const res = await fetch(`/api/clinic/attendance?date=${encodeURIComponent(date)}${classId ? "&class_id="+encodeURIComponent(classId) : ""}`)
       if (!res.ok) throw new Error((await res.json()).error ?? '보충수업 출석 조회 실패')
       return res.json()
     },
@@ -143,8 +144,8 @@ export function useSaveClinicAttendance(date: string) {
       if (!res.ok) throw new Error((await res.json()).error ?? '보충수업 출석 저장 실패')
       return res.json()
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['clinic-attendance', date] })
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['clinic-attendance', date] })
       qc.invalidateQueries({ queryKey: ['clinic-attendance-summary'] })
       toast.success('보충수업 출석이 저장되었습니다')
     },

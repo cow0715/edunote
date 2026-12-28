@@ -1,11 +1,20 @@
 import { getAuth, getTeacherId, err, ok } from '@/lib/api'
-import { ClinicWeekday } from '@/lib/types'
+import { z } from 'zod'
+import type { ClinicWeekday } from '@/lib/types'
 
 const WEEKDAYS: ClinicWeekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 
-function isValidTime(value: unknown) {
-  return typeof value === 'string' && /^\d{2}:\d{2}$/.test(value)
-}
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+const payload = z.object({
+  use_common: z.boolean().default(false),
+  class_id: z.string().uuid().nullable().optional(),
+  slots: z.array(z.object({
+    weekday: z.enum(WEEKDAYS),
+    starts_at: time,
+    ends_at: time,
+    is_active: z.boolean(),
+  })).length(7),
+})
 
 export async function POST(request: Request) {
   const { supabase, user } = await getAuth()
@@ -13,40 +22,23 @@ export async function POST(request: Request) {
   const teacherId = await getTeacherId(supabase, user.id)
   if (!teacherId) return err('강사 정보 없음', 404)
 
-  const body = await request.json().catch(() => ({})) as {
-    slots?: {
-      weekday?: ClinicWeekday
-      starts_at?: string
-      ends_at?: string
-      is_active?: boolean
-    }[]
+  const parsed = payload.safeParse(await request.json().catch(() => null))
+  if (!parsed.success) return err('반과 요일별 시간을 확인해 주세요.')
+  const { class_id = null, slots, use_common } = parsed.data
+  if (new Set(slots.map(row=>row.weekday)).size !== 7) return err('요일이 중복됩니다.')
+  if (slots.some(row=>row.ends_at <= row.starts_at)) return err('종료 시간은 시작 시간보다 늦어야 합니다.')
+  if (use_common && !class_id) return err('반을 선택해 주세요.')
+  if (class_id) {
+    const { data, error } = await supabase.from('class').select('id').eq('teacher_id',teacherId)
+      .eq('id',class_id).is('archived_at',null).maybeSingle()
+    if (error) return err(error.message,500)
+    if (!data) return err('운영 중인 반을 선택해 주세요.',403)
   }
-  if (!Array.isArray(body.slots)) return err('요일 설정이 필요합니다')
-
-  const rows = body.slots.map((slot) => {
-    if (!slot.weekday || !WEEKDAYS.includes(slot.weekday)) throw new Error('잘못된 요일입니다')
-    if (!isValidTime(slot.starts_at) || !isValidTime(slot.ends_at)) throw new Error('시간 형식이 올바르지 않습니다')
-    if (slot.ends_at! <= slot.starts_at!) throw new Error('종료 시간은 시작 시간보다 늦어야 합니다')
-    return {
-      teacher_id: teacherId,
-      weekday: slot.weekday,
-      starts_at: slot.starts_at,
-      ends_at: slot.ends_at,
-      is_active: !!slot.is_active,
-    }
-  })
-
-  try {
-    const { data, error } = await supabase
-      .from('clinic_slot')
-      .upsert(rows, { onConflict: 'teacher_id,weekday' })
-      .select('*')
-
-    if (error) return err(error.message, 500)
-    return ok({ slots: data ?? [] })
-  } catch (e) {
-    return err(e instanceof Error ? e.message : '요일 설정 저장 실패')
-  }
+  const rows = slots.map(row => ({ ...row, teacher_id:teacherId, class_id, use_common, is_active: !use_common && row.is_active }))
+  const { data, error } = await supabase.from('clinic_slot')
+    .upsert(rows, { onConflict: 'teacher_id,class_id,weekday' }).select('*')
+  if (error) return err(error.message,500)
+  return ok({ slots:data ?? [] })
 }
 
 export const PATCH = POST

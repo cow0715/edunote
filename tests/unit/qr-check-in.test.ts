@@ -33,7 +33,21 @@ it('only accepts the session student and schedules a single first arrival',async
     const result=await checkIn(qr)
     expect(result.time).toBe(['duplicate','late'].includes(status)?'18:23':undefined)
   }
-  expect(mocks.rpc).toHaveBeenCalledWith('scan_class_attendance',{p_token:qr,p_student:'session-student'})
+  expect(mocks.rpc).toHaveBeenCalledWith('scan_lesson_attendance',{p_token:qr,p_student:'session-student',p_target:null})
   expect(mocks.schedule).toHaveBeenCalledTimes(1)
   expect(mocks.schedule).toHaveBeenCalledWith([{id:'id',revision:0}])
+})
+
+it('offers overlapping lessons and keeps clinic records out of regular notices',async()=>{
+  vi.stubEnv('EDUNOTE_DOMAIN','chujihye.com')
+  mocks.student.mockResolvedValue('session-student')
+  const choices=[{id:'regular',label:'정규수업'},{id:'slot',label:'클리닉'}]
+  mocks.rpc.mockResolvedValueOnce({data:{status:'choose',choices}})
+  expect((await checkIn(qr)).choices).toEqual(choices)
+  for(const status of ['present','duplicate','review']){
+    mocks.rpc.mockResolvedValueOnce({data:{kind:'clinic',status,time:'12:10'}})
+    expect((await checkIn(qr,'slot')).time).toBe(status==='review'?undefined:'12:10')
+  }
+  expect(mocks.rpc).toHaveBeenCalledWith('scan_lesson_attendance',{p_token:qr,p_student:'session-student',p_target:'slot'})
+  expect(mocks.schedule).not.toHaveBeenCalled()
 })

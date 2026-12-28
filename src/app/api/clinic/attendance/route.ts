@@ -21,13 +21,11 @@ export async function GET(request: Request) {
   const weekday = weekdayFromDate(date)
   if (!weekday) return err('날짜 형식이 올바르지 않습니다')
 
-  const { data: slot, error: slotError } = await supabase
-    .from('clinic_slot')
-    .select('*')
-    .eq('teacher_id', teacherId)
-    .eq('weekday', weekday)
-    .eq('is_active', true)
-    .maybeSingle()
+  const classId = new URL(request.url).searchParams.get('class_id')
+  const query = supabase.from('clinic_slot').select('*').eq('teacher_id', teacherId)
+    .eq('weekday', weekday).eq('is_active', true)
+  const { data: slot, error: slotError } = await (classId ? query.eq('class_id',classId) : query.is('class_id',null)).maybeSingle()
+
 
   if (slotError) return err(slotError.message, 500)
 
@@ -45,11 +43,12 @@ export async function GET(request: Request) {
     enrollments = data ?? []
   }
 
+  if (!slot) return ok({ slot:null, attendance:[], enrollments:[] })
   const { data: attendance, error } = await supabase
     .from('clinic_attendance')
     .select('*')
     .eq('teacher_id', teacherId)
-    .eq('date', date)
+    .eq('date', date).eq('clinic_slot_id',slot.id)
 
   if (error) return err(error.message, 500)
   return ok({ slot: slot ?? null, attendance: attendance ?? [], enrollments })
@@ -73,7 +72,7 @@ export async function POST(request: Request) {
 
   const { data: slot, error: slotError } = await supabase
     .from('clinic_slot')
-    .select('id, weekday')
+    .select('id, weekday, class_id')
     .eq('id', body.clinic_slot_id)
     .eq('teacher_id', teacherId)
     .eq('is_active', true)
@@ -93,27 +92,38 @@ export async function POST(request: Request) {
   if (enrollmentError) return err(enrollmentError.message, 500)
   const allowedIds = new Set((enrollments ?? []).map((item) => item.student_id))
 
-  const rows = body.records.map((record) => {
-    if (!record.student_id || !allowedIds.has(record.student_id)) {
-      throw new Error('출석 대상이 아닌 학생이 포함되어 있습니다')
-    }
-    if (record.status !== 'present' && record.status !== 'absent') {
-      throw new Error('출석 상태가 올바르지 않습니다')
-    }
-    return {
-      teacher_id: teacherId,
-      student_id: record.student_id,
-      clinic_slot_id: body.clinic_slot_id,
-      date: body.date,
-      status: record.status,
-    }
-  })
+  if (slot.class_id) {
+    const { data: members, error } = await supabase.from('class_student')
+      .select('student_id, class:class_id!inner(teacher_id, archived_at)')
+      .eq('class_id',slot.class_id).eq('class.teacher_id',teacherId)
+      .is('class.archived_at',null).is('left_at',null).lte('joined_at',new Date().toISOString())
+    if (error) return err(error.message,500)
+    const active = new Set(members?.map(row=>row.student_id))
+    for (const id of allowedIds) if (!active.has(id)) allowedIds.delete(id)
+  }
 
   try {
+    const rows = body.records.map((record) => {
+      if (!record.student_id || !allowedIds.has(record.student_id)) {
+        throw new Error('출석 대상이 아닌 학생이 포함되어 있습니다')
+      }
+      if (record.status !== 'present' && record.status !== 'absent') {
+        throw new Error('출석 상태가 올바르지 않습니다')
+      }
+      return {
+        teacher_id: teacherId,
+        student_id: record.student_id,
+        clinic_slot_id: body.clinic_slot_id,
+        date: body.date,
+        status: record.status,
+        qr_review: false,
+      }
+    })
+
     if (rows.length > 0) {
       const { error } = await supabase
         .from('clinic_attendance')
-        .upsert(rows, { onConflict: 'teacher_id,student_id,date' })
+        .upsert(rows, { onConflict: 'teacher_id,student_id,date,clinic_slot_id' })
       if (error) return err(error.message, 500)
     }
     return ok({ ok: true, saved: rows.length })

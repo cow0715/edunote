@@ -9,7 +9,7 @@ vi.mock('@/app/course/clinic-actions',()=>({myClinic:vi.fn()}))
 afterEach(()=>{cleanup();vi.clearAllMocks()})
 
 it('closes the sheet on Back without saving the edited schedule',async()=>{
-  const slot={id:'mon',weekday:0,start:'16:00',end:'17:00',scheduled:false,enrolled:true}
+  const slot={id:'mon',className:null,legacy:false,weekday:0,start:'16:00',end:'17:00',scheduled:false,enrolled:true}
   vi.mocked(myClinic).mockResolvedValue({data:{version:'before',conflict:false,slots:[slot]}})
   render(<StudentClinic/>)
   fireEvent.click(await screen.findByText('요일 변경'))
@@ -22,7 +22,7 @@ it('closes the sheet on Back without saving the edited schedule',async()=>{
 })
 
 it('keeps the chosen days after a failed save and displays the confirmed weekly schedule',async()=>{
-  const slot={id:'mon',weekday:0,start:'16:00',end:'17:00',scheduled:false,enrolled:false}
+  const slot={id:'mon',className:null,legacy:false,weekday:0,start:'16:00',end:'17:00',scheduled:false,enrolled:false}
   const before={version:'before',conflict:false,slots:[slot]}
   const after={version:'after',conflict:false,slots:[{...slot,enrolled:true}]}
   vi.mocked(myClinic).mockResolvedValueOnce({data:before}).mockResolvedValueOnce({error:'저장 실패'})
@@ -39,7 +39,7 @@ it('keeps the chosen days after a failed save and displays the confirmed weekly 
 })
 
 it('keeps the newer clinic schedule when a previous request finishes after focus', async () => {
-  const slot = {id:'mon',weekday:0,start:'16:00',end:'17:00',scheduled:false,enrolled:true}
+  const slot = {id:'mon',className:null,legacy:false,weekday:0,start:'16:00',end:'17:00',scheduled:false,enrolled:true}
   let finish!: (result: Awaited<ReturnType<typeof myClinic>>) => void
   vi.mocked(myClinic).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
     .mockResolvedValueOnce({data:{version:'new',conflict:false,slots:[slot]}})

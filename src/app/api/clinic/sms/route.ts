@@ -21,8 +21,7 @@ function one<T>(value: T | T[] | null | undefined): T | null {
 }
 
 function todayStr() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
 }
 
 function weekdayFromDate(date: string) {
@@ -47,16 +46,16 @@ export async function GET(request: Request) {
   const weekday = weekdayFromDate(date)
   if (!weekday) return err('날짜 형식이 올바르지 않습니다')
 
-  const { data: slot, error: slotError } = await supabase
+  const { data: slots, error: slotError } = await supabase
     .from('clinic_slot')
     .select('*')
     .eq('teacher_id', teacherId)
     .eq('weekday', weekday)
     .eq('is_active', true)
-    .maybeSingle()
+    .order('starts_at')
 
   if (slotError) return err(slotError.message, 500)
-  if (!slot) {
+  if (!slots?.length) {
     return ok({
       date,
       slot: null,
@@ -69,7 +68,7 @@ export async function GET(request: Request) {
     .from('clinic_enrollment')
     .select('*, student(id, name, phone, father_phone, mother_phone)')
     .eq('teacher_id', teacherId)
-    .eq('clinic_slot_id', slot.id)
+    .in('clinic_slot_id', slots.map(slot=>slot.id))
     .lte('start_date', date)
     .or(`end_date.is.null,end_date.gt.${date}`)
 
@@ -79,36 +78,48 @@ export async function GET(request: Request) {
   // 클리닉 배정이 남아 있어도 퇴원/보관된 반의 학생에게 문자를 보내지 않는다.
   const { data: activeEnrollments, error: activeEnrollmentError } = await supabase
     .from('class_student')
-    .select('student_id, class:class_id!inner(teacher_id, archived_at)')
+    .select('student_id, class_id, class:class_id!inner(teacher_id, archived_at)')
     .eq('class.teacher_id', teacherId)
     .is('class.archived_at', null)
-    .is('left_at', null)
+    .is('left_at', null).lte('joined_at',new Date().toISOString())
 
   if (activeEnrollmentError) return err(activeEnrollmentError.message, 500)
-  const activeStudentIds = new Set((activeEnrollments ?? []).map((row) => row.student_id))
-
-  const messages = ((data ?? []) as EnrollmentRow[])
-    .filter((enrollment) => enrollment.end_date !== enrollment.start_date && activeStudentIds.has(enrollment.student_id))
-    .flatMap((enrollment) => {
-      const student = one(enrollment.student)
-      if (!student) return []
-      return [{
+  const members = new Set((activeEnrollments ?? []).map(row=>row.class_id+':'+row.student_id))
+  const activeStudentIds = new Set((activeEnrollments ?? []).map(row=>row.student_id))
+  const byId = new Map((slots as ClinicSlot[]).map(slot=>[slot.id,slot]))
+  const recipients = new Map<string, {student:StudentRow; times:Set<string>}>()
+  const label = (slot:ClinicSlot)=>formatTime(slot.starts_at)+'–'+formatTime(slot.ends_at)
+  for (const row of (data ?? []) as EnrollmentRow[]) {
+    const slot = byId.get(row.clinic_slot_id)
+    if (!slot || row.end_date===row.start_date || !activeStudentIds.has(row.student_id)) continue
+    if (slot.class_id && !members.has(slot.class_id+':'+row.student_id)) continue
+    const student = one(row.student)
+    if (!student) continue
+    const entry = recipients.get(student.id) ?? {student,times:new Set<string>()}
+    entry.times.add(label(slot))
+    recipients.set(student.id,entry)
+  }
+  const messages = [...recipients.values()]
+    .map(({student,times}) => {
+      const slot_label = [...times].sort().join(' · ')
+      return {
+        slot_label,
         student_id: student.id,
         student_name: student.name,
         phone: student.phone,
         father_phone: student.father_phone,
         mother_phone: student.mother_phone,
         message: '',
-      }]
+      }
     })
     .sort((a, b) => a.student_name.localeCompare(b.student_name, 'ko'))
 
-  const clinicSlot = slot as ClinicSlot
+  const clinicSlot = slots[0] as ClinicSlot
 
   return ok({
     date,
     slot: clinicSlot,
-    slot_label: `${formatTime(clinicSlot.starts_at)}-${formatTime(clinicSlot.ends_at)}`,
+    slot_label: slots.length === 1 ? label(clinicSlot) : '시간표 '+slots.length+'개',
     messages,
   })
 }

@@ -33,10 +33,23 @@ async function lockClinicStudent(context: TeacherTransaction, studentId: string)
   if (!active) throw new SaveError('재원 학생만 보충수업에 배정할 수 있습니다',422)
 }
 
+// A class inherits the common week until its first save, even if it has no students.
+function eligibleSlot(studentId:string) {
+  return sql`exists (
+    select 1 from public.class_student cs join public.class c on c.id=cs.class_id
+    where cs.student_id=${studentId}::uuid and cs.left_at is null and cs.joined_at<=now()
+      and c.teacher_id=s.teacher_id and c.archived_at is null
+      and (c.id=s.class_id or (s.class_id is null and not exists (
+        select 1 from public.clinic_slot own where own.teacher_id=s.teacher_id and own.class_id=c.id and not own.use_common
+      )))
+  )`
+}
+
 async function applyEnrollment(context: TeacherTransaction, studentId: string, slotId: string | null, startDate: string, action: 'enroll' | 'unenroll') {
   if (slotId) {
-    const slot = (await context.tx.execute(sql`select id from public.clinic_slot where id=${slotId}::uuid
-      and teacher_id=${context.teacherId}::uuid and is_active=true`)).rows[0]
+    const slot = (await context.tx.execute(sql`select s.id from public.clinic_slot s where s.id=${slotId}::uuid
+      and teacher_id=${context.teacherId}::uuid and is_active=true
+      and (${action} = 'unenroll' or ${eligibleSlot(studentId)})`)).rows[0]
     if (!slot) throw new SaveError('활성 보충수업 요일을 찾을 수 없습니다',422)
   }
   if (action === 'unenroll') {
@@ -71,7 +84,7 @@ async function applyEnrollment(context: TeacherTransaction, studentId: string, s
 const weekdays = ['mon','tue','wed','thu','fri','sat','sun']
 const selection = z.object({
   version: z.string().length(64),
-  ids: z.array(z.string().uuid()).max(7),
+  ids: z.array(z.string().uuid()).max(1000),
 }).strict()
 
 export async function studentClinic(context: TeacherTransaction, studentId: string, input?: unknown) {
@@ -85,19 +98,22 @@ export async function studentClinic(context: TeacherTransaction, studentId: stri
   if (!active.rows.length) throw new SaveError('재원 중인 학생만 신청할 수 있어요.',403)
   const day = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
   async function snapshot() {
-    const { rows } = await tx.execute(sql`select s.id,s.weekday,s.starts_at::text,s.ends_at::text,
+    const { rows } = await tx.execute(sql`select s.id,s.weekday,s.class_id,c.name as class_name, ${eligibleSlot(studentId)} as eligible,s.starts_at::text,s.ends_at::text,
       bool_or(e.start_date<=${day}::date) as enrolled,
       bool_or(e.start_date>${day}::date or e.end_date is not null) as scheduled
-      from public.clinic_slot s left join public.clinic_enrollment e
+      from public.clinic_slot s left join public.class c on c.id=s.class_id and c.teacher_id=s.teacher_id
+      left join public.clinic_enrollment e
         on e.clinic_slot_id=s.id and e.student_id=${studentId}::uuid and e.teacher_id=s.teacher_id
         and (e.end_date is null or (e.end_date>${day}::date and e.end_date>e.start_date))
       where s.teacher_id=${teacherId}::uuid and s.is_active
-      group by s.id`)
-    const slots = rows.map(row=>({
+      and (s.class_id is null or (c.id is not null and c.archived_at is null))
+      group by s.id,c.name`)
+    const slots = rows.filter(row=>row.eligible || (row.class_id==null && (row.enrolled || row.scheduled))).map(row=>({
+      className:row.class_name == null ? null : String(row.class_name), legacy:!row.eligible,
       id:String(row.id), weekday:weekdays.indexOf(String(row.weekday)),
       start:String(row.starts_at).slice(0,5), end:String(row.ends_at).slice(0,5),
       enrolled:row.enrolled===true, scheduled:row.scheduled===true,
-    })).sort((a,b)=>a.weekday-b.weekday)
+    })).sort((a,b)=>a.weekday-b.weekday || a.start.localeCompare(b.start) || a.id.localeCompare(b.id))
     const version = createHash('sha256').update(JSON.stringify([studentId,day,slots])).digest('hex')
     return { slots, version }
   }
@@ -117,7 +133,7 @@ export async function studentClinic(context: TeacherTransaction, studentId: stri
   // clinic_slot is read-only for the app role. Recheck the actual schedule
   // and enrollment in this transaction so a conflicting edit rolls back all days.
   const saved = await snapshot()
-  const expected=current.slots.map(slot=>({...slot,enrolled:ids.has(slot.id)}))
+  const expected=current.slots.filter(slot=>!slot.legacy || ids.has(slot.id) || slot.scheduled).map(slot=>({...slot,enrolled:ids.has(slot.id)}))
   if (JSON.stringify(saved.slots)!==JSON.stringify(expected)) {
     throw new SaveError('일정이 바뀌었어요. 닫은 뒤 최신 요일을 확인하고 다시 신청해 주세요.',409)
   }

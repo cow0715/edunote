@@ -278,6 +278,8 @@ export interface Attendance {
 export type ClinicWeekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
 
 export interface ClinicSlot {
+  use_common?: boolean;
+  class_id?: string | null;
   id: string;
   teacher_id: string;
   weekday: ClinicWeekday;
@@ -301,6 +303,8 @@ export interface ClinicEnrollment {
 }
 
 export interface ClinicAttendance {
+  scanned_at: string | null;
+  qr_review: boolean;
   id: string;
   teacher_id: string;
   student_id: string;

@@ -29,6 +29,13 @@ describe('concept defaults and clinic enrollment transactions under RLS',()=>{
       insert into concept_tag(id,teacher_id,concept_category_id,name) values('${id(71)}','${teacher}','${id(61)}','old'),('${id(72)}','${id(2)}','${id(62)}','foreign');
       insert into tag_reference values(1,'${id(71)}');`)
     await db.exec(readFileSync(migration,'utf8'))
+    await db.exec(`alter table clinic_slot add column weekday text default 'mon',add column starts_at time default '16:00',add column ends_at time default '17:00';
+      update clinic_slot set weekday='wed' where id='${secondSlot}';
+      update clinic_slot set weekday='fri' where id='${id(53)}';
+      alter table clinic_slot add unique(teacher_id,weekday);
+      create table clinic_attendance(teacher_id uuid,student_id uuid,date date,clinic_slot_id uuid,status text,unique(teacher_id,student_id,date));
+    `)
+    await db.exec(readFileSync('supabase/migrations/20261228000001_class_clinic_slots.sql','utf8'))
     orm=drizzle(db)
   },30_000)
   afterAll(async()=>{await db?.close()})
@@ -106,9 +113,7 @@ describe('concept defaults and clinic enrollment transactions under RLS',()=>{
     await db.exec(readFileSync(migration,'utf8'))
   })
   it('shares recurring days with the teacher and rejects stale, inactive and foreign choices',async()=>{
-    await db.exec(`alter table clinic_slot add column weekday text default 'mon',add column starts_at time default '16:00',add column ends_at time default '17:00';
-      update clinic_slot set weekday='wed' where id='${secondSlot}';
-      delete from clinic_enrollment;`)
+    await db.exec(`delete from clinic_enrollment;`)
     const read=()=>run(c=>studentClinic(c,student))
     const save=(version:string,ids:string[])=>run(c=>studentClinic(c,student,{version,ids}))
     const initial=await read()
@@ -141,5 +146,38 @@ describe('concept defaults and clinic enrollment transactions under RLS',()=>{
     await expect(save(future.version,[slot])).rejects.toThrow('변경 예정')
     await db.exec('update class_student set left_at=now()')
     await expect(save(future.version,[secondSlot])).rejects.toMatchObject({status:422})
+  })
+
+  it('isolates class timetables, retains legacy assignments and separates same-day attendance',async()=>{
+    const other=id(81), a=id(82), b=id(83)
+    await db.exec(`
+      update class_student set left_at=null where student_id='${student}';
+      delete from clinic_enrollment;
+      insert into class(id,teacher_id,name,start_date,end_date) values ('${other}','${teacher}','B',current_date,current_date+30);
+    `)
+
+    const read=()=>run(c=>studentClinic(c,student))
+    const save=(version:string,ids:string[])=>run(c=>studentClinic(c,student,{version,ids}))
+    const initial=await save((await read()).version,[slot])
+    await db.exec(`insert into clinic_slot(id,teacher_id,class_id,weekday,starts_at) values
+      ('${a}','${teacher}','${cls}','mon','15:00'),('${b}','${teacher}','${other}','mon','16:00')`)
+    expect((await save(initial.version,[])).conflict).toBe(true)
+    const fresh=await read()
+    expect(fresh.slots.map(s=>s.id)).toEqual([a,slot])
+    expect(fresh.slots[1]).toMatchObject({legacy:true,enrolled:true})
+    for(const bad of [b,secondSlot]){
+      await expect(save(fresh.version,[bad])).rejects.toThrow()
+      await expect(run(c=>saveClinicEnrollment(c,{student_id:student,clinic_slot_id:bad}))).rejects.toMatchObject({status:422})
+    }
+    expect((await save(fresh.version,[a])).slots.map(s=>s.id)).toEqual([a])
+    await db.exec(`insert into class_student(class_id,student_id) values('${other}','${student}')`)
+    const both=await save((await read()).version,[a,b])
+    expect(both.slots.map(s=>s.enrolled)).toEqual([true,true])
+    await db.exec(`insert into clinic_attendance values ('${teacher}','${student}',current_date,'${a}','present'),('${teacher}','${student}',current_date,'${b}','absent')`)
+    await db.exec(`update clinic_slot set use_common=true,is_active=false where id='${a}'`)
+    expect((await read()).slots.map(s=>s.id).sort()).toEqual([slot,secondSlot,b].sort())
+    expect((await db.query('select * from clinic_attendance')).rows).toHaveLength(2)
+    await expect(db.exec(`insert into clinic_slot(id,teacher_id,weekday) values ('${id(86)}','${teacher}','mon')`)).rejects.toThrow()
+    await expect(db.exec(`insert into clinic_slot(id,teacher_id,class_id,weekday) values ('${id(87)}','${id(2)}','${cls}','mon')`)).rejects.toThrow()
   })
 })

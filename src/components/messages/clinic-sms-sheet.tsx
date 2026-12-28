@@ -17,6 +17,7 @@ type SendStatus = 'idle' | 'sending' | 'success' | 'error'
 
 type ClinicSmsMessage = {
   student_id: string
+  slot_label?: string
   student_name: string
   phone: string | null
   father_phone: string | null
@@ -498,6 +499,7 @@ function ClinicDaySheet({children, date}: {children?: React.ReactNode; date: str
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="flex items-center gap-2 pt-0.5">
                         <span className="text-sm font-medium text-foreground">{m.student_name}</span>
+                        {m.slot_label && <span className="text-xs text-muted-foreground">{m.slot_label}</span>}
                         {status === 'success' && (
                           <span className="flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">
                             <Check className="h-3 w-3" />{scheduled[m.student_id] ? '예약 완료' : '발송 완료'}

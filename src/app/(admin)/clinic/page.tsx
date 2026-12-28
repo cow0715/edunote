@@ -3,14 +3,12 @@
 import { schoolLabel, schoolSearchText } from '@/lib/school-directory'
 import hoverStyles from '@/components/ui/backoffice-interactions.module.css'
 
-import { useState } from 'react'
-import { runWithLoading } from '@/lib/async-ui'
-import { AlertCircle, BarChart3, CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Clock, Loader2, Save, Search, Users, X } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Check, ChevronLeft, ChevronRight, ScanLine, Search, Settings2, UserPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useClinic, useClinicAttendance, useClinicAttendanceSummary, useSaveClinicAttendance, useSaveClinicEnrollment, useSaveClinicSlots } from '@/hooks/use-clinic'
+import { useClinic, useClinicAttendance, useSaveClinicAttendance, useSaveClinicEnrollment, useSaveClinicSlots } from '@/hooks/use-clinic'
 import { ClinicEnrollment, ClinicSlot, ClinicStudent, ClinicWeekday } from '@/lib/types'
 
 const WEEKDAYS: { key: ClinicWeekday; label: string; full: string }[] = [
@@ -33,14 +31,8 @@ type SlotDraft = {
   is_active: boolean
 }
 
-type AttendanceDraft = {
-  date: string
-  statuses: Record<string, 'present' | 'absent'>
-}
-
 function todayStr() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
 }
 
 function addDays(date: string, days: number) {
@@ -80,14 +72,6 @@ function sortedSlots(slots: ClinicSlot[]) {
   return [...slots].sort((a, b) => (WEEKDAY_ORDER.get(a.weekday) ?? 0) - (WEEKDAY_ORDER.get(b.weekday) ?? 0))
 }
 
-function enrollmentMap(enrollments: ClinicEnrollment[]) {
-  const map = new Map<string, ClinicEnrollment[]>()
-  for (const enrollment of enrollments) {
-    map.set(enrollment.student_id, [...(map.get(enrollment.student_id) ?? []), enrollment])
-  }
-  return map
-}
-
 function isEnrollmentEffectiveOn(enrollment: ClinicEnrollment, date: string) {
   return enrollment.start_date <= date && (!enrollment.end_date || enrollment.end_date > date)
 }
@@ -106,587 +90,340 @@ function findClinicDate(baseDate: string, direction: 1 | -1, activeWeekdays: Set
   return baseDate
 }
 
-function nextClinicFrom(date: string, slots: ClinicSlot[], enrollments: ClinicEnrollment[]) {
-  const activeSlots = slots.filter((slot) => slot.is_active)
-  for (let offset = 0; offset <= 70; offset += 1) {
-    const candidate = addDays(date, offset)
-    const weekday = weekdayFromDate(candidate)
-    const slot = activeSlots.find((item) => item.weekday === weekday)
-    if (!slot) continue
-    return {
-      date: candidate,
-      slot,
-      count: enrollments.filter((enrollment) => enrollment.clinic_slot_id === slot.id && isEnrollmentEffectiveOn(enrollment, candidate)).length,
-    }
-  }
-  return null
+type Panel = 'settings'|'assign'|'attendance'
+const titles = {settings:'운영 설정',assign:'학생 배정',attendance:'출석 관리'}
+const common = 'common'
+const dayName = (day:ClinicWeekday)=>WEEKDAYS.find(d=>d.key===day)!.label
+const timeRange = (slot:ClinicSlot)=>formatTime(slot.starts_at)+' – '+formatTime(slot.ends_at)
+const choice = 'min-h-11 rounded-xl px-3 text-sm font-semibold transition-colors disabled:opacity-50 aria-pressed:bg-blue-600 aria-pressed:text-white bg-muted text-muted-foreground hover:bg-accent'
+const selectStyle = 'h-11 min-w-0 max-w-full rounded-xl border border-input bg-card px-3 text-sm font-semibold'
+const scanTime = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+
+function matches(student:ClinicStudent,query:string) {
+  return [student.name,schoolSearchText(student.school),student.grade,...student.classes.map(c=>c.name)]
+    .join(' ').toLocaleLowerCase('ko').includes(query.trim().toLocaleLowerCase('ko'))
+}
+function details(student:ClinicStudent){
+  return [schoolLabel(student.school),student.grade,student.classes.map(c=>c.name).join(', ')].filter(Boolean).join(' · ')
 }
 
 export default function ClinicPage() {
-  const [selectedDate, setSelectedDate] = useState(todayStr())
-  const [slotDraftsState, setSlotDraftsState] = useState<SlotDraft[] | null>(null)
-  const [attendanceDraft, setAttendanceDraft] = useState<AttendanceDraft | null>(null)
-  const [slotSettingsOpen, setSlotSettingsOpen] = useState(true)
-  const [studentSearch, setStudentSearch] = useState('')
-  const [classFilter, setClassFilter] = useState('all')
-  const [savingStudentId, setSavingStudentId] = useState<string | null>(null)
-
-  const { data, isLoading, isError, refetch } = useClinic()
-  const saveSlots = useSaveClinicSlots()
-  const saveEnrollment = useSaveClinicEnrollment()
-  const { data: attendanceData, isLoading: attendanceLoading } = useClinicAttendance(selectedDate)
-  const { data: attendanceSummary, isLoading: attendanceSummaryLoading } = useClinicAttendanceSummary()
-  const saveAttendance = useSaveClinicAttendance(selectedDate)
-
-  const slots = data?.slots ?? []
-  const enrollments = data?.enrollments ?? []
-  const students = data?.students ?? []
-  const normalizedStudentSearch = studentSearch.trim().toLocaleLowerCase('ko')
-  const classOptions = Array.from(
-    new Map(students.flatMap((student) => student.classes.map((cls) => [cls.id, cls]))).values()
-  ).sort((a, b) => a.name.localeCompare(b.name, 'ko'))
-  const filteredStudents = students.filter((student) => {
-    const matchesClass = classFilter === 'all' || student.classes.some((cls) => cls.id === classFilter)
-    const searchable = [
-      student.name,
-      schoolSearchText(student.school),
-      student.grade ?? '',
-      student.classes.map((cls) => cls.name).join(' '),
-    ].join(' ').toLocaleLowerCase('ko')
-    return matchesClass && (!normalizedStudentSearch || searchable.includes(normalizedStudentSearch))
-  })
-  const activeSlots = sortedSlots(slots.filter((slot) => slot.is_active))
-  const defaultSlotDrafts = buildDefaultSlots(slots)
-  const slotDrafts = slotDraftsState ?? defaultSlotDrafts
-  const hasSlotChanges = !!slotDraftsState && JSON.stringify(slotDraftsState) !== JSON.stringify(defaultSlotDrafts)
-  const activeWeekdays = new Set(activeSlots.map((slot) => slot.weekday))
-  const selectedSlot = attendanceData?.slot ?? null
-  const enrollmentsByStudent = enrollmentMap(enrollments)
-  const assignedStudentCount = enrollmentsByStudent.size
-  const assignedEnrollmentCount = enrollments.filter((enrollment) => isEnrollmentEffectiveOn(enrollment, todayStr())).length
-  const studentsById = new Map(students.map((student) => [student.id, student]))
-  const attendanceEnrollments = attendanceData?.enrollments ?? []
-  const targetEnrollments = selectedSlot
-    ? attendanceEnrollments
-    : []
-  const targetStudents = targetEnrollments
-    .map((enrollment) => studentsById.get(enrollment.student_id))
-    .filter((student): student is ClinicStudent => !!student)
-    .sort((a, b) => a.name.localeCompare(b.name, 'ko'))
-  const attendanceMap = new Map((attendanceData?.attendance ?? []).map((record) => [record.student_id, record.status]))
-  const defaultAttendanceStatuses = Object.fromEntries(
-    targetStudents.map((student) => [student.id, attendanceMap.get(student.id) ?? 'present'])
-  ) as Record<string, 'present' | 'absent'>
-  const attendanceStatuses = attendanceDraft?.date === selectedDate
-    ? attendanceDraft.statuses
-    : defaultAttendanceStatuses
-  const todayClinic = nextClinicFrom(todayStr(), slots, enrollments)
-  const todayAttendanceCount = todayStr() === selectedDate
-    ? (attendanceData?.attendance ?? []).filter((record) => targetStudents.some((student) => student.id === record.student_id)).length
-    : 0
-  const todayNeedsAttendance = todayStr() === selectedDate && !!selectedSlot && targetStudents.length > 0 && todayAttendanceCount < targetStudents.length
-  const enrolledCountBySlot = new Map<string, number>()
-  for (const enrollment of enrollments.filter((item) => isEnrollmentEffectiveOn(item, todayStr()))) {
-    enrolledCountBySlot.set(enrollment.clinic_slot_id, (enrolledCountBySlot.get(enrollment.clinic_slot_id) ?? 0) + 1)
+  const {data,isLoading,isError,refetch}=useClinic()
+  const [filter,setFilter]=useState('all')
+  const [day,setDay]=useState<ClinicWeekday>()
+  const [search,setSearch]=useState('')
+  const [panel,setPanel]=useState<Panel>()
+  const [scope,setScope]=useState(common)
+  const [query,setQuery]=useState('')
+  const [focusId,setFocusId]=useState('')
+  const [draft,setDraft]=useState<SlotDraft[]|null>(null)
+  const [date,setDate]=useState(todayStr)
+  const [changes,setChanges]=useState<Record<string,'present'|'absent'>>({})
+  const opener=useRef<HTMLElement|null>(null)
+  const saveSlots=useSaveClinicSlots()
+  const assign=useSaveClinicEnrollment()
+  const saveAttendance=useSaveClinicAttendance(date)
+  const busy=saveSlots.isPending||assign.isPending||saveAttendance.isPending
+  const today=todayStr()
+  const classes=data?.classes??[]
+  const allSlots=data?.slots??[]
+  const allStudents=data?.students??[]
+  const enrollments=data?.enrollments??[]
+  const custom=new Set(allSlots.filter(s=>s.class_id&&!s.use_common).map(s=>s.class_id))
+  const scopeOf=(id:string)=>custom.has(id)?id:common
+  const inClass=(s:ClinicStudent,id:string)=>s.classes.some(c=>c.id===id)
+  const usesCommon=(s:ClinicStudent)=>s.classes.some(c=>!custom.has(c.id))
+  const label=(id:string)=>classes.find(c=>c.id===id)?.name??'공통'
+  const visibleSlots=allSlots.filter(slot=>slot.is_active&&!slot.use_common&&
+    (!slot.class_id||classes.some(c=>c.id===slot.class_id)))
+  const groups=visibleSlots.filter(slot=>filter==='all'||(slot.class_id??common)===scopeOf(filter))
+    .sort((a,b)=>a.starts_at.localeCompare(b.starts_at))
+  const days=new Set(groups.map(s=>s.weekday))
+  const next=Array.from({length:7},(_,i)=>weekdayFromDate(addDays(today,i))).find(d=>days.has(d))
+  const selected=day&&days.has(day)?day:next
+  const current=enrollments.filter(e=>isEnrollmentEffectiveOn(e,today))
+  const assigned=new Map<string,Set<string>>()
+  for(const e of current){
+    const ids=assigned.get(e.clinic_slot_id)??new Set<string>()
+    ids.add(e.student_id)
+    assigned.set(e.clinic_slot_id,ids)
   }
-  const slotById = new Map(slots.map((slot) => [slot.id, slot]))
-  const slotByWeekday = new Map(slots.map((slot) => [slot.weekday, slot]))
-  const summaryTotals = attendanceSummary?.totals
-  const summaryRate = summaryTotals && summaryTotals.scheduled > 0
-    ? Math.round((summaryTotals.present / summaryTotals.scheduled) * 100)
-    : null
-  const attentionStudents = (attendanceSummary?.students ?? [])
-    .filter((student) => student.scheduled > 0 && (student.missing > 0 || student.absent > 0 || (student.attendance_rate ?? 100) < 80))
-    .slice(0, 5)
-
-  function updateSlotDraft(weekday: ClinicWeekday, patch: Partial<SlotDraft>) {
-    const base = slotDraftsState ?? defaultSlotDrafts
-    setSlotDraftsState(base.map((slot) => slot.weekday === weekday ? { ...slot, ...patch } : slot))
+  const roster=new Map(groups.map(slot=>[slot.id,allStudents.filter(s=>
+    assigned.get(slot.id)?.has(s.id)&&(!slot.class_id||inClass(s,slot.class_id))&&
+    (filter==='all'||filter===common||inClass(s,filter))
+  )]))
+  const activeScope=scopeOf(scope)
+  const inherits=scope!==common&&activeScope===common
+  const slots=sortedSlots(allSlots.filter(s=>(s.class_id??common)===activeScope))
+  const active=slots.filter(s=>s.is_active)
+  const activeDays=new Set(active.map(s=>s.weekday))
+  const attendance=useClinicAttendance(panel==='attendance'?date:'',activeScope===common?null:activeScope)
+  const records=attendance.data
+  const slot=records?.slot
+  const students=allStudents.filter(s=>scope===common
+    ? usesCommon(s)||slots.some(item=>assigned.get(item.id)?.has(s.id))||records?.enrollments.some(e=>e.student_id===s.id)
+    : inClass(s,scope))
+  const targets=students.filter(s=>records?.enrollments.some(e=>e.student_id===s.id))
+  const missingTarget=Object.keys(changes).some(id=>!targets.some(s=>s.id===id))
+  const defaultSlotDrafts=buildDefaultSlots(slots)
+  const slotDrafts=draft??defaultSlotDrafts
+  const hasSlotChanges=!!draft&&JSON.stringify(draft)!==JSON.stringify(defaultSlotDrafts)
+  const invalidTime=slotDrafts.find(s=>s.is_active&&(!s.starts_at||!s.ends_at||s.starts_at>=s.ends_at))
+  const dirty=hasSlotChanges||Object.keys(changes).length>0
+  const changedScope=scope!==common&&!classes.some(c=>c.id===scope)
+  function resetDraft(){
+    setDraft(null)
+    setChanges({})
+    setQuery('')
+    setFocusId('')
   }
-
-  function moveClinicDate(direction: 1 | -1) {
-    if (activeWeekdays.size === 0) return
-    setSelectedDate(findClinicDate(selectedDate, direction, activeWeekdays))
-    setAttendanceDraft(null)
+  function canLeave(){
+    return !busy&&(!dirty||window.confirm('저장하지 않은 변경을 버릴까요?'))
   }
-
-  function changeAttendance(studentId: string, status: 'present' | 'absent') {
-    setAttendanceDraft({
-      date: selectedDate,
-      statuses: { ...defaultAttendanceStatuses, ...(attendanceDraft?.date === selectedDate ? attendanceDraft.statuses : {}), [studentId]: status },
+  function open(kind:Panel,id=filter,studentId=''){
+    opener.current=document.activeElement as HTMLElement
+    resetDraft()
+    setPanel(kind)
+    const first=groups.find(s=>s.weekday===selected)
+    setScope(id==='all'?(kind==='settings'?common:first?.class_id??common):id)
+    setFocusId(studentId)
+    setDate(today)
+  }
+  function close(){
+    resetDraft()
+    setPanel(undefined)
+  }
+  function updateSlotDraft(weekday:ClinicWeekday,patch:Partial<SlotDraft>){
+    setDraft(slotDrafts.map(s=>{
+      if(s.weekday!==weekday)return s
+      if(patch.is_active===false&&invalidTime?.weekday===weekday)return {...defaultSlotDrafts.find(d=>d.weekday===weekday)!,is_active:false}
+      return {...s,...patch}
+    }))
+  }
+  function saveWeek(use_common=false){
+    if(use_common&&!window.confirm('공통 시간표로 돌아갈까요? 개별 배정은 중지되고 같은 요일을 다시 열면 복원됩니다.'))return
+    saveSlots.mutate({class_id:scope===common?null:scope,slots:slotDrafts,use_common},{
+      onSuccess:()=>{setFilter(scope);setDay(undefined);close()},
     })
   }
-
-  async function requestEnrollmentChange(student: ClinicStudent, clinicSlotId: string, shouldEnroll: boolean) {
-    const studentEnrollments = enrollmentsByStudent.get(student.id) ?? []
-    const enrollment = enrollmentForSlot(studentEnrollments, clinicSlotId)
-    if (shouldEnroll && enrollment && !enrollment.end_date) return
-    if (!shouldEnroll && !enrollment) return
-
-    await runWithLoading(
-      (loading) => setSavingStudentId(loading ? student.id : null),
-      async () => {
-        await saveEnrollment.mutateAsync({
-          student_id: student.id,
-          clinic_slot_id: clinicSlotId,
-          start_date: todayStr(),
-          action: shouldEnroll ? 'enroll' : 'unenroll',
-        })
-      },
-      // 실패 메시지는 useSaveClinicEnrollment 의 onError 가 이미 toast 로 띄운다 (기존과 동일)
-      () => {},
-    )
+  function changeDate(value:string){
+    if(value&&canLeave()){setChanges({});setDate(value)}
   }
-
-  async function handleSaveAttendance() {
-    if (!selectedSlot) return
-    await saveAttendance.mutateAsync({
-      date: selectedDate,
-      clinic_slot_id: selectedSlot.id,
-      records: targetStudents.map((student) => ({
-        student_id: student.id,
-        status: attendanceStatuses[student.id] ?? 'present',
-      })),
-    })
-    setAttendanceDraft(null)
-  }
-
-  if (isLoading) return <div role="status" aria-label="보충수업 불러오는 중" className="h-8 w-48 motion-safe:animate-pulse rounded-xl bg-muted" />
-  if (isError && !data) return (
-    <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
-      보충수업을 불러오지 못했어요.
-      <Button variant="outline" onClick={() => void refetch()}>다시 시도</Button>
-    </div>
-  )
-
-  return (
-    <>
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-950">보충수업</h1>
-          <p className="mt-1 text-sm text-gray-500">고정 요일 신청과 날짜별 출석만 정규 수업과 분리해서 관리합니다.</p>
-        </div>
-        {todayNeedsAttendance && (
-          <div className="flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-700">
-            <AlertCircle className="h-3.5 w-3.5" />
-            오늘 보충수업 출석 미저장
-          </div>
-        )}
+  const options=classes.map(c=><option key={c.id} value={c.id}>{c.name} · {custom.has(c.id)?'개별':'공통'}</option>)
+  if(isLoading)return <div role="status">클리닉을 불러오고 있어요.</div>
+  if(!data)return <Button variant="outline" onClick={()=>void refetch()}>클리닉 다시 불러오기</Button>
+  return <div className="min-w-0 space-y-5 text-foreground">
+    <header className="flex flex-wrap items-center justify-between gap-3">
+      <h1 className="text-2xl font-bold">클리닉</h1>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" className="min-h-11" onClick={()=>open('attendance')}><ScanLine/>출석 관리</Button>
+        <Button variant="outline" className="min-h-11" onClick={()=>open('settings')}><Settings2/>운영 설정</Button>
       </div>
-
-      <div className="grid gap-3 md:grid-cols-3">
-        <section className="min-w-0 rounded-[20px] bg-card p-4">
-          <div className="flex items-center gap-2 text-sm font-bold text-gray-900">
-            <CalendarCheck className="h-4 w-4 text-blue-600" />
-            다음 보충수업
-          </div>
-          <p className="mt-3 text-2xl font-black text-gray-950">
-            {todayClinic ? formatDate(todayClinic.date) : '-'}
-          </p>
-          <p className="mt-1 text-xs text-gray-500">
-            {todayClinic
-              ? `${formatTime(todayClinic.slot.starts_at)}-${formatTime(todayClinic.slot.ends_at)} · ${todayClinic.count}명 예정`
-              : '활성화된 보충수업 요일이 없습니다'}
-          </p>
-        </section>
-        <section className="min-w-0 rounded-[20px] bg-card p-4">
-          <div className="flex items-center gap-2 text-sm font-bold text-gray-900">
-            <Users className="h-4 w-4 text-blue-600" />
-            신청 학생
-          </div>
-          <p className="mt-3 text-2xl font-black text-gray-950">{assignedStudentCount}명</p>
-          <p className="mt-1 text-xs text-gray-500">재원 학생 {students.length}명 · 요일 배정 {assignedEnrollmentCount}건</p>
-        </section>
-        <section className="min-w-0 rounded-[20px] bg-card p-4">
-          <div className="flex items-center gap-2 text-sm font-bold text-gray-900">
-            <Clock className="h-4 w-4 text-blue-600" />
-            운영 요일
-          </div>
-          <p className="mt-3 text-2xl font-black text-gray-950">{activeSlots.length}일</p>
-          <p className="mt-1 text-xs text-gray-500">
-            {activeSlots.length > 0
-              ? activeSlots.map((slot) => WEEKDAYS.find((day) => day.key === slot.weekday)?.label).join(', ')
-              : '요일 설정 필요'}
-          </p>
-        </section>
+    </header>
+    {isError&&<button role="alert" onClick={()=>void refetch()}>명단을 갱신하지 못했어요. 다시 시도</button>}
+    <section className="min-w-0 space-y-5 rounded-[20px] bg-card p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-bold">신청 명단</h2>
+        <select aria-label="반 선택" className={selectStyle} value={filter} onChange={e=>{setFilter(e.target.value);setDay(undefined);setSearch('')}}>
+          <option value="all">전체 반</option><option value={common}>공통 시간표</option>{options}
+        </select>
       </div>
-
-      <section className="min-w-0 rounded-[20px] bg-card p-4">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-bold text-gray-950">요일 설정</h2>
-            <p className="mt-0.5 text-[13px] leading-relaxed text-gray-500">SMS 자동 알림을 고려해 시작/종료 시간을 함께 저장합니다.</p>
+      <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7" aria-label="운영 요일">
+        {WEEKDAYS.map(d=>{
+          const count=groups.filter(s=>s.weekday===d.key).reduce((n,s)=>n+(roster.get(s.id)?.length??0),0)
+          return <button key={d.key} disabled={!days.has(d.key)} aria-pressed={selected===d.key}
+            className={choice+' flex flex-wrap items-center justify-center gap-1 px-1 py-2'} onClick={()=>setDay(d.key)}>
+            {d.label}<span className="text-xs tabular-nums">{days.has(d.key)?count:'–'}</span>
+          </button>
+        })}
+      </div>
+      {!selected?<div className="space-y-4 py-10 text-center">
+        <p className="text-sm text-muted-foreground">운영 중인 요일이 없습니다.</p>
+        <Button onClick={()=>open('settings')}>운영 요일 설정하기</Button>
+      </div>:<>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative min-w-0 flex-1 basis-52 sm:max-w-sm">
+            <Search className="absolute left-3 top-3.5 size-4 text-muted-foreground"/>
+            <Input aria-label="신청 학생 검색" className="h-11 pl-9" type="search" placeholder="학생 이름, 학교, 반 검색" value={search} onChange={e=>setSearch(e.target.value)}/>
           </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => setSlotSettingsOpen((open) => !open)}
-              aria-expanded={slotSettingsOpen}
-              aria-label={slotSettingsOpen ? '요일 설정 접기' : '요일 설정 펼치기'}
-            >
-              <ChevronDown className={`h-4 w-4 transition-transform ${slotSettingsOpen ? 'rotate-180' : ''}`} />
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => saveSlots.mutate(slotDrafts)}
-              disabled={!hasSlotChanges || saveSlots.isPending}
-            >
-              {saveSlots.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1.5 h-3.5 w-3.5" />}
-              요일 저장
-            </Button>
-          </div>
+          <Button className="min-h-11" onClick={()=>open('assign')}><UserPlus/>학생 배정</Button>
         </div>
-        {slotSettingsOpen && <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3">
-          {slotDrafts.map((slot) => (
-            <div
-              key={slot.weekday}
-              className={`rounded-xl border px-3 py-3 ${slot.is_active ? 'border-blue-100 bg-blue-50/40' : 'border-gray-100 bg-gray-50'}`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className={`text-sm font-black ${slot.is_active ? 'text-blue-700' : 'text-gray-500'}`}>
-                  {WEEKDAYS.find((day) => day.key === slot.weekday)?.label}
-                </span>
-                <Switch
-                  aria-label={WEEKDAYS.find(day => day.key === slot.weekday)?.label + " 운영"}
-                  checked={slot.is_active}
-                  onCheckedChange={(checked) => updateSlotDraft(slot.weekday, { is_active: checked })}
-                />
-              </div>
-              <div className="mt-3 space-y-1.5">
-                <Input
-                  type="time"
-                  aria-label={WEEKDAYS.find(day => day.key === slot.weekday)?.label + " 시작 시각"}
-                  value={slot.starts_at}
-                  onChange={(e) => updateSlotDraft(slot.weekday, { starts_at: e.target.value })}
-                  className="h-9 bg-white text-sm"
-                />
-                <Input
-                  type="time"
-                  aria-label={WEEKDAYS.find(day => day.key === slot.weekday)?.label + " 종료 시각"}
-                  value={slot.ends_at}
-                  onChange={(e) => updateSlotDraft(slot.weekday, { ends_at: e.target.value })}
-                  className="h-9 bg-white text-sm"
-                />
-              </div>
-              <p className="mt-2 text-[11px] font-semibold text-gray-400">
-                신청 {enrolledCountBySlot.get(slotByWeekday.get(slot.weekday)?.id ?? '') ?? 0}명
-              </p>
+        {groups.filter(s=>s.weekday===selected).map(item=>{
+          const rows=roster.get(item.id)??[]
+          const filtered=rows.filter(s=>matches(s,search))
+          const scopeId=filter==='all'?item.class_id??common:filter
+          return <section key={item.id}>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted px-3 py-3">
+              <h3 className="min-w-0 wrap-anywhere text-sm font-bold">{label(scopeId)} · {dayName(item.weekday)}요일 <span className="inline-block tabular-nums">{timeRange(item)}</span></h3>
+              <span className="text-xs font-semibold">{rows.length}명 신청</span>
             </div>
-          ))}
-        </div>}
-      </section>
+            {!filtered.length&&<p className="py-7 text-center text-sm text-muted-foreground">{rows.length?'검색 결과가 없습니다.':'신청한 학생이 없습니다.'}</p>}
+            <ul className="divide-y divide-border">
+              {filtered.map(s=><li key={s.id} className="flex flex-wrap items-center gap-3 px-1 py-3 sm:px-3">
+                <div className="min-w-0 flex-1 basis-28 wrap-anywhere">
+                  <p className="text-sm font-bold">{s.name}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{details(s)}</p>
+                </div>
+                <div className="flex max-w-full flex-wrap items-center gap-1">
+                  {WEEKDAYS.filter(d=>visibleSlots.some(k=>k.class_id===item.class_id&&k.weekday===d.key&&assigned.get(k.id)?.has(s.id))).map(d=>
+                    <span key={d.key} className="rounded-lg bg-muted px-2 py-1 text-xs font-semibold">{d.label}</span>)}
+                </div>
+                <Button variant="ghost" className="min-h-11" aria-label={s.name+' 배정 변경'} onClick={()=>open('assign',scopeId,s.id)}>변경<ChevronRight/></Button>
+              </li>)}
+            </ul>
+          </section>
+        })}
+      </>}
+    </section>
+    <Sheet open={!!panel} onOpenChange={value=>{if(!value&&canLeave())close()}}>
+      <SheetContent className="w-full gap-0 overflow-y-auto sm:max-w-[540px]" onCloseAutoFocus={e=>{e.preventDefault();opener.current?.focus()}}>
+        <SheetHeader className="pr-12">
+          <SheetTitle>{panel&&titles[panel]}</SheetTitle>
+          <SheetDescription>{panel==='settings'?'반별로 운영할 요일과 시간을 정하세요.':panel==='assign'?'요일을 누르면 오늘부터 바로 반영됩니다.':'QR 스캔 시각을 확인하고 필요한 학생만 수정하세요.'}</SheetDescription>
+        </SheetHeader>
+        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-6">
+          <label className="grid shrink-0 gap-2 text-sm font-semibold">적용 반
+            <select className={selectStyle} value={scope} disabled={busy} onChange={e=>{
+              if(canLeave()){resetDraft();setScope(e.target.value)}
+            }}>
+              <option value={common}>공통 시간표</option>{options}
+            </select>
+          </label>
+          {changedScope?<p role="alert">반 목록이 변경됐습니다. 다른 반을 선택하세요.</p>:<>
+            {panel==='settings'&&<>
+              <p className="text-sm text-muted-foreground">{scope===common?'개별 시간표가 없는 반에 적용됩니다.':inherits?
+                '현재 공통 시간표를 사용합니다. 저장하면 이 반만 별도로 운영하며 기존 공통 신청은 유지됩니다.':
+                '요일을 끄면 배정은 유지되고 해당 요일의 신청과 QR 출석이 중지됩니다.'}</p>
+              <fieldset disabled={busy} className="min-w-0 space-y-4">
+                <legend className="mb-2 text-sm font-bold">운영 요일</legend>
+            <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
+              {slotDrafts.map(slot=>{
+                const day = WEEKDAYS.find(item=>item.key===slot.weekday)!
+                return <button key={slot.weekday} type="button"
+                  aria-label={day.label+' 운영'} aria-pressed={slot.is_active}
+                  onClick={()=>updateSlotDraft(slot.weekday,{is_active:!slot.is_active})}
+                  className={`${hoverStyles.choice} flex min-h-11 items-center justify-center gap-1 rounded-xl text-sm font-bold transition-colors ${slot.is_active
+                    ? 'bg-blue-600 text-white dark:bg-accent dark:text-accent-foreground'
+                    : 'bg-muted text-muted-foreground hover:bg-accent'}`}>
+                  {slot.is_active && <Check className="size-3.5" aria-hidden/>}{day.label}
+                </button>
+              })}
+            </div>
+            <div className="mt-3 grid gap-3">
+              {slotDrafts.filter(slot=>slot.is_active).map(slot=>{
+                const day = WEEKDAYS.find(item=>item.key===slot.weekday)!
+                return <div key={slot.weekday} className="grid min-w-0 grid-cols-2 items-end gap-2 rounded-xl bg-muted/50 p-2 sm:grid-cols-[auto_1fr_1fr]">
+                  <span className="col-span-2 self-center px-1 text-sm font-bold sm:col-span-1">{day.full}</span>
+                  {(['starts_at','ends_at'] as const).map(key=>{
+                    const label=key==='starts_at'?'시작':'종료'
+                    return <label key={key} className="min-w-0 text-xs text-muted-foreground">{label}
+                      <Input type="time" aria-label={day.label+' '+label+' 시각'} value={slot[key]}
+                        onChange={e=>updateSlotDraft(slot.weekday,{[key]:e.target.value})}
+                        className="mt-1 h-11 bg-background px-1 text-[13px] text-foreground dark:[color-scheme:dark]"/>
+                    </label>
+                  })}
+                </div>
+              })}
+            </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(420px,0.9fr)]">
-        <section className="min-w-0 rounded-[20px] bg-card p-4">
-          <div className="mb-4">
-            <h2 className="text-base font-bold text-gray-950">학생 배정</h2>
-            <p className="mt-0.5 text-[13px] leading-relaxed text-gray-500">재원 학생별로 여러 보충수업 요일을 선택합니다.</p>
-          </div>
-          {saveEnrollment.isPending && (
-            <div className="mb-4 h-1 overflow-hidden rounded-full bg-blue-50">
-              <div className="h-full w-1/2 animate-pulse rounded-full bg-blue-600" />
-            </div>
-          )}
-          <div className="mb-3 space-y-3">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-              <Input
-                value={studentSearch}
-                onChange={(e) => setStudentSearch(e.target.value)}
-                aria-label="보충수업 학생 검색"
-                placeholder="학생 이름, 학교, 반 검색"
-                className="h-10 bg-white pl-9 pr-9"
-              />
-              {studentSearch && (
-                <button
-                  type="button"
-                  onClick={() => setStudentSearch('')}
-                  className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-gray-700"
-                  aria-label="검색어 지우기"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-            <div className="flex gap-1.5 overflow-x-auto pb-1">
-              <button
-                type="button"
-                aria-pressed={classFilter === 'all'}
-                onClick={() => setClassFilter('all')}
-                className={`${hoverStyles.choice} shrink-0 rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
-                  classFilter === 'all' ? 'bg-blue-600 text-white dark:bg-accent dark:text-accent-foreground' : 'bg-gray-50 text-gray-500 hover:bg-gray-100'
-                }`}
-              >
-                전체 {students.length}
-              </button>
-              {classOptions.map((cls) => (
-                <button
-                  key={cls.id}
-                  type="button"
-                  aria-pressed={classFilter === cls.id}
-                  onClick={() => setClassFilter(cls.id)}
-                  className={`${hoverStyles.choice} shrink-0 rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
-                    classFilter === cls.id ? 'bg-blue-600 text-white dark:bg-accent dark:text-accent-foreground' : 'bg-gray-50 text-gray-500 hover:bg-gray-100'
-                  }`}
-                >
-                  {cls.name}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs font-semibold text-gray-400">
-              {filteredStudents.length}명 표시 · {assignedStudentCount}명 배정 · {assignedEnrollmentCount}건
-            </p>
-          </div>
-          <div className="max-h-[620px] divide-y divide-border overflow-y-auto">
-            {students.length === 0 ? (
-              <p className="py-10 text-center text-sm text-gray-400">재원 학생이 없습니다.</p>
-            ) : filteredStudents.length === 0 ? (
-              <p className="py-10 text-center text-sm text-gray-400">조건에 맞는 학생이 없습니다.</p>
-            ) : filteredStudents.map((student) => {
-              const studentEnrollments = enrollmentsByStudent.get(student.id) ?? []
-              const inactiveEnrollments = studentEnrollments.filter((enrollment) => {
-                const slot = slotById.get(enrollment.clinic_slot_id)
-                return slot && !slot.is_active
-              })
-              const pendingTexts = studentEnrollments
-                .filter((enrollment) => enrollment.start_date > todayStr() || (!!enrollment.end_date && enrollment.end_date > todayStr()))
-                .map((enrollment) => {
-                  const slot = slotById.get(enrollment.clinic_slot_id)
-                  const day = slot ? WEEKDAYS.find((item) => item.key === slot.weekday)?.label : ''
-                  return enrollment.start_date > todayStr()
-                    ? `${day} ${formatDate(enrollment.start_date)}부터 적용`
-                    : `${day} ${formatDate(enrollment.end_date!)}부터 해제`
-                })
-              const isSavingStudent = savingStudentId === student.id
-              return (
-                <div key={student.id} className="grid gap-3 py-3 md:grid-cols-[minmax(0,1fr)_minmax(240px,auto)] md:items-center">
-                  <div className="min-w-0">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <p className="truncate text-sm font-bold text-gray-900">{student.name}</p>
-                      {isSavingStudent && <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-blue-600" />}
-                    </div>
-                    <p className="mt-0.5 text-[13px] leading-relaxed text-gray-400">
-                      {[schoolLabel(student.school), student.grade, student.classes.map((cls) => cls.name).join(', ')].filter(Boolean).join(' · ')}
-                    </p>
-                    {pendingTexts.length > 0 && (
-                      <p className="mt-1 text-[11px] font-bold text-blue-600">
-                        {pendingTexts.join(' · ')}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 md:justify-end">
-                    {activeSlots.map((slot) => {
-                      const enrollment = enrollmentForSlot(studentEnrollments, slot.id)
-                      const isSelected = !!enrollment && isEnrollmentEffectiveOn(enrollment, todayStr())
-                      return (
-                        <button
-                          key={slot.id}
-                          type="button"
-                          aria-pressed={isSelected}
-                          onClick={() => requestEnrollmentChange(student, slot.id, !isSelected)}
-                          disabled={saveEnrollment.isPending}
-                          className={`${hoverStyles.choice} rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
-                            isSelected
-                              ? 'bg-blue-600 text-white dark:bg-accent dark:text-accent-foreground'
-                              : 'bg-gray-50 text-gray-500 hover:bg-blue-50 hover:text-blue-700'
-                          } disabled:cursor-not-allowed disabled:opacity-60`}
-                        >
-                          {WEEKDAYS.find((day) => day.key === slot.weekday)?.label}
+          {invalidTime && <p role="alert" className="mt-2 text-sm text-destructive">
+            {WEEKDAYS.find(day=>day.key===invalidTime.weekday)?.full} 시작 시각과 그보다 늦은 종료 시각을 입력하세요.
+          </p>}
+              </fieldset>
+              {!inherits&&scope!==common&&!hasSlotChanges&&<Button variant="outline" disabled={busy} onClick={()=>saveWeek(true)}>공통으로 복귀</Button>}
+              <p className="text-sm leading-relaxed text-muted-foreground">기존 반별 고정 QR로 신청 학생만 출석할 수 있습니다. 시작 60분 전부터 종료 30분 후까지, 당일에만 가능합니다.</p>
+            </>}
+            {panel==='assign'&&<>
+              {!active.length&&<Button variant="outline" onClick={()=>setPanel('settings')}>운영 요일 설정하기</Button>}
+              <Input type="search" className="h-11 shrink-0" aria-label="배정할 학생 검색" placeholder="이름, 학교, 반 검색" value={query}
+                onChange={e=>{setFocusId('');setQuery(e.target.value)}}/>
+              {focusId&&<Button variant="outline" onClick={()=>setFocusId('')}>전체 학생 보기</Button>}
+              <div className="divide-y divide-border">
+                {!students.some(s=>focusId?s.id===focusId:matches(s,query))&&<p className="text-sm text-muted-foreground">해당 학생이 없습니다.</p>}
+                {students.filter(s=>focusId?s.id===focusId:matches(s,query)).map(s=>{
+                  const legacy=scope===common&&!usesCommon(s)
+                  return <div key={s.id} className="space-y-2 py-4">
+                    <p className="wrap-anywhere font-semibold">{s.name} <span className="text-xs font-normal text-muted-foreground">{details(s)}</span></p>
+                    {legacy&&<p className="text-xs text-muted-foreground">기존 공통 신청은 해제만 가능합니다.</p>}
+                    <div className="flex flex-wrap gap-2">
+                      {active.map(k=>{
+                        const enrollment=enrollmentForSlot(enrollments.filter(e=>e.student_id===s.id),k.id)
+                        const checked=assigned.get(k.id)?.has(s.id)??false
+                        const pending=enrollment&&enrollment.start_date>today
+                        if(legacy&&!enrollment)return null
+                        return <button key={k.id} disabled={busy} className={choice} aria-pressed={checked}
+                          aria-label={s.name+' '+dayName(k.weekday)+'요일 '+(checked||pending?'해제':'배정')}
+                          onClick={()=>{
+                            if((pending||legacy)&&!window.confirm('기존 신청을 해제할까요?'))return
+                            assign.mutate({student_id:s.id,clinic_slot_id:k.id,start_date:today,action:checked||pending?'unenroll':'enroll'})
+                          }}>
+                          {dayName(k.weekday)} {formatTime(k.starts_at)}
+                          {pending?' · '+formatDate(enrollment.start_date)+'부터':enrollment?.end_date?' · '+formatDate(enrollment.end_date)+' 해제':''}
                         </button>
-                      )
-                    })}
-                    {inactiveEnrollments.map((enrollment) => {
-                      const slot = slotById.get(enrollment.clinic_slot_id)
-                      if (!slot) return null
-                      return (
-                        <span key={enrollment.id} className="rounded-full bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-400">
-                          {WEEKDAYS.find((day) => day.key === slot.weekday)?.label} 비활성
-                        </span>
-                      )
-                    })}
+                      })}
+                    </div>
+                    {assign.isPending&&assign.variables?.student_id===s.id&&<p role="status" className="text-xs">저장 중…</p>}
                   </div>
-                </div>
-              )
-            })}
-          </div>
-        </section>
-
-        <section className="min-w-0 rounded-[20px] bg-card p-4">
-          <Tabs defaultValue="check" className="gap-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="text-base font-bold text-gray-950">클리닉 운영</h2>
-                <p className="mt-0.5 text-[13px] leading-relaxed text-gray-500">출석 체크와 현황을 탭으로 전환합니다.</p>
+                })}
               </div>
-              <TabsList>
-                <TabsTrigger value="check">출석 체크</TabsTrigger>
-                <TabsTrigger value="summary">출석 현황</TabsTrigger>
-              </TabsList>
-            </div>
-
-            <TabsContent value="check" className="mt-0">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-bold text-gray-950">출석 체크</p>
-                  <p className="mt-0.5 text-[13px] leading-relaxed text-gray-500">
-                    {selectedSlot
-                      ? `${formatDate(selectedDate)} · ${targetStudents.length}명 예정`
-                      : `${formatDate(selectedDate)} · 보충수업 없음`}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label="이전 보충수업 날짜" onClick={() => moveClinicDate(-1)} disabled={activeWeekdays.size === 0}>
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  <Input
-                    type="date" aria-label="보충수업 출결 날짜"
-                    value={selectedDate}
-                    onChange={(e) => { setSelectedDate(e.target.value); setAttendanceDraft(null) }}
-                    className="h-8 w-36 text-xs"
-                  />
-                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label="다음 보충수업 날짜" onClick={() => moveClinicDate(1)} disabled={activeWeekdays.size === 0}>
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                </div>
+            </>}
+            {panel==='attendance'&&<>
+              <div className="flex shrink-0 items-center justify-between gap-1">
+                <Button variant="ghost" size="icon" aria-label="이전 운영일" disabled={busy||!active.length} onClick={()=>changeDate(findClinicDate(date,-1,activeDays))}><ChevronLeft/></Button>
+                <Input type="date" aria-label="출석 날짜" className="h-11 min-w-0 max-w-44 dark:[color-scheme:dark]" value={date} onChange={e=>changeDate(e.target.value)}/>
+                <Button variant="ghost" size="icon" aria-label="다음 운영일" disabled={busy||!active.length} onClick={()=>changeDate(findClinicDate(date,1,activeDays))}><ChevronRight/></Button>
               </div>
-
-              {attendanceLoading ? (
-                <div className="space-y-2">
-                  {[1, 2, 3].map((i) => <div key={i} className="h-12 animate-pulse rounded-lg bg-gray-100" />)}
-                </div>
-              ) : !selectedSlot ? (
-                <p className="rounded-xl bg-gray-50 px-4 py-10 text-center text-sm text-gray-400">선택한 날짜에는 활성화된 보충수업이 없습니다.</p>
-              ) : targetStudents.length === 0 ? (
-                <p className="rounded-xl bg-gray-50 px-4 py-10 text-center text-sm text-gray-400">이 요일에 신청한 학생이 없습니다.</p>
-              ) : (
-                <>
-                  <div className="space-y-2">
-                    {targetStudents.map((student) => {
-                      const status = attendanceStatuses[student.id] ?? 'present'
-                      return (
-                        <div key={student.id} className="flex items-center gap-3 rounded-xl border border-gray-100 px-3 py-2.5">
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-black text-blue-600">
-                            {student.name[0]}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-bold text-gray-900">{student.name}</p>
-                            <p className="truncate text-[11px] text-gray-400">{student.classes.map((cls) => cls.name).join(', ')}</p>
-                          </div>
-                          <div className="flex rounded-lg bg-gray-50 p-1">
-                            {(['present', 'absent'] as const).map((item) => (
-                              <button
-                                key={item}
-                                type="button"
-                                aria-pressed={status === item}
-                                onClick={() => changeAttendance(student.id, item)}
-                                className={`${hoverStyles.choice} rounded-md px-3 py-1.5 text-xs font-bold transition-colors ${
-                                  status === item
-                                    ? item === 'present'
-                                      ? 'bg-blue-600 text-white dark:bg-accent dark:text-accent-foreground'
-                                      : 'bg-red-500 text-white'
-                                    : 'text-gray-400 hover:text-gray-700'
-                                }`}
-                              >
-                                {item === 'present' ? '출석' : '결석'}
-                              </button>
-                            ))}
-                          </div>
+              {attendance.isLoading?<p role="status">불러오는 중…</p>:attendance.isError?
+                <Button variant="outline" onClick={()=>void attendance.refetch()}>출석 다시 불러오기</Button>:
+                !slot?<p>운영하는 날이 아닙니다.</p>:<>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-bold">{formatDate(date)} · {timeRange(slot)}</p>
+                    <Button variant="ghost" disabled={attendance.isFetching} onClick={()=>void attendance.refetch()}>새로고침</Button>
+                  </div>
+                  {!targets.length&&<p>신청한 학생이 없습니다.</p>}
+                  <div className="divide-y divide-border">
+                    {targets.map(s=>{
+                      const record=records?.attendance.find(a=>a.student_id===s.id)
+                      const status=changes[s.id]??record?.status
+                      return <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                        <div className="min-w-0 flex-1 basis-28 wrap-anywhere">
+                          <p className="font-bold">{s.name}</p>
+                          <p className="text-xs text-muted-foreground">{record?.scanned_at?'QR '+scanTime.format(new Date(record.scanned_at)):record?'수동 입력':'미출석'}</p>
+                          {record?.qr_review&&<p className="text-xs font-bold text-amber-700 dark:text-amber-300">결석 후 스캔 · 확인 필요</p>}
                         </div>
-                      )
-                    })}
-                  </div>
-                  <div className="mt-4 flex justify-end">
-                    <Button size="sm" onClick={handleSaveAttendance} disabled={saveAttendance.isPending}>
-                      <Save className="mr-1.5 h-3.5 w-3.5" />
-                      출석 저장
-                    </Button>
-                  </div>
-                </>
-              )}
-            </TabsContent>
-
-            <TabsContent value="summary" className="mt-0">
-              <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2 text-sm font-bold text-gray-900">
-                    <BarChart3 className="h-4 w-4 text-blue-600" />
-                    클리닉 출석 현황
-                  </div>
-                  <p className="mt-0.5 text-[13px] leading-relaxed text-gray-500">최근 8주 기준으로 학생별 출석 흐름을 확인합니다.</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-2xl font-black text-gray-950">
-                    {attendanceSummaryLoading ? '-' : summaryRate !== null ? `${summaryRate}%` : '-'}
-                  </p>
-                  <p className="text-xs font-semibold text-gray-400">전체 출석률</p>
-                </div>
-              </div>
-
-              {attendanceSummaryLoading ? (
-                <div className="space-y-2">
-                  {[1, 2, 3].map((i) => <div key={i} className="h-10 animate-pulse rounded-lg bg-gray-100" />)}
-                </div>
-              ) : !attendanceSummary || attendanceSummary.totals.scheduled === 0 ? (
-                <p className="rounded-xl bg-gray-50 px-4 py-8 text-center text-sm text-gray-400">
-                  최근 8주 안에 확인할 클리닉 출석 대상이 없습니다.
-                </p>
-              ) : (
-                <>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <div className="rounded-xl bg-blue-50 px-3 py-3">
-                      <p className="text-lg font-black text-blue-700">{attendanceSummary.totals.present}</p>
-                      <p className="text-[11px] font-bold text-blue-500">출석</p>
-                    </div>
-                    <div className="rounded-xl bg-red-50 px-3 py-3">
-                      <p className="text-lg font-black text-red-600">{attendanceSummary.totals.absent}</p>
-                      <p className="text-[11px] font-bold text-red-400">결석</p>
-                    </div>
-                    <div className="rounded-xl bg-amber-50 px-3 py-3">
-                      <p className="text-lg font-black text-amber-700">{attendanceSummary.totals.missing}</p>
-                      <p className="text-[11px] font-bold text-amber-500">미기록</p>
-                    </div>
-                    <div className="rounded-xl bg-gray-50 px-3 py-3">
-                      <p className="text-lg font-black text-gray-950">{attendanceSummary.totals.scheduled}</p>
-                      <p className="text-[11px] font-bold text-gray-400">예정 횟수</p>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 divide-y divide-border">
-                    {attentionStudents.length === 0 ? (
-                      <p className="py-4 text-sm font-semibold text-blue-600">
-                        결석이나 미기록이 있는 학생이 없습니다.
-                      </p>
-                    ) : attentionStudents.map((student) => (
-                      <div key={student.student_id} className="space-y-2 py-3">
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-bold text-gray-900">{student.student_name}</p>
-                          <p className="mt-0.5 text-xs text-gray-400">
-                            출석 {student.present}/{student.scheduled} · 결석 {student.absent} · 미기록 {student.missing}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-100">
-                            <div
-                              className={`h-full rounded-full ${student.attendance_rate !== null && student.attendance_rate < 80 ? 'bg-red-500' : 'bg-blue-600'}`}
-                              style={{ width: `${student.attendance_rate ?? 0}%` }}
-                            />
-                          </div>
-                          <span className="w-10 text-right text-xs font-black text-gray-700">
-                            {student.attendance_rate ?? 0}%
-                          </span>
+                        <div className="flex gap-1">
+                          {(['present','absent'] as const).map(value=>
+                            <button className={choice} key={value} disabled={busy} aria-pressed={status===value}
+                              aria-label={s.name+(value==='present'?' 출석':' 결석')}
+                              onClick={()=>{
+                                const next={...changes}
+                                if(changes[s.id]===value||(!record?.qr_review&&record?.status===value))delete next[s.id]
+                                else next[s.id]=value
+                                setChanges(next)
+                              }}>{value==='present'?'출석':'결석'}</button>)}
                         </div>
                       </div>
-                    ))}
+                    })}
                   </div>
-                </>
-              )}
-            </TabsContent>
-          </Tabs>
-        </section>
-      </div>
-    </div>
-    </>
-  )
+                </>}
+            </>}
+          </>}
+        </div>
+        {!changedScope&&panel==='settings'&&<SheetFooter>
+          <Button className="min-h-12" disabled={busy||!!invalidTime||(!inherits&&!hasSlotChanges)} onClick={()=>saveWeek()}>
+            {busy?'저장 중…':inherits?'이 반만 저장':'시간표 저장'}
+          </Button>
+        </SheetFooter>}
+        {!changedScope&&panel==='attendance'&&slot&&<SheetFooter>
+          {missingTarget&&<p role="alert">신청 명단이 바뀌었어요. 출석 관리를 다시 열어 주세요.</p>}
+          <Button className="min-h-12" disabled={busy||!dirty||attendance.isError||missingTarget}
+            onClick={()=>saveAttendance.mutate({date,clinic_slot_id:slot.id,
+              records:Object.entries(changes).map(([student_id,status])=>({student_id,status})),
+            },{onSuccess:()=>setChanges({})})}>
+            {busy?'저장 중…':dirty?Object.keys(changes).length+'명 변경 저장':'변경 저장'}
+          </Button>
+        </SheetFooter>}
+      </SheetContent>
+    </Sheet>
+  </div>
 }

@@ -68,7 +68,7 @@ export async function GET(request: Request) {
 
   const studentNames = new Map((students ?? []).map((student: StudentRow) => [student.id, student.name]))
   const attendanceByStudentDate = new Map(
-    ((attendance ?? []) as ClinicAttendance[]).map((record) => [`${record.student_id}:${record.date}`, record.status])
+    ((attendance ?? []) as ClinicAttendance[]).map((record) => [`${record.student_id}:${record.clinic_slot_id}:${record.date}`, record.status])
   )
   const summaryByStudent = new Map<string, {
     student_id: string
@@ -106,7 +106,7 @@ export async function GET(request: Request) {
     for (let date = start; date <= end; date = addDays(date, 1)) {
       if (weekdayFromDate(date) !== slot.weekday) continue
       summary.scheduled += 1
-      const status = attendanceByStudentDate.get(`${enrollment.student_id}:${date}`)
+      const status = attendanceByStudentDate.get(`${enrollment.student_id}:${slot.id}:${date}`)
       if (status === 'present') {
         summary.present += 1
       } else if (status === 'absent') {
