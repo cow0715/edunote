@@ -22,7 +22,7 @@ export function confirmAction(message:string):Promise<boolean> {
   cancel.type=accept.type='button'
   cancel.textContent='취소'
   cancel.autofocus=true
-  accept.textContent=message.includes('삭제')?'삭제':/발송|보낼까요/.test(message)?'발송':message.includes('제출')?'제출':'확인'
+  accept.textContent=message.includes('발송을 중지')?'중지':message.includes('발송을 재개')?'재개':message.includes('삭제')?'삭제':/발송|보낼까요/.test(message)?'발송':message.includes('제출')?'제출':'확인'
   actions.append(cancel,accept)
   dialog.append(title,actions)
   scope.append(dialog)

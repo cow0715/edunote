@@ -37,7 +37,7 @@ async function dispatchSignup(student: string, classId: string, roles: InviteRol
       .is('left_at', null).lte('joined_at', new Date().toISOString()).eq('class.teacher_id', config.teacher).is('class.archived_at', null).maybeSingle(),
     db.from('course_membership').select('kakao_id').eq('student_id', student).maybeSingle(),
     db.from('course_contact_link').select('relation,roster_phone').eq('student_id', student).in('relation', ['mother', 'father']),
-    db.from('course_notice_settings').select('scope,config').eq('teacher_id', config.teacher).in('scope', ['review:invite', 'review:guardian']),
+    db.from('course_notice_settings').select('scope,config').eq('teacher_id', config.teacher).in('scope', ['review:invite', 'review:guardian','dispatch:invite','dispatch:guardian']),
   ])
   if ([roster, enrollment, studentLink, guardians, settings].some(result => result.error)) throw new Error('가입 안내 정보를 확인하지 못했어요.')
   if (!roster.data || !enrollment.data) return null
@@ -53,10 +53,11 @@ async function dispatchSignup(student: string, classId: string, roles: InviteRol
     const review = reviews.get(role === 'student' ? 'review:invite' : 'review:guardian')
     const version = review?.latest
     const origin = role === 'student' ? 'https://student.chujihye.com' : 'https://parent.chujihye.com'
-    const approved = version?.status === 'APPROVED' && review?.approved?.id === version.id &&
+    const paused=settings.data?.some(row=>row.scope===(role==='student'?'dispatch:invite':'dispatch:guardian')&&row.config?.paused===true)
+    const approved = !paused && version?.status === 'APPROVED' && review?.approved?.id === version.id &&
       version.channel === config.pfId && version.origin === origin && version.copy.url === origin + '/login' &&
       version.copy.format === 'plain' && !version.copy.content.includes('#{')
-    return { role, phone, connected, waitingForStudent: role !== 'student' && !studentLink.data?.kakao_id, templateId: approved ? version?.id : undefined }
+    return { role, phone, connected, paused, waitingForStudent: role !== 'student' && !studentLink.data?.kakao_id, templateId: approved ? version?.id : undefined }
   })
   const eligible = choices.filter(item => item.phone && (!options.expectedPhone || options.expectedPhone===item.phone) && !item.waitingForStudent && item.templateId && (
     qr ? item.role === 'student' && item.connected && item.phone === qr.phone &&
@@ -67,7 +68,7 @@ async function dispatchSignup(student: string, classId: string, roles: InviteRol
   const eligibleRoles = eligible.map(item => item.role)
   if (options.preview) {
     const waiting = choices.some(item => item.waitingForStudent)
-    return { invitation, eligibleRoles, ready: eligible.length > 0, note: waiting
+    return { invitation, eligibleRoles, ready: eligible.length > 0, note: choices.every(item=>item.paused) ? '알림 관리에서 가입 안내 발송이 중지되어 있어요.' : waiting
       ? '학생 가입 후 강사가 보호자에게 직접 발송할 수 있어요.'
       : eligible.length ? '승인 완료 · 발송 가능한 번호로만 전송' : '연락처, 가입 상태와 승인 템플릿을 확인해 주세요.' }
   }

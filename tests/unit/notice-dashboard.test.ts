@@ -1,0 +1,25 @@
+import {expect,it,vi} from 'vitest'
+import {groupHistory,koreaDate,needsReview,deliveryLabel} from '@/lib/notice-dashboard'
+import {noticeRecipients} from '@/lib/notice-recipients'
+const db=vi.hoisted(()=>({match:vi.fn().mockReturnThis(),from:vi.fn().mockReturnThis(),select:vi.fn().mockReturnThis(),maybeSingle:vi.fn(),rpc:vi.fn()}))
+vi.mock('@/lib/supabase/service',()=>({createServiceClient:()=>db}))
+it('keeps separate signup runs, classes and namesakes distinct',()=>{
+  const a={id:'a',studentId:'1',classId:'1',name:'학생',date:'2026-01-01T15:00:00Z',kind:'invite' as const,detail:'어머니',account:'미가입' as const,status:'accepted'}
+  const b={...a,id:'b',detail:'아버지'}
+  expect(koreaDate(Date.parse(a.date))).toBe('2026-01-02')
+  expect(groupHistory([a,b])).toHaveLength(1)
+  for(const change of [{studentId:'2'},{classId:'2'},{date:'2026-01-01T15:03:00Z'},{date:'2026-01-01T14:59:59Z'}])expect(groupHistory([a,{...b,...change}])).toHaveLength(2)
+  expect(deliveryLabel(a)).toContain('결과 대기')
+  expect(needsReview({...a,status:'failed'})).toBe(true)
+})
+it('blocks dispatch on pause or lookup error and separates correction from arrival',async()=>{
+  vi.stubEnv('COURSE_REVIEW_TEACHER_ID','t')
+  try{
+    db.maybeSingle.mockResolvedValueOnce({data:{config:{paused:true}}}).mockResolvedValueOnce({error:true})
+    expect(await noticeRecipients('attendance','a',['s'],true,1)).toMatchObject([{mobile:null,reason:'paused'}])
+    expect(db.match).toHaveBeenCalledWith({teacher_id:'t',scope:'dispatch:correction'})
+    await expect(noticeRecipients('attendance','a',['s'],true)).rejects.toThrow()
+    expect(db.match).toHaveBeenCalledWith({teacher_id:'t',scope:'dispatch:attendance'})
+    expect(db.rpc).not.toHaveBeenCalled()
+  }finally{vi.unstubAllEnvs()}
+})

@@ -1,4 +1,5 @@
 'use server'
+import {channels,dispatchKey,type Channel} from '@/lib/notice-dashboard'
 import {directPortalEnabled} from '@/lib/direct-portal'
 import {signupTestPhone,sendSignupTest} from '@/lib/signup-delivery'
 import {invitationRecipient} from '@/lib/invite-delivery'
@@ -58,7 +59,7 @@ export async function guardianInvitePath(classId:string,id:string,role:InviteRol
 export async function planningRoster(){
   const owner=await noticeOwner()
   const members=await noticeRoster(owner,'all')
-  return members.filter(m=>m.classIds.length).map(({id,name,classIds,phone,status,guardians})=>({id,name,classIds,phone,status,guardians}))
+  return members.filter(m=>m.classIds.length).map(({id,name,classIds,phone,status,guardians,linked})=>({id,name,classIds,phone,status,guardians,linked}))
 }
 
 export async function videoExamples(classId:string){
@@ -92,4 +93,14 @@ export async function testSignupText(classId:string,id:string,role:InviteRole) {
   const path=role==='student'?'join?invite='+encodeURIComponent(await issueStudentLink(classId,id)):
     (await guardianInvitePath(classId,id,role)).replace('/api/auth/course/login?','join?')
   return sendSignupTest(row,role,(role==='student'?invitation.student:invitation.parent)||'',path)
+}
+
+export async function setNoticePaused(key:Channel,paused:boolean){
+  const {db,teacher}=await noticeOwner()
+  if(teacher!==process.env.COURSE_REVIEW_TEACHER_ID||!Object.hasOwn(channels,key)||typeof paused!=='boolean')throw Error('권한을 확인하세요.')
+  const saved=await db.from('course_notice_settings').upsert({
+    teacher_id:teacher,scope:dispatchKey(key),config:{paused},updated_at:new Date().toISOString(),
+  })
+  if(saved.error)throw saved.error
+  revalidatePath('/notifications')
 }

@@ -1,3 +1,4 @@
+import {dispatchKey} from './notice-dashboard'
 import {createServiceClient} from './supabase/service'
 import {koreanKakaoMobile} from './course-kakao-phone'
 
@@ -8,7 +9,14 @@ type Recipient={sid:string;recipient_role:'student'|'mother'|'father';mobile:str
 export async function noticeRecipients(kind:Kind,event:string,students:string[],record:boolean,revision=0){
   const teacher=process.env.COURSE_REVIEW_TEACHER_ID
   if(!teacher||!students.length)return []
-  const {data,error}=await createServiceClient().rpc('course_notice_recipients',{
+  const db=createServiceClient()
+  const scope=dispatchKey(kind==='attendance'&&revision>0?'correction':kind)
+  const gate=await db.from('course_notice_settings').select('config').match({teacher_id:teacher,scope}).maybeSingle()
+  if(gate.error)throw Error('발송 설정 조회 실패')
+  if(gate.data?.config?.paused===true){
+    return students.map(sid=>({sid,recipient_role:'student' as const,mobile:null,reason:'paused'}))
+  }
+  const {data,error}=await db.rpc('course_notice_recipients',{
     p_teacher:teacher,p_kind:kind,p_event:event,p_students:students,p_record:record,p_revision:revision,
   })
   if(error||!Array.isArray(data))throw Error('알림 수신 자격 조회 실패')

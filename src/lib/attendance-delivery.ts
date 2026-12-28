@@ -73,6 +73,7 @@ export async function dispatchAttendance({id,revision,previous}:Event){
     }
     const permissions=await noticeRecipients('attendance',id,[row.student_id],true,revision)
     if(!permissions.length)return
+    if(permissions.some(r=>r.reason==='paused')){outcome='disabled';return}
     for(const [key,phone] of recipients){
       const allowed=permissions.some(r=>r.mobile===phone&&(
         (r.recipient_role==='mother'&&phone===koreanKakaoMobile(student.mother_phone))||

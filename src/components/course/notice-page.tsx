@@ -1,23 +1,40 @@
+import {createHash} from 'node:crypto'
+import {channelKeys,dispatchKey,type DispatchMap} from '@/lib/notice-dashboard'
+import {directPortalEnabled} from '@/lib/direct-portal'
+import type {Reviews} from '@/lib/talk-review'
+import {koreanKakaoMobile} from '@/lib/course-kakao-phone'
 import {signupAccount,signupReceipts} from '@/lib/signup-history'
 import {lessonDispatchEnabled} from '@/lib/course-retry-delivery'
 import {noticeOwner} from './notice-data'
 import {NoticeCenter} from './notice-center'
 import {blockedNotice,defaults,type Held} from '@/lib/notice-center'
 
-export async function NoticePage({requested,showHistory}:{requested?:string;showHistory?:boolean}){
+export async function NoticePage({requested,showHistory,until}:{requested?:string;showHistory?:boolean;until?:string}){
   const {db,classes,teacher}=await noticeOwner()
   const classId=classes.find(c=>c.id===requested)?.id??'all'
   const ids=classes.filter(c=>classId==='all'||classId===c.id).map(c=>c.id)
+  const cutoff=until&&/^\d{4}-\d{2}-\d{2}$/.test(until)&&Number.isFinite(Date.parse(until))?until+'T23:59:59.999999+09:00':null
+  const holds=db.from('course_notice_hold').select('id,class_id,student_id,kind,event_key,detail,created_at,blocked_reason').in('class_id',ids).order('created_at',{ascending:false}).limit(300)
+  const arrivals=db.from('attendance_delivery').select('attendance_id,revision,recipient,state,created_at,attendance!inner(class_id,student_id)').in('attendance.class_id',ids).order('created_at',{ascending:false}).limit(300)
+  const online=db.from('course_online_notice').select('student_id,test_id,status,updated_at,course_online_vocab!inner(vocab_test!inner(title,week!inner(class_id)))').in('course_online_vocab.vocab_test.week.class_id',ids).order('updated_at',{ascending:false}).limit(300)
   const sms=db.from('message_log')
-    .select('id,student_id,week_id,sent_at,message_type,student!inner(teacher_id),'+(classId==='all'?'week(class_id)':'week!inner(class_id)'))
+    .select('id,student_id,week_id,sent_at,status,message_type,student!inner(teacher_id),'+(classId==='all'?'week(class_id)':'week!inner(class_id)'))
     .eq('student.teacher_id',teacher).order('sent_at',{ascending:false}).limit(300)
   if(classId!=='all')sms.eq('week.class_id',classId)
-  const [students,settings,logs,weeks,texts]=await Promise.all([
+  if(cutoff){
+    sms.lte('sent_at',cutoff)
+    holds.lte('created_at',cutoff)
+    arrivals.lte('created_at',cutoff)
+    online.lte('updated_at',cutoff)
+  }
+  const [students,settings,logs,weeks,texts,arrivalRows,onlineRows]=await Promise.all([
     db.from('student').select('id,name,phone,mother_phone,father_phone').eq('teacher_id',teacher),
     db.from('course_notice_settings').select('scope,config').eq('teacher_id',teacher).not('scope','like','asset:%'),
-    ids.length?db.from('course_notice_hold').select('id,class_id,student_id,kind,event_key,detail,created_at,blocked_reason').in('class_id',ids).order('created_at',{ascending:false}).limit(300):{data:[],error:null},
+    ids.length?holds:{data:[],error:null},
     ids.length?db.from('week').select('id,class_id').in('class_id',ids):{data:[],error:null},
-    sms.returns<{id:string;student_id:string;sent_at:string;message_type:string|null;week:{class_id:string}|null}[]>(),
+    sms.returns<{id:string;student_id:string;sent_at:string;status:string;message_type:string|null;week:{class_id:string}|null}[]>(),
+    ids.length?arrivals:{data:[],error:null},
+    ids.length?online:{data:[],error:null},
   ])
   if(students.error||settings.error||logs.error||weeks.error)throw students.error||settings.error||logs.error||weeks.error
   const base=settings.data.find(r=>r.scope==='all')?.config??defaults()
@@ -73,11 +90,31 @@ export async function NoticePage({requested,showHistory}:{requested?:string;show
     if(r.kind==='vocab')vocabHolds.set([r.class_id,r.student_id,r.event_key].join(':'),entry)
     return entry
   }).filter(entry=>entry.kind!=='mock' || entry.status!=='승인 대기')
+  for(const row of arrivalRows.data??[]){
+    const a=row.attendance as unknown as {student_id:string;class_id:string}
+    if(!a||!ids.includes(a.class_id))continue
+    const person=people.get(a.student_id)
+    const match=(value:unknown)=>{
+      const phone=koreanKakaoMobile(value)
+      return phone&&createHash('sha256').update(row.attendance_id+':'+phone).digest('hex')===row.recipient
+    }
+    const detail=match(person?.mother_phone)?'어머니':match(person?.father_phone)?'아버지':'보호자'
+    const group='arrival:'+row.attendance_id+':'+row.revision
+    history.push({id:group+':'+history.length,group,studentId:a.student_id,classId:a.class_id,name:name(a.student_id),
+      kind:row.revision?'correction':'arrival',detail,status:row.state,date:row.created_at})
+  }
+  for(const row of onlineRows.data??[]){
+    const test=(row.course_online_vocab as unknown as {vocab_test:{title:string;week:{class_id:string}}})?.vocab_test
+    if(!test?.week||!ids.includes(test.week.class_id))continue
+    if(row.status==='skipped'&&logs.data.some(l=>l.student_id===row.student_id&&l.event_key==='online:'+row.test_id+':0:student'))continue
+    history.push({id:'online:'+row.test_id+':'+row.student_id,studentId:row.student_id,classId:test.week.class_id,
+      name:name(row.student_id),kind:'online',detail:test.title,date:row.updated_at,status:row.status})
+  }
   for(const row of texts.data??[]){
     const detail=row.message_type==='mock_exam_report'?'모의고사 리포트':row.message_type==='report_card'?'성적표':'일반·클리닉 문자'
     const group=classes.find(g=>g.id===row.week?.class_id)
     if(classId!=='all'&&group?.id!==classId)continue
-    history.push({classId:group?.id??'',id:'sms:'+row.id,name:name(row.student_id),kind:'sms',detail,date:row.sent_at,status:'문자 발송 기록'})
+    history.push({classId:group?.id??'',studentId:row.student_id,id:'sms:'+row.id,name:name(row.student_id),kind:'sms',detail,date:row.sent_at,status:row.status||'문자 발송 기록'})
   }
   for(let i=0;i<weeks.data.length;i+=100){
     const batch=weeks.data.slice(i,i+100)
@@ -85,7 +122,9 @@ export async function NoticePage({requested,showHistory}:{requested?:string;show
     if(tests.error)throw tests.error
     for(let j=0;j<tests.data.length;j+=100){
       const group=tests.data.slice(j,j+100)
-      const records=await db.from('course_vocab_retry_notice').select('student_id,delivery_status,created_at,test_id,round_number').in('test_id',group.map(t=>t.id)).not('delivery_status','in','(preview,pending)').order('created_at',{ascending:false}).limit(300)
+      const query=db.from('course_vocab_retry_notice').select('student_id,delivery_status,created_at,test_id,round_number').in('test_id',group.map(t=>t.id)).not('delivery_status','in','(preview,pending)').order('created_at',{ascending:false}).limit(300)
+      if(cutoff)query.lte('created_at',cutoff)
+      const records=await query
       if(records.error)throw records.error
       for(const r of records.data){
         const week=group.find(t=>t.id===r.test_id)?.week_id
@@ -102,10 +141,36 @@ export async function NoticePage({requested,showHistory}:{requested?:string;show
     }
   }
   history.sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))
-  const reviews=Object.fromEntries(settings.data.filter(r=>r.scope.startsWith('review:')).map(r=>[r.scope.slice(7),r.config]))
+  const reviews:Reviews=Object.fromEntries(settings.data.filter(r=>r.scope.startsWith('review:')).map(r=>[r.scope.slice(7),r.config]))
   const canRead=teacher===process.env.COURSE_REVIEW_TEACHER_ID
   const reviewEnabled=process.env.COURSE_ALIMTALK_REVIEW_RELEASE==='approved'&&canRead
-  return <NoticeCenter lessonsEnabled={canRead&&lessonDispatchEnabled()} showHistory={showHistory} reviews={reviews} canRead={canRead} reviewEnabled={reviewEnabled} smsError={!!texts.error} classId={classId} classes={classes} overrides={overrides}
+  const env=process.env
+  const connected=!!(env.SOLAPI_API_KEY&&env.SOLAPI_API_SECRET&&env.SOLAPI_KAKAO_PF_ID)
+  const dispatch:DispatchMap={}
+  for(const key of channelKeys){
+    const paused=settings.data.find(r=>r.scope===dispatchKey(key))?.config?.paused===true
+    const external=key==='online'?env.SOLAPI_ONLINE_VOCAB_TEMPLATE_ID:key==='attendance'?env.SOLAPI_ATTENDANCE_TEMPLATE_ID:key==='correction'?env.SOLAPI_ATTENDANCE_CORRECTION_TEMPLATE_ID:undefined
+    let unavailable:string|undefined
+    if(!canRead||!connected)unavailable='채널 연결 필요'
+    else if(env.VERCEL_ENV!=='production')unavailable='운영 전용'
+    else if(key==='attendance'||key==='correction'||key==='online'){
+      if(!external)unavailable='템플릿 연결 필요'
+      else if(key==='online'?env.ONLINE_VOCAB_RELEASE!=='approved'||env.COURSE_ALIMTALK_RELEASE!=='approved':
+        env.COURSE_ATTENDANCE_RELEASE!=='approved'||!lessonDispatchEnabled())unavailable='운영 승인 필요'
+    }else{
+      const signup=key==='invite'||key==='guardian'
+      const v=reviews[key]?.latest
+      const origin=key==='guardian'?'https://parent.chujihye.com':'https://student.chujihye.com'
+      if(!v?.id||v.status!=='APPROVED'||reviews[key]?.approved?.id!==v.id)unavailable='검수 확인 필요'
+      else if(v.channel!==env.SOLAPI_KAKAO_PF_ID||v.origin!==origin||(signup?
+        v.copy.url!==origin+'/login'||v.copy.format!=='plain'||v.copy.content.includes('#{'):
+        v.n<2||v.copy.url!=='#{이동경로}'))unavailable='템플릿 확인 필요'
+      else if(signup?!directPortalEnabled||env.COURSE_SIGNUP_ALIMTALK_RELEASE!=='approved':!lessonDispatchEnabled())unavailable='운영 승인 필요'
+    }
+    dispatch[key]={paused,unavailable,configured:!!external}
+  }
+  return <NoticeCenter dispatch={dispatch} until={cutoff?until:undefined} fallback={env.COURSE_ATTENDANCE_SMS_RELEASE==='approved'&&!!env.SOLAPI_SENDER}
+    incomplete={!!arrivalRows.error||!!onlineRows.error} lessonsEnabled={canRead&&lessonDispatchEnabled()} showHistory={showHistory} reviews={reviews} canRead={canRead} reviewEnabled={reviewEnabled} smsError={!!texts.error} classId={classId} classes={classes} overrides={overrides}
     reportStudents={students.data.map(s=>({id:s.id,name:s.name})).sort((a,b)=>a.name.localeCompare(b.name,'ko'))} base={base} history={history.slice(0,300)}
-    connected={!!(process.env.SOLAPI_API_KEY&&process.env.SOLAPI_API_SECRET&&process.env.SOLAPI_KAKAO_PF_ID)}/>
+    connected={connected}/>
 }
