@@ -87,8 +87,9 @@ it('shows contact details on demand without losing the selected sort',()=>{
 it('separates manual invitations and previews a rule using sample data',()=>{
   render(<NoticeCenter classId="all" classes={[]} base={defaults()} history={[]} connected={false}/>)
   expect(screen.queryByLabelText('가입 안내 받는 사람')).toBeNull()
-  expect(screen.getByText('자동 발송 중지')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button',{name:'자동 발송'}))
+  expect(screen.getByText('가입 현황')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button',{name:'발송 설정'}))
+  fireEvent.click(screen.getByRole('button',{name:'조건 시뮬레이션'}))
   fireEvent.click(screen.getByRole('button',{name:/숙제 미완료/}))
   fireEvent.change(screen.getByLabelText('숙제 미완료 받는 사람'),{target:{value:'parent'}})
   fireEvent.click(screen.getByRole('button',{name:'숙제 미완료 미리보기'}))
@@ -165,7 +166,9 @@ it('separates held invitations from legacy text records without showing signup S
   fireEvent.click(screen.getByRole('button',{name:'보류'}))
   expect(screen.getByText('보류 · 미발송')).toBeTruthy()
   expect(screen.queryByText('일반·클리닉 문자')).toBeNull()
-  fireEvent.click(screen.getByRole('button',{name:'문자'}))
+  fireEvent.click(screen.getByRole('button',{name:'필터 초기화'}))
+  fireEvent.click(screen.getByRole('button',{name:'상세 필터'}))
+  fireEvent.change(screen.getByLabelText('채널'),{target:{value:'문자'}})
   expect(screen.getByText('일반·클리닉 문자')).toBeTruthy()
   expect(screen.queryByText('보류 · 미발송')).toBeNull()
   fireEvent.click(screen.getByRole('button',{name:'메시지 관리'}))
@@ -174,10 +177,12 @@ it('separates held invitations from legacy text records without showing signup S
 
 it('groups identical rules but keeps a different recipient setting visible',async()=>{
   const {planningRoster}=await import('@/components/course/notice-actions')
-  vi.mocked(planningRoster).mockResolvedValueOnce([{id:'x',classIds:['a','b','c'],name:'테스트',phone:'',status:'미가입',guardians:[]}])
+  vi.mocked(planningRoster).mockResolvedValueOnce([]).mockResolvedValueOnce([{linked:false,id:'x',classIds:['a','b','c'],name:'테스트',phone:'',status:'미가입',guardians:[]}])
   const special=defaults()
   special.rules.homework.parent=false
   render(<NoticeCenter classId="all" classes={['a','b','c'].map(id=>({id,name:id}))} base={defaults()} overrides={{c:special}} history={[]} connected={false}/>)
+  fireEvent.click(screen.getByRole('button',{name:'발송 설정'}))
+  fireEvent.click(screen.getByRole('button',{name:'예상 일정'}))
   await screen.findByText(/조건별 알림 ·/)
   expect(screen.getAllByText('숙제 미완료')).toHaveLength(2)
   expect(screen.getAllByText('단어 재시험')).toHaveLength(1)
@@ -202,6 +207,10 @@ it('opens only the failed student by id and keeps the search after closing',()=>
   ]} connected={false}/>)
   const search=screen.getByLabelText('발송 이력 검색') as HTMLInputElement
   fireEvent.change(search,{target:{value:'동명이인'}})
+  expect(screen.queryByRole('button',{name:'동명이인 연락처 확인'})).toBeNull()
+  const row=screen.getByRole('button',{name:/동명이인.*발송 실패/})
+  fireEvent.click(row)
+  expect(row.getAttribute('aria-expanded')).toBe('true')
   fireEvent.click(screen.getByRole('button',{name:'동명이인 연락처 확인'}))
   expect((screen.getByLabelText('이름 *') as HTMLInputElement).value).toBe('가상 A')
   fireEvent.click(screen.getByRole('button',{name:'닫기'}))
@@ -210,7 +219,8 @@ it('opens only the failed student by id and keeps the search after closing',()=>
 
 it('shows unsaved automation controls only after a change and restores the saved rule',()=>{
   render(<NoticeCenter classId="all" classes={[]} base={defaults()} history={[]} connected={false}/>)
-  fireEvent.click(screen.getByRole('button',{name:'자동 발송'}))
+  fireEvent.click(screen.getByRole('button',{name:'발송 설정'}))
+  fireEvent.click(screen.getByRole('button',{name:'조건 시뮬레이션'}))
   expect(screen.queryByRole('button',{name:'설정 저장'})).toBeNull()
   fireEvent.click(screen.getByRole('button',{name:/숙제 미완료/}))
   const field=screen.getByLabelText('숙제 미완료 받는 사람') as HTMLSelectElement
