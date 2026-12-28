@@ -1,9 +1,10 @@
+import { postFiles, postLinks } from './post-media'
 import { HomepageSelect } from '../homepage-select'
 import { useState } from 'react'
 import { Download } from 'lucide-react'
 import { previewPosts, type ClassOption } from './audience'
 import type { Item } from './catalog'
-import { safeLink, type Document, type Images } from './model'
+import { type Document, type Images } from './model'
 import { Rich } from './rich'
 import './board-preview.css'
 
@@ -19,8 +20,8 @@ function Post({item, images, download}: Pick<Props, 'images'|'download'> & {item
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
   const f = item.fields || {}
-  const link = safeLink(item.link)
-  async function getFile() {
+  const links = postLinks(item)
+  async function getFile(f: {file:string; filename:string}) {
     setBusy(true)
     setError(false)
     try { await download(f.file, f.filename) }
@@ -36,8 +37,8 @@ function Post({item, images, download}: Pick<Props, 'images'|'download'> & {item
     {[{image: item.image, alt: item.alt}, ...(item.photos || [])].map(({image, alt}, i) =>
       // eslint-disable-next-line @next/next/no-img-element -- the editor holds local and private image data.
       image && images[image] && <img key={i} src={images[image]} alt={alt || item.title}/>)}
-    {link && <a href={link} target="_blank" rel="noopener noreferrer">관련 링크 ↗</a>}
-    {f.file && <button disabled={busy} onClick={getFile}><Download size={16} aria-hidden/>{f.filename || '첨부파일'}</button>}
+    {links.map((link,i) => <a key={i} href={link} target="_blank" rel="noopener noreferrer">관련 링크 {links.length > 1 && i+1} ↗</a>)}
+    {postFiles(item).map(f => <button key={f.file} disabled={busy} onClick={() => getFile(f)}><Download size={16} aria-hidden/>{f.filename || '첨부파일'}</button>)}
     {error && <p role="alert">첨부파일을 열 수 없습니다.</p>}
   </details>
 }

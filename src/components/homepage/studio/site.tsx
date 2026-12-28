@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from 're
 import { CalendarDays, ChevronLeft, ChevronRight, Download, LoaderCircle, RotateCw, Pin, ArrowRight, ArrowUp, ArrowUpRight, ChevronDown, ChevronUp, Menu, X, Search, PenLine, MessageSquareText, Megaphone } from 'lucide-react'
 import { category, publicItems, type Item, type Section } from './catalog'
 import { safeLink, youtubeId, type Document, type Images } from './model'
+import { postFiles } from './post-media'
 import { Rich } from './rich'
 
 export type AskStatus = 'ready' | 'paused' | 'offline'
@@ -205,7 +206,7 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
   }
   function body(b:Item,paired=false,inlineFile=true){
     const f=b.fields||{}
-    if(!b.text.trim()&&!b.image&&!b.photos?.length&&!safeLink(b.link||'')&&
+    if(!b.extraFiles?.length&&!b.extraLinks?.length&&!b.text.trim()&&!b.image&&!b.photos?.length&&!safeLink(b.link||'')&&
       !f.career&&(paired||!f.book)&&!(inlineFile&&f.file))return null
     const video=b.kind==='video' && youtubeId(b.link)
     return <div className="prose">
@@ -215,7 +216,12 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
       {picture(b.image,b.alt||name(b))}
       {!!b.photos?.length&&<div className="album">{b.photos.map(p=>picture(p.image,p.alt))}</div>}
       {video?<iframe title={name(b)} referrerPolicy="strict-origin-when-cross-origin" loading="lazy" allowFullScreen src={'https://www.youtube-nocookie.com/embed/'+video}/>:<Out url={b.link}>{category(b)==='book'?'교재 보기':'자세히 보기'}</Out>}
-      {inlineFile&&f.file&&<Attachment item={b} download={download}/>}
+      {b.extraLinks?.map((url,i)=><Out key={i} url={url}>{'링크 '+(i+2)}</Out>)}
+      {!!b.extraFiles?.length && postFiles(b).map((file,i)=>
+        <Attachment key={file.file} item={{...b,id:b.id+'-file-'+i,title:file.filename,fields:file}} download={download}>
+          {file.filename || '첨부파일 '+(i+1)}
+        </Attachment>)}
+      {inlineFile&&!b.extraFiles?.length&&f.file&&<Attachment item={b} download={download}/>}
     </div>
   }
 
@@ -233,7 +239,7 @@ export function Site({doc,images,failed,answers=[],download,qaError=false,loadin
   function list(rows:Item[],empty:string,label:string){
     if(!rows.length)return <p className="empty">{empty}</p>
     return <>{rows.slice(0,label==='자주 묻는 질문'||showAll.includes(label)?undefined:4).map(b=>{
-      const file=b.fields?.file
+      const file=!b.extraFiles?.length&&b.fields?.file
       const content=body(b,false,false)
       const title=<>
         {b.fields?.pin==='yes'?<em>{category(b)==='resource'?<Pin size={16} role="img" aria-label="고정"/>:'필독'}</em>:b.fields?.category&&<em>{b.fields.category}</em>}

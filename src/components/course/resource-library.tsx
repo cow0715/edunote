@@ -47,7 +47,7 @@ export function ResourceLibrary({posts, showPublicResources = false, feedback, m
   const visible = rows.filter(item => {
     if (week && String(item.week) !== week || kind && item.kind !== kind) return false
     const {title, category, file, text} = item.post
-    return !term || [title, category, file?.name, text].some(value => value && normalize(value).includes(term))
+    return !term || [title, category, file?.name, ...(item.post.extraFiles ?? []).map(f => f.name), text].some(value => value && normalize(value).includes(term))
   })
   // Mount only one detail. In particular, phones should not fetch hidden images.
   const active = visible.find(item => item.post.id === selected)?.post ?? (wide ? visible[0]?.post : undefined)

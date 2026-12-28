@@ -5,15 +5,17 @@ export type NoticeInfo = {
   date: string
   text: string
   link: string
+  extraLinks?: string[]
+  extraFiles?: {name: string; type: string}[]
   file: {name: string; type: string} | null
   images: {asset: string; alt: string}[]
   pinned: boolean
 }
 
 // Dates, question numbers and ranges must not place a resource in a single week.
-export function resourceWeek(post: Pick<NoticeInfo, 'title' | 'category' | 'file'>): number | null {
+export function resourceWeek(post: Pick<NoticeInfo, 'title' | 'category' | 'file' | 'extraFiles'>): number | null {
   let week: number | null = null
-  for (const value of [post.category, post.title, post.file?.name ?? '']) {
+  for (const value of [post.category, post.title, post.file?.name ?? '', ...(post.extraFiles ?? []).map(f => f.name)]) {
     const text = value.normalize('NFKC')
     if (/\d\s*[-~–—,·/.]\s*\d+\s*주차|week\s*\d+\s*[-~–—,·/.]\s*\d/i.test(text)) return null
     const labels = /(?:제\s*)?(\d+)\s*주차(?![a-z0-9장])|(?:^|[^a-z0-9])week\s*(\d+)(?![a-z0-9])/gi
@@ -37,6 +39,7 @@ export async function noticeFingerprint(post: NoticeInfo, readerKey: string): Pr
     const data = JSON.stringify([
       readerKey, post.id, post.title, post.category, post.date, post.text, post.link, post.pinned,
       post.file && [post.file.name, post.file.type], post.images.map(({asset, alt}) => [asset, alt]),
+      ...(post.extraFiles ?? []).map(f => [f.name, f.type]), ...(post.extraLinks ?? []),
     ])
     const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(data))
     return Array.from(new Uint8Array(hash, 0, 16), byte => byte.toString(16).padStart(2, '0')).join('')

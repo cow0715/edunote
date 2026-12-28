@@ -1,5 +1,6 @@
 'use client'
 
+import { postFiles } from './post-media'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { demoAnswers, type DemoControls } from './demo-types'
@@ -33,7 +34,7 @@ function CloudPreview({ doc, images, mobile, download, askStatus, fallback }: {
     const files = new Map<string, string>()
     const used: Images = {}
     for (const b of doc.blocks as Item[]) {
-      if (b.fields?.file) files.set(b.fields.file, b.fields.filename ?? '')
+      for (const {file, filename} of postFiles(b)) files.set(file, filename)
       for (const id of [b.image, ...(b.photos ?? []).map(p => p.image)]) {
         if (id && images[id]?.startsWith('data:image/')) used[id] = images[id]
       }

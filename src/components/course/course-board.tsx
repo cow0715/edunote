@@ -197,10 +197,10 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
     void refresh('게시물이 변경됐어요. 목록을 다시 확인해 주세요.')
   }
 
-  async function download(post: NoticeInfo, href: string) {
+  async function download(filename: string, href: string) {
     const current = request.current
-    if (base === null || !current || !post.file || busy) return
-    setBusy(post.id)
+    if (base === null || !current || busy) return
+    setBusy(href)
     setMessage('')
     try {
       const result = await fetch(boardUrl(href), {cache: 'no-store', signal: current.signal, referrerPolicy: 'no-referrer'})
@@ -216,7 +216,7 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = post.file.name
+      link.download = filename
       document.body.append(link)
       link.click()
       link.remove()
@@ -240,12 +240,15 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
 
   const path=(post:NoticeInfo)=>base+'/'+encodeURIComponent(post.id)+'/'
   function attachment(post:NoticeInfo) {
-    return post.file && <button type="button" disabled={!!busy} onClick={()=>void download(post,path(post)+'file')}
-      aria-label={post.file.name+' 내려받기'} className="flex min-h-12 w-full items-center gap-2 rounded-xl bg-[var(--share-box)] px-3 py-2 text-left text-sm disabled:opacity-60">
-      <b className="text-xs text-[var(--share-blue-deep)]">{post.file.type.toUpperCase()}</b>
-      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{post.file.name}</span>
-      {busy===post.id?'받는 중…':<Download className="shrink-0" size={18} aria-hidden/>}
-    </button>
+    return post.file && [post.file, ...(post.extraFiles ?? [])].map((file, index) => {
+      const href = path(post) + (index ? 'file-' + index : 'file')
+      return <button key={href} type="button" disabled={!!busy} onClick={()=>void download(file.name, href)}
+      aria-label={file.name+' 내려받기'} className="mt-2 flex min-h-12 w-full items-center gap-2 rounded-xl bg-[var(--share-box)] px-3 py-2 text-left text-sm disabled:opacity-60">
+      <b className="text-xs text-[var(--share-blue-deep)]">{file.type.toUpperCase()}</b>
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{file.name}</span>
+      {busy===href?'받는 중…':<Download className="shrink-0" size={18} aria-hidden/>}
+      </button>
+    })
   }
   function detail(post:NoticeInfo) {
     return <div className="grid min-w-0 grid-cols-1 gap-3 py-2 text-[15px] leading-relaxed [overflow-wrap:anywhere]">
@@ -258,8 +261,8 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
         return <Image unoptimized key={key} width={700} height={500} className="h-auto w-full rounded-xl" alt={img.alt}
           src={boardUrl(path(post)+img.asset)} onError={()=>{setFailedImages(list=>[...list,key]);removed()}} referrerPolicy="no-referrer"/>
       })}
-      {post.link && <a href={post.link} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center gap-1 font-semibold text-[var(--share-blue-deep)]">
-        링크 열기 <ArrowUpRight aria-hidden size={16}/></a>}
+      {post.link && [post.link, ...(post.extraLinks ?? [])].map((link,i) => <a key={i} href={link} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center gap-1 font-semibold text-[var(--share-blue-deep)]">
+        링크 열기 {post.extraLinks?.length ? i+1 : null} <ArrowUpRight aria-hidden size={16}/></a>)}
     </div>
   }
   if (resources && onBack) return <ResourceLibrary showPublicResources={student} posts={feed.posts.filter(p=>p.section==='resource')}

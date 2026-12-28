@@ -241,3 +241,21 @@ it('rechecks child contact and token rotation before downloading despite a stude
   await expectUnavailable(401, guardian)
   expect(mocks.student).not.toHaveBeenCalled()
 })
+
+it('projects safe links and checks access again for additional file slots', async () => {
+  const {tables} = setup()
+  const key = file.replace('.pdf', '.mp3')
+  tables.homepage_course_post = [{...post,body:{...post.body,
+    link:'https://example.org/1', extraLinks:['javascript:alert(1)','https://example.org/2'],
+    extraFiles:[{file:key,filename:'듣기.mp3'}],
+  }}]
+  const {posts} = await (await courseBoard()).json()
+  expect(posts[0].extraLinks).toEqual(['https://example.org/2'])
+  expect(posts[0].extraFiles).toEqual([{name:'듣기.mp3',type:'mp3'}])
+  expect((await courseBoardAsset(post.id,'file-1')).status).toBe(200)
+  expect(download).toHaveBeenCalledWith(key)
+  expect((await courseBoardAsset(post.id,'file-2')).status).toBe(404)
+  tables.class_student = []
+  expect((await courseBoardAsset(post.id,'file-1')).status).toBe(403)
+  expect(download).toHaveBeenCalledOnce()
+})

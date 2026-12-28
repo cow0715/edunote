@@ -1,3 +1,4 @@
+import { postFiles } from './post-media'
 import type { Item } from './catalog'
 import type { Document } from './model'
 
@@ -114,7 +115,7 @@ export function validateTargets(doc: Document, classes?: ClassOption[]) {
     const error = audienceError(item, classes)
     if (error) throw new Error((item.title || '게시글') + ' · ' + error)
     const assets = item.visible && audienceOf(item).web ? shared : restricted
-    for (const key of [item.image, item.fields?.file, ...(item.photos || []).map(p => p.image)]) {
+    for (const key of [item.image, ...postFiles(item).map(f => f.file), ...(item.photos || []).map(p => p.image)]) {
       if (key && key !== 'syntax' && key !== 'collection') assets.add(key)
     }
   }

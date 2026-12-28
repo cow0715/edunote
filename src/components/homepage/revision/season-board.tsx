@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { ArrowLeft, ArrowRight, ChevronRight, Download, LockKeyhole, PenLine, Search } from 'lucide-react'
-import { safeLink } from '../studio/asset-keys'
+import { postFiles, postLinks } from '../studio/post-media'
 import type { Item } from '@/components/homepage/studio/catalog'
 import { boards, routes, type BoardKind } from './routes'
 import type { Answer } from '@/components/homepage/studio/site'
@@ -27,7 +27,7 @@ export type WebsiteBoard = {
 export function SeasonBoard({kind,params,notices,data,band}:{
   kind:BoardKind; params:URLSearchParams; notices:Item[]; data?:WebsiteBoard; band:React.ReactNode
 }){
-  const [downloadState,setDownloadState]=useState<'idle'|'loading'|'error'>('idle')
+  const [downloadState,setDownloadState]=useState('idle')
   const category=params.get('category')||''
   const query=params.get('q')||''
   const id=params.get('id')
@@ -43,18 +43,19 @@ export function SeasonBoard({kind,params,notices,data,band}:{
   const posts=kind==='replay'||resources?published.filter(item=>item.section==='resource'&&(item.fields?.video==='yes')===(kind==='replay'))
     :[...notices,...published.filter(item=>item.section==='notice'&&!notices.some(n=>n.id===item.id||n.title===item.title))]
   const categories=[...new Set([...tabs[kind],...posts.map(p=>p.fields?.category).filter((label):label is string=>Boolean(label))])]
-  const rows=questions?(data?.answers??[]).map(a=>({...a,date:'',file:'',filename:''}))
+  const rows=questions?(data?.answers??[]).map(a=>({...a,date:''}))
     :posts.map(n=>({
       id:n.id,title:n.title,body:n.text,category:n.fields?.category||'공지',date:n.fields?.date,answer:'',
-      file:n.fields?.file,filename:n.fields?.filename,
     }))
   const titles=(data?.locked??[]).filter(r=>r.board===kind&&/^[a-zA-Z0-9_-]{1,160}$/.test(r.id))
   rows.push(...titles.map(t=>({
-    id:'locked:'+t.id,title:t.title,category:'',body:'',date:'',answer:'',file:'',filename:'',
+    id:'locked:'+t.id,title:t.title,category:'',body:'',date:'',answer:'',
   })))
   const selected=rows.find(r=>r.id===id)
   const locked=titles.find(t=>'locked:'+t.id===id)
-  const link=published.find(item=>item.id===id)?.link
+  const current=!locked&&!questions&&published.find(item=>item.id===id)
+  const links=current?postLinks(current):[]
+  const files=current?postFiles(current):[]
   const visible=rows.filter(r=>(!category||category===r.category)&&
     [r.title,r.body,r.answer].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
   const back=href({})
@@ -72,15 +73,15 @@ export function SeasonBoard({kind,params,notices,data,band}:{
           {locked.family&&<a className="return" href={'https://parent.chujihye.com/#board='+locked.id}>학부모 로그인 <ArrowRight size={17}/></a>}
           <a className="return" href={routes.consult}>수강 문의 <ArrowRight size={17}/></a>
         </div>}
-        {!locked&&link&&safeLink(link)&&<a className="return" href={link} target="_blank" rel="noopener noreferrer">{kind==='replay'?'영상 보기':'링크 열기'} <ArrowRight size={17}/></a>}
+        {links.map((link,i)=><a key={i} className="return" href={link} target="_blank" rel="noopener noreferrer">{kind==='replay'?'영상 보기':'링크 열기'} {links.length>1&&i+1} <ArrowRight size={17}/></a>)}
         {/* eslint-disable-next-line @next/next/no-img-element -- Pages serves the authorized attachment as a local blob. */}
         {!locked&&data?.image&&<img src={data.image} alt={selected.title}/>}
         {selected.answer&&<><h3>답변</h3><p>{selected.answer}</p></>}
-        {selected.file&&data&&<button className="return" disabled={downloadState==='loading'} onClick={async()=>{
-          setDownloadState('loading')
-          try{await data.download(selected.file||'',selected.filename||selected.title);setDownloadState('idle')}
+        {data&&files.map(({file,filename})=><button key={file} className="return boardDownload" disabled={downloadState!=='idle'&&downloadState!=='error'} onClick={async()=>{
+          setDownloadState(file)
+          try{await data.download(file,filename||selected.title);setDownloadState('idle')}
           catch{setDownloadState('error')}
-        }}><Download size={18}/>{downloadState==='loading'?'다운로드 중…':'다운로드'}</button>}
+        }}><Download size={18}/>{downloadState===file?'다운로드 중…':'다운로드'}{files.length>1&&' · '+filename}</button>)}
         {downloadState==='error'&&<p role="alert">파일을 열지 못했습니다.</p>}
       </>:<h2 tabIndex={-1}>{!data?"불러오는 중…":"글을 찾을 수 없습니다."}</h2>}
       <div className="boardActions"><a href={back}>목록</a>{id==='season-open'&&<a href={routes.academies+"#schedule"}>시간표 보기 <ArrowRight size={17}/></a>}</div>

@@ -25,14 +25,14 @@ it('opens the file chooser without submitting and allows choosing the same file 
   expect(submit).not.toHaveBeenCalled()
 })
 
-it('distinguishes cancelling a replacement from removing the saved file and keeps keyboard focus', () => {
+it('distinguishes cancelling an addition from removing the saved file and keeps keyboard focus', () => {
   const file = new File(['audio'], '수능듣기.mp3')
-  const props = {onPick: vi.fn(), onRemove: vi.fn(), savedName: '수능독해.pdf'}
-  const {rerender} = render(<FilePicker kind="attachment" pending={file} {...props} />)
+  const props = {onPick: vi.fn(), onRemove: vi.fn(), saved: [{file:'saved',filename:'수능독해.pdf'}]}
+  const {rerender} = render(<FilePicker kind="attachment" pending={[file]} {...props} />)
   expect(screen.getByLabelText(/첨부파일 · PDF/).getAttribute('accept')).toBe('.pdf,.mp3')
   fireEvent.click(screen.getByRole('button', {name: '수능듣기.mp3 첨부 취소'}))
   expect(props.onRemove).toHaveBeenCalledOnce()
-  rerender(<FilePicker kind="attachment" {...props} />)
-  expect(document.activeElement).toBe(screen.getByRole('button', {name: '파일 교체'}))
+  rerender(<FilePicker kind="attachment" pending={[]} {...props} />)
+  expect(document.activeElement).toBe(screen.getByRole('button', {name: '파일 첨부'}))
   expect(screen.getByRole('button', {name: '수능독해.pdf 제거'})).toBeTruthy()
 })

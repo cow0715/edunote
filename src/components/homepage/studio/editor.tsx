@@ -1,5 +1,6 @@
 'use client'
 
+import { postFiles, fileFields } from './post-media'
 import { AutoTextarea } from '../auto-textarea'
 import { HomepageSelect } from '../homepage-select'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -70,7 +71,7 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
   const { notify, toast } = useSaveNotice()
   const [showExtras, setShowExtras] = useState(false)
   const [error, setError] = useState('')
-  const [attachment, setAttachment] = useState<File>()
+  const [attachments, setAttachments] = useState<File[]>([])
   const [photo, setPhoto] = useState<string>()
   const [dirty, setDirty] = useState(false)
   const [mobile, setMobile] = useState(false)
@@ -151,7 +152,7 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
     setItem(entry)
     setShowExtras(!!entry?.link || !!entry?.image)
     setMode(next)
-    setAttachment(undefined)
+    setAttachments([])
     setPhoto(undefined)
     if (next === 'preview') setCourseView(false)
     if (next === 'settings') setSettings(doc)
@@ -162,7 +163,7 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
     setError('')
     setDirty(false)
     setPhoto(undefined)
-    setAttachment(undefined)
+    setAttachments([])
   }
   function cancel() {
     if (busy) return
@@ -291,21 +292,28 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
     if (!entry) return
     const error = audienceError(entry, classes)
     if (error) throw new Error(error)
-    let next = saveItem(doc, entry, !!attachment)
-    if (attachment) {
-      const ext = fileTypes[attachment.type]
-      if (!ext || attachment.size > 10 * 1024 * 1024) throw new Error('10MB 이하 PDF 또는 MP3를 선택하세요.')
-      const name = crypto.randomUUID() + '.' + ext
+    if (isBoard(entry)) {
+      const [link = '', ...extraLinks] = [entry.link, ...(entry.extraLinks ?? [])].filter(Boolean)
+      entry = { ...entry, link, extraLinks }
+    }
+    let next = saveItem(doc, entry, attachments.length > 0)
+    for (const file of attachments) {
+      if (!fileTypes[file.type] || file.size > 10 * 1024 * 1024)
+        throw new Error(file.name + ' · 10MB 이하 PDF 또는 MP3를 선택하세요.')
+    }
+    // Retain successful uploads if a later file or the document save fails.
+    for (const attachment of attachments) {
+      const name = crypto.randomUUID() + '.' + fileTypes[attachment.type]
       if (demo) await demo.upload(name, attachment)
       else if (db) {
         const result = await db.storage.from('homepage-files').upload(name, attachment, { cacheControl: '0', upsert: false })
         if (result.error) throw new Error('첨부파일을 저장하지 못했습니다.')
       } else throw new Error('파일을 저장할 수 없습니다.')
-      const updated = { ...entry, fields: { ...entry.fields, file: name, filename: attachment.name } }
-      setItem(updated)
-      setAttachment(undefined)
-      next = saveItem(doc, updated)
+      entry = { ...entry, ...fileFields(entry.fields, [...postFiles(entry), { file: name, filename: attachment.name }]) }
+      setItem(entry)
+      setAttachments(current => current.slice(1))
     }
+    if (attachments.length) next = saveItem(doc, entry)
     const files = photo && entry.image ? { ...images, [entry.image]: photo } : images
     if (isPost(entry)) {
       const message = entry.pending ? currentPost ? '수정본을 임시저장했습니다.' : '임시저장했습니다.'
@@ -468,11 +476,28 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
                 <label>{key === 'academy' || key === 'schedule' ? '수강 신청 링크' : key === 'book' ? '구매 링크' : isVideo(item)?'영상 링크':'관련 링크'}
                   <input type="url" value={item.link} onChange={e => patch({ link: e.target.value.trim() })} placeholder="https://" />
                 </label>
-                {['notice', 'resource'].includes(key) && <div className="hm-files">
-                  <FilePicker kind="attachment" pending={attachment} onPick={file => { setAttachment(file); setDirty(true) }}
-                    savedName={item.fields?.file ? item.fields.filename || '첨부파일' : undefined}
-                    onRemove={() => attachment ? setAttachment(undefined) : patch({ fields: { ...item.fields, file: '', filename: '' } })} />
-                </div>}
+                {board && <>
+                  {item.extraLinks?.map((url, index) => <div key={index} className="hm-files">
+                    <label>{isVideo(item) ? '영상 링크' : '관련 링크'} {index + 2}
+                      <input type="url" value={url} placeholder="https://" onChange={e =>
+                        patch({ extraLinks: item.extraLinks?.map((v,i) => i === index ? e.target.value.trim() : v) })} />
+                    </label>
+                    <button type="button" onClick={() => patch({extraLinks: item.extraLinks?.filter((_,i) => i !== index)})}>
+                      링크 {index + 2} 삭제
+                    </button>
+                  </div>)}
+                  <button type="button" className="hm-add-extras" onClick={() => patch({extraLinks: [...(item.extraLinks ?? []), '']})}>
+                    <Plus size={16} aria-hidden />{isVideo(item) ? '영상 링크 추가' : '링크 추가'}
+                  </button>
+                  <div className="hm-files">
+                    <FilePicker kind="attachment" pending={attachments} saved={postFiles(item)}
+                      onPick={files => { setAttachments(current => [...current, ...files]); setDirty(true) }}
+                      onRemove={(index, pending) => {
+                        if (pending) setAttachments(current => current.filter((_,i) => i !== index))
+                        else patch(fileFields(item.fields, postFiles(item).filter((_,i) => i !== index)))
+                      }} />
+                  </div>
+                </>}
                 <div className="hm-files">
                   <FilePicker kind="image" hasImage={!!item.image} onPick={file => void run(async () => {
                     setPhoto(await compress(file))
@@ -500,7 +525,7 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
               {board && <AudiencePicker value={audienceOf(item)} listed={item.fields?.listing==='locked'}
                 onChange={(audience,listed) => patch({audience,...(listed===undefined?{}:{fields:{...item.fields,listing:listed?'locked':'none'}})})}
                 classes={classes} error={classError} />}
-              {board&&<PostCheck item={item} classes={classes} image={photo||images[item.image]} attachment={attachment}/>}
+              {board&&<PostCheck item={item} classes={classes} image={photo||images[item.image]} attachments={attachments}/>}
             </>}
             {isEntry ? <div className="hm-form-end hm-post-actions">
               {board&&<small>등록·수정 완료 시 바로 게시됩니다.</small>}

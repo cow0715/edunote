@@ -1,3 +1,4 @@
+import type { ExtraMedia } from './post-media'
 import { audienceError, isBoard, isPost, newAudience, websiteBlocks, type Audience } from './audience'
 import { block, question, safeLink, type Block, type Document } from './model'
 
@@ -7,7 +8,7 @@ export const sections = {
   review:'수강후기', faq:'자주 묻는 질문', info:'수업 소개',
 } as const
 export type Section = keyof typeof sections
-export type Item = Block & { section?: Section; fields?: Record<string,string>; audience?: Audience; pending?: boolean }
+export type Item = Block & ExtraMedia & { section?: Section; fields?: Record<string,string>; audience?: Audience; pending?: boolean }
 export const extras: Record<Section,Record<string,string>> = {
   profile:{career:'약력'}, banner:{start:'게시 시작일',end:'게시 종료일'},
   academy:{area:'지역',phone:'문의 전화',address:'주소',map:'지도 URL'},
@@ -48,7 +49,7 @@ export function validate(item: Item, doc: Document, attaching = false) {
   if (key === 'faq' && (!item.title.trim() || !item.text.trim())) return '질문과 답변을 모두 입력해 주세요.'
   if (key === 'review' && !item.title.trim() && !item.text.trim() && !item.image) return '후기 내용이나 이미지를 입력해 주세요.'
   if (key !== 'review' && !item.title.trim() && !item.alt.trim() && !item.text.trim()) return '제목이나 설명을 입력해 주세요.'
-  if ((item.link && !safeLink(item.link)) || (f.map && !safeLink(f.map))) return '링크에 올바른 HTTPS 주소를 입력해 주세요.'
+  if (item.extraLinks?.some(url => url && !safeLink(url)) || (item.link && !safeLink(item.link)) || (f.map && !safeLink(f.map))) return '링크에 올바른 HTTPS 주소를 입력해 주세요.'
   if (item.image && !item.alt.trim() && !item.title.trim()) return '사진 설명을 입력해 주세요.'
   if (key === 'schedule' && item.section && (!f.academy || !f.day?.trim() || !f.time?.trim())) return '학원, 요일과 수업 시간을 입력해 주세요.'
   if (f.academy && !doc.blocks.some(b=>category(b)==='academy' && b.id===f.academy)) return '출강 학원을 선택해 주세요.'

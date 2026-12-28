@@ -1,9 +1,10 @@
+import { postFiles, postLinks } from './post-media'
 import {useState} from 'react'
 import {ArrowUpRight, Eye, LockKeyhole} from 'lucide-react'
 import {HomepageSelect} from '../homepage-select'
 import {audienceError,audienceOf,previewPosts,type ClassOption} from './audience'
 import {exposure,isVideo} from './dashboard'
-import {safeLink} from './model'
+
 import type {Item} from './catalog'
 import {seasonDocument,seasonFeed} from '../revision/season-feed'
 import {Rich} from './rich'
@@ -28,7 +29,7 @@ function SitePages({links}:{links:string[][]}){
 }
 
 type Role='방문자'|'학생'|'학부모'
-export function PostCheck({item,classes,image,attachment}:{item:Item;classes:ClassOption[];image?:string;attachment?:File}){
+export function PostCheck({item,classes,image,attachments=[]}:{item:Item;classes:ClassOption[];image?:string;attachments?:File[]}){
   const [role,select]=useState<Role>('방문자')
   const [picked,pick]=useState('')
   const audience=audienceOf(item)
@@ -39,8 +40,8 @@ export function PostCheck({item,classes,image,attachment}:{item:Item;classes:Cla
   const level=exposure(item)
   const web=role==='방문자'
   const allowed=web?audience.web:previewPosts({brand:'',channel:'',phones:'',blocks:[candidate]},classId,role==='학부모').length>0
-  const file=attachment?.name||item.fields?.filename
-  const link=safeLink(item.link)
+  const files=[...postFiles(item).map(f=>f.filename), ...attachments.map(f=>f.name)]
+  const links=postLinks(item)
   return <div className="hm-checkpost">
     <h3>④ 게시 전 확인</h3>
     <p>{error||[level==='public'?'누구나 본문과 첨부파일을 볼 수 있습니다.':level==='locked'?'홈페이지에는 제목과 잠금 표시만 보입니다.':'홈페이지에는 제목도 보이지 않습니다.',
@@ -58,8 +59,8 @@ export function PostCheck({item,classes,image,attachment}:{item:Item;classes:Cla
             {item.text&&<p><Rich body={item}/></p>}
             {/* eslint-disable-next-line @next/next/no-img-element -- local editor preview */}
             {image&&<img src={image} alt={item.alt||item.title}/>}
-            {link&&<p>{isVideo(item)?'영상 보기':'링크 열기'} · {new URL(link).hostname}</p>}
-            {file&&<p>첨부파일 · {file}</p>}
+            {links.map((link,i)=><p key={i}>{isVideo(item)?'영상 보기':'링크 열기'} · {new URL(link).hostname}</p>)}
+            {files.map((file,i)=><p key={i}>첨부파일 · {file}</p>)}
           </>:web&&level==='locked'?<><strong><LockKeyhole size={16}/> {item.title||'제목 미입력'}</strong>
             <p>학생 로그인{audience.parents?' · 학부모 로그인':''}</p></>:<p>{web?'홈페이지에 표시되지 않습니다.':'이 대상의 내 수업에는 표시되지 않습니다.'}</p>}
         </article>

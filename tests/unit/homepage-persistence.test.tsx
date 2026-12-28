@@ -307,3 +307,33 @@ it('keeps review changes, revoked approvals and deleted reviews private when res
   expect(result.blocks.some(b => b.id === 'deleted')).toBe(false)
   expect(ready(result).blocks).toEqual([updated])
 })
+
+it('saves multiple video links and retries only unfinished files from one selection', async () => {
+  const {rpc,upload} = await manager()
+  upload.mockResolvedValueOnce({error:null}).mockResolvedValueOnce({error:{message:'quota'}})
+  fireEvent.click(button('자료실'))
+  fireEvent.click(button('자료 등록'))
+  const form = within(screen.getByRole('dialog'))
+  fireEvent.change(form.getByLabelText('제목'), {target:{value:'복습'}})
+  fireEvent.click(form.getByLabelText('복습 영상으로 분류'))
+  fireEvent.change(form.getByLabelText('영상 링크'), {target:{value:'https://example.org/1'}})
+  fireEvent.click(form.getByText('영상 링크 추가'))
+  fireEvent.change(form.getByLabelText('영상 링크 2'), {target:{value:'https://example.org/2'}})
+  const picker = form.getByLabelText(/첨부파일 · PDF/)
+  expect(picker.hasAttribute('multiple')).toBe(true)
+  fireEvent.change(picker, {target:{files:[
+    new File(['pdf'],'문제.pdf',{type:'application/pdf'}),
+    new File(['mp3'],'듣기.mp3',{type:'audio/mpeg'}),
+  ]}})
+  fireEvent.click(form.getByText('임시저장'))
+  await form.findByText(/첨부파일을 저장하지 못했습니다/)
+  expect(form.getByLabelText('문제.pdf 제거')).toBeTruthy()
+  expect(form.getByLabelText('듣기.mp3 첨부 취소')).toBeTruthy()
+  fireEvent.click(form.getByText('임시저장'))
+  await screen.findByText('임시저장했습니다.')
+  expect(upload).toHaveBeenCalledTimes(3)
+  expect(rpc.mock.calls[0][1].draft.blocks[1]).toMatchObject({
+    fields:{filename:'문제.pdf'}, extraFiles:[{filename:'듣기.mp3'}],
+    link:'https://example.org/1', extraLinks:['https://example.org/2'],
+  })
+})

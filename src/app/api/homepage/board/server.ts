@@ -1,9 +1,10 @@
+import { postFiles, postLinks, type Attachment } from '@/components/homepage/studio/post-media'
 import 'server-only'
 import { z } from 'zod'
 import { studentAccount } from '@/lib/course-access'
 import { resolveShareToken } from '@/lib/share-access'
 import { createServiceClient } from '@/lib/supabase/service'
-import { imageBucket, isAsset, isFile, safeLink } from '@/components/homepage/studio/asset-keys'
+import { imageBucket, isAsset, isFile } from '@/components/homepage/studio/asset-keys'
 
 type Db = ReturnType<typeof createServiceClient>
 type Student = {id: string; teacher_id: string}
@@ -55,6 +56,8 @@ const record = z.object({
     title: z.string(),
     text: z.string(),
     link: z.string().optional(),
+    extraLinks: z.array(z.string()).optional(),
+    extraFiles: z.array(z.object({file: z.string(), filename: z.string()})).optional(),
     image: z.string().optional(),
     alt: z.string().optional(),
     photos: z.array(z.object({image: z.string(), alt: z.string().optional()})).optional(),
@@ -104,12 +107,11 @@ function pictures(post: Post) {
     image && (isFile(image) || isAsset(image)) ? [{image, alt: alt || post.title}] : [])
 }
 
-function attachment({fields}: Post) {
-  const key = fields?.file
+function attachment({file: key, filename}: Attachment) {
   if (!key || !isAsset(key.slice(0, -4))) return null
   const type = key.slice(-4) === '.pdf' ? 'pdf' : key.slice(-4) === '.mp3' ? 'mp3' : null
   if (!type) return null
-  const name = fields?.filename?.trim()
+  const name = filename.trim()
   const valid = name && name !== key && name.toLowerCase().endsWith('.' + type) &&
     name.length <= 200 && !/[/\\\r\n]/.test(name)
   return {name: valid ? name : '자료.' + type, type}
@@ -117,12 +119,17 @@ function attachment({fields}: Post) {
 
 // Explicit projection only. Keep all object keys, audience rules and personal data server-side.
 function summary(post: Post) {
-  const link = safeLink(post.link ?? '')
+  const [link = '', ...extraLinks] = postLinks(post).filter(url => !url.includes('/storage/v1/'))
+  const [file = null, ...extraFiles] = postFiles(post).flatMap(entry => {
+    const info = attachment(entry)
+    return info ? [info] : []
+  })
   return {
     id: post.id, section: post.section, title: post.title, text: post.text,
     category: post.fields?.category ?? '', date: post.fields?.date ?? '', pinned: post.fields?.pin === 'yes',
-    link: link.includes('/storage/v1/') ? '' : link,
-    file: attachment(post),
+    link, file,
+    ...(extraLinks.length && {extraLinks}),
+    ...(extraFiles.length && {extraFiles}),
     images: pictures(post).map(({alt}, index) => ({asset: 'image-' + index, alt})),
   }
 }
@@ -155,7 +162,7 @@ async function picture(db: Db, image: string) {
 
 // Every download starts with a fresh authorization check. The caller only selects a slot on this post.
 export async function courseBoardAsset(id: string, asset: string, guardian?: Guardian) {
-  if (!postId.test(id) || (asset !== 'file' && !/^image-(0|[1-9]\d*)$/.test(asset))) return reject(404)
+  if (!postId.test(id) || (asset !== 'file' && !/^file-[1-9]\d*$/.test(asset) && !/^image-(0|[1-9]\d*)$/.test(asset))) return reject(404)
   try {
     const db = createServiceClient()
     const posts = await allowedPosts(db, guardian, id)
@@ -163,11 +170,13 @@ export async function courseBoardAsset(id: string, asset: string, guardian?: Gua
     const post = posts.find(item => item.id === id)
     if (!post) return reject(404)
 
-    if (asset === 'file') {
-      const file = attachment(post)
-      if (!file || !post.fields?.file) return reject(404)
+    if (asset.startsWith('file')) {
+      const index = asset === 'file' ? 0 : Number(asset.slice(5))
+      const entry = postFiles(post).filter(attachment)[index]
+      const file = entry && attachment(entry)
+      if (!file) return reject(404)
       const name = encodeURIComponent(file.name).replaceAll("'", '%27')
-      return new Response(await download(db, 'homepage-files', post.fields.file), {headers: {
+      return new Response(await download(db, 'homepage-files', entry.file), {headers: {
         ...headers,
         'Content-Type': file.type === 'pdf' ? 'application/pdf' : 'audio/mpeg',
         'Content-Disposition': 'attachment; filename="course.' + file.type + '"; filename*=UTF-8\'\'' + name,

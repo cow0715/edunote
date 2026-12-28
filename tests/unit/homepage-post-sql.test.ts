@@ -477,3 +477,23 @@ it('publishes only the opted-in title to anonymous visitors and removes it on un
   await as('anon')
   expect(await titles()).toEqual([])
 })
+
+it('protects extra attachments across publication, restriction and reuse', async () => {
+  await scopedEditor()
+  await db.exec('reset role')
+  await db.exec(migration('20261228100000_homepage_multiple_files'))
+  await as('authenticated',editor)
+  const privatePost = {...resource, fields:{file: randomUUID()+'.pdf'},
+    extraFiles:[{file, filename:'문제.pdf'}], link:'https://example.org/a', extraLinks:['https://example.org/b']}
+  const both = {...privatePost, audience:{...classes,web:true}}
+  let revision = await scoped(doc(both),null,both.id)
+  expect(await posts()).toEqual([both])
+  await as('anon')
+  expect(await value('(select count(*)::int from storage.objects)')).toBe(2)
+  await as('authenticated',editor)
+  revision = await scoped(doc(privatePost),revision,privatePost.id)
+  await as('anon')
+  expect(await value('(select count(*)::int from storage.objects)')).toBe(0)
+  await as('authenticated',editor)
+  await refused(() => scoped(doc({...webPost,fields:{file}}),revision,webPost.id), /homepage_shared_asset/)
+})
