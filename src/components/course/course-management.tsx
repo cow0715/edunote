@@ -1,3 +1,4 @@
+import { AlertMessage } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 import { Textarea as FieldTextarea } from '@/components/ui/textarea'
 import { ViewStatus } from '@/components/ui/view-status'
@@ -36,7 +37,7 @@ export async function CourseManagement({params,embedded=false}:{params:CourseMan
     redirect(weekPath+'?'+query)
   }
   if(params.classId&&!classes.some(c=>c.id===params.classId))return <main className="grid gap-4 p-4">
-    <p role="alert">선택한 반에 접근할 수 없습니다.</p><Link className="inline-flex min-h-11 items-center font-semibold underline" href="/course/manage?role=assistant">담당 반 다시 선택</Link>
+    <AlertMessage>선택한 반에 접근할 수 없습니다.</AlertMessage><Link className="inline-flex min-h-11 items-center font-semibold underline" href="/course/manage?role=assistant">담당 반 다시 선택</Link>
   </main>
   const selected=classes.find(c=>c.id===params.classId)??classes[0]
   const header=(weekId?:string)=><header className="flex flex-wrap items-center justify-between gap-2">
@@ -93,7 +94,7 @@ export async function CourseManagement({params,embedded=false}:{params:CourseMan
   const week=weekRows.data.find(w=>w.id===params.weekId)??weekRows.data.find(w=>w.start_date&&w.start_date<=today)??weekRows.data[0]
   if(embedded && !account && (!week || week.id!==params.weekId)) throw new Error('주차를 확인해 주세요.')
   if(!embedded&&params.weekId&&params.weekId!==week?.id)return <main className="grid gap-4 p-4">{header()}
-    <p role="alert">선택한 주차가 이 반에 없습니다. 반과 주차를 다시 확인해 주세요.</p>
+    <AlertMessage>선택한 주차가 이 반에 없습니다. 반과 주차를 다시 확인해 주세요.</AlertMessage>
     <Link className="inline-flex min-h-11 items-center font-semibold underline" href={'/course/manage?role=assistant&classId='+classId}>{selected.name} 주차 다시 선택</Link>
   </main>
   const day=week?.start_date

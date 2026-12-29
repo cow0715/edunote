@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 import { ViewStatus } from '@/components/ui/view-status'
 import { toast } from '@/components/ui/feedback'
@@ -727,7 +728,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
           </div>
         </div>
 
-        {studentsError?<div role="alert" className="flex flex-wrap items-center gap-2 text-sm">수강생 명단을 불러오지 못했어요.<Button variant="outline" onClick={()=>void reloadStudents()}>다시 조회</Button></div>
+        {studentsError?<AlertMessage as="div" className="flex flex-wrap items-center gap-2 text-sm">수강생 명단을 불러오지 못했어요.<Button variant="outline" onClick={()=>void reloadStudents()}>다시 조회</Button></AlertMessage>
           :studentsLoading?<p role="status" className="py-3 text-sm text-muted-foreground">수강생을 확인하고 있어요…</p>
           :classStudents.length === 0 ? (
           <p className="py-3 text-center text-sm text-muted-foreground">수강 학생이 없어요</p>
@@ -936,7 +937,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
               <div className="flex flex-wrap gap-2">{quickStartWeeks.map(week => <Button key={week.id} variant="outline" className="min-h-11 rounded-full text-xs" onClick={() => setPeriodForm(prev => ({ ...prev, startDate: week.start_date ?? prev.startDate }))}>{formatDateWithDay(week.start_date)}</Button>)}</div>
               {periodForm.startDate && !periodImpact.isScheduleDay && <p className="text-xs leading-5 text-muted-foreground">정해진 수업 요일과 달라요. 시작할 날짜가 맞는지 확인해 주세요.</p>}
               {!periodImpact.isGeneratedLesson && periodImpact.firstWeek && <p className="text-xs leading-5 text-muted-foreground">첫 반영 수업은 {formatDateWithDay(periodImpact.firstWeek.start_date)}이에요.</p>}
-              {periodStartNotAfterLatest && <p role="alert" className="text-xs leading-5 text-[var(--share-red-deep)]">가장 최근 기간의 시작일({latestPeriod.start_date}) 이후로 선택해 주세요. 기존 기간의 날짜는 ‘이름·날짜 수정’에서 바꿀 수 있어요.</p>}
+              {periodStartNotAfterLatest && <AlertMessage className="text-xs leading-5 text-[var(--share-red-deep)]">가장 최근 기간의 시작일({latestPeriod.start_date}) 이후로 선택해 주세요. 기존 기간의 날짜는 ‘이름·날짜 수정’에서 바꿀 수 있어요.</AlertMessage>}
             </div>
 
             <div className="flex gap-2">
@@ -1014,7 +1015,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
                 </div>
 
                 {overlappingPeriods.length > 0 && <p role="status" className="text-xs leading-5 text-[var(--share-red-deep)]">{overlappingPeriods.map(p => p.label).join(', ')} 기간과 날짜가 겹쳐요. 공유 리포트에서 같은 수업이 두 기간에 포함될 수 있으니 날짜를 확인해 주세요.</p>}
-                {!!periodEdit.endDate && periodEdit.endDate < periodEdit.startDate && <p role="alert" className="text-xs text-[var(--share-red-deep)]">종료일은 시작일보다 빠를 수 없어요.</p>}
+                {!!periodEdit.endDate && periodEdit.endDate < periodEdit.startDate && <AlertMessage className="text-xs text-[var(--share-red-deep)]">종료일은 시작일보다 빠를 수 없어요.</AlertMessage>}
                 <div className="flex justify-end gap-2">
                   <Button variant="outline" disabled={updatePeriod.isPending} onClick={() => setPeriodEdit(null)}>취소</Button>
                   <Button
@@ -1109,7 +1110,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
           ) : (
             <div className="max-h-72 space-y-1 overflow-y-auto">
               {unenrolled.map((s) => (
-                <button
+                <ActionControl treatment="row"
                   key={s.id}
                   className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-[var(--control-bg)] transition-colors"
                   onClick={() => setAddStep({ studentId: s.id, name: s.name, joinedAt: todayLocalStr() })}
@@ -1121,7 +1122,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
                     <p className="text-sm font-medium">{s.name}</p>
                     {s.grade && <p className="text-xs text-muted-foreground">{s.grade}</p>}
                   </div>
-                </button>
+                </ActionControl>
               ))}
             </div>
           )}

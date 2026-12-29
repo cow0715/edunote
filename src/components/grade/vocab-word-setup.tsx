@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage, ChoiceInput } from '@/components/ui/interaction'
 import { confirmAction } from '@/components/ui/confirm-action'
 import { NativeSelect } from '@/components/ui/native-select'
 
@@ -445,15 +446,15 @@ const PreviewRow = memo(function PreviewRow({ word, index, canUp, canDown, promp
       </div>
       {!testLocked && (
         <div className="flex shrink-0 items-center gap-1 max-sm:w-full max-sm:justify-end [&_button]:grid [&_button]:size-11 [&_button]:place-items-center [&_button]:rounded-xl [&_button]:bg-muted [&_button]:text-foreground [&_button:disabled]:opacity-30">
-          <button type="button" disabled={!canUp} aria-label={word.english_word+' 위로 이동'} onClick={() => onMove(word.id, -1)} className="rounded p-0.5 text-gray-300 hover:bg-white hover:text-gray-700">
+          <ActionControl treatment="surface" type="button" disabled={!canUp} aria-label={word.english_word+' 위로 이동'} onClick={() => onMove(word.id, -1)} className="rounded p-0.5 text-gray-300 hover:bg-white hover:text-gray-700">
             <ArrowUp className="h-4 w-4" />
-          </button>
-          <button type="button" disabled={!canDown} aria-label={word.english_word+" 아래로 이동"} onClick={() => onMove(word.id, 1)} className="rounded p-0.5 text-gray-300 hover:bg-white hover:text-gray-700">
+          </ActionControl>
+          <ActionControl treatment="surface" type="button" disabled={!canDown} aria-label={word.english_word+" 아래로 이동"} onClick={() => onMove(word.id, 1)} className="rounded p-0.5 text-gray-300 hover:bg-white hover:text-gray-700">
             <ArrowDown className="h-3.5 w-3.5" />
-          </button>
-          <button type="button" aria-label={word.english_word+" 선택 해제"} onClick={() => onToggle(word.id)} className="rounded p-0.5 text-gray-300 hover:bg-white hover:text-rose-500">
+          </ActionControl>
+          <ActionControl treatment="surface" type="button" aria-label={word.english_word+" 선택 해제"} onClick={() => onToggle(word.id)} className="rounded p-0.5 text-gray-300 hover:bg-white hover:text-rose-500">
             <X className="h-3.5 w-3.5" />
-          </button>
+          </ActionControl>
         </div>
       )}
     </div>
@@ -488,7 +489,7 @@ const WordRow = memo(function WordRow({ word, isSelected, selectedSource, orderN
     <label
       className={`flex cursor-pointer items-start gap-3 px-4 py-2.5 transition-colors ${isSelected ? 'bg-blue-50/40' : 'hover:bg-[var(--control-bg)]'} ${testLocked ? 'cursor-default' : ''}`}
     >
-      <input
+      <ChoiceInput
         type="checkbox"
         checked={isSelected}
         disabled={testLocked}
@@ -513,7 +514,7 @@ const WordRow = memo(function WordRow({ word, isSelected, selectedSource, orderN
             const options = promptOptions.filter((option) => option.prompt_source === source)
             const isActive = isSelected && (selectedSource ?? 'word') === source
             return (
-              <button
+              <ActionControl treatment="surface"
                 key={source}
                 type="button"
                 disabled={testLocked}
@@ -525,7 +526,7 @@ const WordRow = memo(function WordRow({ word, isSelected, selectedSource, orderN
                 } ${testLocked ? 'cursor-default hover:bg-gray-100 hover:text-gray-500' : ''}`}
               >
                 {promptLabel(source)}{options.length > 1 ? ` ${options.length}` : ''}
-              </button>
+              </ActionControl>
             )
           })}
         </div>
@@ -1208,7 +1209,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
   )
   const handleMoveWord = useCallback((wordId: string, direction: -1 | 1) => rowHandlersRef.current.moveSelectedWord(wordId, direction), [])
 
-  if (wordLoadError && savedWords.length === 0) return <div role="alert" className="space-y-3 rounded-xl bg-muted p-4"><p className="text-sm">{wordLoadError}</p><Button variant="outline" onClick={() => void loadSavedWords().catch(() => setWordLoadError('단어장을 불러오지 못했습니다. 다시 시도해 주세요.'))}>다시 불러오기</Button></div>
+  if (wordLoadError && savedWords.length === 0) return <AlertMessage as="div" className="space-y-3 rounded-xl bg-muted p-4"><p className="text-sm">{wordLoadError}</p><Button variant="outline" onClick={() => void loadSavedWords().catch(() => setWordLoadError('단어장을 불러오지 못했습니다. 다시 시도해 주세요.'))}>다시 불러오기</Button></AlertMessage>
 
   if(status.type==='idle'&&!savedWords.length&&loadedWeek!==weekId)return <p role="status" className="flex items-center gap-2 py-4 text-sm"><Loader2 className="size-4 motion-safe:animate-spin"/>등록한 단어장 확인 중…</p>
 
@@ -1226,10 +1227,10 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
       {!!savedWords.length&&<Button variant="outline" onClick={()=>{setEditWords(savedWords);setVocabStatus(weekId,{type:'ready',savedCount:savedWords.length})}}>기존 단어장으로 돌아가기</Button>}
 
       {status.type === 'error' && (
-        <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3">
+        <AlertMessage as="div" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
           <p className="text-xs text-red-700">{status.message}</p>
-        </div>
+        </AlertMessage>
       )}
     </div>
   )
@@ -1240,7 +1241,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
       {!!previewWords.length&&<>
         <p className="text-sm">단어 {previewWords.length}개 · 뜻 누락 {previewWords.filter(w=>!w.correct_answer).length}개</p>
         <ul className="divide-y text-sm">{previewWords.slice(0,3).map((w,i)=><li className="grid grid-cols-2 gap-2 break-words py-2" key={i}><b>{w.english_word}</b><span>{w.correct_answer||'뜻 없음'}</span></li>)}</ul>
-        {savedWords.length>0&&<p role="alert" className="text-sm text-destructive">다시 등록하면 기존 단어장과 이번 주 단어 점수가 초기화됩니다.</p>}
+        {savedWords.length>0&&<AlertMessage className="text-sm text-destructive">다시 등록하면 기존 단어장과 이번 주 단어 점수가 초기화됩니다.</AlertMessage>}
       </>}
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" className="min-h-11" onClick={()=>{setPreviewWords([]);setVocabStatus(weekId,{type:'idle'})}}>다시 선택</Button>
@@ -1311,7 +1312,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
       </div>
 
       {isDirty && <p className="px-1 text-xs text-muted-foreground">뜻 보완·예문 생성은 단어장 변경을 저장한 뒤 실행할 수 있습니다.</p>}
-      {(meaningError || exampleError) && <p role="alert" className="px-1 text-xs text-destructive">{meaningError || exampleError} 완료된 결과는 유지됩니다. 위 버튼에서 남은 항목만 재시도하세요.</p>}
+      {(meaningError || exampleError) && <AlertMessage className="px-1 text-xs text-destructive">{meaningError || exampleError} 완료된 결과는 유지됩니다. 위 버튼에서 남은 항목만 재시도하세요.</AlertMessage>}
       <div className="space-y-4">
       {/* 시험지 카드 */}
       <div className="overflow-clip rounded-2xl border border-gray-100 bg-card">
@@ -1414,7 +1415,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
 
             {/* 출제 비율 — 평소엔 한 줄 요약, 눌러야 펼침 (랜덤 출제에만 쓰이는 설정) */}
             <div className="border-y border-gray-100">
-              <button
+              <ActionControl
                 type="button"
                 aria-expanded={ratioOpen}
                 onClick={() => setRatioOpen((v) => !v)}
@@ -1435,7 +1436,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
                   </span>
                 )}
                 <span className="ml-auto shrink-0 text-gray-400">{ratioOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}</span>
-              </button>
+              </ActionControl>
               {ratioOpen && (
                 <div className={testLocked ? 'pointer-events-none' : ''}>
                   <VocabSourceRatioPanel
@@ -1487,7 +1488,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
                 )}
               </div>
               {!testLocked && selectedWords.length > 0 && (
-                <button
+                <ActionControl
                   type="button"
                   onClick={() => {
                     setSelectedWordIds([])
@@ -1496,7 +1497,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
                   className="min-h-10 shrink-0 px-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
                 >
                   전체 해제
-                </button>
+                </ActionControl>
               )}
             </div>
             <div className="divide-y divide-border lg:max-h-[min(480px,55dvh)] lg:overflow-y-auto">
@@ -1526,7 +1527,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
         <div className="lg:sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t bg-background px-4 py-3" ref={saveBar} aria-label="시험 저장과 인쇄">
           <div className="min-w-0">
             <p className="text-sm font-bold">3. 저장하고 인쇄</p>
-            {testSaveError && <p role="alert" className="mt-1 text-xs text-destructive">{testSaveError} · 선택은 유지됩니다. 다시 저장해 주세요.</p>}
+            {testSaveError && <AlertMessage className="mt-1 text-xs text-destructive">{testSaveError} · 선택은 유지됩니다. 다시 저장해 주세요.</AlertMessage>}
             <p role="status" className="mt-1 text-xs text-muted-foreground">{testSaving ? '시험 구성을 저장하고 있습니다.' : testLocked ? '채점된 시험입니다. 저장한 시험지를 인쇄할 수 있습니다.' : testDirty ? `${selectedWordIds.length}문항 · 변경한 구성을 저장해 주세요.` : activeTest ? `${activeTest.item_count}문항 저장됨 · 인쇄할 수 있습니다.` : '단어를 선택하고 시험 구성을 저장해 주세요.'}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1572,7 +1573,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
       </details>
 
       <div className="overflow-hidden rounded-lg border border-gray-200">
-        <button
+        <ActionControl treatment="surface"
           type="button"
           onClick={() => setWordEditOpen((v) => !v)}
           className="flex w-full items-center justify-between px-3 py-2 text-xs text-gray-500 transition-colors hover:bg-[var(--control-bg)]"
@@ -1585,7 +1586,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
             )}
           </span>
           {wordEditOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-        </button>
+        </ActionControl>
 
         {wordEditOpen && (
         <div className="border-t border-gray-200">
@@ -1691,7 +1692,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
       </div>
 
       <div className="overflow-hidden rounded-lg border border-gray-200">
-        <button
+        <ActionControl treatment="surface"
           type="button"
           onClick={() => setPromptOpen((v) => !v)}
           className="flex w-full items-center justify-between px-3 py-2 text-xs text-gray-500 transition-colors hover:bg-[var(--control-bg)]"
@@ -1703,7 +1704,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
             )}
           </span>
           {promptOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-        </button>
+        </ActionControl>
 
         {promptOpen && (
           <div className="space-y-2 border-t border-gray-200 p-3">

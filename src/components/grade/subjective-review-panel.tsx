@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, DataTable } from '@/components/ui/interaction'
 import { confirmAction } from '@/components/ui/confirm-action'
 
 import { questionLabel } from '@/lib/question-presentation'
@@ -175,7 +176,7 @@ export function SubjectiveReviewPanel({
         </div>
         <div className="flex items-center gap-1">
           {([['review', `검토 필요${needsReviewTotal > 0 ? ` ${needsReviewTotal}` : ''}`], ['all', '전체']] as const).map(([value, label]) => (
-            <button
+            <ActionControl
               key={value}
               type="button"
               aria-pressed={(onlyReview ? 'review' : 'all') === value}
@@ -188,7 +189,7 @@ export function SubjectiveReviewPanel({
               )}
             >
               {label}
-            </button>
+            </ActionControl>
           ))}
         </div>
       </div>
@@ -244,7 +245,7 @@ export function SubjectiveReviewPanel({
             </div>
 
             {/* 학생 답안 테이블 */}
-            <table className="block w-full text-sm sm:table">
+            <DataTable className="block w-full text-sm sm:table">
               <thead className="hidden bg-muted text-xs text-muted-foreground border-b sm:table-header-group">
                 <tr>
                   <th className="px-4 py-2 text-left w-20">학생</th>
@@ -284,7 +285,7 @@ export function SubjectiveReviewPanel({
                               'grid grid-cols-2 gap-2 text-sm font-semibold sm:inline-flex sm:gap-0 sm:overflow-hidden sm:rounded-full sm:text-xs'
                             )}
                           >
-                            <button
+                            <ActionControl
                               type="button"
                               aria-label="정답"
                               aria-pressed={correctOn}
@@ -301,8 +302,8 @@ export function SubjectiveReviewPanel({
                             >
                               <Check className="h-3.5 w-3.5" strokeWidth={3} />
                               <span className="sm:hidden">정답</span>
-                            </button>
-                            <button
+                            </ActionControl>
+                            <ActionControl
                               type="button"
                               aria-label="오답"
                               aria-pressed={wrongOn}
@@ -319,7 +320,7 @@ export function SubjectiveReviewPanel({
                             >
                               <X className="h-3.5 w-3.5" strokeWidth={3} />
                               <span className="sm:hidden">오답</span>
-                            </button>
+                            </ActionControl>
                           </div>
                         )
                       })()}
@@ -327,7 +328,7 @@ export function SubjectiveReviewPanel({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )
       })}

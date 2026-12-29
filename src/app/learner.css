@@ -58,7 +58,7 @@ body:has(.learner-app), .learner-app {
 .learner-app > nav[aria-label="주요 메뉴"] [aria-current=page] {color:var(--share-blue-deep);font-weight:700}
 .learner-app .learner-task :is(input:not([type]),textarea,input[type=text]) {font-size:16px}
 .learner-app .learner-task fieldset {min-width:0}
-.learner-app[data-screen=home] > header h1 {font-size:22px}
+.learner-app[data-screen=home] > header h1 {font-size:clamp(26px,7vw,30px)}
 .learner-app[data-screen=home] > header {padding-bottom:12px}
 .learner-app[data-screen=home] .learner-summary {font-size:clamp(26px,7.5vw,32px)}
 .learner-app[data-screen=home] .learner-summary + p {font-size:16px}
@@ -84,3 +84,23 @@ body:has(.learner-app) [data-slot=sheet-content][data-side=bottom] {border-radiu
 .learner-app .published-record .justify-between {flex-wrap:wrap;row-gap:6px}
 .learner-app .published-record svg text {fill:var(--share-body2)}
 .learner-app .published-record :is(.border-gray-100,.border-gray-200) {border-color:var(--share-line)}
+
+@media screen {
+  .learner-app > header { row-gap:10px }
+  .learner-app .report-content { gap:16px }
+  .learner-app .report-content > :where(section,article).bg-card {
+    border-radius:var(--surface-radius);
+    border-color:transparent;
+    box-shadow:none;
+  }
+  .learner-app .learner-surface > :is(h2,h3) {line-height:1.4;letter-spacing:-.035em}
+  .learner-app .learner-task :is(legend,label) {overflow-wrap:anywhere}
+  .learner-app .learner-task fieldset:not(:disabled) {border-color:var(--share-line)}
+  .learner-app > nav[aria-label="주요 메뉴"] [aria-current=page] { color:var(--share-blue-deep) }
+  .learner-app > nav[aria-label="주요 메뉴"] [aria-current=page] svg { stroke-width:2.5 }
+  .learner-app [data-action-style=choice]:focus-visible { outline-offset:-2px }
+}
+@media screen and (max-width:359px) {
+  .learner-app > header {padding-inline:16px}
+  .learner-app [aria-label="주차별 탐색"] > div:first-child {flex-wrap:wrap}
+}

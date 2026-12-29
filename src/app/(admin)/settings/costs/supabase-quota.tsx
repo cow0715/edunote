@@ -1,3 +1,4 @@
+import { AlertMessage } from '@/components/ui/interaction'
 import { quotaUsage, SUPABASE_FREE_DB_BYTES, SUPABASE_FREE_STORAGE_BYTES } from '@/lib/costs/supabase-quota'
 import { Database, HardDrive, ArrowUpRight, Zap, Users } from 'lucide-react'
 import type { CostSnapshot } from './cost-overview'
@@ -30,7 +31,7 @@ export function SupabaseQuota({ snapshots, environment }: { snapshots: CostSnaps
   const start = cycle('console_cycle_start'), end = cycle('console_cycle_end')
   return <section aria-label="Supabase 무료 한도" className="rounded-panel bg-[var(--share-card)] p-5">
     <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-[15px] font-extrabold">Supabase 무료 한도</h2><span className={`text-xs ${muted}`}>마지막 수집값 기준 · {environment === 'production' ? '운영' : environment === 'development' ? '개발' : '테스트'}</span></div>
-    {warnings.length > 0 && <p role="alert" className="mt-3 text-sm font-semibold text-[var(--share-red)]">{warnings.map(item => `${item.label} ${item.usage!.percent}% · ${item.usage!.level}${item.snapshot?.status !== 'ok' ? ' (이전 값)' : ''}`).join(' / ')} — 용량 정리가 필요합니다.</p>}
+    {warnings.length > 0 && <AlertMessage className="mt-3 text-sm font-semibold text-[var(--share-red)]">{warnings.map(item => `${item.label} ${item.usage!.percent}% · ${item.usage!.level}${item.snapshot?.status !== 'ok' ? ' (이전 값)' : ''}`).join(' / ')} — 용량 정리가 필요합니다.</AlertMessage>}
     <div className="mt-4 grid gap-3 sm:grid-cols-2">{items.map(item => <div key={item.metric} data-cost-tone={item.tone} className="cost-tile">
       <div className="flex items-center justify-between gap-2 text-sm"><span className="flex items-center gap-3 font-semibold"><span className="cost-icon"><item.icon size={19} aria-hidden="true" /></span>{item.label}</span><span className={`text-xs ${item.usage?.warning ? 'font-semibold text-[var(--share-red)]' : muted}`}>{!item.usage ? '수집 대기' : item.snapshot?.status !== 'ok' ? '갱신 실패 · 이전 값' : item.usage.warning ? item.usage.level : item.partial ? organization?.status === 'error' ? '합산 수집 실패 · 일부 값' : '프로젝트 사용분' : item.usage.level}</span></div>
       <p className="mt-4 text-lg font-bold tracking-tight tabular-nums sm:text-xl">{item.usage ? `${mb(item.snapshot!.amount!)} / ${item.allowance} · ${item.usage.percent}%` : `— / ${item.allowance}`}</p>

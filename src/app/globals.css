@@ -5,6 +5,7 @@
 @import "./theme-compat.css";
 @import "./learner.css";
 @import "./controls.css";
+@import "./interaction.css";
 
 @custom-variant dark (&:is(.dark *):not(:where(.print-surface, .print-surface *)));
 

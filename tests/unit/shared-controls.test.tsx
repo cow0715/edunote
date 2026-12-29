@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {afterEach,expect,it,vi} from 'vitest'
 import {cleanup,fireEvent,render,screen} from '@testing-library/react'
+import {ActionControl,AlertMessage,ChoiceInput,DataTable} from '@/components/ui/interaction'
 import {NativeSelect} from '@/components/ui/native-select'
 import {confirmAction} from '@/components/ui/confirm-action'
 
@@ -38,4 +39,30 @@ it('cancels on Escape, restores focus and accepts only a deliberate click inside
   fireEvent.click(screen.getByText('삭제'))
   expect(await again).toBe(true)
   expect(document.querySelector('.app-confirm')).toBeNull()
+})
+
+it('keeps native form semantics for an answer and an explicit submitter',()=>{
+  const submit=vi.fn()
+  render(<form onSubmit={event=>{event.preventDefault();submit()}}>
+    <label><ChoiceInput type="radio" name="answer" value="A"/>A</label>
+    <ActionControl type="button" aria-pressed={false}>선택</ActionControl>
+    <ActionControl treatment="primary" type="submit">제출</ActionControl>
+  </form>)
+  const answer=screen.getByRole('radio') as HTMLInputElement
+  fireEvent.click(answer)
+  expect(new FormData(answer.form!).get('answer')).toBe('A')
+  const toggle=screen.getByRole('button',{name:'선택'})
+  expect(toggle.dataset.actionStyle).toBe('choice')
+  fireEvent.click(toggle)
+  expect(submit).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button',{name:'제출'}))
+  expect(submit).toHaveBeenCalledOnce()
+})
+
+it('distinguishes an error from a save update and keeps column headers accessible',()=>{
+  render(<><AlertMessage>저장 실패</AlertMessage><AlertMessage as="div" tone="info">저장 중</AlertMessage>
+    <DataTable aria-label="출결"><thead><tr><th scope="col">이름</th></tr></thead></DataTable></>)
+  expect(screen.getByRole('alert').textContent).toBe('저장 실패')
+  expect(screen.getByRole('status').textContent).toBe('저장 중')
+  expect(screen.getByRole('columnheader').closest('table')).toBe(screen.getByRole('table',{name:'출결'}))
 })

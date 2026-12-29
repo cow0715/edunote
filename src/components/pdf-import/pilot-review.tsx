@@ -1,4 +1,5 @@
 'use client'
+import { AlertMessage, ChoiceInput } from '@/components/ui/interaction'
 import { ViewStatus } from '@/components/ui/view-status'
 
 import { useState } from 'react'
@@ -16,7 +17,7 @@ export function PilotReview({ jobId }: { jobId: string }) {
     if (!response.ok) throw new Error(body.error || '검토 정보 조회 실패')
     return body
   } })
-  if (query.error) return <p role="alert" className="mt-2 text-destructive">{query.error.message}</p>
+  if (query.error) return <AlertMessage className="mt-2 text-destructive">{query.error.message}</AlertMessage>
   const info = query.data, review = info?.review
   if (!review) return <ViewStatus loading className="mt-2 text-muted-foreground">대표 구간 정보를 불러오는 중…</ViewStatus>
   const current = info?.phase === 'pilot_review' && info.snapshot_current === review.snapshot
@@ -38,8 +39,8 @@ export function PilotReview({ jobId }: { jobId: string }) {
     {review.labels && <p className="text-muted-foreground">{Object.values(review.labels).flat().join(' · ')}</p>}
     <p>사용 ${Number(review.spent_usd).toFixed(2)} · 접수 예약 ${Number(review.reserved_usd).toFixed(2)} · 파일 상한 ${Number(review.limit_usd).toFixed(2)}</p>
     <p className="text-xs text-muted-foreground">기존 응답 재사용 비용은 추가되지 않습니다. 전체 예상액은 확정값이 아니며, 새 요청마다 남은 예산을 검사합니다. 승인만으로 작업이 재개되지는 않습니다.</p>
-    {!current ? <div><p role="alert">검토 정보가 변경됐습니다. 새로 불러와 확인해주세요.</p><Button size="sm" variant="outline" onClick={() => void query.refetch()}>다시 불러오기</Button></div> : <>
-      <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={confirmed === review.snapshot} onChange={event => setConfirmed(event.target.checked ? review.snapshot : null)} />대표 구간과 파일 예산을 확인했습니다.</label>
+    {!current ? <div><AlertMessage>검토 정보가 변경됐습니다. 새로 불러와 확인해주세요.</AlertMessage><Button size="sm" variant="outline" onClick={() => void query.refetch()}>다시 불러오기</Button></div> : <>
+      <label className="flex min-h-11 items-center gap-2"><ChoiceInput type="checkbox" checked={confirmed === review.snapshot} onChange={event => setConfirmed(event.target.checked ? review.snapshot : null)} />대표 구간과 파일 예산을 확인했습니다.</label>
       <Button size="sm" variant="outline" disabled={saving || confirmed !== review.snapshot} onClick={() => void approve()}>{saving ? '저장 중…' : '전체 처리 범위 승인'}</Button>
     </>}
   </div>

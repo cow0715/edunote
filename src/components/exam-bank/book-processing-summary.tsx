@@ -1,4 +1,5 @@
 'use client'
+import { AlertMessage } from '@/components/ui/interaction'
 
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -46,7 +47,7 @@ export function BookProcessingSummary({ documentId, bankId, total, status, pendi
       </div>
       {!!saved && resolvedBankId && <Button asChild variant="outline" className="min-h-11"><a href={materialUrl}>저장된 {saved}문항 보기</a></Button>}
     </div>
-    {query.error && <div role="alert" className="space-y-2"><p className="text-sm text-destructive">{query.error.message}</p><Button className="min-h-11" variant="outline" onClick={() => void query.refetch()}>저장 결과 다시 확인</Button></div>}
+    {query.error && <AlertMessage as="div" className="space-y-2"><p className="text-sm text-destructive">{query.error.message}</p><Button className="min-h-11" variant="outline" onClick={() => void query.refetch()}>저장 결과 다시 확인</Button></AlertMessage>}
     {holds.length > 0 && <section aria-label="보류 문항" className="space-y-2">
       <h3 className="text-sm font-semibold">보류 문항 {holds.length}개</h3>
       <ul className="divide-y rounded-xl border px-3">{holds.map(q => <li key={q.key} className="py-2">

@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage, ChoiceInput } from '@/components/ui/interaction'
 import { confirmAction } from '@/components/ui/confirm-action'
 import { NativeSelect } from '@/components/ui/native-select'
 
@@ -109,7 +110,7 @@ export function InviteDrawer({members,classId,assistant=false,invitation,close,f
             <legend className="mb-2 font-semibold">{m.name}</legend>
             {rows.filter(row=>row.r.id===m.id).map(({key,r})=>{
               return <label key={key} className="flex min-h-12 cursor-pointer flex-wrap items-center gap-2 rounded-xl border px-3 py-2 has-checked:border-primary/50 has-checked:bg-primary/5 has-disabled:cursor-default">
-                <input type="checkbox" className="size-5 accent-primary" disabled={busy} checked={!excluded.includes(key)}
+                <ChoiceInput type="checkbox" className="size-5 accent-primary" disabled={busy} checked={!excluded.includes(key)}
                   onChange={e=>setExcluded(e.target.checked?excluded.filter(v=>v!==key):[...excluded,key])}/>
                 {r.label}<span className="ml-auto tabular-nums text-muted-foreground">{r.phone}</span>
               </label>
@@ -129,8 +130,8 @@ export function InviteDrawer({members,classId,assistant=false,invitation,close,f
       <div className="min-w-0 space-y-4 overflow-y-auto overscroll-contain p-5 text-sm">
         {retry?<Button onClick={retry}>연락처 다시 확인</Button>:loading?<p role="status">가입 상태 확인 중…</p>:<>
           {!assistant&&single&&!!rows.length&&<div role="group" aria-label="가입 안내 방법" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
-            {['알림톡 미리보기','가입 링크 복사'].map((label,i)=><button key={label} type="button" disabled={busy} aria-pressed={manual===(i===1)}
-              className={'rounded-lg text-sm font-medium '+(manual===(i===1)?'bg-background text-foreground':'text-muted-foreground')} onClick={()=>setManual(i===1)}>{label}</button>)}
+            {['알림톡 미리보기','가입 링크 복사'].map((label,i)=><ActionControl key={label} type="button" disabled={busy} aria-pressed={manual===(i===1)}
+              className={'rounded-lg text-sm font-medium '+(manual===(i===1)?'bg-background text-foreground':'text-muted-foreground')} onClick={()=>setManual(i===1)}>{label}</ActionControl>)}
           </div>}
           {manual&&single?<div className="space-y-3">
             <p className="font-semibold">{members[0].name} · 가입 링크</p>
@@ -186,7 +187,7 @@ export function InviteDrawer({members,classId,assistant=false,invitation,close,f
         </>}
 
         {(!manual||!single)&&!!rows.length&&<p role="status" className="w-full text-xs leading-5 text-muted-foreground">{canSend&&readiness.isLoading?"발송 가능 여부 확인 중…":canSend&&readiness.isError?"발송 상태를 확인하지 못했어요.":canSend&&readiness.data?readiness.data.note:'가입 알림톡 발송 보류 중 · 문자로 대체하지 않아요.'}</p>}
-        {confirming===signature&&<p className="w-full text-sm font-semibold" role="alert">{recipients.filter(({r})=>sendRoles.includes(r.role)).map(({r})=>r.label+" "+r.phone).join(" · ")}에게 보낼까요?</p>}
+        {confirming===signature&&<AlertMessage className="w-full text-sm font-semibold" >{recipients.filter(({r})=>sendRoles.includes(r.role)).map(({r})=>r.label+" "+r.phone).join(" · ")}에게 보낼까요?</AlertMessage>}
         {confirming===signature&&<Button className="w-full" disabled={busy||!readiness.data?.ready||readiness.isError} onClick={sendSelected}>확인 후 발송</Button>}
         {canSend&&issue&&<p role="status" className="w-full text-sm">{issue}</p>}
         {!single&&!!members.length&&<p role="status"  className="w-full text-center text-sm tabular-nums">학생 {studentCount}건 · 보호자 {recipients.length-studentCount}건</p>}

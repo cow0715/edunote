@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import { useEffect, useState } from 'react'
 import { AdminMenu, currentSection } from './admin-menu'
@@ -41,9 +42,9 @@ export function MobileNav() {
         <div className="flex items-center gap-2">
           <ThemeToggle />
           <SheetTrigger asChild>
-            <button type="button" aria-label="메뉴 열기" className="flex size-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted">
+            <ActionControl treatment="icon" type="button" aria-label="메뉴 열기" className="flex size-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted">
               <Menu className="h-5 w-5" />
-            </button>
+            </ActionControl>
           </SheetTrigger>
         </div>
       </header>

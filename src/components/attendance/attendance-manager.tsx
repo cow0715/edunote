@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 import { confirmAction } from '@/components/ui/confirm-action'
 
@@ -260,10 +261,10 @@ export function AttendanceManager({ classId, classStudents, defaultDate, schedul
         {!query.trim()&&<Button size="sm" variant="ghost" disabled={blocked || missingCount === 0} onClick={() => setStatusMap(previous => ({...previous, ...Object.fromEntries(activeStudents.filter(student => !student.left_at && !previous[student.student_id]).map(student => [student.student_id, 'present' as const]))}))}><CheckCheck aria-hidden="true" className="size-4" />미기록 모두 출석</Button>}
       </div>}
       {/* 학생 목록 */}
-      {isError&&<div role="alert" className="rounded-xl border border-destructive/30 p-3 text-sm">
+      {isError&&<AlertMessage as="div" className="rounded-xl border border-destructive/30 p-3 text-sm">
         {records?'최신 출결을 확인할 수 없어 이전 명단을 표시합니다. 다시 조회하면 저장할 수 있어요.':'출결을 불러오지 못했습니다.'}
         <Button className="ml-2 min-h-11" size="sm" variant="outline" onClick={()=>void refetch()}>다시 조회</Button>
-      </div>}
+      </AlertMessage>}
       {isError&&!records?null:isLoading ? (
         <div className="space-y-2">
           {[1, 2, 3].map((i) => (
@@ -291,7 +292,7 @@ export function AttendanceManager({ classId, classStudents, defaultDate, schedul
                 </div>
                 <div role="group" aria-label={(cs.student?.name??'학생')+' 출결'} className={'grid grid-cols-3 gap-0.5 rounded-xl bg-muted p-0.5 '+((cs.student?.name?.length??0)>6?'max-sm:w-full':'')}>
                   {STATUS_ORDER.map((s) => (
-                    <button
+                    <ActionControl
                       key={s}
                       aria-label={`${cs.student?.name ?? '학생'} ${STATUS_LABEL[s]}`}
                       aria-pressed={status === s}
@@ -312,12 +313,12 @@ export function AttendanceManager({ classId, classStudents, defaultDate, schedul
                     >
                       {status===s&&<Check aria-hidden className="size-3.5 stroke-[3]"/>}
                       {STATUS_LABEL[s]}
-                    </button>
+                    </ActionControl>
                   ))}
                 </div>
                 {!dirty&&date===todayInKorea()&&['failed','no_phone'].includes(row?.qr_notice??'')&&
-                  <button type="button" disabled={blocked} className="min-h-12 w-full rounded-xl bg-primary/10 text-sm font-semibold text-[var(--share-blue-deep)] hover:bg-primary/15"
-                    aria-label={cs.student?.name+' 알림톡 재시도'} onClick={()=>retryNotice(cs)}>알림톡 재시도</button>}
+                  <ActionControl treatment="surface" type="button" disabled={blocked} className="min-h-12 w-full rounded-xl bg-primary/10 text-sm font-semibold text-[var(--share-blue-deep)] hover:bg-primary/15"
+                    aria-label={cs.student?.name+' 알림톡 재시도'} onClick={()=>retryNotice(cs)}>알림톡 재시도</ActionControl>}
                 {(candidates.has(cs)||kind)&&<div className="w-full border-l-2 border-primary/30 pl-3 has-[input:checked]:border-primary has-[input:checked]:pb-2">
                   {kind?<NoticeChoice name={cs.student?.name??'학생'} kind={kind} checked={!!notify[cs.student_id]} disabled={blocked}
                     onChange={send=>setNotify(prev=>({...prev,[cs.student_id]:send}))}/>:noticeControl(cs)}
@@ -328,7 +329,7 @@ export function AttendanceManager({ classId, classStudents, defaultDate, schedul
         </div>
       )}
 
-      {conflicts.length>0&&<div role="alert" className="grid gap-2 rounded-xl bg-muted p-3 text-sm">
+      {conflicts.length>0&&<AlertMessage as="div" className="grid gap-2 rounded-xl bg-muted p-3 text-sm">
         <p>{conflicts.map(cs=>cs.student?.name).join(', ')} 학생의 출결이 다른 곳에서 변경됐어요. 최신 기록을 불러온 후 다시 선택해 주세요.</p>
         <Button variant="outline" className="min-h-12" onClick={()=>{
           const latest={...savedMap},draft={...statusMap}
@@ -341,8 +342,8 @@ export function AttendanceManager({ classId, classStudents, defaultDate, schedul
           }
           setSavedMap(latest);setStatusMap(draft)
         }}>충돌한 학생만 최신 기록 적용</Button>
-      </div>}
-      {saveAttendance.isError&&!isError&&<p role="alert" className="text-sm text-destructive">저장 결과를 확인하지 못했어요. 입력한 내용은 유지돼요. 최신 출결을 확인하고 다시 시도해 주세요.</p>}
+      </AlertMessage>}
+      {saveAttendance.isError&&!isError&&<AlertMessage className="text-sm text-destructive">저장 결과를 확인하지 못했어요. 입력한 내용은 유지돼요. 최신 출결을 확인하고 다시 시도해 주세요.</AlertMessage>}
       {activeStudents.length > 0 && (
         <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <p role="status" className="text-[13px] font-medium text-muted-foreground">{isError?'조회 필요':isLoading?'출결 조회 중…':saveAttendance.isPending ? '출결 저장 중…' : dirty ? `${changedStudents.length}명 변경 · 미저장` : missingCount > 0 ? `미기록 ${missingCount}명` : '출결 저장됨'}</p>

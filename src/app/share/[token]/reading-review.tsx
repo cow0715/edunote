@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage, NativePanel } from '@/components/ui/interaction'
 
 // 진단평가 "다시 풀기" 플로우.
 //
@@ -224,9 +225,9 @@ export function ReadingReview({ questions, token, onClose, onGoWrongNote, onPrac
       {/* 헤더 + 진행바 */}
       <div className="shrink-0">
         <div className="flex items-center gap-2 px-4 pt-[max(8px,env(safe-area-inset-top))] pb-2">
-          <button type="button" onClick={onClose} className={`${PRESS} min-h-11 px-1 text-[13px] font-bold text-[var(--share-body2)]`}>
+          <ActionControl type="button" onClick={onClose} className={`${PRESS} min-h-11 px-1 text-[13px] font-bold text-[var(--share-body2)]`}>
             {token ? '← 나가기' : '← 복습 종료'}
-          </button>
+          </ActionControl>
           {question.typeName && (
             <span className="min-w-0 flex-1 truncate text-center text-[12px] font-bold text-[var(--share-muted)]">
               {question.typeName}
@@ -284,7 +285,7 @@ export function ReadingReview({ questions, token, onClose, onGoWrongNote, onPrac
             const showWrong = revealed && picked && !isAnswer
 
             return (
-              <button
+              <ActionControl
                 key={number}
                 type="button"
                 disabled={revealed || saving}
@@ -314,7 +315,7 @@ export function ReadingReview({ questions, token, onClose, onGoWrongNote, onPrac
                 {question.layout !== 'markers' && (
                   <span className="min-w-0 flex-1 text-[16px] leading-[1.7] break-words text-[var(--share-ink)]">{choice}</span>
                 )}
-              </button>
+              </ActionControl>
             )
           })}
         </div>}
@@ -345,15 +346,15 @@ export function ReadingReview({ questions, token, onClose, onGoWrongNote, onPrac
                 시험 때 고른 답 {markerOf(question, question.mine - 1)}
               </p>
             )}
-            <button type="button" className={`${PRESS} mt-2 min-h-11 text-[13px] font-bold text-[var(--share-blue)]`}
+            <ActionControl type="button" className={`${PRESS} mt-2 min-h-11 text-[13px] font-bold text-[var(--share-blue)]`}
               onClick={() => { scrollerRef.current?.scrollTo({ top: 0 }); stemRef.current?.focus({ preventScroll: true }) }}>
               문제 처음으로
-            </button>
+            </ActionControl>
           </div>
         )}
       </div>
       <div className="shrink-0 border-t border-[var(--share-line)] px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
-        {failed && <p role="alert">복습률을 저장하지 못했어요. 다시 시도해 주세요.</p>}
+        {failed && <AlertMessage>복습률을 저장하지 못했어요. 다시 시도해 주세요.</AlertMessage>}
         {revealed && singlePractice ? <div className="flex gap-2">
           <PillButton label={questionBackLabel} primary={isCorrect} onClick={onGoWrongNote} />
           {!isCorrect && <PillButton label="다시 풀기" primary onClick={() => {
@@ -388,10 +389,10 @@ function Screen({ children, onClose }: { children: React.ReactNode; onClose: () 
     }
   }, [])
   return (
-    <dialog ref={dialogRef} aria-label="문제 다시 풀기" onCancel={(event) => { event.preventDefault(); onClose() }}
+    <NativePanel ref={dialogRef} aria-label="문제 다시 풀기" onCancel={(event) => { event.preventDefault(); onClose() }}
       className="learner-app fixed inset-0 m-auto h-[100dvh] max-h-[100dvh] w-full max-w-[430px] flex-col overflow-hidden border-0 bg-[var(--share-canvas)] p-0 text-[var(--share-ink)] backdrop:bg-[var(--share-canvas)] open:flex">
       {children}
-    </dialog>
+    </NativePanel>
   )
 }
 
@@ -402,7 +403,7 @@ function PillButton({ label, onClick, primary, disabled }: {
   disabled?: boolean
 }) {
   return (
-    <button
+    <ActionControl treatment="surface"
       type="button"
       onClick={onClick}
       disabled={disabled}
@@ -414,6 +415,6 @@ function PillButton({ label, onClick, primary, disabled }: {
           : { background: T.box, color: T.body2 }}
     >
       {label}
-    </button>
+    </ActionControl>
   )
 }

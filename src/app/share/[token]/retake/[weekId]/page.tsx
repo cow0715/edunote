@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 import { toast } from '@/components/ui/feedback'
 import { confirmAction } from '@/components/ui/confirm-action'
@@ -279,13 +280,13 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
   if (phase === 'error' || !data) return (
     <CenterScreen>
       <p className="text-[15px] font-bold text-[var(--share-ink)]">{error ?? '알 수 없는 오류'}</p>
-      <button
+      <ActionControl treatment="surface"
         type="button"
         onClick={() => router.back()}
         className={`${PRESS} mt-4 min-h-11 rounded-[15px] bg-[var(--share-box)] px-5 py-2.5 text-[13px] font-bold text-[var(--share-body2)]`}
       >
         돌아가기
-      </button>
+      </ActionControl>
     </CenterScreen>
   )
 
@@ -313,14 +314,14 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
         {/* 상단 다크 헤더 — 집중 모드에서만 쓰는 패널 */}
         <div className="shrink-0" style={{ background: T.panel }}>
           <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
-            <button
+            <ActionControl treatment="icon"
               type="button"
               onClick={() => router.back()}
               aria-label="나가기"
               className={`${PRESS} flex size-11 items-center justify-center rounded-full bg-white/10 text-white`}
             >
               <ArrowLeft className="h-4 w-4" />
-            </button>
+            </ActionControl>
             <div className="flex items-baseline gap-1.5">
               <span className="text-[20px] font-black tabular-nums" style={{ color: timerColor }}>
                 {formatTime(timeLeft)}
@@ -372,7 +373,7 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
               className="relative flex min-h-[168px] flex-col items-center justify-center rounded-[20px] px-12 py-10 text-center"
               style={{ background: T.panel }}
             >
-              <button
+              <ActionControl treatment="icon"
                 type="button"
                 onClick={goPrev}
                 disabled={currentIndex === 0}
@@ -380,7 +381,7 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
                 className="absolute top-1/2 left-1 grid size-11 -translate-y-1/2 place-items-center text-white/80 transition-opacity disabled:opacity-0"
               >
                 <ChevronLeft className="h-6 w-6" />
-              </button>
+              </ActionControl>
 
               <p aria-live="polite" className="mb-4 text-[13px] font-bold text-white/75">{kicker}</p>
 
@@ -427,14 +428,14 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
                 </p>
               )}
 
-              <button
+              <ActionControl treatment="icon"
                 type="button"
                 onClick={goNext}
                 aria-label={isLast ? '제출' : '다음 단어'}
                 className="absolute top-1/2 right-1 grid size-11 -translate-y-1/2 place-items-center text-white/80 transition-opacity"
               >
                 <ChevronRight className="h-6 w-6" />
-              </button>
+              </ActionControl>
             </div>
           </div>
 
@@ -446,7 +447,7 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
                 {currentWord.choice_options.map((option) => {
                   const selected = answers[currentWord.answer_id] === option
                   return (
-                    <button
+                    <ActionControl
                       key={option}
                       aria-pressed={selected}
                       type="button"
@@ -457,7 +458,7 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
                         : { borderColor: 'transparent', background: T.box, color: T.body }}
                     >
                       {option}
-                    </button>
+                    </ActionControl>
                   )
                 })}
               </div>
@@ -479,14 +480,14 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
               />
             )}
 
-            <button
+            <ActionControl treatment="surface"
               type="button"
               onClick={goNext}
               className={`${PRESS_STRONG} mt-3 w-full min-h-[52px] rounded-[15px] py-3.5 text-[16px] font-bold text-white`}
               style={{ background: T.blueSolid }}
             >
               {isLast ? '제출 →' : '다음 →'}
-            </button>
+            </ActionControl>
           </div>
         </div>
       </div>
@@ -504,14 +505,14 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
           <p className="mt-1.5 text-[13px] text-[var(--share-muted)]">
             {data.week.class_name} {data.week.display_label ?? `${data.week.week_number}주차`} 단어를 모두 학습했어요
           </p>
-          <button
+          <ActionControl treatment="surface"
             type="button"
             onClick={() => router.back()}
             className={`${PRESS_STRONG} mt-6 w-full max-w-xs min-h-[52px] rounded-[15px] py-3.5 text-[16px] font-bold text-white`}
             style={{ background: T.blueSolid }}
           >
             오답노트로
-          </button>
+          </ActionControl>
         </CenterScreen>
       )
     }
@@ -553,7 +554,7 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
 
               return (
                 <div key={r.answer_id} className="overflow-hidden rounded-[18px] bg-[var(--share-card)]">
-                  <button
+                  <ActionControl
                     type="button"
                     disabled={!hasDetail}
                     aria-expanded={hasDetail ? isExpanded : undefined}
@@ -624,7 +625,7 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
                       )}
                     </div>
                     {hasDetail && <Chevron open={isExpanded} />}
-                  </button>
+                  </ActionControl>
 
                   {/* 오답 상세 */}
                   {!r.is_correct && (
@@ -680,22 +681,22 @@ export default function RetakePage({ params }: { params: Promise<{ token: string
         {phase === 'done' && (
           <div className="fixed inset-x-0 bottom-0 mx-auto flex max-w-[430px] flex-col gap-2.5 rounded-t-[26px] bg-[var(--share-card)] px-5 pt-5 pb-[max(24px,env(safe-area-inset-bottom))]">
             {!allDone && remaining !== null && remaining > 0 && (
-              <button
+              <ActionControl treatment="surface"
                 type="button"
                 onClick={loadData}
                 className={`${PRESS_STRONG} w-full min-h-[52px] rounded-[15px] py-3.5 text-[16px] font-bold text-white`}
                 style={{ background: T.blueSolid }}
               >
                 남은 {remaining}개 다시 풀기
-              </button>
+              </ActionControl>
             )}
-            <button
+            <ActionControl treatment="surface"
               type="button"
               onClick={() => router.back()}
               className={`${PRESS_STRONG} w-full min-h-[52px] rounded-[15px] bg-[var(--share-box)] py-3.5 text-[16px] font-bold text-[var(--share-body2)]`}
             >
               오답노트로
-            </button>
+            </ActionControl>
           </div>
         )}
       </div>

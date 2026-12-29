@@ -1,4 +1,5 @@
 'use client'
+import { AlertMessage, ChoiceInput } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 
 import { Bell } from 'lucide-react'
@@ -23,7 +24,7 @@ export function NoticeChoice({name,kind,checked,onChange,disabled}:{
   return <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 text-sm font-medium">
     <span className="inline-flex items-center gap-2"><Bell aria-hidden className="size-4 shrink-0 text-muted-foreground"/><span>학부모 {kind} 알림톡{checked&&<small className="block break-keep text-xs text-muted-foreground">등원 시점에 가입·인증된 보호자만 수신</small>}</span></span>
     <span className="relative flex shrink-0">
-      <input aria-label={name+' 학부모에게 '+kind+' 알림톡 보내기'} type="checkbox" className="peer absolute inset-0 size-full cursor-pointer opacity-0" checked={checked} disabled={disabled}
+      <ChoiceInput aria-label={name+' 학부모에게 '+kind+' 알림톡 보내기'} type="checkbox" className="peer absolute inset-0 size-full cursor-pointer opacity-0" checked={checked} disabled={disabled}
         onChange={e=>onChange(e.target.checked)}/>
       <span aria-hidden className="pointer-events-none flex h-7 w-12 items-center rounded-full bg-muted-foreground p-1 peer-checked:bg-[var(--share-blue)] peer-checked:justify-end peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-disabled:opacity-50"><span className="size-5 rounded-full bg-white"/></span>
     </span>
@@ -44,7 +45,7 @@ export function ManualNotice({name,time,onChange,disabled}:{
         <FieldInput type="time" required value={time} disabled={disabled} onChange={e=>onChange(e.target.value)}
           className="dark:[color-scheme:dark] min-h-12 min-w-0 max-w-full rounded-xl border bg-background px-3 text-base tabular-nums" aria-invalid={invalid} aria-describedby={invalid?errorId:undefined}/>
       </label>
-      {invalid&&<p id={errorId} role="alert" className="pt-2 text-destructive">{time?'현재보다 늦은 시각은 입력할 수 없어요.':'등원 시각을 입력해 주세요.'}</p>}
+      {invalid&&<AlertMessage id={errorId}  className="pt-2 text-destructive">{time?'현재보다 늦은 시각은 입력할 수 없어요.':'등원 시각을 입력해 주세요.'}</AlertMessage>}
     </>}
   </div>
 }

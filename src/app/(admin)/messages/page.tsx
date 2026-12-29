@@ -1,4 +1,5 @@
 'use client'
+import { AlertMessage } from '@/components/ui/interaction'
 import { NativeSelect } from '@/components/ui/native-select'
 
 import { useState, useMemo } from 'react'
@@ -256,9 +257,9 @@ export default function MessagesPage() {
         )}
       </div>
 
-      {isError&&<div role="alert" className="mb-4 flex flex-wrap items-center gap-3 text-sm">문자 내역을 불러오지 못했어요.
+      {isError&&<AlertMessage as="div" className="mb-4 flex flex-wrap items-center gap-3 text-sm">문자 내역을 불러오지 못했어요.
         <Button variant="outline" onClick={()=>void refetch()}>다시 조회</Button>
-      </div>}
+      </AlertMessage>}
       {(search||classFilter)&&<div className="mb-3 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
         <span role="status">불러온 {allLogs.length}건 중 {filtered.length}건</span>
         <Button variant="ghost" onClick={()=>{setClassFilter('');setSearch('')}}>검색 초기화</Button>

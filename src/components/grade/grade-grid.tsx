@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage, DataTable } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -475,7 +476,7 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
 
   if (isLoading) return <div role="status" aria-label="성적표 조회 중" className="h-40 motion-safe:animate-pulse rounded-[20px] bg-muted" />
 
-  if (isError && !data) return <div role="alert" className="rounded-panel bg-card p-6 text-sm"><p>채점 데이터를 불러오지 못했습니다.</p><Button variant="outline" className="mt-3" onClick={() => void refetch()}>다시 시도</Button></div>
+  if (isError && !data) return <AlertMessage as="div" className="rounded-panel bg-card p-6 text-sm"><p>채점 데이터를 불러오지 못했습니다.</p><Button variant="outline" className="mt-3" onClick={() => void refetch()}>다시 시도</Button></AlertMessage>
 
   const entryDirtyCount=new Set([...Object.keys(dirtyFields).filter(key=>key.endsWith(':homework_done')).map(key=>key.slice(0,-14))]).size
   const entryBusy=saving || savingEntries
@@ -545,12 +546,12 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
           <DialogFooter><Button variant="outline" onClick={()=>applyRecoveredInputs(false)}>최신 자료 사용</Button><Button disabled={!recoveryQuestionsMatch} onClick={()=>applyRecoveredInputs(true)}>입력한 내용 유지</Button></DialogFooter>
         </DialogContent>
       </Dialog>
-      {cacheFailed && <p role="alert" className="text-xs text-[var(--share-red)]">브라우저 보관에 실패했습니다. 답안은 현재 화면에 유지되지만 저장이 끝나기 전에 새로고침하지 마세요.</p>}
-      {failedStudents.size > 0 && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-xl bg-[var(--share-red-bg)] p-3 text-sm text-[var(--share-red)]"><span>임시 저장 실패 · {rows.filter(row => failedStudents.has(row.student_id)).map(row => row.student_name).join(', ')} · 입력은 유지됩니다.</span><Button size="sm" variant="outline" disabled={saving || pendingDrafts > 0} onClick={() => persistDraft(rowsRef.current.filter(row => failedStudents.has(row.student_id)))}>다시 저장</Button><span className="text-xs">{draftError}</span></div>}
-      {isError && <p role="alert" className="text-xs text-[var(--share-red)]">최신 데이터를 불러오지 못했습니다. 현재 입력은 유지됩니다.</p>}
+      {cacheFailed && <AlertMessage className="text-xs text-[var(--share-red)]">브라우저 보관에 실패했습니다. 답안은 현재 화면에 유지되지만 저장이 끝나기 전에 새로고침하지 마세요.</AlertMessage>}
+      {failedStudents.size > 0 && <AlertMessage as="div" className="flex flex-wrap items-center gap-2 rounded-xl bg-[var(--share-red-bg)] p-3 text-sm text-[var(--share-red)]"><span>임시 저장 실패 · {rows.filter(row => failedStudents.has(row.student_id)).map(row => row.student_name).join(', ')} · 입력은 유지됩니다.</span><Button size="sm" variant="outline" disabled={saving || pendingDrafts > 0} onClick={() => persistDraft(rowsRef.current.filter(row => failedStudents.has(row.student_id)))}>다시 저장</Button><span className="text-xs">{draftError}</span></AlertMessage>}
+      {isError && <AlertMessage className="text-xs text-[var(--share-red)]">최신 데이터를 불러오지 못했습니다. 현재 입력은 유지됩니다.</AlertMessage>}
 
       {rows.some((row) => row.grade_conflict) && (
-        <p role="alert" className="text-sm text-[var(--share-red)]">다른 저장과 겹친 편집이 있습니다. 입력 내용은 유지됩니다. 변경 내용을 확인한 뒤 다시 불러와 주세요.</p>
+        <AlertMessage className="text-sm text-[var(--share-red)]">다른 저장과 겹친 편집이 있습니다. 입력 내용은 유지됩니다. 변경 내용을 확인한 뒤 다시 불러와 주세요.</AlertMessage>
       )}
       {questions.length === 0 && (
         <p className="text-[13px] text-muted-foreground bg-card rounded-xl px-3 py-2">
@@ -561,13 +562,13 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
       <div className="grid grid-cols-3 gap-4 border-y border-border py-3 sm:gap-8" aria-label="수업 운영 요약">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><p className="text-xs font-medium text-muted-foreground">학생</p><p className="text-xl font-bold leading-tight tracking-tight">{rows.length}<span className="ml-1 text-xs font-medium text-muted-foreground">명</span></p></div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><p className="text-xs font-medium text-muted-foreground">출결</p><p className="text-xl font-bold leading-tight tracking-tight">{attendanceCounts.present + attendanceCounts.late}<span className="ml-1 text-xs font-medium text-muted-foreground">/ {rows.length}</span></p><p className="text-[11px] text-muted-foreground">{attendanceCounts.late > 0 && <span className="mr-2 font-semibold text-foreground">지각 {attendanceCounts.late}</span>}{attendanceCounts.absent > 0 && <span className="mr-2 text-[var(--share-red)]">결석 {attendanceCounts.absent}</span>}{attendanceCounts.missing > 0 && <span>미기록 {attendanceCounts.missing}</span>}</p></div>
-        <button type="button" aria-label={`검토 필요 ${reviewCount}건 보기`} disabled={!reviewCount || saving || pendingDrafts > 0} onClick={() => {
+        <ActionControl treatment="row" type="button" aria-label={`검토 필요 ${reviewCount}건 보기`} disabled={!reviewCount || saving || pendingDrafts > 0} onClick={() => {
           setShowReviewPanel(true)
           reviewPanelRef.current?.scrollIntoView?.({ block: 'start' })
-        }} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg text-left enabled:cursor-pointer enabled:hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"><span className="text-xs font-medium text-muted-foreground">검토 필요</span><span className={cn('text-xl font-bold leading-tight tracking-tight', reviewCount > 0 ? 'text-[var(--share-red)]' : 'text-foreground')}>{reviewCount}<span className="ml-1 text-xs font-medium text-muted-foreground">건</span></span></button>
+        }} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg text-left enabled:cursor-pointer enabled:hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"><span className="text-xs font-medium text-muted-foreground">검토 필요</span><span className={cn('text-xl font-bold leading-tight tracking-tight', reviewCount > 0 ? 'text-[var(--share-red)]' : 'text-foreground')}>{reviewCount}<span className="ml-1 text-xs font-medium text-muted-foreground">건</span></span></ActionControl>
       </div>
 
-      {attendanceQuery.isError && <p role="alert" className="text-sm text-[var(--share-red-deep)]">출결 조회 실패 · <button className="min-h-11 px-2 font-semibold underline" onClick={()=>void attendanceQuery.refetch()}>다시 조회</button></p>}
+      {attendanceQuery.isError && <AlertMessage className="text-sm text-[var(--share-red-deep)]">출결 조회 실패 · <ActionControl className="min-h-11 px-2 font-semibold underline" onClick={()=>void attendanceQuery.refetch()}>다시 조회</ActionControl></AlertMessage>}
       {/* 일괄 사진 처리 */}
         <div className="grid grid-cols-2 items-center gap-2 pt-2 sm:flex sm:flex-wrap sm:justify-end">
           <div className="col-span-2 mr-auto flex items-baseline gap-2"><h2 className="text-xl font-bold text-foreground">학생별 성적</h2></div>
@@ -681,7 +682,7 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
         onOpen={(type,studentIndex) => changeSheet({ type, studentId: rows[studentIndex].student_id })} />
       {/* 테이블 */}
       <div className={cn("hidden overflow-x-auto rounded-panel bg-card px-3 md:block", active && sheetView && "min-[1200px]:[&_[data-grade-secondary]]:hidden min-[1200px]:[&_th]:w-auto min-[1200px]:[&_td]:whitespace-nowrap min-[1200px]:[&_[data-grade-student]]:min-w-20 min-[1200px]:[&_td]:py-2  min-[1200px]:[&_td]:px-1.5 min-[1200px]:[&_th]:px-2")}>
-        <table className="w-full text-sm">
+        <DataTable className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-card">
               <th className="px-3 py-2.5 text-left text-xs font-semibold text-muted-foreground">학생</th>
@@ -702,40 +703,40 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
                 {/* 단어 셀 */}
                 {showVocab && (
                   <td className="px-3 py-3 text-center">
-                    <button
+                    <ActionControl treatment="surface"
                       type="button"
                       disabled={saving || workspaceBusy}
                       aria-label={`${row.student_name} 단어 답안 열기`}
                       onClick={() => changeSheet({ type: 'vocab', studentId: row.student_id })}
                       className={cn(
-                        'group inline-flex min-h-9 min-w-20 items-center justify-between gap-1 rounded-md px-1.5 py-1 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring',
+                        'group inline-flex min-h-11 sm:min-h-9 min-w-20 items-center justify-between gap-1 rounded-xl px-1.5 py-1 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring',
                         row.vocab_correct !== null
                             ? 'text-foreground'
-                            : 'bg-gray-100 text-gray-400 hover:bg-gray-200'
+                            : 'bg-[var(--share-box-on-card)] text-[var(--share-muted)] hover:bg-[var(--share-box)]'
                       )}
                     >
                       <GradeScoreValue correct={row.vocab_correct} total={vocabTotal} nullLabel="미응시" /><GradeEditIcon />
-                    </button>
+                    </ActionControl>
                   </td>
                 )}
 
                 {/* 시험 셀 */}
                 {showExam && (
                   <td className="px-3 py-3 text-center">
-                    <button
+                    <ActionControl treatment="surface"
                       type="button"
                       disabled={saving || workspaceBusy}
                       aria-label={`${row.student_name} 시험 답안 열기`}
                       onClick={() => changeSheet({ type: 'exam', studentId: row.student_id })}
                       className={cn(
-                        'group inline-flex min-h-9 min-w-20 items-center justify-between gap-1 rounded-md px-1.5 py-1 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring',
+                        'group inline-flex min-h-11 sm:min-h-9 min-w-20 items-center justify-between gap-1 rounded-xl px-1.5 py-1 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring',
                         row.reading_correct !== null
                             ? 'text-foreground'
-                            : 'bg-gray-100 text-gray-400 hover:bg-gray-200'
+                            : 'bg-[var(--share-box-on-card)] text-[var(--share-muted)] hover:bg-[var(--share-box)]'
                       )}
                     >
                       <GradeScoreValue correct={row.reading_correct} total={effectiveReadingTotal} participating={row.reading_present} /><GradeEditIcon />
-                    </button>
+                    </ActionControl>
                   </td>
                 )}
 
@@ -757,7 +758,7 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       </div>
 
       <div className="mr-auto flex flex-wrap items-center gap-2 text-xs text-muted-foreground" role="status" aria-live="polite">
@@ -771,7 +772,7 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
           <span className="sr-only">{hasSubjective ? '저장: 입력 내용 보관 · AI 채점: 서술형 채점' : '저장: 입력 내용 보관'}</span>
         </p>
         <div className="flex flex-wrap items-center gap-3">
-          {entryError && <p role="alert" className="basis-full text-xs text-[var(--share-red)]">{entryError}</p>}
+          {entryError && <AlertMessage className="basis-full text-xs text-[var(--share-red)]">{entryError}</AlertMessage>}
           <Button size="sm" variant="action" title="입력 내용 저장 · AI 채점 없음" disabled={entryBusy || pendingDrafts>0 || invalidHomework.size>0 || (!hasUnsavedChanges)} onClick={()=>void saveEntries()}>{savingEntries?'저장 중…':'저장'}</Button>
           {savedAt && (
             <span className="flex items-center gap-1 text-xs text-[var(--share-blue)]">
@@ -846,11 +847,11 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
                   <h3 className="max-w-full break-all text-base font-semibold">{sheetRow.student_name}</h3>
                   <span className="text-xs text-gray-400">{sheetIndex + 1}/{rows.length}</span>
                   <div className="flex rounded-[18px] bg-muted p-0.5" role="group" aria-label="채점 과목">
-                    {([{type:'vocab',label:'단어',visible:showVocab},{type:'exam',label:'독해',visible:showExam}] as const).filter(item=>item.visible).map(item=><button key={item.type} type="button" aria-pressed={sheetView.type===item.type} disabled={saving || workspaceBusy} onClick={()=>changeSheet({type:item.type,studentId:sheetRow.student_id})} className={cn('min-h-11 rounded-xl px-3 text-xs font-semibold sm:min-h-9',sheetView.type===item.type?'bg-background text-foreground dark:bg-accent':'text-muted-foreground')}>{item.label}</button>)}
+                    {([{type:'vocab',label:'단어',visible:showVocab},{type:'exam',label:'독해',visible:showExam}] as const).filter(item=>item.visible).map(item=><ActionControl key={item.type} type="button" aria-pressed={sheetView.type===item.type} disabled={saving || workspaceBusy} onClick={()=>changeSheet({type:item.type,studentId:sheetRow.student_id})} className={cn('min-h-11 rounded-xl px-3 text-xs font-semibold sm:min-h-9',sheetView.type===item.type?'bg-background text-foreground dark:bg-accent':'text-muted-foreground')}>{item.label}</ActionControl>)}
                   </div>
                 </div>
                 <div className="ml-auto flex items-center gap-0.5">
-                  <button
+                  <ActionControl treatment="icon"
                     type="button"
                     aria-label="이전 학생"
                     onClick={() => navigateSheet(-1)}
@@ -858,8 +859,8 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
                     className="flex size-11 sm:size-9 items-center justify-center rounded-xl hover:bg-muted disabled:opacity-30 transition-colors"
                   >
                     <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <button
+                  </ActionControl>
+                  <ActionControl treatment="icon"
                     type="button"
                     aria-label="다음 학생"
                     onClick={() => navigateSheet(1)}
@@ -867,8 +868,8 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
                     className="flex size-11 sm:size-9 items-center justify-center rounded-xl hover:bg-muted disabled:opacity-30 transition-colors"
                   >
                     <ChevronRight className="h-4 w-4" />
-                  </button>
-                  <button
+                  </ActionControl>
+                  <ActionControl treatment="icon"
                     type="button"
                     aria-label="답안 닫기"
                     disabled={saving || workspaceBusy}
@@ -876,11 +877,11 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
                     className="flex size-11 sm:size-9 items-center justify-center rounded-xl hover:bg-muted transition-colors ml-1"
                   >
                     <X className="h-4 w-4 text-gray-400" />
-                  </button>
+                  </ActionControl>
                 </div>
               </div>
 
-              {navigationSaving && <div role="alert" className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-900">변경된 답안이 있습니다. 저장 후 이동합니다.</div>}
+              {navigationSaving && <AlertMessage as="div" tone="info">변경된 답안이 있습니다. 저장 후 이동합니다.</AlertMessage>}
               <div key={`${sheetView.type}:${sheetRow.student_id}`} className={cn("relative min-h-48 flex-1", workspaceBusy ? "overflow-hidden" : "overflow-y-auto")}>
               {workspaceBusy && <div className="absolute inset-0 z-30 grid place-items-center bg-gray-100/90" role="status" aria-live="polite">
                 <div className="w-56 space-y-3 rounded-xl border border-border bg-background p-5 text-center">
@@ -918,8 +919,8 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
               )}
               </fieldset>
               </div>
-              <div className="sticky bottom-0 z-10 mt-auto space-y-2 border-t border-border bg-card px-4 py-3 min-[1200px]:pr-24 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-                {failedStudents.size > 0 && <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-[var(--share-red)]"><span>저장 실패 · {rows.filter(row => failedStudents.has(row.student_id)).map(row => row.student_name).join(', ')} · 답안 보관 중</span><Button size="sm" variant="outline" disabled={saving || pendingDrafts > 0} onClick={() => persistDraft(rowsRef.current.filter(row => failedStudents.has(row.student_id)))}>다시 저장</Button></div>}
+              <div className="sticky bottom-0 z-10 mt-auto space-y-2 border-t border-border bg-background px-4 py-3 min-[1200px]:pr-24 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                {failedStudents.size > 0 && <AlertMessage as="div" className="flex flex-wrap items-center gap-2 text-xs text-[var(--share-red)]"><span>저장 실패 · {rows.filter(row => failedStudents.has(row.student_id)).map(row => row.student_name).join(', ')} · 답안 보관 중</span><Button size="sm" variant="outline" disabled={saving || pendingDrafts > 0} onClick={() => persistDraft(rowsRef.current.filter(row => failedStudents.has(row.student_id)))}>다시 저장</Button></AlertMessage>}
                 <div className="flex items-center justify-between gap-3">
                   <p role="status" className="text-xs text-muted-foreground">{workspaceBusy ? '저장 중…' : sheetView.type === 'exam' && Object.keys(capture([sheetRow.student_id], ['answers', 'reading_present', 'reading_correct'])).length ? '변경됨' : '저장됨'}</p>
                   <Button variant="outline" size="sm" disabled={saving || workspaceBusy} aria-label="전체 성적표" title="전체 성적표" onClick={() => changeSheet(null)}><Table2 aria-hidden="true" className="size-4" /></Button>

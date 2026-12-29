@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 
 import { WordPractice } from './word-practice'
@@ -135,7 +136,7 @@ export function VocabTab({
           {MODE_CHIPS.filter(mode => !reviewByWord || mode.id !== 'unanswered' || vocabStudyItems.some(i=>i.wrongAnswer)).map((mode) => {
             const active = filter.studyMode === mode.id
             return (
-              <button
+              <ActionControl
                 key={mode.id}
                 type="button"
                 aria-pressed={active}
@@ -144,7 +145,7 @@ export function VocabTab({
                 style={active ? { background: T.selected, color: T.onSelected } : { background: T.card, color: T.body2 }}
               >
                 {mode.label}
-              </button>
+              </ActionControl>
             )
           })}
         </div>
@@ -152,7 +153,7 @@ export function VocabTab({
 
       {/* 상세 조건 — 주차·지문·품사·예문. 평소엔 접어 둔다 */}
       <Card noPad>
-        <button
+        <ActionControl
           type="button"
           onClick={() => onFilterChange({ lookupOpen: !filter.lookupOpen })}
           aria-expanded={filter.lookupOpen}
@@ -165,7 +166,7 @@ export function VocabTab({
             </span>
           </span>
           <Chevron open={filter.lookupOpen} />
-        </button>
+        </ActionControl>
 
         {filter.lookupOpen && (
           <div className="grid grid-cols-2 gap-2 border-t border-[var(--share-line)] px-[18px] py-4">
@@ -190,7 +191,7 @@ export function VocabTab({
                 options={[{ value: 'all', label: '전체' }, { value: 'with', label: '예문 있음' }, { value: 'without', label: '예문 없음' }]} />
             </div>
             <div className="col-span-2">
-              <button
+              <ActionControl treatment="surface"
                 type="button"
                 onClick={onResetFilters}
                 disabled={countVocabFilters(filter) === 0}
@@ -198,7 +199,7 @@ export function VocabTab({
                 style={countVocabFilters(filter) === 0 ? undefined : { background: T.panel }}
               >
                 초기화
-              </button>
+              </ActionControl>
             </div>
           </div>
         )}
@@ -219,7 +220,7 @@ export function VocabTab({
 
           return (
             <Card key={week.id} noPad>
-              <button
+              <ActionControl
                 type="button"
                 onClick={() => toggleWeek(week.id)}
                 aria-expanded={isOpen}
@@ -247,7 +248,7 @@ export function VocabTab({
                   </span>
                 </span>
                 <Chevron open={isOpen} />
-              </button>
+              </ActionControl>
 
               {isOpen && (
                 <div className="divide-y divide-[var(--share-line)] border-t border-[var(--share-line)]">

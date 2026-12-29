@@ -1,3 +1,4 @@
+import { ActionControl } from '@/components/ui/interaction'
 import { useId, useRef, type ReactNode } from 'react'
 import { FileText, ImagePlus, Paperclip, X } from 'lucide-react'
 import s from './file-picker.module.css'
@@ -32,23 +33,23 @@ export function FilePicker(props: Props) {
           event.currentTarget.value = ''
           if (files.length) { if (image) props.onPick(files[0]); else props.onPick(files) }
         }} />
-      <button type="button" ref={button} aria-describedby={hint} onClick={() => input.current?.click()}>
+      <ActionControl type="button" ref={button} aria-describedby={hint} onClick={() => input.current?.click()}>
         <Icon size={17} aria-hidden />{image ? '이미지' : '파일'} {replace ? '교체' : '첨부'}
-      </button>
+      </ActionControl>
       {image && props.children}
       <small id={hint}>{formats}</small>
     </div>
     {!image && rows.map(({name,index,pending}, i) => <div key={i} className={s.file}>
       <FileText size={17} aria-hidden />
       <span dir="auto">{name}</span>
-      <button type="button" aria-label={`${name} ${pending ? '첨부 취소' : '제거'}`}
+      <ActionControl type="button" aria-label={`${name} ${pending ? '첨부 취소' : '제거'}`}
         title={pending ? '첨부 취소' : '파일 제거'}
         onClick={() => {
           props.onRemove(index, pending)
           button.current?.focus()
         }}>
         <X size={17} aria-hidden />
-      </button>
+      </ActionControl>
     </div>)}
   </>
 }

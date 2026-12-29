@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 import { confirmAction } from '@/components/ui/confirm-action'
 import { NativeSelect } from '@/components/ui/native-select'
@@ -284,7 +285,7 @@ export function BroadcastDialog() {
                   const count = typeCount[type]
                   if (count === 0) return null
                   return (
-                    <button
+                    <ActionControl treatment="surface"
                       key={type}
                       onClick={() => toggleType(type)}
                       className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
@@ -304,16 +305,16 @@ export function BroadcastDialog() {
                       </span>
                       {TYPE_LABEL[type]}
                       <span className={`${state ? 'text-primary/60' : 'text-muted-foreground'}`}>{count}</span>
-                    </button>
+                    </ActionControl>
                   )
                 })}
                 {selectedKeys.size > 0 && (
-                  <button
+                  <ActionControl
                     onClick={() => setSelectedKeys(new Set())}
                     className="ml-auto flex items-center gap-1 text-xs text-muted-foreground hover:text-muted-foreground"
                   >
                     <X className="h-3 w-3" />초기화
-                  </button>
+                  </ActionControl>
                 )}
               </div>
             </div>
@@ -321,10 +322,10 @@ export function BroadcastDialog() {
             {/* 학생 목록 */}
             <div className="overflow-y-auto max-h-[50vh]">
               {loadFailed ? (
-                <div role="alert" className="grid justify-items-center gap-3 p-5 text-sm">
+                <AlertMessage as="div" className="grid justify-items-center gap-3 p-5 text-sm">
                   학생 목록을 불러오지 못했습니다.
                   <Button variant="outline" onClick={loadStudents}>다시 불러오기</Button>
-                </div>
+                </AlertMessage>
               ) : loadingStudents ? (
                 <div className="flex items-center justify-center py-16">
                   <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /><span role="status" className="sr-only">학생 목록 불러오는 중</span>

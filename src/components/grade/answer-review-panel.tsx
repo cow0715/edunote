@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage, ChoiceInput } from '@/components/ui/interaction'
 import { ViewStatus } from '@/components/ui/view-status'
 import { NativeSelect } from '@/components/ui/native-select'
 
@@ -17,7 +18,7 @@ function PdfSourcePage({ url }: { url: string }) {
   const [attempt, setAttempt] = useState(0)
   return <div className="h-[45vh] min-h-72 overflow-auto rounded-lg border bg-white lg:h-[65vh]">
     {status === 'loading' && <ViewStatus loading role="status" className="p-4 text-sm text-gray-600">원문 페이지를 불러오는 중…</ViewStatus>}
-    {status === 'error' ? <div role="alert" className="space-y-3 p-4 text-sm text-gray-700"><p>원문 페이지를 표시하지 못했습니다. 다시 시도하거나 원본 PDF를 새 탭에서 열어 주세요.</p><Button variant="outline" onClick={() => { setStatus('loading'); setAttempt(v => v + 1) }}>페이지 다시 불러오기</Button></div>
+    {status === 'error' ? <AlertMessage as="div" className="space-y-3 p-4 text-sm text-gray-700"><p>원문 페이지를 표시하지 못했습니다. 다시 시도하거나 원본 PDF를 새 탭에서 열어 주세요.</p><Button variant="outline" onClick={() => { setStatus('loading'); setAttempt(v => v + 1) }}>페이지 다시 불러오기</Button></AlertMessage>
       : <Image title="선택한 PDF 원문" alt="선택한 PDF 원문 페이지" src={`${url}&view=page&attempt=${attempt}`} width={900} height={1300} unoptimized className="h-auto w-full" onLoad={() => setStatus('ready')} onError={() => setStatus('error')} />}
   </div>
 }
@@ -79,7 +80,7 @@ export function AnswerReviewPanel({ draft, weekId, onConfirm, saving }: {
       <Button variant="outline" size="sm" onClick={() => setEdits(Object.fromEntries(actions.map((a, i) => [i,
         existing.has(answerKey({ ...rows[i], sub_label: a.sub_label })) ? { ...a, keep_existing: true } : a])))}>일치하는 문항의 기존 정답 모두 유지</Button>
     </div>}
-    {!confirmed && identityMismatch && <div role="alert" className="rounded-xl border border-destructive p-3 text-sm text-destructive">기존 문항과 연결되지 않은 항목이 있습니다. 소문항을 확인해 주세요. 다른 시험은 새 주차에 등록해 주세요.{missingExisting.length > 0 && <p className="mt-2">보존할 기존 문항: {missingExisting.map(q => questionLabel(q)).join(', ')}</p>}</div>}
+    {!confirmed && identityMismatch && <AlertMessage as="div" className="rounded-xl border border-destructive p-3 text-sm text-destructive">기존 문항과 연결되지 않은 항목이 있습니다. 소문항을 확인해 주세요. 다른 시험은 새 주차에 등록해 주세요.{missingExisting.length > 0 && <p className="mt-2">보존할 기존 문항: {missingExisting.map(q => questionLabel(q)).join(', ')}</p>}</AlertMessage>}
     <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <aside aria-label="PDF 원문" className="min-w-0 space-y-3 rounded-xl border bg-muted/30 p-3 lg:sticky lg:top-4">
         <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-semibold">PDF 원문</h4>
@@ -115,12 +116,12 @@ export function AnswerReviewPanel({ draft, weekId, onConfirm, saving }: {
         {q.question_stem && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{q.question_stem}</p>}
         {e && <details className="rounded-xl bg-muted p-3 text-sm"><summary className="cursor-pointer">{q.evidence_verified ? '정답 근거' : '확인되지 않은 근거'} · 자료 {e.file_index}, {e.page}쪽</summary>
           <blockquote className="mt-2 whitespace-pre-wrap">{e.quote}</blockquote>
-          <button type="button" className="mt-2 min-h-11 underline" onClick={() => showSource(i)}>이 근거를 PDF에서 보기</button>
+          <ActionControl type="button" className="mt-2 min-h-11 underline" onClick={() => showSource(i)}>이 근거를 PDF에서 보기</ActionControl>
         </details>}
         {confirmed && <p className="text-sm">정답: {q.question_style === 'objective' ? q.correct_answer : q.correct_answer_text}</p>}
         {!confirmed && <>
           {changed && <p className="text-sm text-destructive">기존 정답과 다릅니다. 기존 값: {previous.question_style === 'objective' ? previous.correct_answer : previous.correct_answer_text}</p>}
-          {previous && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={a.keep_existing ?? false} onChange={event => update(i, { keep_existing: event.target.checked })} />기존 정답 유지</label>}
+          {previous && <label className="flex min-h-11 items-center gap-2 text-sm"><ChoiceInput type="checkbox" checked={a.keep_existing ?? false} onChange={event => update(i, { keep_existing: event.target.checked })} />기존 정답 유지</label>}
           <div className="space-y-3">
             <label className="block space-y-1 text-sm"><span className="block">정답</span><Input aria-label={`${questionLabel(q)} 정답`} value={a.keep_existing && previous ? previous.question_style === 'objective' ? previous.correct_answer ?? '' : previous.correct_answer_text ?? '' : a.question_style === 'objective' ? a.correct_answer || '' : a.correct_answer_text ?? ''} disabled={a.keep_existing}
               placeholder={a.question_style === 'objective' ? '1~5' : a.question_style === 'find_error' ? '기호:수정어 (예: b:struggle)' : '원문을 확인하고 입력'}
@@ -140,7 +141,7 @@ export function AnswerReviewPanel({ draft, weekId, onConfirm, saving }: {
     {!confirmed && <div className="space-y-3 border-t pt-4">
       {unresolved > 0 && <p role="status" className="text-sm text-destructive">정답 확인이 필요한 항목 {unresolved}개</p>}
       <h4 className="font-semibold">3. 검토 완료하기</h4>
-      <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} />전체 정답표와 원문을 확인했습니다</label>
+      <label className="flex min-h-11 items-center gap-2 text-sm"><ChoiceInput type="checkbox" checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} />전체 정답표와 원문을 확인했습니다</label>
       <Button disabled={!acknowledged || unresolved > 0 || identityMismatch || saving} onClick={() => void onConfirm(actions)}>{saving ? '확정 중…' : existing.size ? '기존 정답을 보존하여 확정' : '검토 완료하고 채점에 사용'}</Button>
     </div>}
   </section>

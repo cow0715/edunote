@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import { useMemo } from 'react'
 import { useEditor, EditorContent } from '@tiptap/react'
@@ -95,21 +96,21 @@ export function MarkdownField({
       <div className="flex items-center justify-between mb-1">
         <Label>{label}</Label>
         <div className="flex items-center gap-1">
-          <button
+          <ActionControl treatment="surface"
             type="button"
             onMouseDown={(e) => { e.preventDefault(); editor?.chain().focus().toggleBold().run() }}
             className={`rounded px-1.5 py-0.5 text-xs font-bold border ${editor?.isActive('bold') ? 'bg-gray-200 border-gray-400' : 'border-gray-200 hover:bg-gray-100'}`}
-          >B</button>
-          <button
+          >B</ActionControl>
+          <ActionControl treatment="surface"
             type="button"
             onMouseDown={(e) => { e.preventDefault(); editor?.chain().focus().toggleItalic().run() }}
             className={`rounded px-1.5 py-0.5 text-xs italic border ${editor?.isActive('italic') ? 'bg-gray-200 border-gray-400' : 'border-gray-200 hover:bg-gray-100'}`}
-          >I</button>
-          <button
+          >I</ActionControl>
+          <ActionControl treatment="surface"
             type="button"
             onMouseDown={(e) => { e.preventDefault(); editor?.chain().focus().toggleUnderline().run() }}
             className={`rounded px-1.5 py-0.5 text-xs underline border ${editor?.isActive('underline') ? 'bg-gray-200 border-gray-400' : 'border-gray-200 hover:bg-gray-100'}`}
-          >U</button>
+          >U</ActionControl>
         </div>
       </div>
       <div

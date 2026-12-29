@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { T } from './share-tokens'
@@ -159,7 +160,7 @@ function Series({points, caption, onSelectWeek, selectedWeekId, drawLine, compac
             const active = selectedWeekId === undefined ? i === lastIndex : p.weekId === selectedWeekId
             const average = p.classAvg === null ? '' : `, 반 평균 ${p.classAvg}%`
             return (
-              <button
+              <ActionControl
                 key={p.weekId}
                 type="button"
                 aria-label={`${p.label}, ${p.date}, ${p.accessibleValue ?? p.rate + '%'}${average}, 기록 보기`}
@@ -188,7 +189,7 @@ function Series({points, caption, onSelectWeek, selectedWeekId, drawLine, compac
                   <span className="text-[12px] font-bold" style={{ color: active ? T.blueDeep : T.ink }}>{p.valueLabel ?? p.rate}</span>
                   <span className="text-[13px] text-[var(--share-muted)]">{p.date}</span>
                 </span>
-              </button>
+              </ActionControl>
             )
           })}
         </div>

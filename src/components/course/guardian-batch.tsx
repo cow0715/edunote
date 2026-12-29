@@ -1,4 +1,5 @@
 'use client'
+import { ChoiceInput } from '@/components/ui/interaction'
 
 import {useRef,useState} from 'react'
 import {courseSignupReadiness,guardianHistory,sendSelectedGuardian} from '@/components/course/signup-alimtalk-actions'
@@ -73,11 +74,11 @@ export function GuardianBatch({targets,classId}:{targets:GuardianTarget[];classI
           {phase==='review'&&recipients[0]&&<div className="py-3">{preview?<InvitePreview parent name={recipients[0].name} invitation={{parent:preview}} button="학부모 리포트 로그인"/>:<p role="status">{preview===undefined?'알림톡 불러오는 중…':'첫 번째 수신자의 가입 상태와 발송 설정을 확인한 후 다시 선택해 주세요.'}</p>}</div>}
           {phase==='done'&&<p className="py-4 font-semibold" role="status">접수 성공 {accepted} · 실패 {failed.length} · 제외 및 확인 필요 {recipients.length-accepted-failed.length}</p>}
           {!rows.length?<p className="py-8 text-sm">발송 대상이 없어요. 학생 가입 상태와 검색 조건을 확인하세요.</p>:choosing&&
-            <label className="sticky top-0 bg-background flex min-h-14 items-center gap-3 text-sm font-bold"><input type="checkbox" className="size-5" checked={all} onChange={()=>setPicked(all?[]:rows.map(key))}/>전체 선택 ({rows.length})</label>}
+            <label className="sticky top-0 bg-background flex min-h-14 items-center gap-3 text-sm font-bold"><ChoiceInput type="checkbox" className="size-5" checked={all} onChange={()=>setPicked(all?[]:rows.map(key))}/>전체 선택 ({rows.length})</label>}
           {(choosing?rows:recipients).map(row=>{
             const id=key(row)
             return <label key={id} className="flex min-h-16 items-center gap-3 border-t py-3 text-sm">
-              {choosing&&<input type="checkbox" className="size-5 shrink-0" checked={picked.includes(id)} onChange={()=>setPicked(prev=>prev.includes(id)?prev.filter(v=>v!==id):[...prev,id])}/>}
+              {choosing&&<ChoiceInput type="checkbox" className="size-5 shrink-0" checked={picked.includes(id)} onChange={()=>setPicked(prev=>prev.includes(id)?prev.filter(v=>v!==id):[...prev,id])}/>}
               <span className="min-w-0 break-words"><b>{row.name} · {row.label}</b>
                 {!choosing&&selected.filter(s=>s.phone===row.phone&&key(s)!==id).map(s=><span key={key(s)} className="block">{s.name} · {s.label}</span>)}
                 <span className="block text-muted-foreground">{row.phone.replace(/^(\d{3})(\d+)(\d{4})$/,'$1-****-$3')}</span>

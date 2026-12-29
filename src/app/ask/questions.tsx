@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage, ChoiceInput } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 import { confirmAction } from '@/components/ui/confirm-action'
 
@@ -43,13 +44,13 @@ function SignIn({ write, retry, canonicalLogin, canonical }: { write: boolean; r
   const [eligible, setEligible] = useState(false)
   const login = <Image src="/homepage-view/kakao-login.png" alt="카카오 로그인" width={366} height={90} unoptimized />
   return <section className={s.signIn} aria-label="로그인">
-    {retry && <p role="alert">로그인이 완료되지 않았습니다. 다시 시도해 주세요.</p>}
-    <label className={s.consent}><input type="checkbox" checked={eligible} onChange={e => setEligible(e.target.checked)} />
+    {retry && <AlertMessage>로그인이 완료되지 않았습니다. 다시 시도해 주세요.</AlertMessage>}
+    <label className={s.consent}><ChoiceInput type="checkbox" checked={eligible} onChange={e => setEligible(e.target.checked)} />
       <Check size={15} aria-hidden strokeWidth={3} />만 14세 이상입니다.
     </label>
     {eligible
       ? <a className={s.kakaoLogin} href={(canonicalLogin ? '/api/auth/kakao/login' : canonical ? '/api/auth/ask/login' : '/api/auth/course/login') + '?intent=ask&view=' + (write ? 'write' : 'mine')}>{login}</a>
-      : <button type="button" className={s.kakaoLogin} disabled>{login}</button>}
+      : <ActionControl type="button" className={s.kakaoLogin} disabled>{login}</ActionControl>}
     <p>만 14세 미만은 보호자가 대신 질문해 주세요.</p>
   </section>
 }
@@ -78,16 +79,16 @@ function MyQuestion({ q, busy, onAction }: { q: Question; busy: boolean; onActio
     {pending ? <div className={s.confirm}>
       <p>{withdraw ? '공개 동의를 철회할까요? 질문과 답변은 비공개로 유지됩니다.' : '질문과 답변, 첨부 사진을 모두 삭제할까요? 삭제하면 되돌릴 수 없습니다.'}</p>
       <div className={s.actions}>
-        <button type="button" disabled={busy} onClick={() => setPending(undefined)}>취소</button>
-        <button type="button" disabled={busy} className={withdraw ? '' : s.remove} onClick={() => {
+        <ActionControl type="button" disabled={busy} onClick={() => setPending(undefined)}>취소</ActionControl>
+        <ActionControl type="button" disabled={busy} className={withdraw ? '' : s.remove} onClick={() => {
           setPending(undefined)
           onAction(pending)
-        }}>{withdraw ? '공개 동의 철회' : '삭제'}</button>
+        }}>{withdraw ? '공개 동의 철회' : '삭제'}</ActionControl>
       </div>
     </div> : <div className={s.actions}>
-      {q.requested_public && <button type="button" disabled={busy} onClick={() => setPending('withdraw')}>공개 동의 철회</button>}
-      <button type="button" className={s.trash} aria-label="질문 삭제" title="질문 삭제" disabled={busy}
-        onClick={() => setPending('delete')}><Trash2 size={19} aria-hidden="true" /></button>
+      {q.requested_public && <ActionControl type="button" disabled={busy} onClick={() => setPending('withdraw')}>공개 동의 철회</ActionControl>}
+      <ActionControl type="button" className={s.trash} aria-label="질문 삭제" title="질문 삭제" disabled={busy}
+        onClick={() => setPending('delete')}><Trash2 size={19} aria-hidden="true" /></ActionControl>
     </div>}
   </details>
 }
@@ -151,18 +152,18 @@ function QuestionForm({ busy, onCreate }: { busy: boolean; onCreate: (form: HTML
           : <Paperclip size={19} aria-hidden />}
         <span>{photo?.name || '사진 첨부'}</span>
       </label>
-      {photo && <button type="button" disabled={busy} aria-label="첨부 사진 삭제" title="첨부 사진 삭제" onClick={() => {
+      {photo && <ActionControl type="button" disabled={busy} aria-label="첨부 사진 삭제" title="첨부 사진 삭제" onClick={() => {
         if (picker.current) {
           picker.current.value = ''
           picker.current.focus()
         }
         setPhoto(undefined)
-      }}><X size={20} aria-hidden /></button>}
+      }}><X size={20} aria-hidden /></ActionControl>}
       {!photo && <small id="photo-info">비공개 · 최대 3MB</small>}
     </div>
-    {photo?.error && <p className={s.fileError} role="alert" id="photo-error">{photo.error}</p>}
+    {photo?.error && <AlertMessage className={s.fileError}  id="photo-error">{photo.error}</AlertMessage>}
     {photo && !photo.error && <p className={s.photoPrivacy} id="photo-info">사진은 비공개입니다. 이름과 연락처는 가려 주세요.</p>}
-    <button className={s.action} disabled={busy || !!photo?.error} type="submit">{busy ? '등록 중…' : '질문 등록'}</button>
+    <ActionControl className={s.action} disabled={busy || !!photo?.error} type="submit">{busy ? '등록 중…' : '질문 등록'}</ActionControl>
   </form>
 }
 
@@ -334,10 +335,10 @@ export function Questions({ privacy = { contact: '', url: '' }, initialView, can
     <div className={s.wrap}>
       <header>
         <a href={board}><ArrowLeft size={18} />추지혜 영어</a>
-        {nonce && !checking && !failed && <button type="button" disabled={busy} aria-label="질문 게시판 로그아웃"
+        {nonce && !checking && !failed && <ActionControl type="button" disabled={busy} aria-label="질문 게시판 로그아웃"
           title="질문 게시판 로그아웃" onClick={async () => { if (await canLeave()) void submit({ kind: 'logout' }) }}>
           <LogOut size={20} aria-hidden="true" />
-        </button>}
+        </ActionControl>}
       </header>
       <h1 ref={title} tabIndex={-1}>질문과 답변</h1>
       <nav aria-label="내 질문 메뉴">
@@ -351,7 +352,7 @@ export function Questions({ privacy = { contact: '', url: '' }, initialView, can
       {checking && <p className={s.status} role="status">로그인 확인 중…</p>}
       {!checking && failed && <section className={s.notice}>
         <h2>질문 게시판에 연결할 수 없습니다.</h2>
-        <button className={s.action} type="button" onClick={() => refresh()}>다시 시도</button>
+        <ActionControl className={s.action} type="button" onClick={() => refresh()}>다시 시도</ActionControl>
       </section>}
       <div hidden={checking || failed}>
         {guest && (guest.login ?
@@ -371,11 +372,11 @@ export function Questions({ privacy = { contact: '', url: '' }, initialView, can
             {session.rows.map(q => <MyQuestion key={q.id} q={q} busy={busy}
               onAction={kind => submit({ kind, id: q.id })} />)}
             {(page.cursors.length > 0 || session.nextCursor) && <div className={s.pages} role="group" aria-label="질문 목록 페이지">
-              <button aria-label="이전 페이지" disabled={busy || !page.cursors.length} onClick={() => goTo(page.cursors.slice(0,-1))}><ArrowLeft size={19} aria-hidden="true" /></button>
+              <ActionControl aria-label="이전 페이지" disabled={busy || !page.cursors.length} onClick={() => goTo(page.cursors.slice(0,-1))}><ArrowLeft size={19} aria-hidden="true" /></ActionControl>
               <span>{page.cursors.length + 1}페이지</span>
-              <button aria-label="다음 페이지" disabled={busy || !session.nextCursor} onClick={() => {
+              <ActionControl aria-label="다음 페이지" disabled={busy || !session.nextCursor} onClick={() => {
                 if (session.nextCursor) goTo([...page.cursors, session.nextCursor])
-              }}><ArrowRight size={19} aria-hidden="true" /></button>
+              }}><ArrowRight size={19} aria-hidden="true" /></ActionControl>
             </div>}
           </section>
           <section ref={editor} hidden={!write}>

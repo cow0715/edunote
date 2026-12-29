@@ -1,3 +1,4 @@
+import { ActionControl } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 import {redirect} from 'next/navigation'
 import {createClient} from '@/lib/supabase/server'
@@ -38,10 +39,10 @@ export default async function CourseAccount({searchParams}:{searchParams:Promise
       <form action={password} className="grid gap-3">
         <label>새 비밀번호 (12자 이상)<FieldInput type="password" name="password" required minLength={12} maxLength={128} autoComplete="new-password" className="w-full rounded-xl border p-3"/></label>
         <label>새 비밀번호 확인<FieldInput type="password" name="confirm" required minLength={12} maxLength={128} autoComplete="new-password" className="w-full rounded-xl border p-3"/></label>
-        <button className="min-h-11 rounded-xl bg-primary text-primary-foreground">비밀번호 변경</button>
+        <ActionControl treatment="primary" className="min-h-11 rounded-xl bg-primary text-primary-foreground">비밀번호 변경</ActionControl>
         {query.changed&&<p role="status">{query.changed==='yes'?'비밀번호를 변경했어요.':'두 비밀번호와 길이를 확인하고 다시 시도해 주세요.'}</p>}
       </form>
-      <form action={logout}><button className="min-h-11">로그아웃</button></form>
+      <form action={logout}><ActionControl className="min-h-11">로그아웃</ActionControl></form>
     </AccountShell>
   }
   const home = site === 'student' ? '/' : '/course'

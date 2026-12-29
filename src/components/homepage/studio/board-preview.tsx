@@ -1,3 +1,4 @@
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 import { postFiles, postLinks } from './post-media'
 import { HomepageSelect } from '../homepage-select'
 import { useState } from 'react'
@@ -38,8 +39,8 @@ function Post({item, images, download}: Pick<Props, 'images'|'download'> & {item
       // eslint-disable-next-line @next/next/no-img-element -- the editor holds local and private image data.
       image && images[image] && <img key={i} src={images[image]} alt={alt || item.title}/>)}
     {links.map((link,i) => <a key={i} href={link} target="_blank" rel="noopener noreferrer">관련 링크 {links.length > 1 && i+1} ↗</a>)}
-    {postFiles(item).map(f => <button key={f.file} disabled={busy} onClick={() => getFile(f)}><Download size={16} aria-hidden/>{f.filename || '첨부파일'}</button>)}
-    {error && <p role="alert">첨부파일을 열 수 없습니다.</p>}
+    {postFiles(item).map(f => <ActionControl key={f.file} disabled={busy} onClick={() => getFile(f)}><Download size={16} aria-hidden/>{f.filename || '첨부파일'}</ActionControl>)}
+    {error && <AlertMessage>첨부파일을 열 수 없습니다.</AlertMessage>}
   </details>
 }
 
@@ -57,7 +58,7 @@ export function BoardPreview({ doc, images, classes, error, download }: Props) {
         onChange={value => setParent(value === 'parent')}
         options={[{value:'student', label:'학생'}, {value:'parent', label:'학부모'}]}/>
     </div>
-    {error && <p role="alert">{error}</p>}
+    {error && <AlertMessage>{error}</AlertMessage>}
     {(['notice','resource'] as const).map(key => {
       const rows = posts.filter(b => (b.section || 'notice') === key)
       return <section key={key}>

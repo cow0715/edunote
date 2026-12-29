@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, ChoiceInput } from '@/components/ui/interaction'
 import { NativeSelect } from '@/components/ui/native-select'
 
 import {useState} from 'react'
@@ -52,10 +53,10 @@ export function InviteManager({students,classes,classId,invitation,focusId,editM
       <Button variant="secondary" disabled={!multi&&!eligible.length} onClick={()=>{setMulti(!multi);setPicked([])}}>{multi?'선택 취소':'여러 명 선택'}</Button>
     </div>
     <nav aria-label="학생별 가입 상태" className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
-      {filters.map(f=><button key={f} aria-pressed={filter===f&&!focused} className={'flex flex-col items-center justify-center gap-1 rounded-lg text-xs font-medium sm:flex-row sm:gap-2 sm:text-sm '+(filter===f&&!focused?'bg-background text-primary':'text-muted-foreground hover:text-foreground')}
+      {filters.map(f=><ActionControl key={f} aria-pressed={filter===f&&!focused} className={'flex flex-col items-center justify-center gap-1 rounded-lg text-xs font-medium sm:flex-row sm:gap-2 sm:text-sm '+(filter===f&&!focused?'bg-background text-primary':'text-muted-foreground hover:text-foreground')}
         onClick={()=>{setFocused(undefined);setFilter(f);setSearch('')}}>
         {f} <b className="tabular-nums">{rows.filter(row=>matches(row,f)).length}명</b>
-      </button>)}
+      </ActionControl>)}
     </nav>
     <div className="flex flex-wrap gap-2">
       <Input aria-label="이름 검색" className="min-h-11 min-w-0 flex-[2] text-base" type="search" placeholder="이름, 번호 뒷자리" value={search}
@@ -69,7 +70,7 @@ export function InviteManager({students,classes,classId,invitation,focusId,editM
     {!focused&&filter==='안내 필요'&&<p className="text-xs text-muted-foreground">미가입 학생과 보호자를 학생별로 모았어요.</p>}
     {filter==='번호 확인'&&<p className="text-muted-foreground">학생의 번호·동의 상태 또는 보호자 연락처를 확인하세요. 번호가 다르면 본인에게 연락처를 확인한 뒤 가입 링크를 다시 안내하세요.</p>}
     {multi&&<label className="flex min-h-11 items-center gap-2 px-3">
-      <input className="size-4 accent-primary" type="checkbox" disabled={!eligible.length} checked={checked}
+      <ChoiceInput className="size-4 accent-primary" type="checkbox" disabled={!eligible.length} checked={checked}
         onChange={()=>setPicked(checked?picked.filter(id=>!eligible.some(r=>r.m.id===id)):[...new Set([...picked,...eligible.map(r=>r.m.id)])])}/>
       안내가 필요한 학생 {eligible.length}명 모두 선택
     </label>}
@@ -83,7 +84,7 @@ export function InviteManager({students,classes,classId,invitation,focusId,editM
         </span>
       }
       return <li key={m.id} className={'flex items-center gap-3 p-3 sm:p-4 '+(multi&&picked.includes(m.id)?'bg-primary/5':'')}>
-        {multi&&<input type="checkbox" aria-label={m.name+' 선택'} className="size-5 shrink-0 accent-primary" disabled={!pending.length}
+        {multi&&<ChoiceInput type="checkbox" aria-label={m.name+' 선택'} className="size-5 shrink-0 accent-primary" disabled={!pending.length}
           checked={picked.includes(m.id)&&!!pending.length} onChange={e=>setPicked(e.target.checked?[...picked,m.id]:picked.filter(id=>id!==m.id))}/>}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-2"><b>{m.name}</b><span className="break-all text-xs text-muted-foreground">{group||'현재 수강 중인 반 없음'}</span></div>

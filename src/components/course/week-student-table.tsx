@@ -1,3 +1,4 @@
+import { ChoiceInput } from '@/components/ui/interaction'
 import { after } from 'next/server'
 import { refreshAttendanceReceipts } from '@/lib/attendance-receipts'
 import {ActionForm} from './action-form'
@@ -88,6 +89,6 @@ export async function WeekStudentTable({classId,weekId,date,exams,recipients,att
   {late.map(m=>{const saved=grants.data.find(g=>g.student_id===m.student_id)
   return <ActionForm key={m.student_id} fields={{classId,weekId,op:'extraWeek',studentId:m.student_id}} label="접근 설정 저장">
     <b>{(m.student as unknown as {name:string}).name}</b>
-    {['material','mock','vocab'].map((name,i)=><label key={name}><input type="checkbox" defaultChecked={!!saved?.[name]} name={name}/> {['수업 자료','모의고사','단어시험'][i]}</label>)}
+    {['material','mock','vocab'].map((name,i)=><label key={name}><ChoiceInput type="checkbox" defaultChecked={!!saved?.[name]} name={name}/> {['수업 자료','모의고사','단어시험'][i]}</label>)}
   </ActionForm>})}</details>}</>
 }

@@ -1,3 +1,4 @@
+import { ActionControl } from '@/components/ui/interaction'
 import { StudentClinic } from './student-clinic'
 import { enrollmentStarts, hashToken, studentAccount } from '@/lib/course-access'
 import {LearningLink} from './learning-link'
@@ -117,7 +118,7 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
             }
             jar.delete(parentCookie)
             jar.delete('edunote_report_choice')
-          }} className="text-center md:col-span-2"><button className="min-h-11 text-sm text-[var(--share-muted)]">이 기기에서 보호자 인증 해제</button></form>}
+          }} className="text-center md:col-span-2"><ActionControl className="min-h-11 text-sm text-[var(--share-muted)]">이 기기에서 보호자 인증 해제</ActionControl></form>}
         </>,
       }:undefined}
       coursePanels={id?{

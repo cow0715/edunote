@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage, DataTable } from '@/components/ui/interaction'
 import { ViewStatus } from '@/components/ui/view-status'
 import { confirmAction } from '@/components/ui/confirm-action'
 
@@ -57,20 +58,20 @@ function AnswerComparison({answers}: {answers: Student['mock'][number]['answers'
         <div><dt>정답</dt><dd className="mt-1 text-2xl font-bold text-foreground">{mark(current.answer)}</dd></div>
       </dl>
     </div>
-    <table className="w-full table-fixed text-center text-sm tabular-nums">
+    <DataTable className="w-full table-fixed text-center text-sm tabular-nums">
       <caption className="sr-only">문항별 채점 결과</caption>
       <thead className="text-xs text-muted-foreground"><tr>{['번호','유형','학생 답','정답'].map(label=><th key={label} scope="col" className="py-2">{label}</th>)}</tr></thead>
       <tbody>{answers.map((a,k)=><tr key={k} className={`relative border-t border-[var(--share-line)] hover:bg-muted ${index===k?'bg-[var(--share-blue-bg)]':''}`}>
-        <th scope="row"><button type="button" aria-pressed={index===k} aria-label={`${k+1}번 답안 비교`} onClick={()=>{
+        <th scope="row"><ActionControl type="button" aria-pressed={index===k} aria-label={`${k+1}번 답안 비교`} onClick={()=>{
           select(k)
           comparison.current?.scrollIntoView?.({block:'nearest'})
         }}
-          className="min-h-11 min-w-11 text-[var(--share-blue-deep)] after:absolute after:inset-0 focus-visible:after:outline-2">{k+1}</button></th>
+          className="min-h-11 min-w-11 text-[var(--share-blue-deep)] after:absolute after:inset-0 focus-visible:after:outline-2">{k+1}</ActionControl></th>
         <td className="break-words">{a.type}</td>
         <td className={a.answer!==a.selected?'font-bold text-[var(--share-red-deep)]':''}>{a.selected||'빈칸'}{a.answer!==a.selected&&<span className="sr-only"> 오답</span>}</td>
         <td>{a.answer}</td>
       </tr>)}</tbody>
-    </table>
+    </DataTable>
   </div>
 }
 
@@ -270,7 +271,7 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
           </Button>
         ))}
       </div>
-      {!!queue.length&&<div className="overflow-x-auto md:px-3"><table className="w-full text-center md:min-w-[540px] text-sm tabular-nums max-md:block max-md:[&_thead]:sr-only max-md:[&_tbody]:block max-md:[&_tr]:grid max-md:[&_tr]:grid-cols-2 max-md:[&_tr]:gap-1 max-md:[&_tr]:p-3 max-md:[&_th]:col-span-2 max-md:[&_td]:grid max-md:[&_td]:content-center max-md:[&_td]:rounded-xl max-md:[&_td]:bg-muted/50 max-md:[&_td]:pt-2 max-md:[&_td]:before:text-xs max-md:[&_td]:before:text-muted-foreground max-md:[&_td]:before:content-[attr(data-label)] max-md:[&_td_a]:grid max-md:[&_td_a]:min-h-12 max-md:[&_td_a]:place-items-center">
+      {!!queue.length&&<div className="overflow-x-auto md:px-3"><DataTable className="w-full text-center md:min-w-[540px] text-sm tabular-nums max-md:block max-md:[&_thead]:sr-only max-md:[&_tbody]:block max-md:[&_tr]:grid max-md:[&_tr]:grid-cols-2 max-md:[&_tr]:gap-1 max-md:[&_tr]:p-3 max-md:[&_th]:col-span-2 max-md:[&_td]:grid max-md:[&_td]:content-center max-md:[&_td]:rounded-xl max-md:[&_td]:bg-muted/50 max-md:[&_td]:pt-2 max-md:[&_td]:before:text-xs max-md:[&_td]:before:text-muted-foreground max-md:[&_td]:before:content-[attr(data-label)] max-md:[&_td_a]:grid max-md:[&_td_a]:min-h-12 max-md:[&_td_a]:place-items-center">
         <thead className="text-[13px] text-muted-foreground"><tr>
           <th className="w-[18%] py-3 pl-3 text-left">학생</th><th>모의고사</th><th className="w-[20%]">단어 시험</th><th className="w-[13%]">출결</th><th>숙제</th><th>재시험</th>
         </tr></thead>
@@ -281,26 +282,26 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
           const highlighted = pane?.row.id === row.id
           return <tr data-current={highlighted} id={'week-row-'+row.id} key={row.id} className="border-t border-[var(--share-line)] hover:bg-muted/40 data-[current=true]:bg-[var(--share-blue-bg)] md:h-14 md:[&>*:first-child]:rounded-l-2xl md:[&>*:last-child]:rounded-r-2xl [&_button]:min-h-12 [&_button]:w-full [&_button]:hover:underline">
             <th scope="row" className={highlighted?"text-left font-bold text-[var(--share-blue-deep)] md:pl-3":"text-left font-semibold md:pl-3"}><Link className="flex min-h-12 items-center [overflow-wrap:anywhere] hover:underline" href={studentUrl(row.id)}>{row.name}{highlighted&&<Check aria-hidden className="ml-1 size-4 shrink-0"/>}{row.historical&&<span className="ml-1 text-xs text-muted-foreground">이전 수강생</span>}<ChevronRight className="size-3 shrink-0 text-muted-foreground"/></Link></th>
-            <td data-label="모의고사">{exam?<button aria-label={row.name+' 모의고사 상세'} aria-describedby={rowInfo+'-mock'} onClick={event=>open('mock',event.currentTarget)}>
+            <td data-label="모의고사">{exam?<ActionControl aria-label={row.name+' 모의고사 상세'} aria-describedby={rowInfo+'-mock'} onClick={event=>open('mock',event.currentTarget)}>
               <span id={rowInfo+'-mock'}>
                 {exam.score?<ScoreValue score={exam.score}/>:(exam.assigned?'미제출':'미배정')}
                 {exam.retry&&<span className="block text-xs text-muted-foreground">{exam.retry.label}</span>}
               </span>
-            </button>:'—'}</td>
-            <td data-label="단어 시험">{word?<button aria-label={row.name+' 단어 시험 상세'} aria-describedby={rowInfo+'-vocab'} onClick={event=>open('vocab',event.currentTarget)}>
+            </ActionControl>:'—'}</td>
+            <td data-label="단어 시험">{word?<ActionControl aria-label={row.name+' 단어 시험 상세'} aria-describedby={rowInfo+'-vocab'} onClick={event=>open('vocab',event.currentTarget)}>
               <span id={rowInfo+'-vocab'}>
                 {word.score&&<ScoreValue score={word.score}/>} <span className={word.retry?'text-xs font-semibold text-destructive':word.score&&word.state==='통과'?'text-xs text-muted-foreground':'text-xs text-muted-foreground'}>{word.state}</span>
                 {row.vocab.slice(1).some(t=>t.retry)&&<span className="block text-xs font-semibold text-destructive">이전 시험 재시험</span>}
               </span>
-            </button>:'—'}</td>
-            <td data-label="출결"><button disabled={!date} aria-label={row.name+' 출결 수정'} aria-describedby={rowInfo+'-attendance'} onClick={event=>open('attendance',event.currentTarget)}>
+            </ActionControl>:'—'}</td>
+            <td data-label="출결"><ActionControl disabled={!date} aria-label={row.name+' 출결 수정'} aria-describedby={rowInfo+'-attendance'} onClick={event=>open('attendance',event.currentTarget)}>
               <AttendanceStatus studentName={row.name} status={row.attendance} labelId={rowInfo+'-attendance'}/><QrArrival row={row.arrival}/>
-            </button></td>
+            </ActionControl></td>
             <td data-label="숙제">{row.historical?row.homework:<Link className="inline-flex min-h-11 min-w-11 items-center justify-center hover:underline" href={base+'/records?tab=work&sheet='+row.id}>{row.homework}</Link>}</td>
             <td data-label="재시험" className={retries(row)?"max-md:col-span-2 max-md:pb-2":"max-md:!hidden"}>{retries(row)?retries(row)+'건':'—'}</td>
           </tr>
         })}</tbody>
-      </table></div>}
+      </DataTable></div>}
       {!!rows.length&&!queue.length&&<div className="flex flex-wrap items-center justify-center gap-x-3 px-4 py-3"><p role="status" className="text-sm text-muted-foreground">해당하는 학생이 없습니다.</p><Button className="min-h-11" variant="outline" onClick={()=>{setQuery('');choose(0);setShowCriteria(true);allFilter.current?.focus()}}>전체 보기</Button></div>}
       {!rows.length&&<ViewStatus className="py-8 text-center text-muted-foreground">이 수업일에 등록된 학생이 없습니다.</ViewStatus>}
     </section>
@@ -328,13 +329,13 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
           <QrArrival row={detail.row.arrival}/>
           <div role="group" aria-label="출결 상태" className="grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1">
             {(['present','late','absent'] as const).map((status,i)=>
-              <button key={status} type="button" aria-pressed={(choice??detail.row.attendance)===status}
+              <ActionControl key={status} type="button" aria-pressed={(choice??detail.row.attendance)===status}
                 className="min-h-12 rounded-xl text-sm text-muted-foreground aria-pressed:bg-background aria-pressed:font-bold aria-pressed:text-foreground"
                 disabled={save.isPending} onClick={()=>{
                   setChoice(status)
                   if(status==='absent')setManualTime(undefined)
                   setNotify(false)
-                }}>{['출석','지각','결석'][i]}</button>)}
+                }}>{['출석','지각','결석'][i]}</ActionControl>)}
           </div>
           {choice&&choice!=='absent'&&date===todayInKorea()&&!detail.row.historical&&!detail.row.arrival?.scanned_at&&
             <ManualNotice name={detail.row.name} time={manualTime} onChange={setManualTime} disabled={save.isPending}/>}
@@ -351,7 +352,7 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
               save.mutate({date,records:[{student_id:detail.row.id,status:detail.row.attendance as 'present'|'late'|'absent',expected:detail.row.attendance,retry:true}]},{onSuccess:()=>{setDetail(null);refresh?.()}})
             }}>알림톡 재시도</Button>}
           {detail.row.arrival?.scanned_at&&choice==='absent'&&<p className="text-xs text-muted-foreground">등원을 취소해도 최초 등원 시각은 내부 기록에 남아요.</p>}
-          {save.isError&&<p role="alert">출결을 저장하지 못했습니다. 다시 시도해 주세요.</p>}
+          {save.isError&&<AlertMessage>출결을 저장하지 못했습니다. 다시 시도해 주세요.</AlertMessage>}
         </>:<Scores row={detail.row} part={detail.part}/>}
       </DialogContent>}
     </Dialog>

@@ -1,4 +1,5 @@
 'use client'
+import { AlertMessage } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 import { confirmAction } from '@/components/ui/confirm-action'
 
@@ -125,7 +126,7 @@ export default function WeekDetailPage({ params, view = 'home' }: { view?: 'home
   }
 
   if (isLoading) return <div role="status" aria-label="주차 불러오는 중" className="h-8 w-48 motion-safe:animate-pulse rounded bg-muted" />
-  if (isError && !week) return <div role="alert" className="rounded-panel bg-card p-6"><p className="text-sm">주차 정보를 불러오지 못했습니다.</p><Button variant="outline" className="mt-3" onClick={() => void refetch()}>다시 시도</Button></div>
+  if (isError && !week) return <AlertMessage as="div" className="rounded-panel bg-card p-6"><p className="text-sm">주차 정보를 불러오지 못했습니다.</p><Button variant="outline" className="mt-3" onClick={() => void refetch()}>다시 시도</Button></AlertMessage>
   if (!week) return <p className="text-sm text-muted-foreground">주차 정보를 찾을 수 없습니다</p>
 
   const previousTasks=taskList(weeks.find(w=>w.week_number===week.week_number-1))
@@ -185,7 +186,7 @@ export default function WeekDetailPage({ params, view = 'home' }: { view?: 'home
               </section>}
               <form onSubmit={handleSubmit(onSubmit)}>
                 <fieldset className="min-w-0 space-y-3" disabled={updateWeek.isPending}>
-                {basicError && <p role="alert" className="text-sm text-[var(--share-red-deep)]">{basicError} · 입력은 유지됩니다.</p>}
+                {basicError && <AlertMessage className="text-sm text-[var(--share-red-deep)]">{basicError} · 입력은 유지됩니다.</AlertMessage>}
                 <div className="grid min-w-0 grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-3 sm:grid-cols-2">
                 <div className="min-w-0 space-y-2">
                   <Label htmlFor="start_date">수업일</Label>

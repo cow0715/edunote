@@ -1,4 +1,5 @@
 'use client'
+import { AlertMessage } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 
@@ -34,9 +35,9 @@ export function MakeupRecord({ fields, students, weekLabel }: {
         ...fields, op: 'activity', kind: 'makeup', title: weekLabel + ' 보강 영상',
         ...(recipient ? { studentId: recipient.id } : {}),
       }} label={recipient ? recipient.name + ' 학생 화면에 링크 공유' : '학생 화면에 링크 공유'}>
-        {targeted && !recipient && <p role="alert" className="text-sm text-destructive">
+        {targeted && !recipient && <AlertMessage className="text-sm text-destructive">
           이번 주 명단에서 대상을 확인할 수 없습니다. 학생을 다시 선택하세요.
-        </p>}
+        </AlertMessage>}
         {!recipient && <RecordStudentSelect students={students}/>}
         <label className="min-w-0">유튜브 링크
           <FieldInput className="mt-1 block h-11 w-full min-w-0 text-base sm:text-sm" type="url" inputMode="url"

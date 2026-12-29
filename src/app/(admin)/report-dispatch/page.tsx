@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, ChoiceInput } from '@/components/ui/interaction'
 
 import { schoolLabel, schoolSearchText } from '@/lib/school-directory'
 import hoverStyles from '@/components/ui/backoffice-interactions.module.css'
@@ -359,7 +360,7 @@ export default function ReportDispatchPage() {
                 { value: 'monthly' as const, label: '월별 성적표' },
                 { value: 'mock' as const, label: '모의고사 성적표' },
               ].map((tab) => (
-                <button
+                <ActionControl
                   key={tab.value}
                   type="button"
                   aria-pressed={kind === tab.value}
@@ -370,7 +371,7 @@ export default function ReportDispatchPage() {
                   )}
                 >
                   {tab.label}
-                </button>
+                </ActionControl>
               ))}
             </div>
           </div>
@@ -449,7 +450,7 @@ export default function ReportDispatchPage() {
                 <span id="dispatch-recipients" className="text-sm font-medium">수신자</span>
                 <div role="group" aria-labelledby="dispatch-recipients" className="flex flex-wrap gap-2">
                   {(Object.keys(recipientLabels) as RecipientKey[]).map((recipient) => (
-                    <button
+                    <ActionControl
                       key={recipient}
                       type="button"
                       aria-pressed={recipients[recipient]}
@@ -460,7 +461,7 @@ export default function ReportDispatchPage() {
                       )}
                     >
                       {recipientLabels[recipient]}
-                    </button>
+                    </ActionControl>
                   ))}
                 </div>
               </div>
@@ -573,7 +574,7 @@ export default function ReportDispatchPage() {
                             !canSend && 'opacity-70',
                           )}
                         >
-                          <input
+                          <ChoiceInput
                             type="checkbox"
                             checked={selected}
                             disabled={!canSend}

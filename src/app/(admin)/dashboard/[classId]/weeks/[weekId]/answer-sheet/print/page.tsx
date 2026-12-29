@@ -1,3 +1,4 @@
+import { AlertMessage } from '@/components/ui/interaction'
 import { PrintPreview } from '@/components/grade/print-preview'
 import { AnswerSheetDocument, buildAnswerSheetPages, type PrintQuestion } from './answer-sheet-document'
 import { assertWeekOwner, getAuth, getTeacherId } from '@/lib/api'
@@ -63,8 +64,8 @@ export default async function AnswerSheetPrintPage({
 
 function PrintMessage({ message }: { message: string }) {
   return (
-    <div role="alert" className="flex items-center justify-center p-8 text-sm text-muted-foreground">
+    <AlertMessage as="div" className="flex items-center justify-center p-8 text-sm text-muted-foreground">
       {message}
-    </div>
+    </AlertMessage>
   )
 }

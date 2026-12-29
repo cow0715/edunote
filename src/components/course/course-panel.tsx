@@ -1,4 +1,5 @@
 'use client'
+import { AlertMessage } from '@/components/ui/interaction'
 
 import { createContext, useContext, useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -41,10 +42,10 @@ export function CoursePanel({ classId, weekId, tab }: Props) {
     {({prep:'시험 준비 상태',work:'숙제·질문',results:'학생별 현황',mock:'모의고사',account:'계정',vocab:'단어 시험'})[tab]} 불러오는 중…
     {(tab==='prep'?[1]:[1,2,3]).map(i=><div key={i} className="h-14 rounded-xl bg-muted motion-safe:animate-pulse"/>)}
   </div>
-  if (panel.isError&&!panel.data) return <div role="alert">수업 정보를 불러오지 못했습니다. <Button variant="outline" onClick={() => panel.refetch()}>다시 시도</Button></div>
+  if (panel.isError&&!panel.data) return <AlertMessage as="div">수업 정보를 불러오지 못했습니다. <Button variant="outline" onClick={() => panel.refetch()}>다시 시도</Button></AlertMessage>
   return <RefreshPanel.Provider value={() => void panel.refetch()}>
     <div className="relative grid min-w-0 gap-4 text-sm [&_select]:min-h-11 [&_input:not([type=hidden],[type=checkbox],[type=radio],[type=file])]:min-h-11 [&_select]:max-w-full [&_select]:rounded-lg [&_select]:border [&_select]:bg-background [&_select]:px-3 [&_input:not([type=hidden]):not([type=checkbox]):not([type=file])]:rounded-lg [&_input:not([type=hidden]):not([type=checkbox]):not([type=file])]:border [&_input:not([type=hidden]):not([type=checkbox]):not([type=file])]:p-2">
-      {panel.isError&&<div role="alert">갱신에 실패해 이전 기록을 표시합니다. <Button variant="outline" onClick={()=>panel.refetch()}>다시 시도</Button></div>}
+      {panel.isError&&<AlertMessage as="div">갱신에 실패해 이전 기록을 표시합니다. <Button variant="outline" onClick={()=>panel.refetch()}>다시 시도</Button></AlertMessage>}
       {panel.isFetching&&<span role="status" className="pointer-events-none absolute inset-x-0 -top-1 h-0.5 rounded-full bg-primary/60 motion-safe:animate-pulse"><span className="sr-only">최신 기록 확인 중…</span></span>}
       {panel.data}
     </div>
@@ -92,7 +93,7 @@ export function VocabControls({classId, weekId, visible, reload}: {
       {visible !== undefined && <Button type="button" size="sm" className="min-h-11" variant="outline" disabled={busy} onClick={toggle}>{visible ? '단어장 숨기기' : '단어장 공개'}</Button>}
       <Button type="button" size="sm" className="min-h-11 max-sm:w-full sm:ml-auto" variant="ghost" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>자가채점 · 재시험 현황 {expanded ? '접기' : '보기'}</Button>
     </div>
-    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    {error && <AlertMessage className="text-sm text-destructive">{error}</AlertMessage>}
     {expanded && <CoursePanel classId={classId} weekId={weekId} tab="vocab" />}
   </div>
 }

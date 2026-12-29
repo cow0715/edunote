@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 import { NativeSelect } from '@/components/ui/native-select'
 
 import { useState, type FormEvent } from 'react'
@@ -73,9 +74,9 @@ function NameEditor({ edit, areas, tags, onSaved, onCancel }: {
         </NativeSelect>
       </label>}
     </div>
-    {(duplicate || error) && <p role="alert" className="text-sm text-[var(--share-red-deep)]">
+    {(duplicate || error) && <AlertMessage className="text-sm text-[var(--share-red-deep)]">
       {duplicate ? (edit.kind === 'area' ? '이미 사용 중인 영역 이름이에요.' : '이 영역에 같은 이름의 유형이 있어요.') : error?.message}
-    </p>}
+    </AlertMessage>}
     {moved && <p className="text-[13px] text-[var(--share-body2)]">이 유형을 사용한 모의고사도 새 영역으로 집계돼요.</p>}
     <div className="flex justify-end gap-2">
       <Button type="button" variant="ghost" className="h-11" disabled={pending} onClick={onCancel}>취소</Button>
@@ -120,10 +121,10 @@ export function ConceptTagManager() {
   }
 
   if (!categories.data || !tagList.data) {
-    return <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-panel bg-card p-5 text-sm">
+    return <AlertMessage as="div" className="flex flex-wrap items-center justify-between gap-3 rounded-panel bg-card p-5 text-sm">
       문제 유형을 불러오지 못했어요.
       <Button type="button" className="h-11" onClick={() => { void categories.refetch(); void tagList.refetch() }}>다시 불러오기</Button>
-    </div>
+    </AlertMessage>
   }
 
   const areas = categories.data.filter(area => area.exam_scope === 'csat')
@@ -157,7 +158,7 @@ export function ConceptTagManager() {
         const editing = edit?.area?.id === area.id
         return <div key={area.id}>
           <h3>
-            <button type="button" aria-expanded={open} aria-label={area.name + ' 유형 ' + types.length + '개'}
+            <ActionControl type="button" aria-expanded={open} aria-label={area.name + ' 유형 ' + types.length + '개'}
               disabled={!!edit} onClick={() => setExpanded(open ? null : area.id)}
               className="flex min-h-16 w-full items-center gap-3 rounded-xl py-3 text-left focus-visible:outline-ring">
               <span className="min-w-0 flex-1 space-y-1">
@@ -167,7 +168,7 @@ export function ConceptTagManager() {
                 </span>}
               </span>
               <ChevronDown aria-hidden="true" className={'size-4 shrink-0 text-muted-foreground motion-safe:transition-transform ' + (open ? 'rotate-180' : '')}/>
-            </button>
+            </ActionControl>
           </h3>
           {open && <div className="space-y-2 pb-4">
             {editing && edit.kind === 'area' ? editor : <div className="flex flex-wrap gap-2">

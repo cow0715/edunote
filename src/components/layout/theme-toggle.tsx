@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import { useSyncExternalStore } from 'react'
 import { useTheme } from 'next-themes'
@@ -14,7 +15,7 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   const mounted = useSyncExternalStore(subscribe, clientSnapshot, serverSnapshot)
   const dark = mounted && resolvedTheme === 'dark'
   return (
-    <button type="button" role={compact ? undefined : "switch"} aria-label={compact ? (dark ? "라이트 모드로 전환" : "다크 모드로 전환") : "다크 모드"} aria-checked={compact ? undefined : dark}
+    <ActionControl treatment="icon" type="button" role={compact ? undefined : "switch"} aria-label={compact ? (dark ? "라이트 모드로 전환" : "다크 모드로 전환") : "다크 모드"} aria-checked={compact ? undefined : dark}
       disabled={!mounted || Boolean(forcedTheme)}
       onClick={() => setTheme(dark ? 'light' : 'dark')}
       title={dark ? '라이트 모드로 전환' : '다크 모드로 전환'}
@@ -23,6 +24,6 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
       {!compact && <span className={`flex h-6 w-10 items-center rounded-full p-0.5 ${dark ? 'bg-foreground/25' : 'bg-muted'}`} aria-hidden>
         <span className={`size-5 rounded-full bg-foreground transition-transform motion-reduce:transition-none ${dark ? 'translate-x-4' : 'translate-x-0'}`} />
       </span>}
-    </button>
+    </ActionControl>
   )
 }

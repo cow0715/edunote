@@ -1,3 +1,4 @@
+import { ActionControl } from '@/components/ui/interaction'
 import { Textarea as FieldTextarea } from '@/components/ui/textarea'
 import { ViewStatus } from '@/components/ui/view-status'
 import type { ComponentProps } from 'react'
@@ -72,7 +73,7 @@ export function CourseQuestions({ classes, weeks, questions, query, today, guide
       </ActionForm>:<ViewStatus>아직 질문할 수 있는 수업이 없어요.</ViewStatus>}
     </section>:<>
     {(focus||question||weekId)&&<p className="flex justify-between text-sm">{focus?focus.week_number+'주차':''}{guide
-      ? <button type="button" className="min-h-11" onClick={guide.onShowAll}>전체 질문 보기</button>
+      ? <ActionControl type="button" className="min-h-11" onClick={guide.onShowAll}>전체 질문 보기</ActionControl>
       : <Link prefetch={false} href={path}>전체 질문 보기</Link>}</p>}
     {guide&&<details open={!!prompt} className="group rounded-panel bg-[var(--share-card)] open:p-4">
       <summary className="flex min-h-14 cursor-pointer list-none items-center justify-center gap-2 rounded-[14px] bg-[var(--share-blue-solid)] px-4 text-sm font-bold text-[var(--share-on-solid)] group-open:justify-start group-open:bg-transparent group-open:px-0 group-open:text-[var(--share-ink)] [&::-webkit-details-marker]:hidden">
@@ -88,7 +89,7 @@ export function CourseQuestions({ classes, weeks, questions, query, today, guide
       const className = 'flex min-h-11 flex-1 items-center justify-center rounded-full bg-[var(--share-card)] text-sm font-semibold aria-[current=page]:bg-[var(--share-ink)] aria-[current=page]:text-[var(--share-card)]'
       const active = (filter ?? 'all') === value ? 'page' : undefined
       return guide
-        ? <button type="button" key={value} aria-current={active} className={className} onClick={() => guide.onFilter(value)}>{name}</button>
+        ? <ActionControl type="button" key={value} aria-current={active} className={className} onClick={() => guide.onFilter(value)}>{name}</ActionControl>
         : <Link key={value} prefetch={false} href={path+'?filter='+value} aria-current={active} className={className}>{name}</Link>
     })}</nav>}
     {!visible.length && <p className="py-10 text-center text-sm text-[var(--share-muted)]">{scoped.length||filter||page>1?'해당 상태의 질문이 없어요.':'오답노트에서 해설을 열면 문제 번호를 붙여 질문할 수 있어요.'}</p>}

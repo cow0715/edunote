@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage, DataTable } from '@/components/ui/interaction'
 import { ViewStatus } from '@/components/ui/view-status'
 import { confirmAction } from '@/components/ui/confirm-action'
 
@@ -370,10 +371,10 @@ export function VocabCollections() {
 
         <div className="rounded-panel bg-card p-2 border border-gray-100/80">
           {listError && !collections ? (
-            <div role="alert" className="flex flex-wrap items-center gap-2 p-3 text-sm">
+            <AlertMessage as="div" className="flex flex-wrap items-center gap-2 p-3 text-sm">
               단어장 목록을 불러오지 못했어요.
               <Button variant="outline" onClick={() => void reloadList()}>다시 시도</Button>
-            </div>
+            </AlertMessage>
           ) : isLoading ? (
             <ViewStatus loading className="px-3 py-6 text-sm text-gray-400">단어장을 불러오는 중...</ViewStatus>
           ) : !collections?.length ? (
@@ -388,13 +389,13 @@ export function VocabCollections() {
                   }`}
                 >
                   <div className="flex items-start gap-2">
-                    <button className="min-h-11 min-w-0 flex-1 text-left" aria-pressed={selectedId===collection.id} onClick={() => setSelectedId(collection.id)}>
+                    <ActionControl className="min-h-11 min-w-0 flex-1 text-left" aria-pressed={selectedId===collection.id} onClick={() => setSelectedId(collection.id)}>
                       <p className="truncate text-sm font-semibold">{collection.title}</p>
                       <p className="mt-0.5 text-xs text-gray-400">
                         {collection.source_document_id ? '교재 어휘' : `${collection.year_from}-${collection.year_to}년`} · {collection.item_count}개
                       </p>
-                    </button>
-                    <button
+                    </ActionControl>
+                    <ActionControl treatment="icon"
                       aria-label={collection.title+" 단어장 삭제"}
                       className="grid size-11 shrink-0 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-500 disabled:opacity-40"
                       disabled={deleteMutation.isPending}
@@ -407,7 +408,7 @@ export function VocabCollections() {
                       }}
                     >
                       <Trash2 className="h-4 w-4" />
-                    </button>
+                    </ActionControl>
                   </div>
                 </div>
               ))}
@@ -418,10 +419,10 @@ export function VocabCollections() {
 
       <div className="rounded-panel bg-card overflow-hidden">
         {selectedId && detailError && !selectedCollection ? (
-          <div role="alert" className="flex flex-wrap items-center gap-2 p-4 text-sm">
+          <AlertMessage as="div" className="flex flex-wrap items-center gap-2 p-4 text-sm">
             단어를 불러오지 못했어요.
             <Button variant="outline" onClick={() => void reloadDetail()}>다시 시도</Button>
-          </div>
+          </AlertMessage>
         ) : selectedId && detailLoading && !selectedCollection ? (
           <ViewStatus loading role="status" className="p-4 text-sm text-muted-foreground">단어 불러오는 중…</ViewStatus>
         ) : !selectedCollection ? (
@@ -490,31 +491,31 @@ export function VocabCollections() {
                     표시할 단어가 없습니다.
                   </div>
                 ) : (
-                  <table className="w-full min-w-[980px] text-left text-sm">
+                  <DataTable className="w-full min-w-[980px] text-left text-sm">
                     <thead className="sticky top-0 z-10 bg-white">
                       <tr className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">
                         <th className="w-12 px-4 py-2">No</th>
                         <th className="w-36 px-3 py-2">
-                          <button type="button" onClick={() => toggleSortDirection('topic')} className="flex items-center gap-1 rounded-md px-1 py-0.5 hover:bg-gray-100 hover:text-gray-700">
+                          <ActionControl treatment="surface" type="button" onClick={() => toggleSortDirection('topic')} className="flex items-center gap-1 rounded-md px-1 py-0.5 hover:bg-gray-100 hover:text-gray-700">
                             주제 {sortCaret('topic')}
-                          </button>
+                          </ActionControl>
                         </th>
                         <th className="w-24 px-3 py-2">
-                          <button type="button" onClick={() => toggleSortDirection('frequency')} className="flex items-center gap-1 rounded-md px-1 py-0.5 hover:bg-gray-100 hover:text-gray-700">
+                          <ActionControl treatment="surface" type="button" onClick={() => toggleSortDirection('frequency')} className="flex items-center gap-1 rounded-md px-1 py-0.5 hover:bg-gray-100 hover:text-gray-700">
                             빈도 {sortCaret('frequency')}
-                          </button>
+                          </ActionControl>
                         </th>
                         <th className="w-44 px-3 py-2">
-                          <button type="button" onClick={() => toggleSortDirection('word')} className="flex items-center gap-1 rounded-md px-1 py-0.5 hover:bg-gray-100 hover:text-gray-700">
+                          <ActionControl treatment="surface" type="button" onClick={() => toggleSortDirection('word')} className="flex items-center gap-1 rounded-md px-1 py-0.5 hover:bg-gray-100 hover:text-gray-700">
                             단어 {sortCaret('word')}
-                          </button>
+                          </ActionControl>
                         </th>
                         <th className="min-w-52 px-3 py-2">뜻</th>
                         <th className="min-w-64 px-3 py-2">유의/반의/유사</th>
                         <th className="min-w-48 px-3 py-2">
-                          <button type="button" onClick={() => toggleSortDirection('source')} className="flex items-center gap-1 rounded-md px-1 py-0.5 hover:bg-gray-100 hover:text-gray-700">
+                          <ActionControl treatment="surface" type="button" onClick={() => toggleSortDirection('source')} className="flex items-center gap-1 rounded-md px-1 py-0.5 hover:bg-gray-100 hover:text-gray-700">
                             출처 {sortCaret('source')}
-                          </button>
+                          </ActionControl>
                         </th>
                       </tr>
                     </thead>
@@ -548,7 +549,7 @@ export function VocabCollections() {
                         )
                       })}
                     </tbody>
-                  </table>
+                  </DataTable>
                 )}
                 </div>
               </div>

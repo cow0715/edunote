@@ -1,4 +1,5 @@
 'use client'
+import { ChoiceInput } from '@/components/ui/interaction'
 import {NativeSelect} from '@/components/ui/native-select'
 import {useEffect,useState} from 'react'
 import {Input} from '@/components/ui/input'
@@ -42,7 +43,7 @@ export function NoticeSchedule({classes,base,overrides,triggers,initialClass}:{c
         <h3 className="font-semibold">다음 주간 학습 리포트 · 대상 {plan.scheduled.length}건</h3>
         <div className="my-3 flex flex-wrap items-center gap-3">
           <Input className="min-h-11 max-w-xs" aria-label="예정 대상 검색" placeholder="학생 이름, 수업, 번호 뒷자리" value={search} onChange={e=>setSearch(e.target.value)}/>
-          <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={errors} onChange={e=>setErrors(e.target.checked)}/>연결 확인 필요 {count}건만</label>
+          <label className="flex min-h-11 items-center gap-2"><ChoiceInput type="checkbox" checked={errors} onChange={e=>setErrors(e.target.checked)}/>연결 확인 필요 {count}건만</label>
         </div>
         <div className="max-h-96 overflow-y-auto">{rows.map(r=><div key={r.id} className="grid items-center gap-1 border-t py-3 md:grid-cols-[1.2fr_1fr_1fr]">
           <div><b>{r.name}</b> · {r.role}<p className="text-xs text-muted-foreground">{r.group}</p></div>

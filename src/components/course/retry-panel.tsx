@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 import { NativeSelect } from '@/components/ui/native-select'
 import {useState,useTransition} from 'react'
 import {Button} from '@/components/ui/button'
@@ -30,9 +31,9 @@ export function RetryPanel({classId,weekId,kind,title,rows}:{classId:string;week
   }
   const due=deadline||data?.automatic||''
   return <section className="min-w-0 rounded-xl border px-3 text-sm">
-    <button type="button" disabled={busy} aria-expanded={open} className="flex min-h-11 w-full items-center justify-between font-medium" onClick={()=>{if(!open&&!data)load();setOpen(!open)}}>
+    <ActionControl type="button" disabled={busy} aria-expanded={open} className="flex min-h-11 w-full items-center justify-between font-medium" onClick={()=>{if(!open&&!data)load();setOpen(!open)}}>
       재시험 기한 · 알림톡 미리보기<span>{busy?'처리 중…':open?'접기':'열기'}</span>
-    </button>
+    </ActionControl>
     {open&&<div className="grid gap-3 pb-3">
       {data&&<fieldset disabled={busy} className="grid min-w-0 gap-3" onChange={()=>setMessage('')}>
         <p className="text-muted-foreground">수업일 {data.date} · 이번 주차 {kind==='mock'?'모의고사':'단어시험'}에만 적용돼요.</p>

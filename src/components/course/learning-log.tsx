@@ -1,4 +1,5 @@
 'use client'
+import { ChoiceInput } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 import { Textarea as FieldTextarea } from '@/components/ui/textarea'
 import { NativeSelect } from '@/components/ui/native-select'
@@ -24,7 +25,7 @@ export function LearningLogFields(){
       <legend className="sr-only">{i+1}일차 숙제</legend>
       <span><strong>{i+1}일차</strong> <span className="block text-xs text-muted-foreground sm:inline">{i*5+1}~{i*5+5}번</span></span>
       {['완료','미완료'].map(option=><label key={option} className="flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-xl border has-[:checked]:border-primary has-[:checked]:bg-muted">
-        <input type="radio" required name={'dayStatus'+i} value={option} checked={value===option}
+        <ChoiceInput type="radio" required name={'dayStatus'+i} value={option} checked={value===option}
           onChange={()=>setDays(days.map((v,j)=>j===i?option:v))}/> {option}
       </label>)}
     </fieldset>)}

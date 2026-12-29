@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 import { NativeSelect } from '@/components/ui/native-select'
 
 import { useState, type ReactNode } from 'react'
@@ -41,7 +42,7 @@ export function ExamStudentConfirmationCard({ number, previewUrl, mimeType, stud
             <Expand className="size-4" />답안지 열기
           </a>
         ) : (
-          <button type="button" aria-label={`사진 ${number} ${expanded ? '이름란 확대' : '전체 보기'}`} aria-expanded={expanded} onClick={() => setExpanded((value) => !value)} className="relative block w-full overflow-hidden text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--share-blue)]">
+          <ActionControl type="button" aria-label={`사진 ${number} ${expanded ? '이름란 확대' : '전체 보기'}`} aria-expanded={expanded} onClick={() => setExpanded((value) => !value)} className="relative block w-full overflow-hidden text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--share-blue)]">
             {expanded ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={previewUrl} alt={`사진 ${number} 답안지 전체`} className="max-h-[60dvh] w-full object-contain" onError={() => setImageFailed(true)} />
@@ -53,12 +54,12 @@ export function ExamStudentConfirmationCard({ number, previewUrl, mimeType, stud
               </div>
             )}
             <span className="absolute right-2 bottom-2 flex items-center gap-1 rounded-lg bg-[var(--share-canvas)] px-2 py-1 text-xs text-[var(--share-body)]"><Expand className="size-3" />{expanded ? '이름란 보기' : '전체 보기'}</span>
-          </button>
+          </ActionControl>
         )}
       </div>
 
       <div className="space-y-3 p-4">
-        {imageFailed && <p role="alert" className="text-xs text-[var(--share-red)]">사진을 불러오지 못했습니다. 사진을 다시 추가해 주세요.</p>}
+        {imageFailed && <AlertMessage className="text-xs text-[var(--share-red)]">사진을 불러오지 못했습니다. 사진을 다시 추가해 주세요.</AlertMessage>}
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-40 flex-1 space-y-1.5">
             <label htmlFor={selectId} className="text-xs font-medium text-[var(--share-body)]">학생</label>
@@ -72,10 +73,10 @@ export function ExamStudentConfirmationCard({ number, previewUrl, mimeType, stud
           </Button>
         </div>
         <p className="text-xs text-[var(--share-muted)]">{rawName ? `인식된 이름 · ${rawName}` : '이름을 인식하지 못했습니다. 학생을 선택해 주세요.'}</p>
-        {duplicate && <p role="alert" className="text-xs text-[var(--share-red)]">다른 답안지에도 선택된 학생입니다. 학생을 다시 확인해 주세요.</p>}
+        {duplicate && <AlertMessage className="text-xs text-[var(--share-red)]">다른 답안지에도 선택된 학생입니다. 학생을 다시 확인해 주세요.</AlertMessage>}
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0 text-xs">{children}</div>
-          {!disabled && <button type="button" aria-label={`사진 ${number} 제거`} onClick={onRemove} className="flex min-h-10 shrink-0 items-center gap-1 rounded-lg px-2 text-xs text-[var(--share-muted)]"><Trash2 className="size-3.5" />답안지 제외</button>}
+          {!disabled && <ActionControl treatment="surface" type="button" aria-label={`사진 ${number} 제거`} onClick={onRemove} className="flex min-h-10 shrink-0 items-center gap-1 rounded-lg px-2 text-xs text-[var(--share-muted)]"><Trash2 className="size-3.5" />답안지 제외</ActionControl>}
         </div>
       </div>
     </article>

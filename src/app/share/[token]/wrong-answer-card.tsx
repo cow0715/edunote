@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 // 오답 카드의 원본. 오답노트 탭과 분석 탭 태그 드로어가 같은 컴포넌트를 쓴다.
 // (예전에는 두 곳이 각자 그려서 해설 박스가 blue / indigo 로 갈렸다.)
@@ -345,7 +346,7 @@ export function WeekAccordionHeader({
   onToggle: () => void
 }) {
   return (
-    <button
+    <ActionControl
       type="button"
       onClick={onToggle}
       aria-expanded={isOpen}
@@ -359,7 +360,7 @@ export function WeekAccordionHeader({
         </span>
       </span>
       <Chevron open={isOpen} />
-    </button>
+    </ActionControl>
   )
 }
 
@@ -370,7 +371,7 @@ export function WeekAccordionHeader({
 export function ReviewActionRow({ count, onStart }: { count: number; onStart: () => void }) {
   return (
     <div className="px-[18px] py-2.5">
-      <button
+      <ActionControl treatment="surface"
         type="button"
         onClick={onStart}
         className={`${PRESS_STRONG} flex min-h-[52px] w-full items-center justify-center gap-1.5 rounded-[15px] px-4 py-2.5 text-base font-bold`}
@@ -378,7 +379,7 @@ export function ReviewActionRow({ count, onStart }: { count: number; onStart: ()
       >
         <RotateCcw className="h-3.5 w-3.5" />
         이 회차 {count}문항 다시 풀기
-      </button>
+      </ActionControl>
     </div>
   )
 }
@@ -410,7 +411,7 @@ export function RetakeActionRow({
 
   return (
     <div className="px-[18px] py-2.5">
-      <button
+      <ActionControl treatment="surface"
         type="button"
         onClick={onStart}
         className={`${PRESS_STRONG} flex min-h-[52px] w-full items-center justify-center gap-1.5 rounded-[15px] px-4 py-2.5 text-base font-bold`}
@@ -418,7 +419,7 @@ export function RetakeActionRow({
       >
         <RotateCcw className="h-3.5 w-3.5" />
         재시험 보기 · {remaining}개{started ? ' 남음' : ''}
-      </button>
+      </ActionControl>
     </div>
   )
 }

@@ -9,7 +9,7 @@ html:has(.prompt[open]) { overflow: hidden; scrollbar-gutter: stable }
   padding: 24px 20px 20px;
   margin: auto;
   border: 0;
-  border-radius: 20px;
+  border-radius: var(--surface-radius,24px);
   color: var(--ink, #191f28);
   background: var(--sheet, #fff);
   font: 500 15px/1.55 HomepageAdmin, "Pretendard Variable", Pretendard, sans-serif;
@@ -18,12 +18,12 @@ html:has(.prompt[open]) { overflow: hidden; scrollbar-gutter: stable }
   overflow-wrap: anywhere;
   -webkit-font-smoothing: antialiased;
 }
-.prompt::backdrop { background: #191f2870 }
+.prompt::backdrop { background: var(--scrim,#191f2870) }
 dialog.prompt h2 { display: block; margin: 0; font-weight: 700; font-size: 20px; line-height: 1.4; color: inherit }
 dialog.prompt p { margin: 10px 0 0; font-size: 15px; color: var(--body, #4e5968); white-space: pre-line }
 .prompt .actions { display: grid; grid-template-columns: 1fr 1.25fr; gap: 8px; margin-top: 24px }
 .prompt .actions button {
-  border: 0; padding: 8px; min-height: 48px; border-radius: 12px;
+  border: 0; padding: 8px; min-height: var(--primary-height,52px); border-radius: var(--action-radius,15px);
   font: inherit; font-weight: 650; letter-spacing: inherit; cursor: pointer;
   color: var(--body, #4e5968); background: var(--wash, #f2f4f6);
 }

@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 import { confirmAction } from '@/components/ui/confirm-action'
 import { NativeSelect } from '@/components/ui/native-select'
 
@@ -108,7 +109,7 @@ export function ReportCardListDialog({ open, onClose, studentId, studentName }: 
             </Button>
 
             {isError ? (
-              <div role="alert" className="grid gap-2 text-sm">성적표를 불러오지 못했습니다.<Button variant="outline" onClick={() => void refetch()}>다시 불러오기</Button></div>
+              <AlertMessage as="div" className="grid gap-2 text-sm">성적표를 불러오지 못했습니다.<Button variant="outline" onClick={() => void refetch()}>다시 불러오기</Button></AlertMessage>
             ) : isLoading ? (
               <div className="space-y-2">
                 {[0, 1].map((i) => (
@@ -174,7 +175,7 @@ export function ReportCardListDialog({ open, onClose, studentId, studentName }: 
                 <Label>반</Label>
                 <div className="flex flex-wrap gap-2">
                   {activeClasses.map((cls) => (
-                    <button
+                    <ActionControl
                       key={cls.id}
                       type="button"
                       aria-pressed={effectiveClassId === cls.id} onClick={() => setSelectedClassId(cls.id)}
@@ -185,7 +186,7 @@ export function ReportCardListDialog({ open, onClose, studentId, studentName }: 
                       }`}
                     >
                       {cls.name}{cls.class_type === 'special' ? ' · 특강' : ''}
-                    </button>
+                    </ActionControl>
                   ))}
                 </div>
               </div>
@@ -199,7 +200,7 @@ export function ReportCardListDialog({ open, onClose, studentId, studentName }: 
                   { v: 'quarterly', label: '분기' },
                   { v: 'semester', label: '학기' },
                 ] as { v: PeriodType; label: string }[]).map((o) => (
-                  <button
+                  <ActionControl
                     key={o.v}
                     type="button"
                     aria-pressed={periodType === o.v} onClick={() => setPeriodType(o.v)}
@@ -210,7 +211,7 @@ export function ReportCardListDialog({ open, onClose, studentId, studentName }: 
                     }`}
                   >
                     {o.label}
-                  </button>
+                  </ActionControl>
                 ))}
               </div>
             </div>

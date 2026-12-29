@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import { questionLabel } from '@/lib/question-presentation'
 
@@ -19,7 +20,7 @@ export const ObjectiveInput = memo(function ObjectiveInput({
   return (
     <div className="flex gap-1">
       {[1, 2, 3, 4, 5].map((n) => (
-        <button
+        <ActionControl treatment="surface"
           key={n}
           type="button"
           disabled={disabled}
@@ -30,7 +31,7 @@ export const ObjectiveInput = memo(function ObjectiveInput({
           )}
         >
           {n}
-        </button>
+        </ActionControl>
       ))}
     </div>
   )
@@ -61,7 +62,7 @@ export const OXInput = memo(function OXInput({
 
   return (
     <div className="flex items-center gap-2">
-      <button
+      <ActionControl treatment="surface"
         type="button"
         disabled={disabled}
         onClick={isO ? () => onChange('') : selectO}
@@ -69,8 +70,8 @@ export const OXInput = memo(function OXInput({
           'flex h-8 w-10 items-center justify-center rounded-md text-sm font-bold transition-colors',
           isO ? 'bg-[var(--control-selected)] text-[var(--control-on-selected)] ring-1 ring-border' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
         )}
-      >{yes}</button>
-      <button
+      >{yes}</ActionControl>
+      <ActionControl treatment="surface"
         type="button"
         disabled={disabled}
         onClick={isX ? () => onChange('') : selectX}
@@ -78,7 +79,7 @@ export const OXInput = memo(function OXInput({
           'flex h-8 w-10 items-center justify-center rounded-md text-sm font-bold transition-colors',
           isX ? 'bg-rose-500 text-white' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
         )}
-      >{no}</button>
+      >{no}</ActionControl>
       {isX && !isTF && (
         <Input
           value={currentCorr}

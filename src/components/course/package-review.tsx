@@ -1,3 +1,4 @@
+import { ActionControl } from '@/components/ui/interaction'
 import { PaperChoice } from './paper-choice'
 import { OrderedCommentary } from './ordered-commentary'
 import { CommentaryNavigation, type CommentaryDestination } from './commentary-navigation'
@@ -36,8 +37,8 @@ function inline(value:string, markers = false, sourceMarkers?:ReadonlySet<string
         ({amp:'&',lt:'<',gt:'>',quot:'"',nbsp:'\u00a0','#39':"'"}[entity] ?? ''))
       for(const part of commentaryPieces(decoded)){
         nodes.push(part.marker&&sourceMarkers?.has(part.text)
-          ? <button type="button" key={nodes.length} data-sentence="legacy" data-commentary-jump={'sentence-'+part.text}
-              aria-label={part.text+' 원문 근거로 이동'}>{part.text}</button>
+          ? <ActionControl type="button" key={nodes.length} data-sentence="legacy" data-commentary-jump={'sentence-'+part.text}
+              aria-label={part.text+' 원문 근거로 이동'}>{part.text}</ActionControl>
           : part.text)
       }
     }

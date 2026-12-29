@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -87,10 +88,10 @@ export function ScoreTab({
       {scope === 'all' && !allData && allScopeQuery.isError && (
         <div className="text-center">
           <EmptyState>전체 기간 기록을 불러오지 못했어요.</EmptyState>
-          <button type="button" disabled={allScopeQuery.isFetching} onClick={() => void allScopeQuery.refetch()}
+          <ActionControl type="button" disabled={allScopeQuery.isFetching} onClick={() => void allScopeQuery.refetch()}
             className="min-h-11 px-4 text-[13px] font-bold text-[var(--share-blue-deep)]">
             {allScopeQuery.isFetching ? '불러오는 중…' : '다시 시도'}
-          </button>
+          </ActionControl>
         </div>
       )}
 
@@ -252,7 +253,7 @@ function ScoreChip({ chip }: { chip: HistoryChip }) {
 
 function ActionButton({ label, onClick, primary }: { label: string; onClick: () => void; primary?: boolean }) {
   return (
-    <button
+    <ActionControl treatment="surface"
       type="button"
       onClick={onClick}
       className={`${PRESS_STRONG} min-h-11 flex-1 rounded-[14px] py-2.5 text-[14px] font-bold`}
@@ -261,7 +262,7 @@ function ActionButton({ label, onClick, primary }: { label: string; onClick: () 
         : { background: 'var(--share-canvas)', color: T.body2 }}
     >
       {label}
-    </button>
+    </ActionControl>
   )
 }
 

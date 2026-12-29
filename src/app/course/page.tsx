@@ -1,3 +1,4 @@
+import { AlertMessage } from '@/components/ui/interaction'
 import {directPortalEnabled} from '@/lib/direct-portal'
 import { AccountShell, KakaoLogin, quietLogout } from '@/components/course/account-shell'
 import { ChevronRight } from 'lucide-react'
@@ -107,7 +108,7 @@ export default async function CourseLogin({searchParams}:{searchParams:Promise<{
   return <AccountShell title="내 수업 로그인"
     description={scopeError?undefined:directPortalEnabled&&site==='student'?'학생 본인의 카카오계정으로 로그인해 주세요.':'수업에 연결한 카카오계정으로 로그인해 주세요.'}>
     {query.login==='retry'&&<p className="rounded-xl bg-muted p-3 leading-5" role="status">카카오 로그인을 완료하지 못했습니다. 다시 시도해 주세요.</p>}
-    {scopeError ? <p role="alert">카카오 전화번호 인증을 진행할 수 없습니다. 담당 선생님께 문의해 주세요.</p> : <>
+    {scopeError ? <AlertMessage>카카오 전화번호 인증을 진행할 수 없습니다. 담당 선생님께 문의해 주세요.</AlertMessage> : <>
       <KakaoLogin site={site} back={back??undefined} notice={destination?.value}/>
       {!site&&<Link className="inline-flex min-h-12 items-center justify-center gap-1 font-medium text-muted-foreground hover:text-foreground" href={admin+'/login'}>강사 로그인<ChevronRight aria-hidden size={15}/></Link>}
     </>}

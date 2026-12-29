@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, NativePanel } from '@/components/ui/interaction'
 
 // 분석 탭에서 유형(개념 태그)을 탭했을 때 열리는 오답 드로어.
 // 카드는 오답 탭과 같은 WrongAnswerPassageList 를 쓴다 — 예전처럼 따로 그리지 않는다.
@@ -42,7 +43,7 @@ export function TagDrawer({
 
   if (!tag) return null
   return (
-    <dialog ref={dialog} aria-label={tag.name+' 오답노트'} onCancel={event => { event.preventDefault(); onClose() }}
+    <NativePanel ref={dialog} aria-label={tag.name+' 오답노트'} onCancel={event => { event.preventDefault(); onClose() }}
       onClick={event => { if (event.target === event.currentTarget) onClose() }}
       className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none items-end justify-center border-0 bg-transparent p-0 backdrop:bg-[rgba(25,31,40,0.5)] open:flex">
       <div className="flex max-h-[82dvh] w-full max-w-[430px] flex-col rounded-t-[24px] bg-[var(--share-card)] text-[var(--share-ink)]">
@@ -57,14 +58,14 @@ export function TagDrawer({
               {tag.weekId ? '선택 회차' : '선택 기간 누적'} · 총 {answers.length}회 틀림
             </p>
           </div>
-          <button
+          <ActionControl treatment="icon"
             type="button"
             onClick={onClose}
             aria-label="닫기"
             className={`${PRESS} flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--share-box)] text-[var(--share-muted)]`}
           >
             <X className="h-4 w-4" />
-          </button>
+          </ActionControl>
         </div>
 
         <div className="min-h-0 overflow-y-auto overscroll-contain pb-[max(24px,env(safe-area-inset-bottom))]">
@@ -77,6 +78,6 @@ export function TagDrawer({
           )}
         </div>
       </div>
-    </dialog>
+    </NativePanel>
   )
 }

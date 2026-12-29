@@ -1,4 +1,5 @@
 'use client'
+import { AlertMessage, DataTable } from '@/components/ui/interaction'
 import { ViewStatus } from '@/components/ui/view-status'
 import { NativeSelect } from '@/components/ui/native-select'
 
@@ -100,9 +101,9 @@ export function CostDashboard() {
     <p className="text-xs text-[var(--share-muted)]">{month === koreanMonth() ? '앱 최근 기록은 15초, 업체 보고서는 5분마다 자동 갱신합니다.' : '과거 월은 새로고침으로 갱신할 수 있습니다.'} Claude 조직 보고서 UTC · 앱 기능 기록 한국 시간{query.dataUpdatedAt > 0 && <> · 조회 {new Date(query.dataUpdatedAt).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul' })}</>}</p>
     <CostOverview environment={environment} usage={query.data?.usage ?? []} snapshots={connections.data?.snapshots ?? []} report={query.data?.claudeReport ?? null} tail={query.data?.claudeTail ?? []} loading={query.isPending} tracking={query.data?.tracking ?? false} failed={!!query.error} />
     {query.isPending && <ViewStatus loading role="status">비용 데이터를 불러오는 중입니다.</ViewStatus>}
-    {query.error && <p role="alert" className="rounded-xl bg-[var(--share-red-bg)] p-4 text-sm text-[var(--share-red)]">{query.error.message}</p>}
-    {connections.error && <p role="alert" className="text-sm text-[var(--share-red)]">{connections.error.message}</p>}
-    {providerRefresh.error && <p role="alert" className="text-sm text-[var(--share-red)]">{providerRefresh.error.message}</p>}
+    {query.error && <AlertMessage className="rounded-xl bg-[var(--share-red-bg)] p-4 text-sm text-[var(--share-red)]">{query.error.message}</AlertMessage>}
+    {connections.error && <AlertMessage className="text-sm text-[var(--share-red)]">{connections.error.message}</AlertMessage>}
+    {providerRefresh.error && <AlertMessage className="text-sm text-[var(--share-red)]">{providerRefresh.error.message}</AlertMessage>}
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--share-muted)]"><span>{providerRefresh.isFetching ? '업체 비용 갱신 중…' : providerRefresh.data?.message ?? '업체 데이터는 5분마다 갱신됩니다.'}</span><Button disabled={providerRefresh.isFetching} variant="outline" size="sm" onClick={() => void sync()}>{providerRefresh.isFetching ? '조회 중…' : '업체 데이터 동기화'}</Button></div>
     <details className={surface}><summary className="cursor-pointer text-[15px] font-extrabold">확정 청구액·예산 관리 <span className="ml-2 text-xs font-normal text-[var(--share-muted)]">청구서와 수동 등록 내역</span></summary><div className="mt-5 space-y-4">
     {query.data && <>
@@ -130,7 +131,7 @@ export function CostDashboard() {
     </div></details>
     <details className={surface}><summary className="cursor-pointer text-[15px] font-extrabold">전체 기록 사용량 <span className="ml-2 text-xs font-normal text-[var(--share-muted)]">기능·모델별 원본 수치</span></summary>
       <p className="mt-2 text-xs text-[var(--share-muted)]">{query.data?.tracking ? '사용량 기록 활성화' : '사용량 기록 비활성 · SQL 적용 후 COST_TRACKING_ENABLED 설정 필요'} · 활성화 이후 기록만 표시합니다. 문자 접수 건수는 최종 과금 건수와 다를 수 있습니다.</p>
-      <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm tabular-nums"><thead><tr><th className="py-2">기능 / 모델</th><th>호출 / 수량</th><th>입력 / 출력 토큰</th><th>캐시 읽기 / 쓰기</th></tr></thead><tbody>{query.data?.usage.map(row => <tr key={`${row.provider}:${row.feature}:${row.model}:${row.service_tier ?? 'standard'}`} className="border-t border-[var(--share-line)]"><td className="py-3">{row.provider} · {row.feature}<br /><span className="text-xs text-[var(--share-muted)]">{row.model}{row.service_tier === 'batch' ? ' · Batch' : ''}</span></td><td>{row.calls} / {row.units}</td><td>{row.input_tokens} / {row.output_tokens}</td><td>{row.cache_read_tokens} / {row.cache_write_tokens}</td></tr>)}</tbody></table></div>
+      <div className="mt-4 overflow-x-auto"><DataTable className="w-full text-left text-sm tabular-nums"><thead><tr><th className="py-2">기능 / 모델</th><th>호출 / 수량</th><th>입력 / 출력 토큰</th><th>캐시 읽기 / 쓰기</th></tr></thead><tbody>{query.data?.usage.map(row => <tr key={`${row.provider}:${row.feature}:${row.model}:${row.service_tier ?? 'standard'}`} className="border-t border-[var(--share-line)]"><td className="py-3">{row.provider} · {row.feature}<br /><span className="text-xs text-[var(--share-muted)]">{row.model}{row.service_tier === 'batch' ? ' · Batch' : ''}</span></td><td>{row.calls} / {row.units}</td><td>{row.input_tokens} / {row.output_tokens}</td><td>{row.cache_read_tokens} / {row.cache_write_tokens}</td></tr>)}</tbody></DataTable></div>
       {query.data && !query.data.usage.length && <p className="mt-3 text-sm text-[var(--share-muted)]">이 기간에 기록된 사용량이 없습니다.</p>}
     </details>
   </div>

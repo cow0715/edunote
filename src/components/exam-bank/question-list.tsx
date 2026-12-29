@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 import { ViewStatus } from '@/components/ui/view-status'
 import { Textarea as FieldTextarea } from '@/components/ui/textarea'
 import { confirmAction } from '@/components/ui/confirm-action'
@@ -62,7 +63,7 @@ export function QuestionList({ examId, bookMode = false }: { examId: string; boo
         </Button>
       </div>
 
-      {error && <div role="alert"><p>{error.message}</p><Button variant="outline" onClick={() => void refetch()}>다시 불러오기</Button></div>}
+      {error && <AlertMessage as="div"><p>{error.message}</p><Button variant="outline" onClick={() => void refetch()}>다시 불러오기</Button></AlertMessage>}
       {isLoading && <ViewStatus loading className="text-sm text-gray-400">문항 로딩 중...</ViewStatus>}
       {!isLoading && !questions?.length && <p className="text-sm text-gray-400">문항 없음</p>}
 
@@ -247,10 +248,10 @@ export const QuestionCard = memo(function QuestionCard({
           {/* 복사 드롭다운 */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button aria-label="문항 복사" className="flex items-center gap-0.5 p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors">
+              <ActionControl treatment="icon" aria-label="문항 복사" className="flex items-center gap-0.5 p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors">
                 <Copy className="h-3.5 w-3.5" />
                 <ChevronRight className="h-2.5 w-2.5 rotate-90" />
-              </button>
+              </ActionControl>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="text-sm">
               <DropdownMenuItem onClick={copyQuestion}>문제만</DropdownMenuItem>
@@ -263,14 +264,14 @@ export const QuestionCard = memo(function QuestionCard({
             </DropdownMenuContent>
           </DropdownMenu>
           {onEdit && (
-            <button onClick={onEdit} className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors">
+            <ActionControl treatment="surface" onClick={onEdit} className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors">
               <Pencil className="h-3.5 w-3.5" />
-            </button>
+            </ActionControl>
           )}
           {onDelete && (
-            <button onClick={onDelete} className="p-1.5 rounded-xl text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors">
+            <ActionControl treatment="surface" onClick={onDelete} className="p-1.5 rounded-xl text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors">
               <Trash2 className="h-3.5 w-3.5" />
-            </button>
+            </ActionControl>
           )}
         </div>
       </div>
@@ -320,22 +321,22 @@ export const QuestionCard = memo(function QuestionCard({
         {/* 해설 토글 */}
         <div className="flex items-center gap-2">
           {hasExplanation && (
-            <button
+            <ActionControl
               onClick={() => setShowExplanation(!showExplanation)}
               className="flex items-center gap-1.5 text-xs font-medium text-amber-600 hover:text-amber-700 transition-colors"
             >
               <BookOpen className="h-3.5 w-3.5" />
               {showExplanation ? '해설 접기' : '해설 보기'}
-            </button>
+            </ActionControl>
           )}
           {!editingExplanation && (
-            <button
+            <ActionControl
               onClick={startEditExplanation}
               className="flex items-center gap-1 text-xs text-gray-400 hover:text-amber-600 transition-colors"
             >
               <Pencil className="h-3 w-3" />
               해설 수정
-            </button>
+            </ActionControl>
           )}
         </div>
         {showExplanation && (
@@ -359,21 +360,21 @@ export const QuestionCard = memo(function QuestionCard({
                   </div>
                 ))}
                 <div className="flex gap-2 pt-1">
-                  <button
+                  <ActionControl treatment="surface"
                     onClick={saveExplanation}
                     disabled={expSaving}
                     className="flex items-center gap-1.5 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-600 disabled:opacity-50 transition-colors"
                   >
                     {expSaving ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
                     저장
-                  </button>
-                  <button
+                  </ActionControl>
+                  <ActionControl treatment="surface"
                     onClick={() => setEditingExplanation(false)}
                     disabled={expSaving}
                     className="rounded-xl border border-gray-200 px-3 py-1.5 text-xs text-gray-500 hover:bg-[var(--control-bg)] transition-colors"
                   >
                     취소
-                  </button>
+                  </ActionControl>
                 </div>
               </>
             ) : (

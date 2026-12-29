@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 import { ViewStatus } from '@/components/ui/view-status'
 
 import { useState } from 'react'
@@ -19,7 +20,7 @@ export function MockLearningAnalysis({ sample }: { sample: MockLearningSample })
       <h2 className="mt-3 text-[23px] font-bold leading-[1.32] tracking-[-0.025em]">{focus ? <>{focus.name}부터<br />풀이 방법을 점검해 봐요.</> : '독해에서 확인된 문제는 모두 맞혔어요.'}</h2>
       {focus && <p className="mt-3 text-[14px] leading-relaxed">이번 시험 {focus.name} {focus.total}문항 중 {focus.wrong}문항 오답으로 <strong>{focus.lostPoints}점</strong>을 놓쳤어요.</p>}
       <p className="mt-2 text-[12px] leading-relaxed" style={{ color: T.muted }}>{insight.examCount === 1 ? '아직 시험 1회 기록이에요. 고정된 약점이나 개선 여부를 판단하지 않아요.' : `공개된 시험 ${insight.examCount}회의 기록이에요. 시험마다 난도가 다를 수 있어요.`}</p>
-      {focus && <button type="button" onClick={() => setPlanOpen(true)} className={`${PRESS} mt-4 flex min-h-12 w-full items-center justify-between rounded-[14px] px-4 text-[14px] font-bold`} style={{ background: T.control, color: T.onControl }}>{focus.name} 보완 계획 보기 <ArrowRight size={18} aria-hidden /></button>}
+      {focus && <ActionControl treatment="surface" type="button" onClick={() => setPlanOpen(true)} className={`${PRESS} mt-4 flex min-h-12 w-full items-center justify-between rounded-[14px] px-4 text-[14px] font-bold`} style={{ background: T.control, color: T.onControl }}>{focus.name} 보완 계획 보기 <ArrowRight size={18} aria-hidden /></ActionControl>}
     </section>
 
     {focus && planOpen && <section aria-label="보완 학습 계획"><Card title={`${focus.name} 보완 학습`} aside="풀이 연습 제안">

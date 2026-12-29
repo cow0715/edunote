@@ -7,7 +7,7 @@
 .hp-editor :is(button,a,input,textarea) {font:inherit;letter-spacing:inherit;color:inherit}
 .hp-editor :is(button,a,summary){cursor:pointer;text-decoration:none}
 .hp-editor :focus-visible {outline:3px solid #3182f6;outline-offset:2px}
-.hp-editor{--line:var(--share-line-strong,#d9dee5);--ink:var(--share-ink,#191f28);--paper:var(--share-canvas,white);--shade:var(--share-card,#f9fafb);color:var(--ink);max-width:1500px;margin:auto}
+.hp-editor{--line:var(--share-line-strong,#d9dee5);--ink:var(--share-ink,#191f28);--paper:var(--share-card,white);--shade:var(--share-box-on-card,#f5f7fa);color:var(--ink);max-width:1500px;margin:auto}
 .hp-editor h1{font-size:26px;font-weight:750;letter-spacing:-.045em}
 .hp-editor small{font-size:13px;color:var(--share-muted,#526071)}
 .hp-editor .hp-row,.hp-editor .hp-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}

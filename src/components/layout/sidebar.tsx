@@ -27,10 +27,10 @@ export function Sidebar() {
   }
 
   return (
-    <aside className="hidden h-dvh w-52 flex-col bg-card md:flex xl:w-60">
+    <aside className="hidden h-dvh w-56 flex-col bg-card md:flex xl:w-64">
       <div className="flex items-center gap-2 px-5 py-5">
-        <GraduationCap className="h-6 w-6 text-primary" />
-        <span className="text-lg font-bold tracking-tight text-foreground">EduNote</span>
+        <GraduationCap className="size-7 text-[var(--share-blue-deep)]" />
+        <span className="text-xl font-bold tracking-tight text-foreground">EduNote</span>
       </div>
 
       <AdminMenu key={pathname} pathname={pathname}/>

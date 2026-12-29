@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import {useEffect,useState} from 'react'
 import {CircleHelp} from 'lucide-react'
@@ -40,10 +41,10 @@ export function StudentTaskTour({reader,lesson,paused=false}:{reader:string;less
     return ()=>window.clearTimeout(timer)
   },[key,lesson,reader,paused])
   return <>
-    <button type="button" disabled={paused} onClick={()=>setSteps(taskSteps(lesson))}
+    <ActionControl treatment="surface" type="button" disabled={paused} onClick={()=>setSteps(taskSteps(lesson))}
       className="inline-flex min-h-11 items-center justify-self-end gap-1.5 rounded-xl px-2 text-sm font-semibold text-[var(--share-blue-deep)]">
       <CircleHelp aria-hidden size={16}/>{lesson==='notes'?'오답노트 사용법':'답안 제출 방법'}
-    </button>
+    </ActionControl>
     {steps.length>0&&<GuidedTour steps={steps} onEnd={status=>{
       try{localStorage.setItem(key,status)}catch{ /* Storage disabled. */ }
       setSteps([])

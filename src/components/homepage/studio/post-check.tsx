@@ -1,3 +1,4 @@
+import { ActionControl } from '@/components/ui/interaction'
 import { postFiles, postLinks } from './post-media'
 import {useState} from 'react'
 import {ArrowUpRight, Eye, LockKeyhole} from 'lucide-react'
@@ -51,7 +52,7 @@ export function PostCheck({item,classes,image,attachments=[]}:{item:Item;classes
       <summary><Eye size={16}/>게시 후 미리보기</summary>
       <div onChange={e=>e.stopPropagation()}>
         <div className="hm-roles" role="group" aria-label="미리보기 대상">
-          {(['방문자','학생','학부모'] as const).map(r=><button key={r} type="button" aria-pressed={role===r} onClick={()=>select(r)}>{r}</button>)}
+          {(['방문자','학생','학부모'] as const).map(r=><ActionControl key={r} type="button" aria-pressed={role===r} onClick={()=>select(r)}>{r}</ActionControl>)}
         </div>
         {!web&&classes.length>0&&<HomepageSelect label="미리 볼 반" value={classId} onChange={pick} options={classes.map(c=>({label:c.name,value:c.id}))}/>}
         <article aria-live="polite">

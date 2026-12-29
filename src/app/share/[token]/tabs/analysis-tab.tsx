@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 
@@ -62,11 +63,11 @@ export function DetailedAnalysisTab({ model, periodLabel, onTagClick, onOpenWron
         <h1 className="mt-3 whitespace-pre-line break-words text-[23px] leading-[1.32] font-bold tracking-[-0.025em]">{headline}</h1>
         <p className="mt-2 text-[13px] leading-relaxed text-[var(--share-muted)] tabular-nums">{shortReason}</p>
         {!focus && summary.wrongCount > 0 && (
-          <button type="button" onClick={onOpenWrongNote}
+          <ActionControl treatment="row" type="button" onClick={onOpenWrongNote}
             className={`${PRESS} mt-5 flex min-h-12 w-full items-center justify-between gap-3 rounded-[14px] bg-[var(--control-bg)] px-4 py-3 text-left text-[14px] font-bold text-[var(--control-fg)]`}>
             <span>오답 {summary.wrongCount}문항 확인하기</span>
             <ArrowRight size={18} className="shrink-0" aria-hidden />
-          </button>
+          </ActionControl>
         )}
       </section>
       {summary.types.length > 0 && (
@@ -174,7 +175,7 @@ function TypeOverview({ summary, onTagClick }: { summary: ShareAnalysisSummary; 
       <div className="px-1.5 pb-2">
         <h2 className="text-[12px] font-semibold text-[var(--share-muted)]">{summary.types.length}개 유형 · 선택 기간 누적</h2>
         <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
-          {STATUS_DISPLAY_ORDER.map((group) => <button type="button" key={group}
+          {STATUS_DISPLAY_ORDER.map((group) => <ActionControl type="button" key={group}
             aria-label={`${ANALYSIS_STATUS_LABELS[group]} ${summary.statusCounts[group]}개 유형 보기`}
             aria-pressed={open && status === group}
             onClick={() => { setStatus(group); setSearchKey((key) => key + 1); setOpen(true) }}
@@ -182,12 +183,12 @@ function TypeOverview({ summary, onTagClick }: { summary: ShareAnalysisSummary; 
             style={{ background: open && status === group ? T.boxOnCard : undefined }}>
             <span className="text-[12px] font-semibold" style={{ color: group === 'priority' ? T.red : T.muted }}>{ANALYSIS_STATUS_LABELS[group]}</span>
             <span className="text-[20px] font-bold tabular-nums" style={{ color: group === 'priority' ? T.red : T.ink }}>{summary.statusCounts[group]}<span className="ml-1 text-[13px] font-medium text-[var(--share-muted)]">개</span></span>
-          </button>)}
+          </ActionControl>)}
         </div>
-        <button type="button" aria-expanded={open} onClick={() => { if (!open) setStatus('all'); setOpen(!open) }}
+        <ActionControl type="button" aria-expanded={open} onClick={() => { if (!open) setStatus('all'); setOpen(!open) }}
           className={`${PRESS} mt-2 flex min-h-11 w-full items-center justify-between border-t border-[var(--share-line)] pt-2 text-[12px] font-semibold`}>
           {open ? '유형 목록 접기' : '전체 유형 살펴보기'}<ChevronRight size={16} className={`text-[var(--share-muted)] transition-transform ${open ? '-rotate-90' : 'rotate-90'}`} aria-hidden />
-        </button>
+        </ActionControl>
       </div>
       {open && <Card title="전체 유형" aside={`${summary.types.length}개 유형`}>
         <section aria-label="유형 목록">
@@ -236,14 +237,14 @@ function TypeList({ types, status, onStatusChange, onTagClick }: { types: Analys
                   <span className="mt-1.5 block text-[12px] leading-relaxed text-[var(--share-muted)] tabular-nums">기간 {type.cumulative.correct}/{type.total}문항 정답 · {type.points.length}회 출제</span>
                 </>
                 return type.wrong > 0
-                  ? <button type="button" key={type.id} onClick={() => onTagClick(type.id, type.name)} aria-label={`${type.name} 오답 ${type.wrong}문항 보기`} className={`${PRESS} block min-h-11 w-full py-3 text-left`}>{content}</button>
+                  ? <ActionControl treatment="row" type="button" key={type.id} onClick={() => onTagClick(type.id, type.name)} aria-label={`${type.name} 오답 ${type.wrong}문항 보기`} className={`${PRESS} block min-h-11 w-full py-3 text-left`}>{content}</ActionControl>
                   : <div key={type.id} className="py-3">{content}</div>
               })}
             </div>
           </section>
         })}
       </div>
-      {matched.length > 8 && <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} className={`${PRESS} mt-3 min-h-11 text-[13px] font-bold text-[var(--share-blue-deep)]`}>{expanded ? '유형 접기' : `유형 ${matched.length - 8}개 더 보기`}</button>}
+      {matched.length > 8 && <ActionControl type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} className={`${PRESS} mt-3 min-h-11 text-[13px] font-bold text-[var(--share-blue-deep)]`}>{expanded ? '유형 접기' : `유형 ${matched.length - 8}개 더 보기`}</ActionControl>}
     </>
   )
 }
@@ -290,13 +291,13 @@ function TrendList({ types, model, onTagClick }: { types: AnalysisType[]; model:
                     {type.points.map((point) => <p key={point.weekId} className="tabular-nums">{label(point.weekId)} · {point.correct}/{point.total}문항 정답 · {point.rate}%</p>)}
                   </div>
                 </details>
-                {type.wrong > 0 && <button type="button" onClick={() => onTagClick(type.id, type.name)} aria-label={`${type.name} 관련 오답 보기`} className={`${PRESS} flex min-h-11 items-center gap-2 text-[13px] font-semibold text-[var(--share-blue-deep)]`}>관련 오답 보기<ArrowRight size={14} aria-hidden /></button>}
+                {type.wrong > 0 && <ActionControl type="button" onClick={() => onTagClick(type.id, type.name)} aria-label={`${type.name} 관련 오답 보기`} className={`${PRESS} flex min-h-11 items-center gap-2 text-[13px] font-semibold text-[var(--share-blue-deep)]`}>관련 오답 보기<ArrowRight size={14} aria-hidden /></ActionControl>}
               </div>
             )
           })}
         </div>
       </Card>
-      {types.length > 3 && <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} className={`${PRESS} mt-2 min-h-11 text-[13px] font-bold text-[var(--share-blue-deep)]`}>{expanded ? '변화 접기' : `다른 유형 변화 ${types.length - 3}개 보기`}</button>}
+      {types.length > 3 && <ActionControl type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} className={`${PRESS} mt-2 min-h-11 text-[13px] font-bold text-[var(--share-blue-deep)]`}>{expanded ? '변화 접기' : `다른 유형 변화 ${types.length - 3}개 보기`}</ActionControl>}
     </>
   )
 }

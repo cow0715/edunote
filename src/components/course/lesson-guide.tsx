@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import {AdminTour} from '@/components/course/admin-tour'
 
@@ -74,9 +75,9 @@ export function LessonGuide({base,classId,weekId,date,policy,titles,rows,legacyM
   const guide=next()
   return <section aria-label="수업 진행 가이드" className="grid min-w-0 gap-3 rounded-panel bg-card p-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <button data-admin-tour="progress" type="button" className="min-h-11 text-sm font-semibold" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+      <ActionControl data-admin-tour="progress" type="button" className="min-h-11 text-sm font-semibold" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
         수업 진행 가이드 · {steps[guide.step]} {expanded?'접기':'펼치기'}
-      </button>
+      </ActionControl>
       <AdminTour page="week"/>
       <nav aria-label="수업 바로가기" className="flex flex-wrap gap-x-4 text-sm font-medium">
         {qr&&<Link className="inline-flex min-h-11 items-center" href={join}>출석·등록 QR</Link>}

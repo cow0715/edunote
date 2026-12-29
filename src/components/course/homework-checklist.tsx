@@ -1,4 +1,5 @@
 'use client'
+import { ChoiceInput } from '@/components/ui/interaction'
 
 import {useState} from 'react'
 import {ActionForm} from './action-form'
@@ -20,7 +21,7 @@ export function HomeworkChecklist({tasks,fields,completed,staff=false}:{
     {tasks.map(item=>{
       const locked=!staff&&completed.includes(item)
       return <label key={item} className="flex min-h-12 items-center gap-3 rounded-xl border px-4 py-2">
-        <input type="checkbox" className="size-5 shrink-0 accent-primary" disabled={locked}
+        <ChoiceInput type="checkbox" className="size-5 shrink-0 accent-primary" disabled={locked}
           name="doneTask" value={item} checked={marked.has(item)} onChange={event=>{
             const next=new Set(marked)
             if(event.target.checked) next.add(item)

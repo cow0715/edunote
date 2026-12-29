@@ -1,4 +1,5 @@
 'use client'
+import { AlertMessage } from '@/components/ui/interaction'
 
 import { PrintPreview } from '@/components/grade/print-preview'
 import { use } from 'react'
@@ -80,7 +81,7 @@ export default function VocabGradingPrintPage({
   }))
 
   if (isLoading) return <div role="status" className="p-6 text-sm text-muted-foreground">시험지를 불러오는 중...</div>
-  if (error || !test) return <div role="alert" className="p-6 text-sm text-destructive">시험지를 찾을 수 없습니다.</div>
+  if (error || !test) return <AlertMessage as="div" className="p-6 text-sm text-destructive">시험지를 찾을 수 없습니다.</AlertMessage>
 
   return (
     <div className="bg-muted py-4 rounded-[20px] print:rounded-none print:bg-white print:py-0">

@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 
 import Link from 'next/link'
 import {useCallback,useEffect,useRef,useState} from 'react'
@@ -123,20 +124,20 @@ export function OnlineTest({id,title,items,initial}:Props){
       </div>
       <div className="my-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{width:count/items.length*100+'%'}}/></div>
       <div className="flex items-center justify-between gap-2 text-[13px] tabular-nums text-muted-foreground">
-        {!review&&remaining.length>0?<button type="button" className="min-h-11 font-semibold text-primary" disabled={sending} onClick={()=>go(remaining[0])}>입력 {count} / {items.length} · 첫 빈칸으로</button>:<span>입력 {count} / {items.length}</span>}
+        {!review&&remaining.length>0?<ActionControl type="button" className="min-h-11 font-semibold text-primary" disabled={sending} onClick={()=>go(remaining[0])}>입력 {count} / {items.length} · 첫 빈칸으로</ActionControl>:<span>입력 {count} / {items.length}</span>}
         {sending?<span>제출 확인 전까지 기다려 주세요</span>:saving==='saving'?<WriteStatus>답안 저장 중…</WriteStatus>:
           <span role="status">{saving==='dirty'?'저장 대기 중':saving==='error'?'저장 확인 필요':saving==='conflict'?'답안 변경 감지':hasSaved?'저장 완료':'자동 저장'}</span>}
       </div>
     </header>
-    {!sending&&(saving==='error'||saving==='conflict')&&<div role="alert" className="mb-4 rounded-xl bg-muted p-3 text-sm">
+    {!sending&&(saving==='error'||saving==='conflict')&&<AlertMessage as="div" className="mb-4 rounded-xl bg-muted p-3 text-sm">
       {saving==='conflict'?'다른 화면에 저장된 답안이 있어요. 새로 불러오면 이 화면의 미저장 입력은 사라집니다.':'저장 또는 제출 여부를 확인할 수 없어요. 연결과 응시 기간을 확인하세요.'}
       <Button variant="outline" className="mt-2 min-h-12 w-full" onClick={()=>saving==='conflict'?window.location.reload():persist()}>{saving==='conflict'?'저장된 답안 불러오기':'저장 다시 시도'}</Button>
-    </div>}
+    </AlertMessage>}
     {review?<section className="grid gap-4">
       <h2 className="text-xl font-bold">{remaining.length?'미입력 '+remaining.length+'문제':'모든 답을 입력했어요'}</h2>
-      <div className="grid grid-cols-5 gap-2 sm:grid-cols-8">{answers.map((a,i)=><button key={i} disabled={sending}
+      <div className="grid grid-cols-5 gap-2 sm:grid-cols-8">{answers.map((a,i)=><ActionControl treatment="surface" key={i} disabled={sending}
         className={'min-h-12 rounded-xl border font-semibold tabular-nums '+(a.trim()?'border-transparent bg-primary/10 text-primary':'bg-card')}
-        aria-label={(i+1)+'번 '+(a.trim()?'입력 완료':'미입력')} onClick={()=>go(i)}>{i+1}</button>)}</div>
+        aria-label={(i+1)+'번 '+(a.trim()?'입력 완료':'미입력')} onClick={()=>go(i)}>{i+1}</ActionControl>)}</div>
       <p className="text-sm leading-6 text-muted-foreground">번호를 누르면 답을 바꿀 수 있어요. 빈 답은 오답으로 처리되고 제출 후에는 수정할 수 없어요.</p>
       <div className="sticky bottom-0 grid gap-2 bg-background py-3">
         {!!remaining.length&&<Button variant="outline" className="min-h-12" disabled={sending} onClick={()=>go(remaining[0])}>첫 미입력 문제로</Button>}
@@ -154,9 +155,9 @@ export function OnlineTest({id,title,items,initial}:Props){
       </div>
       {q.options.length?<div className="grid gap-2" role="group" aria-label="보기">{q.options.map((v,k)=>{
         const selected=answers[index]===String(k+1)
-        return <button disabled={locked} key={k} aria-pressed={selected} className="flex min-h-12 items-center gap-3 rounded-2xl border border-transparent bg-card px-4 py-3 text-left text-base leading-[1.7] aria-pressed:border-primary aria-pressed:bg-[var(--share-blue-bg)] aria-pressed:text-[var(--share-blue-deep)]" onClick={()=>write(String(k+1))}>
+        return <ActionControl disabled={locked} key={k} aria-pressed={selected} className="flex min-h-12 items-center gap-3 rounded-2xl border border-transparent bg-card px-4 py-3 text-left text-base leading-[1.7] aria-pressed:border-primary aria-pressed:bg-[var(--share-blue-bg)] aria-pressed:text-[var(--share-blue-deep)]" onClick={()=>write(String(k+1))}>
           <span className="tabular-nums">{k+1}</span>{v}{selected&&<Check className="ml-auto size-4"/>}
-        </button>
+        </ActionControl>
       })}</div>:<Input ref={field} aria-label={(index+1)+'번 답안'} lang={blank?'en':'ko'} disabled={locked} value={answers[index]} maxLength={120}
         placeholder={blank?'영어 표현 입력':'한글 뜻 입력'} autoCapitalize="off" autoComplete="off" autoCorrect="off" spellCheck={false}
         enterKeyHint={index===items.length-1?'done':'next'} className="h-14 rounded-xl px-4 text-lg md:text-lg"

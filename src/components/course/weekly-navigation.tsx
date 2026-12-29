@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import {CalendarDays,ChevronRight} from 'lucide-react'
 import type {CourseReportWeek} from './course-report-metrics'
@@ -17,18 +18,18 @@ export function WeeklyNavigation({weeks,week,pick,attendance,parent,exam,metrics
   return <section aria-label="주차별 탐색" className="learner-surface">
     <div className="flex items-center justify-between gap-2">
       <span className="flex shrink-0 items-center gap-1.5 pl-1 text-xs font-semibold text-[var(--share-body2)]"><CalendarDays size={16} aria-hidden/>{parent?'주간기록':exam?'시험 주차':'수업 주차'}</span>
-      <ReportPicker title="조회 주차 선택" value={week.value} options={weeks} className="max-w-[68%]" onPick={pick}/>
+      <ReportPicker title="조회 주차 선택" value={week.value} options={weeks} className="max-w-[62%]" onPick={pick}/>
     </div>
-    {weeks.length>1 && <div className="mt-3 grid grid-flow-col auto-cols-fr gap-1">
+    {weeks.length>1 && <div className="mt-4 grid grid-flow-col auto-cols-fr gap-1.5">
       {visible.map(w=>{
         const date=w.date??w.label.match(/\d{4}-\d{2}-\d{2}/)?.[0]
-        return <button key={w.value} type="button"
+        return <ActionControl key={w.value} type="button"
           onClick={()=>pick(w.value)}
           aria-pressed={w===week} aria-label={w.label}
-          className="min-h-16 min-w-0 rounded-[18px] bg-[var(--share-box)] px-0.5 text-[14px] font-bold tabular-nums aria-pressed:bg-[var(--share-blue-solid)] aria-pressed:text-[var(--share-on-solid)]">
+          className="min-h-16 min-w-0 rounded-[15px] bg-[var(--share-box)] px-0.5 text-[15px] font-semibold tabular-nums aria-pressed:bg-[var(--share-blue-solid)] aria-pressed:text-[var(--share-on-solid)]">
           <span className="block truncate">{w.label.split(' · ')[0]}</span>
           {date&&<span className="block text-xs font-medium">{Number(date.slice(5,7))}/{Number(date.slice(8,10))}</span>}
-        </button>
+        </ActionControl>
       })}
     </div>}
     {parent&&metrics&&(metrics.mock||metrics.vocab||metrics.homework)&&<div className="mt-6 px-1">
@@ -46,8 +47,8 @@ export function WeeklyNavigation({weeks,week,pick,attendance,parent,exam,metrics
         })}
       </ol>
     </div>}
-    {!exam&&<button type="button" onClick={attendance} className="mt-4 flex min-h-12 w-full items-center justify-between gap-2 border-t border-[var(--share-line-strong)] px-1 pt-1 text-[13px] font-semibold">
+    {!exam&&<ActionControl treatment="row" type="button" onClick={attendance} className="mt-4 flex min-h-12 w-full items-center justify-between gap-2 border-t border-[var(--share-line-strong)] px-1 pt-2 text-[15px] font-semibold">
       수업 출결<span className="flex items-center gap-1 text-[var(--share-blue-deep)]">{week.upcoming?'수업 예정':status}<ChevronRight size={16} aria-hidden/></span>
-    </button>}
+    </ActionControl>}
   </section>
 }

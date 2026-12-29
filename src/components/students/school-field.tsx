@@ -1,3 +1,4 @@
+import { ActionControl } from '@/components/ui/interaction'
 import { memo, useRef, useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { searchSchools, uniqueSchool, type School } from '@/lib/school-directory'
@@ -57,13 +58,13 @@ export const SchoolField = memo(function SchoolField({ initialName = '', onTeach
     </p>
     {results.length > 0 && <ul className="max-h-56 overflow-y-auto rounded-xl border divide-y">
       {results.slice(0, limit).map(school => <li key={school.id}>
-        <button type="button" onClick={() => choose(school)}
+        <ActionControl treatment="row" type="button" onClick={() => choose(school)}
           className="grid min-h-12 w-full gap-0.5 px-3 py-2 text-left text-sm hover:bg-muted focus-visible:bg-muted">
           <span className="font-semibold">{school.label}</span>
           <span className="text-xs break-keep text-muted-foreground">{school.name} · {school.address}</span>
-        </button>
+        </ActionControl>
       </li>)}
-      {results.length > limit && <li><button type="button" className="min-h-11 w-full text-sm font-medium text-primary" onClick={() => setLimit(limit + 10)}>더 보기 ({limit}/{results.length})</button></li>}
+      {results.length > limit && <li><ActionControl type="button" className="min-h-11 w-full text-sm font-medium text-primary" onClick={() => setLimit(limit + 10)}>더 보기 ({limit}/{results.length})</ActionControl></li>}
     </ul>}
   </div>
 })

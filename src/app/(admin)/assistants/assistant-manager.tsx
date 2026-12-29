@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage, ChoiceInput } from '@/components/ui/interaction'
 import { ViewStatus } from '@/components/ui/view-status'
 
 
@@ -41,19 +42,19 @@ export function AssistantDirectory({scope,initialClass}:{scope?:string;initialCl
   },{ok:false,message:''})
   const row=data?.rows.find(r=>r.auth_id===editing)
   const [show,setShow]=useState(false)
-  if(!data&&isError)return <div role="alert" className="flex flex-wrap items-center gap-3 p-5 text-sm">
+  if(!data&&isError)return <AlertMessage as="div" className="flex flex-wrap items-center gap-3 p-5 text-sm">
     조교 명단을 불러올 수 없어요.
     <Button variant="outline" onClick={()=>void refetch()}>다시 시도</Button>
-  </div>
+  </AlertMessage>
   if(!data)return <ViewStatus loading role="status" className="p-5">조교 명단을 불러오는 중…</ViewStatus>
   return <section className={scope?"grid max-h-full content-start gap-5 overflow-y-auto p-5":"grid gap-5"}>
     {scope?<h2 className="text-xl font-bold">조교 관리</h2>:<h1 className="text-page font-bold">조교 관리</h1>}
     {editing===null?<><Button className="min-h-11 rounded-xl" disabled={!data.classes.length} onClick={()=>{setShow(false);setEditing('')}}>이메일 계정 발급</Button>
     {!data.classes.length&&<p>먼저 운영할 반을 등록해 주세요.</p>}
-    {data.rows.map(r=><button key={r.auth_id} className="grid gap-1 rounded-[20px] border p-4 text-left hover:bg-muted" onClick={()=>{setShow(false);setEditing(r.auth_id)}}>
+    {data.rows.map(r=><ActionControl treatment="row" key={r.auth_id} className="grid gap-1 rounded-[20px] border p-4 text-left hover:bg-muted" onClick={()=>{setShow(false);setEditing(r.auth_id)}}>
       <strong>{r.name} · 담당 반 수정</strong><span className="break-all text-sm">{r.email}</span>
       <span className="text-sm text-muted-foreground">{data.classes.filter(c=>r.class_ids.includes(c.id)).map(c=>c.name).join(', ')||'담당 반 없음'}</span>
-    </button>)}</>:<>
+    </ActionControl>)}</>:<>
     {show&&!pending&&<div role="status" className="grid gap-3 rounded-xl bg-muted p-4 text-sm">
       {result.message}{result.password&&<code className="select-all break-all text-base">{result.password}</code>}
     </div>}
@@ -64,7 +65,7 @@ export function AssistantDirectory({scope,initialClass}:{scope?:string;initialCl
       <label>로그인 이메일<Input className="min-h-11" type="email" name="email" required maxLength={254}/></label>
       <p className="text-sm text-muted-foreground">발급 후 초기 비밀번호를 직접 전달해 주세요. 메일은 발송되지 않아요.</p></>}
       <fieldset><legend className="font-semibold">담당 반</legend>
-      {data.classes.map(c=><label key={c.id} className="flex min-h-11 items-center gap-3"><input className="size-5" type="checkbox" name="classId" value={c.id} defaultChecked={row?row.class_ids.includes(c.id):c.id===(scope??initialClass)}/>{c.name}</label>)}
+      {data.classes.map(c=><label key={c.id} className="flex min-h-11 items-center gap-3"><ChoiceInput className="size-5" type="checkbox" name="classId" value={c.id} defaultChecked={row?row.class_ids.includes(c.id):c.id===(scope??initialClass)}/>{c.name}</label>)}
       {row&&<p className="text-sm text-muted-foreground">모두 해제하면 수업에 접근할 수 없어요.</p>}</fieldset>
       <Button disabled={pending} className="min-h-11 rounded-xl">{pending?'저장 중…':row?'담당 반 저장':'계정 발급'}</Button>
     </form>}

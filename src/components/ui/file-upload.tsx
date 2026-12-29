@@ -81,12 +81,12 @@ export function FileUpload({
         }}
         className={cn(
           'flex max-w-full items-center justify-center gap-3 rounded-control border text-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50',
-          compact ? 'min-h-9 px-3 py-2 text-xs font-medium' : 'min-h-36 w-full flex-col border-dashed px-4 py-6 text-center',
-          dragging ? 'border-ring bg-[var(--control-selected)]' : 'border-border bg-[var(--upload-bg)] hover:bg-[var(--control-bg)]',
+          compact ? 'min-h-11 px-3 py-2 text-sm font-semibold' : 'min-h-36 w-full flex-col border-dashed px-4 py-6 text-center',
+          dragging ? 'border-ring bg-[var(--share-blue-bg)]' : 'border-border bg-[var(--upload-bg)] hover:bg-[var(--control-bg)]',
         )}
       >
-        {loading ? <Loader2 aria-hidden className="size-5 shrink-0 animate-spin text-muted-foreground" />
-          : fileName ? <FileCheck2 aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+        {loading ? <Loader2 aria-hidden className="size-5 shrink-0 motion-safe:animate-spin text-muted-foreground" />
+          : fileName ? <FileCheck2 aria-hidden className="size-5 shrink-0 text-[var(--share-blue-deep)]" />
             : icon ?? <Upload aria-hidden className="size-5 shrink-0 text-muted-foreground" />}
         <span className={cn("min-w-0", iconOnly && "sr-only")}>
           <span className="block break-words text-sm font-medium [overflow-wrap:anywhere]">{fileName || label}</span>

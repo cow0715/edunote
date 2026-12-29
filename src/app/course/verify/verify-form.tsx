@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 
 import { useActionState, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -52,15 +53,15 @@ export function VerifyForm({ action, enabled }: {
           }
         }}/>
       <p id="otp-help" className="text-sm text-muted-foreground">5분 안에 입력하면 현재 카카오 계정이 자동으로 연결돼요.</p>
-      <button type="submit" hidden disabled={busy}>인증번호 확인</button>
+      <ActionControl type="submit" hidden disabled={busy}>인증번호 확인</ActionControl>
     </>}
     {busy ? <p className="py-3 text-center text-sm"><WriteStatus>{code.length === 6 ? '인증번호 확인 중…' : '문자 요청 중…'}</WriteStatus></p>
-      : message && <p role="alert" className="text-sm text-destructive">{message}</p>}
+      : message && <AlertMessage className="text-sm text-destructive">{message}</AlertMessage>}
     <Button variant={entering ? 'ghost' : 'action'} className="min-h-[52px] rounded-[15px] text-base" disabled={busy || remaining > 0}
       type="submit" name="op" value="send" formNoValidate>
       {remaining ? remaining+'초 후 다시 받기' : entering ? '인증번호 다시 받기' : '인증번호 받기'}
     </Button>
-    {!entering && <button className="min-h-11 text-sm text-muted-foreground" type="button" disabled={busy}
-      onClick={() => setEntering(true)}>이미 받은 인증번호 입력</button>}
+    {!entering && <ActionControl className="min-h-11 text-sm text-muted-foreground" type="button" disabled={busy}
+      onClick={() => setEntering(true)}>이미 받은 인증번호 입력</ActionControl>}
   </form>
 }

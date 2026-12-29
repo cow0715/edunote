@@ -1,4 +1,5 @@
 'use client'
+import { AlertMessage } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 import {useState} from 'react'
 import {useQuery} from '@tanstack/react-query'
@@ -59,7 +60,7 @@ export function WeekFiles({classId,weekId,exam=false}:{classId:string;weekId:str
      <span className="text-xs text-muted-foreground">PDF · 최대 50MB · 비공개로 저장</span>
    </div>
    {files.isPending&&<p role="status">PDF 확인 중…</p>}
-   {files.isError&&<div role="alert">PDF 목록을 불러올 수 없습니다. <Button variant="outline" className="min-h-11" onClick={()=>void files.refetch()} disabled={files.isFetching}>다시 시도</Button></div>}
+   {files.isError&&<AlertMessage as="div">PDF 목록을 불러올 수 없습니다. <Button variant="outline" className="min-h-11" onClick={()=>void files.refetch()} disabled={files.isFetching}>다시 시도</Button></AlertMessage>}
    {filesHere?.map(f=>{
      const label=titles[f.key.split('-')[0]]
      return <div key={f.key} className="border-t pt-2">

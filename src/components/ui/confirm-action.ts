@@ -2,15 +2,28 @@
 
 let active:HTMLDialogElement|null=null
 
+function confirmLabel(message:string) {
+  if (message.includes('버릴')) return '버리기'
+  if (message.includes('초기화')) return '초기화'
+  if (message.includes('발송을 중지')) return '중지'
+  if (message.includes('발송을 재개')) return '재개'
+  if (message.includes('삭제')) return '삭제'
+  if (message.includes('예약할까요')) return '예약'
+  if (/발송|보낼까요/.test(message)) return '발송'
+  if (message.includes('제출')) return '제출'
+  return '확인'
+}
+
 /** Keep the confirmation inside the active focus scope, even in a portalled sheet. */
 export function confirmAction(message:string):Promise<boolean> {
   if(active?.isConnected)return Promise.resolve(false)
   const dialog=document.createElement('dialog')
   if(typeof dialog.showModal!=='function')return Promise.resolve(window.confirm(message))
   const opener=document.activeElement
-  const scope=opener?.closest('[role="dialog"], [role="alertdialog"]')??document.body
+  const scope=opener?.closest('dialog[open], [role="dialog"], [role="alertdialog"]')??document.body
   const danger=/삭제|폐기|초기화|버릴/.test(message)
   dialog.className='app-confirm'
+  dialog.setAttribute('role','alertdialog')
   dialog.dataset.danger=String(danger)
   dialog.setAttribute('aria-labelledby','app-confirm-question')
   const title=document.createElement('h2')
@@ -22,7 +35,7 @@ export function confirmAction(message:string):Promise<boolean> {
   cancel.type=accept.type='button'
   cancel.textContent='취소'
   cancel.autofocus=true
-  accept.textContent=message.includes('발송을 중지')?'중지':message.includes('발송을 재개')?'재개':message.includes('삭제')?'삭제':/발송|보낼까요/.test(message)?'발송':message.includes('제출')?'제출':'확인'
+  accept.textContent=confirmLabel(message)
   actions.append(cancel,accept)
   dialog.append(title,actions)
   scope.append(dialog)

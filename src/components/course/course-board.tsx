@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 import { ViewStatus } from '@/components/ui/view-status'
 import { Input as FieldInput } from '@/components/ui/input'
 
@@ -233,10 +234,10 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
   const status = feed.status
   const feedback = status === 200 ? null : <div className="flex min-h-11 items-center justify-between gap-2 text-sm text-[var(--share-muted)]" role="status">
     {status === 0 ? '불러오는 중…' : status === 401 ?
-      <button className="min-h-11 font-semibold text-[var(--share-blue-deep)]" onClick={() => window.location.reload()}>다시 로그인하기</button>
+      <ActionControl className="min-h-11 font-semibold text-[var(--share-blue-deep)]" onClick={() => window.location.reload()}>다시 로그인하기</ActionControl>
       : status === 403 ? '현재 수강 중인 반을 확인해 주세요.' : <>
         <span>목록을 불러오지 못했어요.</span>
-        <button className="min-h-11 shrink-0 font-bold text-[var(--share-blue-deep)]" onClick={() => void refresh()}>다시 시도</button>
+        <ActionControl className="min-h-11 shrink-0 font-bold text-[var(--share-blue-deep)]" onClick={() => void refresh()}>다시 시도</ActionControl>
       </>}
   </div>
 
@@ -244,12 +245,12 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
   function attachment(post:NoticeInfo) {
     return post.file && [post.file, ...(post.extraFiles ?? [])].map((file, index) => {
       const href = path(post) + (index ? 'file-' + index : 'file')
-      return <button key={href} type="button" disabled={!!busy} onClick={()=>void download(file.name, href)}
+      return <ActionControl treatment="row" key={href} type="button" disabled={!!busy} onClick={()=>void download(file.name, href)}
       aria-label={file.name+' 내려받기'} className="mt-2 flex min-h-12 w-full items-center gap-2 rounded-xl bg-[var(--share-box)] px-3 py-2 text-left text-sm disabled:opacity-60">
       <b className="text-xs text-[var(--share-blue-deep)]">{file.type.toUpperCase()}</b>
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{file.name}</span>
       {busy===href?'받는 중…':<Download className="shrink-0" size={18} aria-hidden/>}
-      </button>
+      </ActionControl>
     })
   }
   function detail(post:NoticeInfo) {
@@ -258,8 +259,8 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
       {post.images.map(img=>{
         const key=post.id+'/'+img.asset
         // Tablets reselect the first resource after a refresh. Don't retry a missing image indefinitely.
-        if (failedImages.includes(key)) return <button key={key} className="min-h-11 text-sm font-bold text-[var(--share-blue-deep)]"
-          onClick={()=>{setFailedImages(list=>list.filter(k=>k!==key));void refresh()}}>이미지 다시 불러오기</button>
+        if (failedImages.includes(key)) return <ActionControl key={key} className="min-h-11 text-sm font-bold text-[var(--share-blue-deep)]"
+          onClick={()=>{setFailedImages(list=>list.filter(k=>k!==key));void refresh()}}>이미지 다시 불러오기</ActionControl>
         return <Image unoptimized key={key} width={700} height={500} className="h-auto w-full rounded-xl" alt={img.alt}
           src={boardUrl(path(post)+img.asset)} onError={()=>{setFailedImages(list=>[...list,key]);removed()}} referrerPolicy="no-referrer"/>
       })}
@@ -272,7 +273,7 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
 
   function row(post:Post, preview=false) {
     const active=!preview&&post.id===expanded
-    return <button key={post.id} type="button" onClick={e=>preview?open(e.currentTarget,post.id):select(post.id)}
+    return <ActionControl treatment="row" key={post.id} type="button" onClick={e=>preview?open(e.currentTarget,post.id):select(post.id)}
       aria-current={active?'true':undefined}
       className={PRESS_ROW+' flex min-h-12 w-full items-center gap-2 py-2 text-left '+(preview?'border-t border-[var(--share-line)]':'rounded-xl px-3 aria-current:bg-[var(--share-blue-bg)]')}>
       {post.unread&&!active&&<span className="size-1.5 shrink-0 rounded-full bg-[var(--share-blue)]"><span className="sr-only">읽지 않음</span></span>}
@@ -280,20 +281,20 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
       <span className={'min-w-0 flex-1 [overflow-wrap:anywhere] '+(preview?'truncate':'')+(post.unread||active?' font-bold':'')}>{post.title}</span>
       {post.date&&<span className="text-xs tabular-nums text-[var(--share-muted)]">{post.date.slice(5).replace('-', '.')}</span>}
       <ChevronRight aria-hidden size={16} className="shrink-0 text-[var(--share-muted)]"/>
-    </button>
+    </ActionControl>
   }
   const emptyNews=!feedback&&!notices.length&&!opened
   if(emptyNews&&!onResources&&!direct)return null
   return <section aria-label="수업 소식" className={CARD_CLASS+' min-w-0 px-4 py-2 text-sm'}>
     {!emptyNews&&<><div className="flex items-center justify-between gap-3">
       <h2 className="flex items-center gap-2 text-[15px] font-extrabold"><Megaphone size={17} aria-hidden/>공지사항</h2>
-      <button className="min-h-11 px-1 font-semibold text-[var(--share-muted)]" onClick={e=>open(e.currentTarget)} aria-label="공지사항 전체 보기">전체 보기</button>
+      <ActionControl className="min-h-11 px-1 font-semibold text-[var(--share-muted)]" onClick={e=>open(e.currentTarget)} aria-label="공지사항 전체 보기">전체 보기</ActionControl>
     </div>
     {feedback??(notices.length?notices.slice(0,2).map(post=>row(post,true)):<ViewStatus className="pb-3 text-[var(--share-muted)]">등록된 공지가 없어요.</ViewStatus>)}
     </>}
-    {onResources&&<button type="button" className={PRESS_ROW+' flex min-h-12 w-full items-center gap-2 border-t border-[var(--share-line)] font-bold'} onClick={onResources}>
+    {onResources&&<ActionControl treatment="surface" type="button" className={PRESS_ROW+' flex min-h-12 w-full items-center gap-2 border-t border-[var(--share-line)] font-bold'} onClick={onResources}>
       <FolderOpen aria-hidden size={17}/>자료실 <ChevronRight className="ml-auto" aria-hidden size={16}/>
-    </button>}
+    </ActionControl>}
     <Dialog open={!!direct} onOpenChange={show=>{if(!show)setDirect('')}}>
       <DialogContent aria-describedby={undefined} className="max-h-[88dvh] overflow-y-auto [overflow-wrap:anywhere]">
         <DialogTitle className="pr-7">{destination?.title??'게시글을 열 수 없어요'}</DialogTitle>
@@ -307,7 +308,7 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
         onCloseAutoFocus={e=>{if(trigger.current){e.preventDefault();trigger.current.focus({preventScroll:true});trigger.current=null}}}
         className="top-auto bottom-0 flex max-h-[88dvh] w-full max-w-[520px] translate-y-0 flex-col gap-0 overflow-hidden rounded-t-[26px] rounded-b-none border-0 bg-[var(--share-card)] p-0 pb-[env(safe-area-inset-bottom)] text-[var(--share-ink)] data-[state=open]:slide-in-from-bottom md:top-1/2 md:bottom-auto md:h-[min(75dvh,680px)] md:w-[92vw] md:max-w-[920px] md:-translate-y-1/2 md:rounded-b-[20px] md:pb-0 md:data-[state=open]:slide-in-from-bottom-0">
         <div className="flex min-h-14 items-center gap-2 border-b border-[var(--share-line)] px-5">
-          {selected&&<button className="-ml-2 grid size-11 place-items-center md:hidden" aria-label="공지 목록으로" onClick={()=>select('')}><ChevronLeft size={20}/></button>}
+          {selected&&<ActionControl treatment="icon" className="-ml-2 grid size-11 place-items-center md:hidden" aria-label="공지 목록으로" onClick={()=>select('')}><ChevronLeft size={20}/></ActionControl>}
           <DialogTitle className="text-xl font-bold">공지사항</DialogTitle>
           <DialogClose aria-label="닫기" className="-mr-2 ml-auto grid size-11 place-items-center"><X size={20}/></DialogClose>
         </div>

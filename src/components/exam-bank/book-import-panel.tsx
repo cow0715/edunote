@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 import { ViewStatus } from '@/components/ui/view-status'
 
 import { useState } from 'react'
@@ -29,7 +30,7 @@ export function BookResult({ id }: { id: string }) {
   const jobs = usePdfImportJobs()
   const overview = useQuery<Overview>({ queryKey: ['book-pdf', id], queryFn: () => api(`/api/book-pdf/${id}`), refetchInterval: (q) => q.state.data?.document.status === 'processing' ? 5_000 : false })
   const detail = useQuery<BookDraftUnit>({ queryKey: ['book-pdf-unit', id, unit], queryFn: () => api(`/api/book-pdf/${id}/units/${encodeURIComponent(unit!)}`), enabled: !!unit, staleTime: 0 })
-  if (overview.error) return <p role="alert" className="text-destructive">{overview.error.message}</p>
+  if (overview.error) return <AlertMessage className="text-destructive">{overview.error.message}</AlertMessage>
   if (!overview.data) return <ViewStatus loading>처리 결과를 불러오는 중…</ViewStatus>
   const { document: doc, units } = overview.data, manifest = doc.manifest
   const job = jobs.data?.find((j) => j.kind === 'bank_book' && j.target_id === id)
@@ -43,15 +44,15 @@ export function BookResult({ id }: { id: string }) {
   const inventoryErrors = Array.isArray(job?.result?.inventory_errors) ? job.result.inventory_errors.filter((e): e is string => typeof e === 'string') : []
   const documentIssues = reconciled ? [] : [...new Set([manifest?.classification_error, ...(manifest?.errors ?? []), ...inventoryErrors])]
     .filter((issue): issue is string => !!issue)
-  function row(u: Summary) { return <button key={u.unit_key} onClick={() => setUnit(u.unit_key)} className="flex w-full flex-wrap justify-between gap-2 p-3 text-left hover:bg-[var(--control-bg)]">
+  function row(u: Summary) { return <ActionControl treatment="row" key={u.unit_key} onClick={() => setUnit(u.unit_key)} className="flex w-full flex-wrap justify-between gap-2 p-3 text-left hover:bg-[var(--control-bg)]">
     <span className="text-sm">{u.questions.map((q) => q.label).join(' / ')} <span className="text-muted-foreground">p.{u.pages.join(', ')}</span></span>
     <span className={`text-xs ${u.verification?.status === 'unresolved' ? 'text-destructive' : 'text-muted-foreground'}`}>{u.verification?.status === 'passed' && u.verified_version === u.version ? '자동 검증 통과' : u.verification?.status === 'unresolved' ? `자동 복구 ${u.verification.attempts}회 · 미통과` : '처리 대기'}</span>
-  </button> }
+  </ActionControl> }
   return <section className="space-y-4" aria-label="교재 자동 검증 결과">
     <div className="space-y-2"><span className={`inline-flex rounded-md px-2 py-1 text-xs font-semibold ${headline === '등록 보류' ? 'bg-destructive/10 text-destructive' : 'bg-muted text-foreground'}`}>{headline}</span><h2 className="break-words text-lg font-semibold">{doc.title}</h2></div>
     <BookClassificationDialog document={editing ? doc : null} onClose={() => setEditing(false)} />
     {documentIssues.length > 0 && <ul aria-label="교재 등록 보류 사유" className="space-y-2 rounded-xl border border-destructive/20 p-3 text-sm text-destructive">{documentIssues.map(issue => <li key={issue}>{issue}</li>)}</ul>}
-    {!documentIssues.length && !unresolved.length && !reconciled && job?.error && !pilotWaiting && doc.status !== 'published' && <p role="alert" className="text-sm text-destructive">{job.error}</p>}
+    {!documentIssues.length && !unresolved.length && !reconciled && job?.error && !pilotWaiting && doc.status !== 'published' && <AlertMessage className="text-sm text-destructive">{job.error}</AlertMessage>}
     <BookProcessingSummary key={id} documentId={id} bankId={doc.exam_bank_id} total={manifest?.question_count ?? null} status={displayStatus} pending={unresolved.flatMap(u => u.questions.map(q => ({ key: q.key, label: q.label,
       page: q.label_page || u.pages[0] || 1, reason: [...new Set([...(u.verification.issues ?? []), ...u.validation.errors])].join(' · ') || '이 문항을 검증하지 못했습니다.' })))} />
     {displayStatus === 'review' && !reconciled && unresolved.length > 0 && !doc.exam_bank_id && <p className="text-sm text-muted-foreground">교재는 모든 문항의 검증을 통과한 뒤 문제은행에 등록됩니다.</p>}
@@ -66,7 +67,7 @@ export function BookResult({ id }: { id: string }) {
     </details>
     <Dialog open={!!unit} onOpenChange={(open) => { if (!open) setUnit(null) }}><DialogContent className="flex max-h-[95dvh] flex-col overflow-hidden shadow-none sm:max-w-[96vw]">
       <DialogHeader><DialogTitle>원본 및 자동 처리 결과</DialogTitle><DialogDescription>자동 대조 결과와 미통과 사유입니다. 사람이 확인해야 등록되는 절차는 없습니다.</DialogDescription></DialogHeader>
-      {detail.error ? <p role="alert" className="text-destructive">{detail.error.message}</p> : detail.data && detail.data.unit_key === unit ? <UnitResult id={id} unit={detail.data} /> : <ViewStatus loading>불러오는 중…</ViewStatus>}
+      {detail.error ? <AlertMessage className="text-destructive">{detail.error.message}</AlertMessage> : detail.data && detail.data.unit_key === unit ? <UnitResult id={id} unit={detail.data} /> : <ViewStatus loading>불러오는 중…</ViewStatus>}
     </DialogContent></Dialog>
   </section>
 }

@@ -12,7 +12,7 @@ const buttonVariants = cva(
         default: "bg-[var(--share-blue-solid)] text-[var(--share-on-solid)] hover:bg-[var(--share-blue-solid)]/90",
         action: "bg-[var(--share-blue-solid)] text-white hover:bg-[var(--share-blue-solid)]/90",
         destructive:
-          "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-[var(--share-red-bg)] dark:text-[var(--share-red)]",
+          "bg-[var(--action-danger)] text-white hover:bg-[var(--action-danger)]/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-[var(--share-red-bg)] dark:text-[var(--share-red)]",
         outline:
           "border bg-card shadow-none hover:bg-accent hover:text-accent-foreground dark:bg-[var(--control-bg)] dark:border-border dark:hover:bg-accent",
         secondary:
@@ -25,7 +25,7 @@ const buttonVariants = cva(
         default: "h-10 px-4 py-2 has-[>svg]:px-3",
         xs: "h-6 gap-1 rounded-xl px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
         sm: "h-9 rounded-xl gap-1.5 px-3 has-[>svg]:px-2.5",
-        lg: "h-[52px] rounded-2xl px-6 has-[>svg]:px-4",
+        lg: "min-h-[var(--primary-height)] px-6 py-3 text-base has-[>svg]:px-4",
         icon: "size-9",
         "icon-xs": "size-6 rounded-xl [&_svg:not([class*='size-'])]:size-3",
         "icon-sm": "size-8",

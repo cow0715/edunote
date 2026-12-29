@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, ChoiceInput } from '@/components/ui/interaction'
 
 import { useState } from 'react'
 import { ActionForm, useAnswerReady } from './action-form'
@@ -23,7 +24,7 @@ export function VocabPaper({fields,items,initial}:{
       </div>
       <div className="grid grid-cols-4 gap-2 md:grid-cols-8 md:gap-y-3">{items.map(i=><label key={i.id}
         className="flex min-h-12 cursor-pointer items-center justify-center gap-1 rounded-xl bg-secondary text-sm font-semibold has-[:checked]:bg-primary has-[:checked]:text-primary-foreground md:min-h-14 md:tabular-nums">
-        <input type="checkbox" name="missed" value={i.id} checked={missed.has(i.id)}
+        <ChoiceInput type="checkbox" name="missed" value={i.id} checked={missed.has(i.id)}
           onChange={e=>{
             const next=new Set(missed)
             if(e.target.checked)next.add(i.id)
@@ -31,8 +32,8 @@ export function VocabPaper({fields,items,initial}:{
             setMissed(next)
           }}/>{i.test_number}번
       </label>)}</div>
-      <button type="button" className="mt-4 min-h-[52px] w-full rounded-[15px] bg-primary font-bold text-primary-foreground"
-        onClick={()=>setConfirm(true)}>{numbers.length?'오답 '+numbers.length+'개 확인':'모두 맞았어요'}</button>
+      <ActionControl treatment="primary" type="button" className="mt-4 min-h-[52px] w-full rounded-[15px] bg-primary font-bold text-primary-foreground"
+        onClick={()=>setConfirm(true)}>{numbers.length?'오답 '+numbers.length+'개 확인':'모두 맞았어요'}</ActionControl>
     </fieldset>
     {confirm&&<>
       <div className="rounded-[20px] bg-secondary p-5">
@@ -40,7 +41,7 @@ export function VocabPaper({fields,items,initial}:{
         <p className="mt-2 text-sm">{numbers.length?'틀린 번호 · '+numbers.join(', ')+'번':'모두 정답으로 기록돼요.'}</p>
       </div>
       <p className="text-sm text-muted-foreground">저장하면 최초 결과는 수정할 수 없어요. 이어서 오답과 맞힌 단어 일부로 확인시험을 봐요.</p>
-      <button className="min-h-11 font-semibold" type="button" onClick={()=>setConfirm(false)}>번호 다시 선택</button>
+      <ActionControl className="min-h-11 font-semibold" type="button" onClick={()=>setConfirm(false)}>번호 다시 선택</ActionControl>
     </>}
   </ActionForm>
 }

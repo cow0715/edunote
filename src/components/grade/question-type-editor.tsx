@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -252,10 +253,10 @@ export function QuestionTypeEditor({ weekId }: Props) {
   useSettingsEditState('questions', dirty, save.isPending || generateSourceImage.isPending)
 
   if (isError && !questions.length) {
-    return <div role="alert" className="flex flex-wrap items-center gap-3 rounded-panel bg-card p-4 text-sm">
+    return <AlertMessage as="div" className="flex flex-wrap items-center gap-3 rounded-panel bg-card p-4 text-sm">
       문항을 불러오지 못했어요.
       <Button variant="outline" onClick={() => void refetch()}>다시 시도</Button>
-    </div>
+    </AlertMessage>
   }
   if (isLoading) {
     return <div role="status" aria-label="문항 불러오는 중" className="h-40 motion-safe:animate-pulse rounded-[20px] bg-slate-100 dark:bg-slate-900/60" />
@@ -429,7 +430,7 @@ export function QuestionTypeEditor({ weekId }: Props) {
                         </div>
 
                         <div className="flex flex-wrap gap-2 pt-6 sm:pt-0">
-                          <button
+                          <ActionControl
                             type="button"
                             aria-pressed={!!voidMap[q.id]}
                             onClick={() => setVoidMap((prev) => ({ ...prev, [q.id]: !(prev[q.id] ?? false) }))}
@@ -442,8 +443,8 @@ export function QuestionTypeEditor({ weekId }: Props) {
                           >
                             <Ban className="h-3.5 w-3.5" />
                             무효 문항
-                          </button>
-                          <button
+                          </ActionControl>
+                          <ActionControl
                             type="button"
                             aria-pressed={!!allCorrectMap[q.id]}
                             onClick={() => setAllCorrectMap((prev) => ({ ...prev, [q.id]: !(prev[q.id] ?? false) }))}
@@ -456,7 +457,7 @@ export function QuestionTypeEditor({ weekId }: Props) {
                           >
                             <CheckCheck className="h-3.5 w-3.5" />
                             전원 정답
-                          </button>
+                          </ActionControl>
                         </div>
                       </div>
 
@@ -468,7 +469,7 @@ export function QuestionTypeEditor({ weekId }: Props) {
                               const isPrimary = answer.primary === value
                               const isExtra = answer.extra.includes(value)
                               return (
-                                <button
+                                <ActionControl
                                   key={value}
                                   type="button"
                                   aria-label={questionLabel(q) + " 정답 " + value + "번"}
@@ -484,7 +485,7 @@ export function QuestionTypeEditor({ weekId }: Props) {
                                   ].join(' ')}
                                 >
                                   {value}
-                                </button>
+                                </ActionControl>
                               )
                             })}
                           </div>
@@ -526,9 +527,9 @@ export function QuestionTypeEditor({ weekId }: Props) {
                                 className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs text-blue-700 dark:border-blue-400/20 dark:bg-blue-500/15 dark:text-blue-300"
                               >
                                 {tag.name}
-                                <button type="button" aria-label={tag.name+" 태그 삭제"} onClick={() => removeTag(q.id, tagId)}>
+                                <ActionControl type="button" aria-label={tag.name+" 태그 삭제"} onClick={() => removeTag(q.id, tagId)}>
                                   <X className="h-3 w-3" />
-                                </button>
+                                </ActionControl>
                               </span>
                             )
                           })}

@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 import { confirmAction } from '@/components/ui/confirm-action'
 import { NativeSelect } from '@/components/ui/native-select'
@@ -421,18 +422,18 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
             <SheetTitle>{weekLabel ?? `${weekNumber}주차`} 문자 발송</SheetTitle>
             <div className="flex items-center gap-2">
               <SheetClose asChild>
-                <button disabled={sending || aiGenerating} aria-label="문자 발송 닫기" className="grid size-11 place-items-center rounded-xl p-1.5 hover:bg-muted transition-colors text-muted-foreground hover:text-muted-foreground">
+                <ActionControl treatment="icon" disabled={sending || aiGenerating} aria-label="문자 발송 닫기" className="grid size-11 place-items-center rounded-xl p-1.5 hover:bg-muted transition-colors text-muted-foreground hover:text-muted-foreground">
                   <X className="h-4 w-4" />
                   <span className="sr-only">닫기</span>
-                </button>
+                </ActionControl>
               </SheetClose>
             </div>
           </div>
         </SheetHeader>
 
-        {loadError && <div role="alert" className="grid gap-3 p-5 text-sm">{loadError}
+        {loadError && <AlertMessage as="div" className="grid gap-3 p-5 text-sm">{loadError}
           <Button variant="outline" onClick={generate}>다시 불러오기</Button>
-        </div>}
+        </AlertMessage>}
         <fieldset disabled={sending || aiGenerating} className="m-0 min-h-0 min-w-0 flex-1 overflow-y-auto border-0 p-0">
         {messages.length > 0 && !loading && (
           <div className="border-b bg-card px-5 py-4">
@@ -464,7 +465,7 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
             </div>
 
             <div className="mt-3 overflow-hidden rounded-lg border border-gray-200 bg-card">
-              <button
+              <ActionControl treatment="surface"
                 type="button"
                 onClick={() => setPromptOpen((v) => !v)}
                 className="flex w-full items-center justify-between px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-[var(--control-bg)]"
@@ -476,7 +477,7 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
                   )}
                 </span>
                 {promptOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-              </button>
+              </ActionControl>
 
               {promptOpen && (
                 <div className="border-t border-gray-200">
@@ -558,7 +559,7 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
               if (total === 0) return null
               const state = typeCheckState(key)
               return (
-                <button
+                <ActionControl treatment="surface"
                   key={key}
                   onClick={() => toggleType(key)}
                   className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
@@ -575,7 +576,7 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
                   </span>
                   {RECIPIENT_LABEL[key]}
                   <span className={state ? 'text-primary/60' : 'text-muted-foreground'}>{total}</span>
-                </button>
+                </ActionControl>
               )
             })}
           </div>
@@ -653,7 +654,7 @@ export function SmsSheet({ weekId, weekNumber, weekLabel, children }: Props) {
                         {m.message.length}자{m.message.length > 90 && ' (장문 LMS)'}
                       </span>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {error && <span role="alert" className="text-xs text-destructive">{error}</span>}
+                        {error && <AlertMessage as="span" className="text-xs text-destructive">{error}</AlertMessage>}
                         <Button size="sm" variant="outline" onClick={() => copyMessage(m.student_id, m.message)} className="h-7 text-xs" disabled={status === 'success'}>
                           {copiedId === m.student_id ? <><Check className="mr-1 h-3 w-3 text-green-600" />복사됨</> : <><Copy className="mr-1 h-3 w-3" />복사</>}
                         </Button>

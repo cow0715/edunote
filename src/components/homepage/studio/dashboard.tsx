@@ -1,3 +1,5 @@
+import {Input as FieldInput} from '@/components/ui/input'
+import { ActionControl } from '@/components/ui/interaction'
 import { HomepageSelect } from '../homepage-select'
 import { useState } from 'react'
 import {
@@ -39,17 +41,17 @@ export function ManagementNav({ page, pending, go,boardOnly=false }: { boardOnly
   const group = groups.find(g => g.pages.includes(page))
   return <nav aria-label="홈페이지 관리 메뉴">
     <div className="hm-tabs" data-board-only={boardOnly}>{groups.filter(g=>(!boardOnly||!g.pages.includes('settings'))&&(!g.pages.includes('questions')||(!boardOnly&&pending!==undefined))).map(({ name, short, icon: Icon, pages }) =>
-      <button key={name} aria-label={pages[0] === 'questions' && pending ? name + ' 미답변 ' + pending + '건' : name}
+      <ActionControl key={name} aria-label={pages[0] === 'questions' && pending ? name + ' 미답변 ' + pending + '건' : name}
         aria-pressed={pages.includes(page)} onClick={() => go(pages[0])}>
         <Icon size={17} aria-hidden />
         {short ? <><span className="hm-long">{name}</span><span className="hm-short">{short}</span></> : name}
         {pages[0] === 'questions' && !!pending && <span className="hm-badge">{pending}</span>}
-      </button>)}
+      </ActionControl>)}
     </div>
     {group && group.pages.length > 1 && <div className="hm-subtabs">
-      {group.pages.map(key => <button key={key} aria-pressed={page === key} onClick={() => go(key)}>
+      {group.pages.map(key => <ActionControl key={key} aria-pressed={page === key} onClick={() => go(key)}>
         {labels[key as Listing|'settings']}
-      </button>)}
+      </ActionControl>)}
     </div>}
   </nav>
 }
@@ -118,30 +120,30 @@ export function Dashboard({ doc, go, edit, add, classes, posted }: CollectionPro
     <div className="hm-head hm-heading">
       <h2>운영 현황</h2>
       <div className="hm-tools">
-        <button onClick={() => add('video')}><Film size={16} />영상 등록</button>
-        <button onClick={() => add('resource')}><Plus size={16} />자료 등록</button>
-        <button onClick={() => add('notice')}><PenLine size={16} />공지 작성</button>
+        <ActionControl onClick={() => add('video')}><Film size={16} />영상 등록</ActionControl>
+        <ActionControl onClick={() => add('resource')}><Plus size={16} />자료 등록</ActionControl>
+        <ActionControl onClick={() => add('notice')}><PenLine size={16} />공지 작성</ActionControl>
       </div>
     </div>
     <div className="hm-stats">{stats.map(({ name, value, filter }) =>
-      <button key={name} onClick={() => go('posts', filter)}>
+      <ActionControl key={name} onClick={() => go('posts', filter)}>
         <span>{name}<ChevronRight size={15} /></span>
         <strong data-active={filter === 'draft' && value > 0}>{value}</strong>
-      </button>)}
+      </ActionControl>)}
     </div>
     <section className="hm-recent" aria-label="최근 등록 게시글">
       <div className="hm-head">
         <h3><FileText size={17}/>최근 등록 게시글</h3>
-        <button className="hm-link" onClick={()=>go('posts','all')}>전체 보기<ChevronRight size={15}/></button>
+        <ActionControl className="hm-link" onClick={()=>go('posts','all')}>전체 보기<ChevronRight size={15}/></ActionControl>
       </div>
-      {recent.slice(0, 8).map(b => <button key={b.id} className="hm-brief" onClick={()=>edit(b)}>
+      {recent.slice(0, 8).map(b => <ActionControl key={b.id} className="hm-brief" onClick={()=>edit(b)}>
         <span>
           <b>{b.fields?.pin === 'yes' && <Pin size={14} aria-label="상단 고정" />}{category(b)==='notice'?'공지':isVideo(b)?'복습 영상':'자료'} · {itemTitle(b)}</b>
           {b.pending||!b.visible?<small className="hm-target">{!b.visible && !b.pending && '숨김 · '}{postSummary(b, classes)}</small>:<Scope item={b} classes={classes}/>}
           <small>{[b.fields?.category,b.fields?.date].filter(Boolean).join(' · ')}</small>
         </span>
         <ChevronRight size={16}/>
-      </button>)}
+      </ActionControl>)}
       {!recent.length&&<p className="hm-start">아직 등록된 게시글이 없습니다.</p>}
     </section>
   </>
@@ -194,13 +196,13 @@ export function Records({ doc, page, initialFilter, images, go, edit, add, toggl
       <h2>{labels[page]} <small aria-live="polite" aria-atomic="true">
         {(term || filter !== 'all') && list.length + '건 / 전체 '}{entries.length}건
       </small></h2>
-      {page!=='posts'&&<button className="primary" onClick={() => needsSchool ? go('academy') : add(page)}>
+      {page!=='posts'&&<ActionControl className="primary" onClick={() => needsSchool ? go('academy') : add(page)}>
         {needsSchool ? <>학원 관리<ArrowUpRight size={16} /></> : <><Plus size={17} />{page==='video'?'영상 등록':writeLabels[page] ?? '등록'}</>}
-      </button>}
+      </ActionControl>}
     </div>
     {page!=='posts'&&page!=='video'&&(needsSchool || help[page]) && <p className="hm-help">{needsSchool ? '출강 학원을 먼저 등록해 주세요.' : help[page]}</p>}
     <div className="hm-filters">
-      <label><Search size={17} /><input type="search" aria-label={labels[page] + ' 검색'} placeholder={page === 'schedule' ? '지역·학원 검색' : board ? '제목·반 검색' : '제목·내용 검색'}
+      <label><Search size={17} /><FieldInput type="search" aria-label={labels[page] + ' 검색'} placeholder={page === 'schedule' ? '지역·학원 검색' : board ? '제목·반 검색' : '제목·내용 검색'}
         value={query} onChange={e => setQuery(e.target.value)} /></label>
       <HomepageSelect label={board ? '공개 대상 및 상태' : post ? '게시 상태' : '초안 표시 상태'} value={filter}
         align="end" onChange={v => setFilter(v as Filter)} options={[
@@ -215,7 +217,7 @@ export function Records({ doc, page, initialFilter, images, go, edit, add, toggl
     {!list.length && <div className="hm-empty">
       <FileText size={24} />
       {entries.length ? <><p>일치하는 항목이 없습니다.</p>
-        <button onClick={() => { setQuery(''); setFilter('all') }}>검색 조건 초기화</button></> : <p>등록한 항목이 없습니다.</p>}
+        <ActionControl onClick={() => { setQuery(''); setFilter('all') }}>검색 조건 초기화</ActionControl></> : <p>등록한 항목이 없습니다.</p>}
     </div>}
     {list.map(b => {
       const needsApproval = page === 'review' && b.fields?.approved !== 'yes'
@@ -224,7 +226,7 @@ export function Records({ doc, page, initialFilter, images, go, edit, add, toggl
       const canToggle = needsApproval ? b.pending && b.visible : !draftOnly
       const toggleTitle = post ? (b.visible ? '게시 중단' : '다시 게시') : (b.visible ? '초안에서 숨기기' : '초안에 표시하기')
       return <div className="hm-record" key={b.id}>
-        <button className="hm-body" onClick={() => edit(b)}>
+        <ActionControl className="hm-body" onClick={() => edit(b)}>
           {images[b.image] && (
             // eslint-disable-next-line @next/next/no-img-element -- local and private image previews
             <img src={images[b.image]} alt="" data-image={b.image} />
@@ -238,16 +240,16 @@ export function Records({ doc, page, initialFilter, images, go, edit, add, toggl
             {board&&(!b.pending||live.has(b.id))&&<Scope item={b.pending?live.get(b.id)!:b} classes={classes}/>}
             <small>{summary(rows, b)}</small>
           </span>
-        </button>
+        </ActionControl>
         <div className="hm-tools">
-          {canToggle && <button className="hm-toggle" aria-pressed={b.visible} title={toggleTitle}
+          {canToggle && <ActionControl className="hm-toggle" aria-pressed={b.visible} title={toggleTitle}
             aria-label={itemTitle(b) + (post ? ' ' + status : ' 초안에 표시')} onClick={() => toggle(b)}>
             {b.visible ? <Eye size={16} /> : <EyeOff size={16} />}{status}
-          </button>}
+          </ActionControl>}
           {needsApproval
-            ? <button className="hm-review" onClick={() => edit(b)}>승인 검토</button>
-            : <button onClick={() => edit(b)}><PenLine size={15} />{draftOnly ? '이어서 작성' : '수정'}</button>}
-          <button aria-label={itemTitle(b) + ' 삭제'} title="삭제" className="hm-remove" onClick={() => remove(b)}><Trash2 size={16} /></button>
+            ? <ActionControl className="hm-review" onClick={() => edit(b)}>승인 검토</ActionControl>
+            : <ActionControl onClick={() => edit(b)}><PenLine size={15} />{draftOnly ? '이어서 작성' : '수정'}</ActionControl>}
+          <ActionControl aria-label={itemTitle(b) + ' 삭제'} title="삭제" className="hm-remove" onClick={() => remove(b)}><Trash2 size={16} /></ActionControl>
         </div>
       </div>
     })}

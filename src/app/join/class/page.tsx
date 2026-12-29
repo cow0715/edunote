@@ -1,3 +1,4 @@
+import { AlertMessage } from '@/components/ui/interaction'
 import {SignupLink} from '@/components/course/signup-progress'
 import Link from 'next/link'
 import { headers } from 'next/headers'
@@ -62,7 +63,7 @@ export default async function ClassSignupPage({ searchParams }: { searchParams: 
     father_phone: draft.father_phone ?? (draft.relation === 'father' ? draft.guardian_phone : null),
   } : undefined
   return <ClassScreen compact title="신규 수강생 등록" description={<><span className="font-semibold text-foreground">{info.name}</span><br/>수강 시작일 · {info.date}</>}>
-    {typeof query.error === 'string' && Object.hasOwn(messages, query.error) && <p role="alert">{messages[query.error]}</p>}
+    {typeof query.error === 'string' && Object.hasOwn(messages, query.error) && <AlertMessage>{messages[query.error]}</AlertMessage>}
     <ClassSignupForm qr={qr} draft={form}/>
   </ClassScreen>
 }

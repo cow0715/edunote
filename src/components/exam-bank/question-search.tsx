@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 import { NativeSelect } from '@/components/ui/native-select'
 
 import { fetchAllBankCopyRows } from '@/lib/bank-copy-pagination'
@@ -344,13 +345,13 @@ export function QuestionSearch() {
               <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-500" />
             )}
             {filters.q && (
-              <button
+              <ActionControl treatment="icon"
                 onClick={() => setFilters((f) => ({ ...f, q: '' }))}
                 className="size-11 flex items-center justify-center rounded-xl text-muted-foreground hover:text-gray-600 hover:bg-gray-100"
                 aria-label="검색어 지우기"
               >
                 <XCircle className="h-3.5 w-3.5" />
-              </button>
+              </ActionControl>
             )}
           </div>
         </div>
@@ -481,7 +482,7 @@ export function QuestionSearch() {
             <p className="mb-1 text-[11px] font-medium text-muted-foreground">배점</p>
             <div className="flex flex-wrap gap-1">
               {[['', '전체'], ['2', '2점'], ['3', '3점']].map(([v, l]) => (
-                <button
+                <ActionControl
                   key={v}
                   aria-pressed={filters.points === v}
                   onClick={() => setFilters((f) => ({ ...f, points: f.points === v ? '' : v }))}
@@ -492,7 +493,7 @@ export function QuestionSearch() {
                   }`}
                 >
                   {l}
-                </button>
+                </ActionControl>
               ))}
             </div>
           </div>
@@ -502,13 +503,13 @@ export function QuestionSearch() {
             <div className="mb-1 flex items-center gap-1">
               <p className="text-[11px] font-medium text-muted-foreground">난이도</p>
               <div className="group relative inline-flex">
-                <button
+                <ActionControl treatment="icon"
                   type="button"
                   aria-label={DIFFICULTY_CRITERIA_TEXT}
                   className="inline-flex h-4 w-4 items-center justify-center rounded-full text-gray-300 transition-colors hover:bg-gray-100 hover:text-gray-500 focus-visible:bg-gray-100 focus-visible:text-gray-500 focus-visible:outline-none"
                 >
                   <Info className="h-3.5 w-3.5" />
-                </button>
+                </ActionControl>
                 <div className="pointer-events-none absolute -left-8 top-7 z-20 hidden w-[min(280px,calc(100vw-6rem))] sm:left-1/2 sm:-translate-x-1/2 rounded-xl border border-gray-100 bg-white p-3 text-left group-hover:block group-focus-within:block">
                   <p className="mb-2 text-[11px] font-semibold text-gray-500">메가스터디 정답률 기준</p>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -533,7 +534,7 @@ export function QuestionSearch() {
                 const s = DIFFICULTY_STYLE[d]
                 const active = filters.difficulties.includes(d)
                 return (
-                  <button
+                  <ActionControl
                     key={d}
                     aria-pressed={active}
                     onClick={() => toggleDifficulty(d)}
@@ -542,7 +543,7 @@ export function QuestionSearch() {
                     }`}
                   >
                     {d}
-                  </button>
+                  </ActionControl>
                 )
               })}
             </div>
@@ -567,16 +568,16 @@ export function QuestionSearch() {
           </>}
           {/* 리셋 */}
           {hasFilter && (
-            <button
+            <ActionControl treatment="surface"
               onClick={handleReset}
               className="h-11 sm:h-8 px-3 rounded-xl text-xs text-muted-foreground hover:text-gray-600 hover:bg-gray-100 transition-colors self-end"
             >
               초기화
-            </button>
+            </ActionControl>
           )}
 
           {/* 검색 버튼 */}
-          <button
+          <ActionControl treatment="surface"
             onClick={runSearch}
             className={`h-11 sm:h-8 px-4 rounded-xl text-xs font-medium transition-colors self-end inline-flex items-center gap-1.5 ${
               hasPendingChanges
@@ -587,7 +588,7 @@ export function QuestionSearch() {
             <Search className="h-3.5 w-3.5" />
             검색
             {hasPendingChanges && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
-          </button>
+          </ActionControl>
         </div>
       </div>
 
@@ -598,10 +599,10 @@ export function QuestionSearch() {
         </div>
       )}
 
-      {isError && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-panel bg-card p-4 text-sm">
+      {isError && <AlertMessage as="div" className="flex flex-wrap items-center gap-2 rounded-panel bg-card p-4 text-sm">
         문항을 불러오지 못했어요.
         <Button variant="outline" onClick={() => void refetch()}>다시 시도</Button>
-      </div>}
+      </AlertMessage>}
       {!searching && (!isError || results.length > 0) && (
         <>
           <div className="flex items-center justify-between gap-2 flex-wrap">

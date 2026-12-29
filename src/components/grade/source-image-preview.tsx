@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import Image from 'next/image'
 import { useCallback, useEffect, useState } from 'react'
@@ -88,18 +89,18 @@ export function SourceImagePreview({
         <span className="text-xs font-medium text-slate-500 dark:text-slate-300">
           원본 페이지{question.source_page ? ` ${question.source_page}` : ''}
         </span>
-        <button
+        <ActionControl treatment="surface"
           type="button"
           onClick={() => setIsOpen((prev) => !prev)}
           className="rounded-full bg-white px-2.5 py-1 text-xs font-medium text-slate-600 shadow-none transition-colors hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
         >
           {isOpen ? '접기' : '보기'}
-        </button>
+        </ActionControl>
       </div>
       {isOpen ? (
         <div className="px-3 pb-3">
           {url ? (
-            <button type="button" onClick={openFreshSignedUrl} className="block w-full">
+            <ActionControl type="button" onClick={openFreshSignedUrl} className="block w-full">
               <Image
                 src={url}
                 unoptimized
@@ -112,7 +113,7 @@ export function SourceImagePreview({
                   compact ? '' : 'max-h-[560px]',
                 ].join(' ')}
               />
-            </button>
+            </ActionControl>
           ) : (
             <div className="rounded-xl bg-white px-3 py-4 text-xs text-slate-400 shadow-none dark:bg-slate-900 dark:text-slate-500">
               {failed ?? '원본 이미지를 불러오는 중입니다.'}

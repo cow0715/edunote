@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import { useState } from 'react'
 import { ChevronRight } from 'lucide-react'
@@ -48,10 +49,10 @@ export function PortalTrendCard({summary, onSelect}: {
     {single ? (
       <div className="flex flex-wrap items-center justify-between gap-x-2 text-[12px] text-[var(--share-muted)]">
         <span>{homework ? '숙제 항목 기준' : '최초 응시 기준'}</span>
-        <button type="button" onClick={() => select(points[0].weekId)}
+        <ActionControl type="button" onClick={() => select(points[0].weekId)}
           className={PRESS + ' flex min-h-11 items-center font-bold text-[var(--share-blue-deep)]'}>
           {points[0].label} 기록 보기<ChevronRight size={15} aria-hidden/>
-        </button>
+        </ActionControl>
       </div>
     ) : (
       <SummaryChart key={field} points={points} caption={caption} onSelectWeek={select}/>

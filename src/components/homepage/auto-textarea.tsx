@@ -1,3 +1,4 @@
+import {Textarea as FieldTextarea} from '@/components/ui/textarea'
 import { useLayoutEffect, useRef, type ComponentPropsWithoutRef } from 'react'
 import s from './auto-textarea.module.css'
 
@@ -46,5 +47,5 @@ export function AutoTextarea({ value, className, ...props }: ComponentPropsWitho
     if (ref.current && !globalThis.CSS?.supports?.('field-sizing', 'content')) fit(ref.current)
   }, [value])
 
-  return <textarea {...props} ref={ref} value={value} className={className ? s.field + ' ' + className : s.field} />
+  return <FieldTextarea {...props} ref={ref} value={value} className={className ? s.field + ' ' + className : s.field} />
 }

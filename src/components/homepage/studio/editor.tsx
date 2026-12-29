@@ -1,4 +1,6 @@
 'use client'
+import {Input as FieldInput} from '@/components/ui/input'
+import { ActionControl, AlertMessage, ChoiceInput, NativePanel } from '@/components/ui/interaction'
 
 import { postFiles, fileFields } from './post-media'
 import { AutoTextarea } from '../auto-textarea'
@@ -332,7 +334,7 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 30000)
   }
-  const feedback = error && <p role="alert" className="hm-state hm-error">{error}</p>
+  const feedback = error && <AlertMessage className="hm-state hm-error">{error}</AlertMessage>
   const title = mode === 'edit' && key ? (item&&isVideo(item)?'복습 영상':sections[key]) + (existing ? ' 수정' : ' 등록')
     : mode === 'settings' ? '기본 설정' : mode === 'preview' ? '초안 미리보기'
     : mode === 'history' ? '공개 기록' : '이미지 보관함'
@@ -355,15 +357,15 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
         </div>}
       </div>
       {!onBoard && <div className="hm-tools">
-        <button disabled={busy} onClick={() => show('history')}><History size={17} />공개 기록</button>
-        <button disabled={busy} onClick={() => show('preview')}><Eye size={17} />미리보기</button>
-        <button className="primary" disabled={busy} onClick={() => {
+        <ActionControl disabled={busy} onClick={() => show('history')}><History size={17} />공개 기록</ActionControl>
+        <ActionControl disabled={busy} onClick={() => show('preview')}><Eye size={17} />미리보기</ActionControl>
+        <ActionControl className="primary" disabled={busy} onClick={() => {
           const sample = sampleWarning(siteOnly(doc))
           ask({
             title: '기존 보관본을 갱신할까요?', detail: [sample, '운영 홈페이지의 시즌 콘텐츠와 게시판 글은 변경되지 않습니다.'].filter(Boolean).join('\n'), action: '반영',
             onConfirm: () => void run(() => commit(doc, true)),
           })
-        }}><Upload size={16} />보관본 반영</button>
+        }}><Upload size={16} />보관본 반영</ActionControl>
       </div>}
     </div>
     <div ref={workspace} className="hm-workspace" inert={busy}>
@@ -374,7 +376,7 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
         {page === 'live' ? <SiteLinks/> : page === 'home' ? <Dashboard posted={posted} doc={doc} classes={classes} go={go} edit={edit} add={add} />
           : page === 'questions' ? (!boardOnly && demo && <Inbox drafts={drafts} db={null} demo={demo} />)
           : page === 'settings' ? <>
-            <div className="hm-head hm-heading"><h2>기본 설정</h2><button onClick={() => show('settings')}>정보 수정</button></div>
+            <div className="hm-head hm-heading"><h2>기본 설정</h2><ActionControl onClick={() => show('settings')}>정보 수정</ActionControl></div>
             <dl className="hm-settings">
               <div><dt>홈페이지 이름</dt><dd>{doc.brand}</dd></div>
               <div><dt>카카오톡 상담</dt><dd>{doc.channel || '채널 준비 중'}</dd></div>
@@ -384,24 +386,24 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
             edit={edit} add={add} toggle={toggle} remove={remove} />}
       </div>
     </div>
-    {mode && <dialog ref={dialog} aria-labelledby="hm-dialog-title" className={'hm-panel hp-editor ' + mode}
+    {mode && <NativePanel ref={dialog} aria-labelledby="hm-dialog-title" className={'hm-panel hp-editor ' + mode}
       onCancel={e => { if (e.target === e.currentTarget) { e.preventDefault(); cancel() } }}>
       <fieldset disabled={busy} className="hp-tools">
         <div className="hm-head hm-modal-head">
           <h2 id="hm-dialog-title">{title}</h2>
           {mode === 'preview' && !courseView && <div className="hm-tools">
-            <button onClick={() => setMobile(false)} aria-pressed={!mobile} aria-label="PC 화면"><Monitor size={18} /></button>
-            <button onClick={() => setMobile(true)} aria-pressed={mobile} aria-label="모바일 화면"><Smartphone size={18} /></button>
+            <ActionControl onClick={() => setMobile(false)} aria-pressed={!mobile} aria-label="PC 화면"><Monitor size={18} /></ActionControl>
+            <ActionControl onClick={() => setMobile(true)} aria-pressed={mobile} aria-label="모바일 화면"><Smartphone size={18} /></ActionControl>
           </div>}
-          <button ref={closeButton} onClick={cancel} aria-label={mode === 'library' ? '편집으로 돌아가기' : '닫기'}>
+          <ActionControl ref={closeButton} onClick={cancel} aria-label={mode === 'library' ? '편집으로 돌아가기' : '닫기'}>
             {mode === 'library' ? <><ArrowLeft size={17} />돌아가기</> : <X size={18} />}
-          </button>
+          </ActionControl>
         </div>
         {feedback}
         {mode === 'preview' ? <>
           <div className="hm-preview-switch" role="group" aria-label="미리 볼 화면">
-            <button aria-pressed={!courseView} onClick={() => setCourseView(false)}>홈페이지</button>
-            <button aria-pressed={courseView} onClick={() => setCourseView(true)}>내 수업</button>
+            <ActionControl aria-pressed={!courseView} onClick={() => setCourseView(false)}>홈페이지</ActionControl>
+            <ActionControl aria-pressed={courseView} onClick={() => setCourseView(true)}>내 수업</ActionControl>
           </div>
           {courseView
             ? <BoardPreview doc={preview} images={images} classes={classes} error={classError} download={downloadPreview}/>
@@ -429,9 +431,9 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
             submitForm(!!isEntry && button?.getAttribute('value') !== 'post')
           }} onChange={e => { if (!(e.target instanceof HTMLInputElement && e.target.type === 'file')) setDirty(true) }}>
             {mode === 'settings' ? <>
-              <label>홈페이지 이름<input required maxLength={50} value={settings.brand}
+              <label>홈페이지 이름<FieldInput required maxLength={50} value={settings.brand}
                 onChange={e => setSettings({ ...settings, brand: e.target.value })} /></label>
-              <label>카카오톡 채팅 주소<input type="url" placeholder="https://pf.kakao.com/…/chat" value={settings.channel}
+              <label>카카오톡 채팅 주소<FieldInput type="url" placeholder="https://pf.kakao.com/…/chat" value={settings.channel}
                 onChange={e => setSettings({ ...settings, channel: e.target.value.trim() })} />
                 <small>카카오톡 채널 또는 오픈채팅 링크</small>
               </label>
@@ -442,7 +444,7 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
                 <AutoTextarea rows={key === 'banner' ? 2 : 1} required={key === 'academy' || key === 'faq' || board} maxLength={150} value={item.title}
                   onChange={e => patch({ title: e.target.value })} />
               </label>
-              {key==='resource'&&<label className="hm-video"><input type="checkbox" checked={item.fields?.video==='yes'}
+              {key==='resource'&&<label className="hm-video"><ChoiceInput type="checkbox" checked={item.fields?.video==='yes'}
                 onChange={e=>field('video',e.target.checked?'yes':'no')}/>복습 영상으로 분류</label>}
               {Object.keys(extras[key]).length > 0 && <div className="hm-fields">
                 {Object.entries(extras[key]).map(([k, name]) => {
@@ -460,7 +462,7 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
                           {value:'no', label:'고정 안 함'},
                           {value:'yes', label:'상단 고정'},
                         ]}/>
-                      : <input required={required} maxLength={400}
+                      : <FieldInput required={required} maxLength={400}
                         type={['start', 'end', 'date'].includes(k) ? 'date' : k === 'map' ? 'url' : k === 'phone' ? 'tel' : 'text'}
                         value={item.fields?.[k] || ''} onChange={e => field(k, e.target.value)} />}
                   </label>
@@ -470,25 +472,25 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
               <label>{key === 'faq' ? '답변' : '내용'}
                 <AutoTextarea rows={4} required={key === 'faq'} maxLength={2500} value={item.text} onChange={e => patch({ text: e.target.value, formats: [] })} />
               </label>
-              {key === 'faq' && !showExtras ? <button type="button" className="hm-add-extras" onClick={() => setShowExtras(true)}>
+              {key === 'faq' && !showExtras ? <ActionControl type="button" className="hm-add-extras" onClick={() => setShowExtras(true)}>
                 <Plus size={16} aria-hidden />링크·이미지 추가
-              </button> : <>
+              </ActionControl> : <>
                 <label>{key === 'academy' || key === 'schedule' ? '수강 신청 링크' : key === 'book' ? '구매 링크' : isVideo(item)?'영상 링크':'관련 링크'}
-                  <input type="url" value={item.link} onChange={e => patch({ link: e.target.value.trim() })} placeholder="https://" />
+                  <FieldInput type="url" value={item.link} onChange={e => patch({ link: e.target.value.trim() })} placeholder="https://" />
                 </label>
                 {board && <>
                   {item.extraLinks?.map((url, index) => <div key={index} className="hm-files">
                     <label>{isVideo(item) ? '영상 링크' : '관련 링크'} {index + 2}
-                      <input type="url" value={url} placeholder="https://" onChange={e =>
+                      <FieldInput type="url" value={url} placeholder="https://" onChange={e =>
                         patch({ extraLinks: item.extraLinks?.map((v,i) => i === index ? e.target.value.trim() : v) })} />
                     </label>
-                    <button type="button" onClick={() => patch({extraLinks: item.extraLinks?.filter((_,i) => i !== index)})}>
+                    <ActionControl type="button" onClick={() => patch({extraLinks: item.extraLinks?.filter((_,i) => i !== index)})}>
                       링크 {index + 2} 삭제
-                    </button>
+                    </ActionControl>
                   </div>)}
-                  <button type="button" className="hm-add-extras" onClick={() => patch({extraLinks: [...(item.extraLinks ?? []), '']})}>
+                  <ActionControl type="button" className="hm-add-extras" onClick={() => patch({extraLinks: [...(item.extraLinks ?? []), '']})}>
                     <Plus size={16} aria-hidden />{isVideo(item) ? '영상 링크 추가' : '링크 추가'}
-                  </button>
+                  </ActionControl>
                   <div className="hm-files">
                     <FilePicker kind="attachment" pending={attachments} saved={postFiles(item)}
                       onPick={files => { setAttachments(current => [...current, ...files]); setDirty(true) }}
@@ -503,10 +505,10 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
                     setPhoto(await compress(file))
                     patch({ image: crypto.randomUUID() + '.webp', alt: '' })
                   })}>
-                    <button ref={libraryButton} type="button" onClick={() => {
+                    <ActionControl ref={libraryButton} type="button" onClick={() => {
                       libraryReturn.current = { top: dialog.current?.scrollTop ?? 0, selected: false }
                       setMode('library')
-                    }}><Gallery size={17} aria-hidden />이미지 보관함</button>
+                    }}><Gallery size={17} aria-hidden />이미지 보관함</ActionControl>
                   </FilePicker>
                   {item.image && <>
                     <div className="hm-photo">
@@ -514,10 +516,10 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
                         // eslint-disable-next-line @next/next/no-img-element -- private browser image
                         <img data-image={item.image} src={photo || images[item.image]} alt="선택한 이미지" />
                       )}
-                      <button type="button" aria-label="사진 제거" title="사진 제거"
-                        onClick={() => { setPhoto(undefined); patch({ image: '', alt: '' }) }}><X size={17} /></button>
+                      <ActionControl type="button" aria-label="사진 제거" title="사진 제거"
+                        onClick={() => { setPhoto(undefined); patch({ image: '', alt: '' }) }}><X size={17} /></ActionControl>
                     </div>
-                    <label>이미지 설명<input value={item.alt} onChange={e => patch({ alt: e.target.value })} /></label>
+                    <label>이미지 설명<FieldInput value={item.alt} onChange={e => patch({ alt: e.target.value })} /></label>
                   </>}
                 </div>
               </>}
@@ -530,19 +532,19 @@ export function Editor({ boardOnly=false,db, initial, assets, demo, classes = []
             {isEntry ? <div className="hm-form-end hm-post-actions">
               {board&&<small>등록·수정 완료 시 바로 게시됩니다.</small>}
               {key === 'review' && <small>이름·사진 공개 동의를 확인해 주세요.</small>}
-              <button type="submit" formNoValidate value="draft">임시저장</button>
-              <button type="submit" value="post" className="primary">
+              <ActionControl type="submit" formNoValidate value="draft">임시저장</ActionControl>
+              <ActionControl type="submit" value="post" className="primary">
                 {busy ? '처리 중…' : key === 'review' ? '승인 후 게시' : currentPost ? '수정 완료' : '등록'}
-              </button>
+              </ActionControl>
             </div> : <div className="hm-form-end">
               {item && <label className="hm-check">
-                <input type="checkbox" checked={item.visible}
+                <ChoiceInput type="checkbox" checked={item.visible}
                   onChange={e => patch({ visible: e.target.checked })} />홈페이지에 표시
               </label>}
-              <button type="submit" className="primary">{busy ? '처리 중…' : '초안 저장'}</button>
+              <ActionControl type="submit" className="primary">{busy ? '처리 중…' : '초안 저장'}</ActionControl>
             </div>}
           </form>}
       </fieldset>
-    </dialog>}
+    </NativePanel>}
   </div>
 }

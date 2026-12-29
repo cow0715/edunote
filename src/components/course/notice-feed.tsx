@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 import {NativeSelect} from '@/components/ui/native-select'
 
 import {useState,useTransition,useEffect} from 'react'
@@ -56,7 +57,7 @@ function HistoryRow({group,className,onContact}:{group:Held[];className?:string;
     return role===title?'':role
   }).filter(Boolean)
   return <article className="min-w-0 border-t">
-    <button type="button" className="flex w-full min-w-0 items-center gap-2 py-4 text-left hover:bg-muted/50 focus-visible:outline-primary sm:gap-5"
+    <ActionControl type="button" className="flex w-full min-w-0 items-center gap-2 py-4 text-left hover:bg-muted/50 focus-visible:outline-primary sm:gap-5"
       aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
       <span className="grid min-w-0 flex-1 items-center gap-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1.6fr)] lg:gap-6">
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 lg:grid lg:gap-1">
@@ -77,7 +78,7 @@ function HistoryRow({group,className,onContact}:{group:Held[];className?:string;
       <span className={'flex max-w-[36%] shrink-0 items-center justify-end gap-1 break-keep text-right text-sm font-semibold sm:w-32 sm:gap-3 '+tone}>
         {result}<ChevronRight aria-hidden size={16} className={'shrink-0 text-muted-foreground '+(expanded?'rotate-90':'')}/>
       </span>
-    </button>
+    </ActionControl>
     {expanded&&<div className="mb-4 grid gap-3 rounded-2xl bg-muted/60 p-4 text-sm">
       <p className="break-words font-medium">{[className,title].filter(Boolean).join(' · ')}</p>
       {group.map(r=><div className="grid gap-1 break-words" key={r.id}>
@@ -139,7 +140,7 @@ export function NoticeFeed({history,classId,classes,until,incomplete,smsError,sh
         {['요약','발송 이력'].map((label,i)=><Button key={label} variant="ghost" aria-pressed={full===!!i} className="min-h-11 rounded-[14px] aria-pressed:bg-card aria-pressed:font-bold" onClick={()=>{reset();setFull(!!i);setPeriod(i?0:1);if(!i&&until)router.push('/notifications')}}>{label}</Button>)}
       </div>{refresh}
     </div>
-    {(incomplete||smsError)&&<p role="alert" className="text-sm text-destructive">{incomplete?'출결·온라인 시험 ':''}{smsError?'문자 ':''}이력을 일부 불러오지 못했어요. 새로고침해 주세요.</p>}
+    {(incomplete||smsError)&&<AlertMessage className="text-sm text-destructive">{incomplete?'출결·온라인 시험 ':''}{smsError?'문자 ':''}이력을 일부 불러오지 못했어요. 새로고침해 주세요.</AlertMessage>}
     {!full&&<div className="grid gap-4 lg:grid-cols-[1.8fr_1fr]">
       <section className={surface}>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -147,14 +148,14 @@ export function NoticeFeed({history,classId,classes,until,incomplete,smsError,sh
           <NativeSelect aria-label="집계 기간" className={field} value={period} onChange={e=>setPeriod(Number(e.target.value))}>{[1,7,30].map(n=><option key={n} value={n}>{n===1?'오늘':n+'일'}</option>)}</NativeSelect>
         </div>
         <p className="mt-2 text-3xl font-bold tabular-nums">{records.length.toLocaleString()}건</p>
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{stats.map(([title,n])=><button type="button" key={title} className="rounded-xl bg-muted/60 p-3 text-left hover:bg-muted" onClick={()=>open(title)}>
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{stats.map(([title,n])=><ActionControl treatment="row" type="button" key={title} className="rounded-xl bg-muted/60 p-3 text-left hover:bg-muted" onClick={()=>open(title)}>
           <span className="text-sm text-muted-foreground">{title}</span><b className={'mt-1 block text-xl tabular-nums '+(title==='실패·확인'&&n?'text-destructive':'')}>{n}</b>
-        </button>)}</div>
+        </ActionControl>)}</div>
         <p className="mt-3 text-xs leading-5 text-muted-foreground">한국 시간 · 발송 및 제외 기록 기준 · 번호 오류는 미발송과 확인 대상에 함께 포함돼요.</p>
       </section>
       <Accounts key={classId+now} classId={classId}/>
     </div>}
-    {!full&&issueCount>0&&<button className="flex min-h-14 items-center justify-between rounded-2xl bg-muted px-4 text-left text-sm font-semibold" onClick={()=>{reset();open('실패·확인')}}>최근 기록에서 확인할 알림 {issueCount}건<ChevronRight size={18}/></button>}
+    {!full&&issueCount>0&&<ActionControl treatment="row" className="flex min-h-14 items-center justify-between rounded-2xl bg-muted px-4 text-left text-sm font-semibold" onClick={()=>{reset();open('실패·확인')}}>최근 기록에서 확인할 알림 {issueCount}건<ChevronRight size={18}/></ActionControl>}
     <section className={surface}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-bold">{full?'발송 이력 · '+rows.length+'건':period===1?'오늘의 기록':'최근 기록'}</h2>

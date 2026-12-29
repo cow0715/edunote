@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 // 채점 정오표 · 학부모 오답 카드에서 예문 유형 문항의 문장을 그리는 공용 렌더러.
 //
@@ -117,7 +118,7 @@ export function ExampleSentenceInline({ source, promptText, answer, studentAnswe
           return (
             <span key={index}>
               {index === 1 && <span className="px-0.5 text-gray-300">/</span>}
-              <button
+              <ActionControl
                 type="button"
                 title={picked ? '학생이 고른 답 (다른 쪽을 누르면 바꿉니다)' : `${option} 으로 바꾸기`}
                 onClick={() => onPickOption(option)}
@@ -137,7 +138,7 @@ export function ExampleSentenceInline({ source, promptText, answer, studentAnswe
                     style={{ transform: 'rotate(-2deg)', borderTopLeftRadius: '55% 45%', borderBottomRightRadius: '45% 55%' }}
                   />
                 )}
-              </button>
+              </ActionControl>
             </span>
           )
         })}

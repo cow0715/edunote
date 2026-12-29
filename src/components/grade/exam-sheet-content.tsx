@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, DataTable } from '@/components/ui/interaction'
 
 import { AnswerPhotoDialog } from './answer-photo-dialog'
 import { useCaptureRuntime } from './capture-runtime'
@@ -51,7 +52,7 @@ function ObjectiveMarks({ q, answer, disabled, onChange }: {
           const selected = value === n
           const isAccepted = accepted.has(n)
           return (
-            <button
+            <ActionControl
               key={n}
               type="button"
               disabled={disabled}
@@ -71,7 +72,7 @@ function ObjectiveMarks({ q, answer, disabled, onChange }: {
               )}
             >
               {n}
-            </button>
+            </ActionControl>
           )
         })}
       </div>
@@ -256,7 +257,7 @@ export function ExamSheetContent({ row, questions, readingTotal, examPhotoPath, 
 
   return (
     <div>
-      {photoUrl && <button type="button" onClick={() => setPhotoOpen(true)} className="m-4 flex min-h-11 items-center gap-2 rounded-xl border px-4 text-sm"><ImageIcon className="size-4" />원본 사진 보기</button>}
+      {photoUrl && <ActionControl treatment="surface" type="button" onClick={() => setPhotoOpen(true)} className="m-4 flex min-h-11 items-center gap-2 rounded-xl border px-4 text-sm"><ImageIcon className="size-4" />원본 사진 보기</ActionControl>}
 
       {/* 답안지 사진 전체보기 오버레이 */}
       <AnswerPhotoDialog open={photoOpen} onOpenChange={setPhotoOpen} url={photoUrl} title="답안지 원본 사진" allowPdf />
@@ -312,7 +313,7 @@ export function ExamSheetContent({ row, questions, readingTotal, examPhotoPath, 
 
           {/* 답안지 표 */}
           <div className="overflow-hidden rounded-lg border border-gray-200">
-          <table className="w-full border-collapse text-sm">
+          <DataTable className="w-full border-collapse text-sm">
             <colgroup>
               <col className="w-11" />
               <col />
@@ -354,7 +355,7 @@ export function ExamSheetContent({ row, questions, readingTotal, examPhotoPath, 
                           {anyVoid && <span className="rounded bg-gray-100 px-1 text-[10px] text-gray-400">무효</span>}
                           {!anyVoid && anyAllCorrect && <span className="rounded bg-emerald-50 px-1 text-[10px] text-emerald-600">전원정답</span>}
                           {groupHasImage && (
-                            <button
+                            <ActionControl treatment="surface"
                               type="button"
                               onClick={() => toggleImage(first.id)}
                               title={first.source_image_path ? '원본 페이지 보기' : '원본 이미지 필요 (저장된 이미지 없음)'}
@@ -364,7 +365,7 @@ export function ExamSheetContent({ row, questions, readingTotal, examPhotoPath, 
                               )}
                             >
                               <ImageIcon className="h-3.5 w-3.5" />
-                            </button>
+                            </ActionControl>
                           )}
                         </div>
                       </div>
@@ -378,7 +379,7 @@ export function ExamSheetContent({ row, questions, readingTotal, examPhotoPath, 
                 )
               })}
             </tbody>
-          </table>
+          </DataTable>
           </div>
         </div>
       )}

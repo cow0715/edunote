@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, ComponentProps } from 'react'
 import { StudentTaskTour } from './student-task-tour'
@@ -120,30 +121,30 @@ function AnswerGrid({classId,weekId,exam,id,size,submitAction}:OmrProps){
     <StudentTaskTour key={confirm?"confirm":"answers"} reader={id} lesson={confirm?"confirm":"answers"} paused={reading || editing!==null}/>
     {!confirm&&layout&&<section className="grid gap-2 rounded-xl border bg-card p-3">
       <input ref={photo} type="file" accept="image/*" capture="environment" hidden onChange={loadPhoto} disabled={reading}/>
-      <button type="button" onClick={()=>photo.current?.click()} disabled={reading}
+      <ActionControl treatment="surface" type="button" onClick={()=>photo.current?.click()} disabled={reading}
         className="flex min-h-11 items-center justify-center gap-2 rounded-xl border bg-background px-3 text-sm font-bold disabled:opacity-50">
         {reading?<><LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin"/>사진 읽는 중…</>:<><Camera aria-hidden size={18}/>답안지 촬영</>}
-      </button>
+      </ActionControl>
       <p className="text-sm text-muted-foreground">
         {layout.range} 마킹과 네 모서리가 모두 보이게 찍어 주세요.{size===45?' 듣기 1~17번은 직접 입력해 주세요.':''}
       </p>
       {reading&&<p role="status" className="sr-only">답안지 사진을 읽고 있어요.</p>}
-      {photoError&&<p role="alert" className="text-sm text-destructive">{photoError}</p>}
+      {photoError&&<AlertMessage className="text-sm text-destructive">{photoError}</AlertMessage>}
     </section>}
     {!confirm&&<p className="text-sm"><strong>직접 입력</strong> · 문제 번호 옆에서 고른 답을 눌러 주세요.</p>}
     <p data-study-guide="count" role="status" className="sticky top-0 z-10 flex min-h-12 flex-wrap items-center justify-between gap-1 border-b bg-background py-1 text-sm">
       <b>{size-missing.length} / {size} 입력</b>
       <span className="text-xs text-muted-foreground">{stored?'이 탭에 임시 저장':'임시 저장 불가'}</span>
-      {!confirm&&missing.length>0&&<button type="button" disabled={reading} className="min-h-11 px-1 font-bold text-primary" onClick={()=>jump(missing[0])}>빈칸 {missing.length}개</button>}
+      {!confirm&&missing.length>0&&<ActionControl type="button" disabled={reading} className="min-h-11 px-1 font-bold text-primary" onClick={()=>jump(missing[0])}>빈칸 {missing.length}개</ActionControl>}
       <span aria-hidden className="h-1.5 w-full overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-primary" style={{width:100*(size-missing.length)/size+'%'}}/></span>
     </p>
     {!confirm&&size>12&&<nav aria-label="문항 구간 이동" className="grid grid-cols-3 gap-2">
       {Array.from({length:Math.ceil(size/15)},(_,i)=>{
         const start=i*15+1,end=Math.min(size,start+14)
         const blank=missing.filter(n=>n>=start&&n<=end)
-        return <button key={start} type="button" disabled={reading} onClick={()=>jump(blank[0]??start)} className="min-h-14 rounded-xl bg-muted text-sm font-bold">
+        return <ActionControl treatment="surface" key={start} type="button" disabled={reading} onClick={()=>jump(blank[0]??start)} className="min-h-14 rounded-xl bg-muted text-sm font-bold">
           {start}–{end}번<span className="block text-xs font-medium text-muted-foreground">{blank.length?'미입력 '+blank.length:'입력 완료'}</span>
-        </button>
+        </ActionControl>
       })}
     </nav>}
     {!confirm?<fieldset disabled={reading} className="grid min-w-0 gap-3">
@@ -156,50 +157,50 @@ function AnswerGrid({classId,weekId,exam,id,size,submitAction}:OmrProps){
             <ChoiceButtons number={number} answer={answer} onChoose={n=>select(i,answer===n&&!flag?0:n)}/>
             {flag&&<div className="col-span-6 flex items-center justify-between gap-2 px-3 text-sm">
               <span className="text-destructive">{flagLabels[flag]}</span>
-              <button type="button" className="min-h-11 underline" aria-label={number+'번 빈칸으로 두기'} onClick={()=>select(i,0)}>빈칸으로 두기</button>
+              <ActionControl type="button" className="min-h-11 underline" aria-label={number+'번 빈칸으로 두기'} onClick={()=>select(i,0)}>빈칸으로 두기</ActionControl>
             </div>}
           </div>
         })}
       </div>
-      <button data-study-guide="check" type="button" onClick={()=>setConfirm(true)} className="min-h-[52px] rounded-[15px] bg-primary font-bold text-primary-foreground disabled:opacity-50">제출 전 확인</button>
+      <ActionControl treatment="primary" data-study-guide="check" type="button" onClick={()=>setConfirm(true)} className="min-h-[52px] rounded-[15px] bg-primary font-bold text-primary-foreground disabled:opacity-50">제출 전 확인</ActionControl>
     </fieldset>:<>
       <h2 ref={heading} tabIndex={-1} className="text-lg font-bold">답안 확인</h2>
       <ActionForm submitAction={submitAction} disabled={flagged.length>0||editing!==null||missing.length===size}
         fields={{op:'attempt',classId,weekId,exam,answers:JSON.stringify(answers)}} label="최종 제출"
         onSaved={message=>{setSubmitted(message||'저장 완료');try{sessionStorage.removeItem(storageKey)}catch{}}}>
-        {flagged.length>0&&<p role="alert" className="text-sm font-bold text-destructive">
+        {flagged.length>0&&<AlertMessage className="text-sm font-bold text-destructive">
           확인할 답안 {flagged.length}개가 있어요. 번호를 눌러 답을 고르거나 빈칸으로 두세요.
-        </p>}
+        </AlertMessage>}
         {missing.length>0
           ? <p className="text-sm"><strong>미응답 {missing.length}개</strong> · {missing.length===size?'답을 한 개 이상 입력해 주세요.':'빈칸은 오답으로 처리돼요.'}</p>
           : !flagged.length&&<p>모두 마킹했습니다.</p>}
         {editing!==null&&<div ref={editor} className="grid gap-2 rounded-xl border bg-card p-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-bold">{editing}번 답안 수정</h3>
-            <button type="button" className="min-h-11 px-2 text-sm" onClick={()=>setEditing(null)}>닫기</button>
+            <ActionControl type="button" className="min-h-11 px-2 text-sm" onClick={()=>setEditing(null)}>닫기</ActionControl>
           </div>
           {flags[editing]&&<p className="text-sm text-destructive">{flagLabels[flags[editing]]}</p>}
           <ChoiceButtons number={editing} answer={answers[editing-1]} onChoose={answer=>updateReview(editing,answer)}/>
-          <button type="button" aria-label={editing+'번 빈칸으로 두기'} className="min-h-11 text-sm underline" onClick={()=>updateReview(editing,0)}>
+          <ActionControl type="button" aria-label={editing+'번 빈칸으로 두기'} className="min-h-11 text-sm underline" onClick={()=>updateReview(editing,0)}>
             빈칸으로 두기
-          </button>
+          </ActionControl>
         </div>}
         <div className="grid grid-cols-4 gap-2 min-[360px]:grid-cols-5 md:grid-cols-9">
           {answers.map((answer,i)=>{
             const number=i+1
             const label=flags[number]?flagLabels[flags[number]]:answer?numbers[answer-1]:'빈칸'
-            return <button data-study-guide="edit" key={number} type="button" aria-expanded={editing===number} onClick={event=>{
+            return <ActionControl data-study-guide="edit" key={number} type="button" aria-expanded={editing===number} onClick={event=>{
               lastReviewTile.current=event.currentTarget
               setEditing(number)
             }} aria-label={number+'번 '+label}
               className={`grid min-h-12 min-w-0 content-center rounded-xl border px-1 text-center text-xs ${flags[number]?'border-destructive text-destructive':'bg-secondary'}`}>
               <span className="font-bold">{number}번</span>
               <span className="break-keep">{label}</span>
-            </button>
+            </ActionControl>
           })}
         </div>
         <p className="text-sm text-muted-foreground">제출한 답안은 수정할 수 없어요.</p>
-        <button type="button" className="min-h-11 disabled:opacity-50" onClick={()=>jump(flagged[0]??1)}>답안 수정</button>
+        <ActionControl type="button" className="min-h-11 disabled:opacity-50" onClick={()=>jump(flagged[0]??1)}>답안 수정</ActionControl>
       </ActionForm>
     </>}
   </div>
@@ -207,8 +208,8 @@ function AnswerGrid({classId,weekId,exam,id,size,submitAction}:OmrProps){
 
 function ChoiceButtons({ number, answer, onChoose }: {number:number;answer:number;onChoose:(value:number)=>void}) {
   return <div className="col-span-5 grid grid-cols-5">
-    {choices.map(value=><button key={value} type="button"
+    {choices.map(value=><ActionControl key={value} type="button"
       className="min-h-11 text-lg aria-pressed:rounded-xl aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-      aria-label={number+'번 답 '+value} aria-pressed={answer===value} onClick={()=>onChoose(value)}>{numbers[value-1]}</button>)}
+      aria-label={number+'번 답 '+value} aria-pressed={answer===value} onClick={()=>onChoose(value)}>{numbers[value-1]}</ActionControl>)}
   </div>
 }

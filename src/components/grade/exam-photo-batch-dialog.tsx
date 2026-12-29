@@ -1,4 +1,5 @@
 'use client'
+import { AlertMessage, ChoiceInput } from '@/components/ui/interaction'
 import { confirmAction } from '@/components/ui/confirm-action'
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -613,19 +614,19 @@ export function ExamPhotoBatchDialog({ open, onOpenChange, weekId, students, que
                 : phase === 'reading' ? `사진 처리 ${doneCount + errorCount} / ${items.length}장` : PHASE_TITLES[phase]}
             </div>
           )}
-          {batchError && <p role="alert" className="mb-4 break-words text-sm text-[var(--share-red)]">{batchError}</p>}
-          {reviewSaveError && <div role="alert" className="mb-4 space-y-2 text-sm text-[var(--share-red)]">
+          {batchError && <AlertMessage className="mb-4 break-words text-sm text-[var(--share-red)]">{batchError}</AlertMessage>}
+          {reviewSaveError && <AlertMessage as="div" className="mb-4 space-y-2 text-sm text-[var(--share-red)]">
             <p>{reviewSaveError}</p>
             <Button variant="outline" disabled={reviewWrites > 0 || isBusy} onClick={() => unsavedReview.current.forEach(persistReview)}>검토 저장 재시도</Button>
-          </div>}
+          </AlertMessage>}
           {gradedRows.length > 0 && !reviewSaveError && <p role="status" className="mb-3 text-xs text-[var(--share-body)]">
             {reviewWrites ? '검토 내용 저장 중' : '검토 내용 저장됨'}
           </p>}
           {prepareOcr && phase === 'pick' && job === undefined && (
-            jobLoadError ? <div role="alert" className="space-y-2 text-sm">
+            jobLoadError ? <AlertMessage as="div" className="space-y-2 text-sm">
               <p>{jobLoadError}</p>
               <Button variant="outline" onClick={() => setJobReload((value) => value + 1)}>다시 확인</Button>
-            </div> : <p role="status" className="text-sm">진행 중인 채점 작업 확인 중</p>
+            </AlertMessage> : <p role="status" className="text-sm">진행 중인 채점 작업 확인 중</p>
           )}
           {phase === 'pick' && job && (
             <div className="mb-4 space-y-2">
@@ -691,7 +692,7 @@ export function ExamPhotoBatchDialog({ open, onOpenChange, weekId, students, que
                     >
                       <div className="flex flex-wrap items-center gap-1.5">
                         {it.status === 'reading-name' && <span className="text-[var(--share-muted)]">이름 인식 중</span>}
-                        {prepareOcr && it.status === 'ready' && !it.b64 && <span role="alert" className="text-[var(--share-red)]">파일을 읽지 못했습니다. 이 사진을 제외한 뒤 다시 추가해 주세요.</span>}
+                        {prepareOcr && it.status === 'ready' && !it.b64 && <AlertMessage as="span" className="text-[var(--share-red)]">파일을 읽지 못했습니다. 이 사진을 제외한 뒤 다시 추가해 주세요.</AlertMessage>}
                         {it.duplicateName && <span className="text-[var(--share-muted)]">동명이인입니다. 학생을 직접 선택해 주세요.</span>}
                         {it.codeMatch === 'matched' && <span className="text-[var(--share-body)]">판독 코드 일치</span>}
                         {phase === 'review' && (it.sheetPages?.length || it.sheetPage) && (
@@ -705,7 +706,7 @@ export function ExamPhotoBatchDialog({ open, onOpenChange, weekId, students, que
                         )}
                         {it.status === 'reading' && <><Loader2 className="size-3.5 animate-spin" /><span>답안 인식 중</span></>}
                         {it.status === 'done' && it.result && <><CheckCircle2 className="size-3.5 text-[var(--share-blue)]" /><span>{it.result.applied}/{it.result.total}문항 반영</span></>}
-                        {it.status === 'error' && <><XCircle className="size-3.5 shrink-0 text-[var(--share-red)]" /><span role="alert" className="text-[var(--share-red)]">{it.error}</span></>}
+                        {it.status === 'error' && <><XCircle className="size-3.5 shrink-0 text-[var(--share-red)]" /><AlertMessage as="span" className="text-[var(--share-red)]">{it.error}</AlertMessage></>}
                         {student?.hasExisting && it.status === 'ready' && <span className="text-[var(--share-muted)]">기존 답안을 새 인식 결과로 변경합니다</span>}
                       </div>
                       {previousStudent && (
@@ -738,7 +739,7 @@ export function ExamPhotoBatchDialog({ open, onOpenChange, weekId, students, que
                 ))}
               </ul>
               <label className="flex min-h-11 items-center gap-2 font-medium">
-                <input type="checkbox" checked={pageWarningsAccepted} onChange={(event) => setAcknowledgedPageWarnings(event.target.checked ? pageWarningKey : '')} />
+                <ChoiceInput type="checkbox" checked={pageWarningsAccepted} onChange={(event) => setAcknowledgedPageWarnings(event.target.checked ? pageWarningKey : '')} />
                 원본을 확인했고 현재 답안지로 계속합니다
               </label>
             </section>

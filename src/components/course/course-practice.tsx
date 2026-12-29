@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, NativePanel } from '@/components/ui/interaction'
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
@@ -71,12 +72,12 @@ export function CourseExplanation({title, question, points, askHref}: {
       document.body.style.overflow = previous
     }
   }, [])
-  return <dialog aria-label="문항 해설" ref={dialog} onCancel={event => { event.preventDefault(); if (event.target === event.currentTarget) close() }}
+  return <NativePanel aria-label="문항 해설" ref={dialog} onCancel={event => { event.preventDefault(); if (event.target === event.currentTarget) close() }}
     className="learner-app fixed inset-0 m-auto h-[100dvh] max-h-[100dvh] w-full max-w-[540px] flex-col overflow-hidden border-0 bg-[var(--share-canvas)] p-0 text-[var(--share-ink)] backdrop:bg-[var(--share-canvas)] open:flex">
     <div className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-[var(--share-line)] px-4 pt-[env(safe-area-inset-top)]">
-      <button type="button" onClick={close} className={`${PRESS} -ml-1 inline-flex min-h-11 shrink-0 items-center text-sm font-bold`}>
+      <ActionControl type="button" onClick={close} className={`${PRESS} -ml-1 inline-flex min-h-11 shrink-0 items-center text-sm font-bold`}>
         <ChevronLeft size={18} aria-hidden="true"/>{overlay ? '돌아가기' : '내 수업'}
-      </button>
+      </ActionControl>
       <span className="truncate text-[13px] text-[var(--share-body2)]">{title}</span>
       {askHref&&<Link prefetch={false} href={askHref} className="inline-flex min-h-11 shrink-0 items-center text-sm font-bold text-[var(--share-blue-deep)] active:opacity-60">이 문제 질문하기</Link>}
     </div>
@@ -93,12 +94,12 @@ export function CourseExplanation({title, question, points, askHref}: {
       </details>}
     </div>
     <div className="flex shrink-0 gap-2 border-t border-[var(--share-line)] px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
-      {!question.commentaryContainsPaper&&question.paper&&<button type="button" onClick={openPaper}
-        className={`${PRESS} min-h-12 rounded-[14px] bg-[var(--share-box)] px-4 text-[14px] font-bold`}>문제 보기</button>}
-      <button type="button" onClick={startPractice}
-        className={`${PRESS} min-h-12 flex-1 rounded-[14px] bg-[var(--share-blue-solid)] px-2 text-[15px] font-bold text-[var(--share-on-solid)]`}>이 문제 연습하기</button>
+      {!question.commentaryContainsPaper&&question.paper&&<ActionControl treatment="surface" type="button" onClick={openPaper}
+        className={`${PRESS} min-h-12 rounded-[14px] bg-[var(--share-box)] px-4 text-[14px] font-bold`}>문제 보기</ActionControl>}
+      <ActionControl treatment="surface" type="button" onClick={startPractice}
+        className={`${PRESS} min-h-12 flex-1 rounded-[14px] bg-[var(--share-blue-solid)] px-2 text-[15px] font-bold text-[var(--share-on-solid)]`}>이 문제 연습하기</ActionControl>
     </div>
     {practice && <ReadingReview questions={[question]} token="" onClose={endPractice}
       onGoWrongNote={endPractice} questionBackLabel="해설로 돌아가기"/>}
-  </dialog>
+  </NativePanel>
 }

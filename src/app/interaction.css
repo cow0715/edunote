@@ -1,0 +1,157 @@
+/* Composite controls, including content in portals outside the role layouts. */
+@media screen {
+  body:has(.learner-app > nav) { --toast-clearance: 96px }
+  :where([data-action-style], [data-slot=choice-input], summary) {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    cursor: pointer;
+  }
+  [data-action-style]:focus-visible,
+  [data-slot=choice-input]:focus-visible,
+  :is(.admin-workspace,.learner-app) summary:focus-visible {
+    outline: 2px solid var(--share-blue-deep);
+    outline-offset: 2px;
+  }
+  [data-action-style]:disabled { cursor: not-allowed }
+  :where([data-action-style]:disabled) { opacity: .5 }
+  [data-action-style=primary] {
+    min-height: var(--primary-height);
+    padding-inline: 16px;
+    border-radius: var(--action-radius);
+    background: var(--share-blue-solid);
+    color: var(--share-on-solid);
+    font-weight: 650;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  [data-action-style=row]:not(.rounded-full) { overflow-wrap:anywhere; text-wrap:pretty }
+  :where([data-action-style=row],[data-action-style=disclosure]) {
+    min-height:var(--touch-target);
+    border-radius:14px;
+  }
+  [data-action-style]:is(.border-t,.border-b):not(.border) {border-radius:0}
+  :where([data-action-style=surface],[data-action-style=choice]) {
+    border-radius:12px;
+    font-weight:600;
+  }
+  [data-action-style=choice][aria-pressed=true] { font-weight:700 }
+  :where([data-action-style=text]) { font-weight:600; color:var(--share-body) }
+  :where([data-action-style=icon]) { border-radius:50% }
+  [data-slot=choice-input] { accent-color:var(--share-blue-solid) }
+  [data-slot=choice-input]:disabled { cursor:not-allowed }
+  [data-slot=choice-input]:is([type=radio],[type=checkbox]):not(.sr-only,.hidden) {
+    min-width:18px;
+    min-height:18px;
+    flex-shrink:0;
+  }
+  [data-slot=choice-input][type=range] { min-height:32px; max-width:100% }
+  :is(.learner-app,.admin-workspace,[data-slot=sheet-content],[data-slot=dialog-content]) summary {
+    cursor:pointer;
+    font-weight:600;
+    line-height:1.5;
+  }
+  summary::marker { color:var(--share-muted) }
+
+  /* Tabular data keeps its native headers and column sizing. */
+  [data-slot=data-table] { font-variant-numeric:tabular-nums; line-height:1.5 }
+  [data-slot=data-table] > thead > tr > th {
+    color:var(--share-body2);
+    font-size:13px;
+    font-weight:600;
+    padding-block:12px;
+    background-color:var(--share-box-on-card);
+    border-color:var(--share-line);
+  }
+  [data-slot=data-table] > tbody > tr { border-color:var(--share-line) }
+  [data-slot=data-table] > tbody > tr:not(:last-child) > td { border-bottom:1px solid var(--share-line) }
+  [data-slot=data-table] [aria-sort]:is([aria-sort=ascending],[aria-sort=descending]) {color:var(--share-blue-deep)}
+  [data-slot=data-table] > tbody > tr:focus-within { background-color:var(--share-blue-bg) }
+
+  /* Field-level errors remain in the reading order even after a toast expires. */
+  [data-slot=alert-message] { overflow-wrap:anywhere; line-height:1.5 }
+  :where([data-slot=alert-message]) { color:var(--share-red-deep); font-size:14px }
+  p[data-slot=alert-message]:not(:empty,.sr-only),
+  :is(.admin-workspace,.learner-app,[data-slot=sheet-content]) p[role=alert]:not(:empty,.sr-only),
+  div[data-slot=alert-message]:not(:empty,.sr-only) {
+    border-radius:14px;
+    background-color:var(--share-red-bg);
+    color:var(--share-red-deep);
+    padding:12px 14px;
+    font-size:14px;
+    font-weight:550;
+  }
+  [data-slot=alert-message][data-tone=info]:not(:empty) {
+    color:var(--share-blue-deep);
+    background:var(--share-blue-bg);
+  }
+  [data-slot=alert-message] :is(a,button:not([data-variant])) {
+    font-weight:700;
+    text-decoration:underline;
+    text-underline-offset:3px;
+  }
+  [data-slot=view-status] {line-height:1.6;font-weight:500}
+  .app-toast [data-button] {
+    background:transparent;
+    color:var(--notice-success);
+    font-weight:700;
+    font-size:14px;
+    min-height:36px;
+  }
+
+  [data-slot=native-panel]:not([role=alertdialog]) {overscroll-behavior:contain;color:var(--share-ink)}
+  [data-slot=native-panel]::backdrop,
+  [data-slot=dialog-overlay],[data-slot=sheet-overlay] { background:var(--scrim) }
+  [data-slot=sheet-content][data-side=bottom],
+  [data-slot=native-panel].bottom-0:not(.inset-0) { border-radius:var(--panel-radius) var(--panel-radius) 0 0 }
+  [data-slot=sheet-header],[data-slot=dialog-header] { gap:6px }
+  [data-slot=sheet-title],[data-slot=dialog-title] { font-size:20px; font-weight:700; line-height:1.4; letter-spacing:-.03em }
+  [data-slot=sheet-description],[data-slot=dialog-description] { font-size:14px; line-height:1.55; color:var(--share-body2) }
+  :is([data-slot=sheet-footer],[data-slot=dialog-footer]) [data-slot=button][data-size=default] {min-height:48px;font-size:15px}
+  [data-slot=select-value] { min-width:0; overflow:hidden; text-overflow:ellipsis }
+  [data-slot=select-trigger][data-state=open] > svg:last-child { transform:rotate(180deg) }
+  :is([data-slot=select-content],[data-slot=dropdown-menu-content],[data-slot=dropdown-menu-sub-content]) {
+    background:var(--popover);
+    border:1px solid var(--share-line);
+    border-radius:18px;
+    box-shadow:0 8px 28px #191f2814;
+    max-width:calc(100vw - 24px);
+  }
+  :is([data-slot=select-item],[data-slot^=dropdown-menu-][role^=menuitem]) {
+    min-height:42px;
+    border-radius:12px;
+    font-weight:500;
+    line-height:1.45;
+    cursor:pointer;
+    overflow-wrap:anywhere;
+  }
+  :is([data-slot=select-item],[data-slot^=dropdown-menu-][role^=menuitem])[data-highlighted] {
+    background-color:var(--share-box);
+  }
+  [data-slot=dropdown-menu-item][data-variant=destructive] {color:var(--share-red-deep)}
+  [data-slot=dropdown-menu-item][data-variant=destructive][data-highlighted] {background:var(--share-red-bg)}
+  :is([data-slot=native-select],[data-slot=input],[data-slot=textarea],[data-slot=select-trigger])[aria-invalid=true] {
+    border-color:var(--share-red-deep);
+    outline-color:var(--share-red-deep);
+  }
+}
+@media screen and (hover:hover) {
+  [data-action-style=row]:enabled:not(.bg-primary,[aria-pressed=true],[aria-selected=true]):hover,
+  [data-action-style=disclosure]:enabled:hover {background-color:var(--share-box-on-card)}
+  [data-slot=data-table] > tbody > tr:not(:focus-within,[aria-selected=true],[data-current=true],:has([aria-pressed=true])):hover {background-color:var(--share-box-on-card)}
+}
+@media screen and (max-width:767px), screen and (pointer:coarse) {
+  :is([data-slot=select-item],[data-slot^=dropdown-menu-][role^=menuitem],[data-slot=tabs-trigger]) {min-height:var(--touch-target)}
+  [data-slot=tabs-list] {height:auto}
+  :is([data-slot=input],[data-slot=native-select],[data-slot=textarea],[data-slot=select-trigger]) {font-size:16px}
+  :is([data-slot=dialog-footer],[data-slot=sheet-footer]) [data-slot=button][data-size=default] {min-height:var(--primary-height)}
+  :where(.learner-app,.admin-workspace) [data-action-style=disclosure] {min-height:var(--touch-target)}
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+  :where([data-action-style]) { transition:background-color var(--press-time),opacity var(--press-time) }
+  [data-action-style]:enabled:active { opacity:.78 }
+  .app-confirm[open] {animation:decision-in var(--press-time) ease-out}
+  @keyframes decision-in {from {opacity:0;translate:0 8px}}
+}
+@media (prefers-reduced-motion:reduce) {
+  [data-action-style],[data-slot=button],[data-slot=select-trigger] > svg {transition:none;transform:none}
+}

@@ -1,3 +1,4 @@
+import { AlertMessage } from '@/components/ui/interaction'
 import {JoinRecovery} from '@/components/course/join-recovery'
 import {PhoneNotice} from '@/components/course/phone-notice'
 import {portalRequest} from '@/lib/portal-request'
@@ -43,7 +44,7 @@ export default async function SharePage({ params, searchParams }: { params: Prom
     <PhoneNotice parent/>
     {login==='choose'&&<div className="grid gap-3 text-sm"><p>카카오 번호로 자동 연결할 수 없어요. 본인에게 해당하는 보호자를 선택하고 명부 번호와 일치하는 카카오계정으로 로그인해 주세요.</p>
       {['mother','father'].map(r=><a key={r} className="flex min-h-14 items-center justify-center rounded-2xl bg-[var(--share-card)] p-3 text-center font-bold text-[var(--share-blue-deep)]" href={start+'?role=parent&share='+encodeURIComponent(token)+'&guardian='+r+suffix}>{r==='mother'?'어머니':'아버지'} 번호로 확인</a>)}</div>}
-    {login&&login!=='choose'&&<p role="alert" className="rounded-xl bg-secondary p-3 text-sm">{login==='connect'?'현재 명부와 연결된 계정이 없어요. 보호자 계정을 연결해 주세요.':'인증을 마치지 못했어요. 다시 시도해 주세요.'}</p>}
+    {login&&login!=='choose'&&<AlertMessage className="rounded-xl bg-secondary p-3 text-sm">{login==='connect'?'현재 명부와 연결된 계정이 없어요. 보호자 계정을 연결해 주세요.':'인증을 마치지 못했어요. 다시 시도해 주세요.'}</AlertMessage>}
     {login!=='choose'&&<a className={'flex min-h-14 items-center justify-center rounded-2xl p-4 text-center font-bold '+(guardian?'bg-[var(--share-blue-solid)] text-[var(--share-on-solid)]':'bg-[var(--share-blue-bg)] text-[var(--share-blue-deep)]')} href={start+'?role=parent&connect=1&share='+encodeURIComponent(token)+(['father','mother'].includes(guardian??'')?'&guardian='+guardian:'')+(login?'&switch=1':'')+suffix}>보호자 계정 처음 연결 · 다시 연결</a>}
     <p className="text-center text-xs leading-5 text-muted-foreground">이 브라우저에서 30일간 인증이 유지돼요.<br/>개인 기기에서만 인증해 주세요.</p>
   </main>

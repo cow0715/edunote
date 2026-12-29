@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 // 학생·학부모 공유 리포트의 셸.
 // 데이터 로딩 · 공통 상태 · 헤더/탭바/기간 시트만 담당하고, 화면은 tabs/* 가 그린다.
@@ -198,10 +199,10 @@ export function ShareLoadState({ loading, status, retry, retrying }: {
         <p className="text-[16px] font-extrabold text-[var(--share-ink)]">{title}</p>
         <p className="mt-2 text-[13px] leading-relaxed text-[var(--share-muted2)]">{hint}</p>
         {retryable && (
-          <button type="button" onClick={retry} disabled={retrying}
+          <ActionControl treatment="surface" type="button" onClick={retry} disabled={retrying}
             className={`${PRESS} mt-4 min-h-11 rounded-full bg-[var(--share-box)] px-5 text-[13px] font-bold text-[var(--share-blue)]`}>
             {retrying ? '불러오는 중…' : '다시 시도'}
-          </button>
+          </ActionControl>
         )}
       </div>
     </div>
@@ -594,14 +595,14 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
     <div data-screen={activeTab} data-role={audience} className={'learner-app [&_strong]:font-extrabold [&_strong]:text-[var(--share-ink)] relative mx-auto min-h-screen max-w-[430px] bg-[var(--share-canvas)] pb-[calc(92px+env(safe-area-inset-bottom))] text-[var(--share-ink)]'+(audience?(activeTab==='home'||courseAnalysis?' md:max-w-[980px]':' md:max-w-[720px]'):'')}>
 
       {/* ── 헤더 ──────────────────────────────────────────────────── */}
-      <header className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-6 pt-[max(22px,env(safe-area-inset-top))] pb-2">
+      <header className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 px-5 pt-[max(22px,env(safe-area-inset-top))] pb-2">
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-[var(--share-muted)]">
             <span className="shrink-0">{parent?'학부모 리포트':studentMode?'내 수업':headerLine || '학습 리포트'}</span>
             {pageTitle && <><span aria-hidden>·</span><span className="truncate">{student.name}</span></>}
           </div>
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <h1 className="text-[23px] font-bold leading-[1.32] tracking-[-0.025em] [overflow-wrap:anywhere]">{pageTitle??student.name}</h1>
+            <h1 className="text-[27px] font-bold leading-[1.32] tracking-[-0.025em] [overflow-wrap:anywhere]">{pageTitle??student.name}</h1>
             {audience && !pageTitle && headerLine && <p className="text-[13px] leading-snug text-[var(--share-muted)] [overflow-wrap:anywhere]">{headerLine}</p>}
           </div>
         </div>
@@ -616,12 +617,12 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
         limit:noteLimit, more:setNoteLimit, type: noteType, open: type => openStudy('wrongnote', type), clear: () => setNoteType(null),
       } : null}>
       <main className="report-content flex min-w-0 flex-col gap-3 px-4 pt-2">
-        {studentSection && <button type="button" onClick={() => {
+        {studentSection && <ActionControl treatment="surface" type="button" onClick={() => {
           if (!noteToVocab && location.hash === '#course-study' && history.state?.studyPanel) history.back()
           else restore()
         }} className={`${PRESS} -my-1 inline-flex min-h-11 items-center gap-1 self-start rounded-xl px-1 text-sm font-bold text-[var(--share-body2)]`}>
           <ChevronLeft size={18} aria-hidden="true"/>{noteToVocab ? '오답노트로' : origin === 'home' ? '홈으로' : origin === 'menu' ? '전체로' : (origin ? originName : activeTab === 'wrongnote' ? '기록' : '학습')+'으로'} 돌아가기
-        </button>}
+        </ActionControl>}
         {activeTab==='attendance'&&<PortalAttendance key={selectedPeriodId??"current"} data={data} parent={parent}/>}
         {studentMode&&activeTab==='score'&&portalHome?.pendingExams}
         {weekly&&!studentSection&&<WeeklyNavigation metrics={portalHome?.metrics?.find(row=>row.weekId===week.value)} weeks={weeks} week={week} parent={parent}
@@ -651,7 +652,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
           </div>}
           {activeTab !== reportTab && (!audience||activeTab!=='home') && (activeTab!=='home' || !courseExam) && !(courseExam && activeTab==='wrongnote') && coursePanels?.[activeTab]}
         </CourseRecordTarget.Provider>
-        {studentMode&&activeTab==='score'&&<button className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--share-card)] text-sm font-bold text-[var(--share-blue-deep)]" onClick={()=>openStudy('wrongnote')}><BookOpenCheck size={17}/>오답노트</button>}
+        {studentMode&&activeTab==='score'&&<ActionControl treatment="surface" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--share-card)] text-sm font-bold text-[var(--share-blue-deep)]" onClick={()=>openStudy('wrongnote')}><BookOpenCheck size={17}/>오답노트</ActionControl>}
         {studentMode&&activeTab==='analysis'&&!!weeks.length&&!!portalHome?.metrics?.length&&<PortalTrendCard summary={portalReport(model,portalHome.metrics).summary} onSelect={(weekId,field)=>{
           const row=portalHome.metrics?.find(r=>r.weekId===weekId)
           const id=reportDestination(row,field,weekId)
@@ -730,7 +731,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
           {tabs.map(({ id, label, Icon },index) => {
             const active = tabIndex === index
             return (
-              <button
+              <ActionControl
                 key={id}
                 data-tour={studentMode?id:undefined}
                 type="button"
@@ -750,7 +751,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
               >
                 <Icon className="h-5 w-5" />
                 <span className={`text-[12px] ${active ? 'font-extrabold' : 'font-medium'}`}>{label}</span>
-              </button>
+              </ActionControl>
             )
           })}
         </div>
@@ -782,7 +783,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
                 // 회차가 없는 기간은 열어봐야 빈 화면이라 고를 수 없게 둔다
                 const empty = (period.week_count ?? 0) === 0
                 return (
-                  <button
+                  <ActionControl
                     key={period.id}
                     type="button"
                     disabled={empty}
@@ -810,7 +811,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
                       </span>
                     </span>
                     {active && <span className="text-[14px] text-[var(--share-blue)]">✓</span>}
-                  </button>
+                  </ActionControl>
                 )
               })}
             </div>

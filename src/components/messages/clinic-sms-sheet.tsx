@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 import { confirmAction } from '@/components/ui/confirm-action'
 import { NativeSelect } from '@/components/ui/native-select'
@@ -375,18 +376,18 @@ function ClinicDaySheet({children,date,classId,classNameLabel}: ClinicSmsProps) 
                 </Button>
               )}
               <SheetClose asChild>
-                <button disabled={busy} className="grid size-11 place-items-center rounded-xl p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-muted-foreground">
+                <ActionControl treatment="surface" disabled={busy} className="grid size-11 place-items-center rounded-xl p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-muted-foreground">
                   <X className="h-4 w-4" />
                   <span className="sr-only">닫기</span>
-                </button>
+                </ActionControl>
               </SheetClose>
             </div>
           </div>
         </SheetHeader>
-        {loadError && <div role="alert" className="grid shrink-0 gap-2 p-5 text-sm">
+        {loadError && <AlertMessage as="div" className="grid shrink-0 gap-2 p-5 text-sm">
           {loadError}
           <Button variant="outline" onClick={loadMessages}>다시 불러오기</Button>
-        </div>}
+        </AlertMessage>}
         <fieldset disabled={busy} className="min-w-0 shrink-0">
 
         {messages.length > 0 && !loading && (
@@ -451,7 +452,7 @@ function ClinicDaySheet({children,date,classId,classNameLabel}: ClinicSmsProps) 
               if (total === 0) return null
               const state = typeCheckState(key)
               return (
-                <button
+                <ActionControl
                   key={key}
                   aria-pressed={state === 'indeterminate' ? 'mixed' : state} onClick={() => toggleType(key)}
                   className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
@@ -468,7 +469,7 @@ function ClinicDaySheet({children,date,classId,classNameLabel}: ClinicSmsProps) 
                   </span>
                   {RECIPIENT_LABEL[key]}
                   <span className={state ? 'text-primary/60' : 'text-muted-foreground'}>{total}</span>
-                </button>
+                </ActionControl>
               )
             })}
           </div>
@@ -549,7 +550,7 @@ function ClinicDaySheet({children,date,classId,classNameLabel}: ClinicSmsProps) 
                         {m.message.length}자{m.message.length > 90 && ' (장문 LMS)'}
                       </span>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {error && <span role="alert" className="text-xs text-destructive">{error}</span>}
+                        {error && <AlertMessage as="span" className="text-xs text-destructive">{error}</AlertMessage>}
                         <Button size="sm" variant="outline" onClick={() => copyMessage(m.student_id, m.message)} className="h-7 text-xs" disabled={busy || status === 'success'}>
                           {copiedId === m.student_id ? <><Check className="mr-1 h-3 w-3 text-green-600" />복사됨</> : <><Copy className="mr-1 h-3 w-3" />복사</>}
                         </Button>

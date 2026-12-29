@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import { SlidersHorizontal } from 'lucide-react'
 import { Input } from '@/components/ui/input'
@@ -58,7 +59,7 @@ export function VocabSourceRatioPanel({
           {SOURCE_RATIO_PRESETS.map((preset) => {
             const active = RATIO_SOURCES.every((source) => ratio[source] === preset.ratio[source])
             return (
-              <button
+              <ActionControl treatment="surface"
                 key={preset.label}
                 type="button"
                 onClick={() => onSelectPreset(preset.ratio)}
@@ -67,7 +68,7 @@ export function VocabSourceRatioPanel({
                 }`}
               >
                 {preset.label}
-              </button>
+              </ActionControl>
             )
           })}
         </div>

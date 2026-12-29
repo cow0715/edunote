@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import { FileUpload } from '@/components/ui/file-upload'
 
@@ -146,8 +147,8 @@ export function BulkExplanationDialog({
             <>
               <div className="flex items-center justify-between text-xs text-gray-500">
                 <span>{items.length}개 파일 · 매칭 {matchedCount}개</span>
-                <button onClick={() => { setItems([]); if (fileRef.current) fileRef.current.value = '' }}
-                  className="text-gray-400 hover:text-gray-600">다시 선택</button>
+                <ActionControl onClick={() => { setItems([]); if (fileRef.current) fileRef.current.value = '' }}
+                  className="text-gray-400 hover:text-gray-600">다시 선택</ActionControl>
               </div>
 
               <div className="max-h-64 overflow-auto space-y-1.5 pr-1">

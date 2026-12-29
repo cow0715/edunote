@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 
 import {SignupProgress} from '@/components/course/signup-progress'
 import { useActionState, useState } from 'react'
@@ -33,9 +34,9 @@ export function ClassSignupForm({ qr, draft }: { qr: string; draft?: Draft }) {
       <p id="guardian-phone-help" className="text-xs leading-5 text-muted-foreground">한 분 이상 입력해 주세요. 등록한 번호로 가입 안내와 등원 알림을 받을 수 있어요.</p>
     </fieldset>
     <p className="text-xs leading-5 text-muted-foreground">학생 휴대폰 번호는 카카오에서 확인해요.</p>
-    {error && <p role="alert">{error}</p>}
-    <button disabled={pending} type="submit" className={kakaoButton}>
+    {error && <AlertMessage>{error}</AlertMessage>}
+    <ActionControl disabled={pending} type="submit" className={kakaoButton}>
       {pending ? <SignupProgress label="가입 정보 확인 중…"/> : <><KakaoSymbol/>카카오로 등록하기</>}
-    </button>
+    </ActionControl>
   </form>
 }

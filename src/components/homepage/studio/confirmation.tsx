@@ -1,3 +1,4 @@
+import { ActionControl, NativePanel } from '@/components/ui/interaction'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import styles from './confirmation.module.css'
 
@@ -28,17 +29,17 @@ function ConfirmationDialog({ request, dismiss }: { request: Confirmation; dismi
     if (accepted) request.onConfirm()
   }
 
-  return <dialog ref={ref} className={styles.prompt} role="alertdialog" aria-modal="true"
+  return <NativePanel ref={ref} className={styles.prompt} role="alertdialog" aria-modal="true"
     aria-labelledby={title} aria-describedby={request.detail ? detail : undefined}
     onCancel={e => { e.preventDefault(); finish(false) }}>
     <h2 id={title}>{request.title}</h2>
     {request.detail && <p id={detail}>{request.detail}</p>}
     <div className={styles.actions}>
-      <button type="button" onClick={() => finish(false)}>취소</button>
-      <button type="button" className={styles.accept} data-danger={request.destructive}
-        onClick={() => finish(true)}>{request.action}</button>
+      <ActionControl type="button" onClick={() => finish(false)}>취소</ActionControl>
+      <ActionControl type="button" className={styles.accept} data-danger={request.destructive}
+        onClick={() => finish(true)}>{request.action}</ActionControl>
     </div>
-  </dialog>
+  </NativePanel>
 }
 
 export function useConfirmation() {

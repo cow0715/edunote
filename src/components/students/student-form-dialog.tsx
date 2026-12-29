@@ -1,4 +1,5 @@
 'use client'
+import { AlertMessage } from '@/components/ui/interaction'
 import { confirmAction } from '@/components/ui/confirm-action'
 import { NativeSelect } from '@/components/ui/native-select'
 
@@ -187,7 +188,7 @@ export function StudentFormDialog({ onSaved,actions,removeAction,description,ros
               <Label htmlFor="student-start">수강 시작일</Label>
               <Input id="student-start" type="date" {...register('joined_at',{validate:v=>!classId||!!v||'시작일을 선택하세요.'})}/>
               <p className="text-xs text-muted-foreground">이 날짜부터 수업일에 맞춰 모의고사와 단어시험이 열려요.</p>
-              {errors.joined_at&&<p role="alert" className="text-sm text-destructive">{errors.joined_at.message}</p>}
+              {errors.joined_at&&<AlertMessage className="text-sm text-destructive">{errors.joined_at.message}</AlertMessage>}
             </div>}
           </div>}
           <div className={isEdit?'space-y-3 border-t pt-4':'space-y-3'}>
@@ -200,7 +201,7 @@ export function StudentFormDialog({ onSaved,actions,removeAction,description,ros
                   {status&&<span className="text-xs text-muted-foreground">{status==='연결 완료'?'카카오 연결 완료':status}</span>}
                 </div>
                 <Input id={field} type="tel" inputMode="tel" placeholder="010-0000-0000" {...register(field)}/>
-                {field==='phone'&&errors.phone&&<p role="alert" className="text-sm text-destructive">{errors.phone.message}</p>}
+                {field==='phone'&&errors.phone&&<AlertMessage className="text-sm text-destructive">{errors.phone.message}</AlertMessage>}
                 {field==='phone'&&status==='동의 필요'&&<p className="text-xs text-muted-foreground">카카오 로그인에서 전화번호 제공 동의를 확인하세요.</p>}
                 {field==='phone'&&status==='번호 불일치'&&<p className="text-xs text-muted-foreground">카카오 번호 {account?.verified} · 본인과 연락처를 확인한 뒤 가입 링크를 다시 안내하세요.</p>}
               </div>
@@ -379,13 +380,13 @@ export function StudentFormDialog({ onSaved,actions,removeAction,description,ros
         </form>
         </div>
         <div className="border-t bg-background px-5 py-4">
-          {closing&&dirty?<div role="alert" className="space-y-3">
+          {closing&&dirty?<AlertMessage as="div" className="space-y-3">
             <p className="text-sm font-medium">저장하지 않은 변경사항을 버릴까요?</p>
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={()=>setClosing(false)}>계속 수정</Button>
               <Button variant="outline" className="text-destructive" onClick={onClose}>변경사항 버리기</Button>
             </div>
-          </div>:!isEdit?<>
+          </AlertMessage>:!isEdit?<>
             {onInvite?<div className="space-y-2">
               <p className="text-xs text-muted-foreground">{canInvite?'다음 화면에서 받는 사람을 확인한 뒤 발송해요.':'수강 반을 선택하면 가입 알림톡을 준비할 수 있어요.'}</p>
               <div className="grid grid-cols-[auto_1fr] gap-2 max-[340px]:grid-cols-1">

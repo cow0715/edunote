@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import { Sparkles, ScanLine, Cloud, Database, MessageSquare, Triangle, CircleDollarSign, Wallet, CheckCircle2 } from 'lucide-react'
 import { services, snapshotValue, type UsageGroup } from '@/lib/costs/model'
@@ -69,7 +70,7 @@ export function ServiceOverview({ usage, snapshots, report, tail, selected, onSe
         const state = row.id === 'supabase' ? row.health.some(s => s.status === 'error') ? 'error' : row.health.length ? 'ok' : 'pending' : row.consoleOnly ? 'pending' : row.snapshot?.status === 'ok' ? 'ok' : row.snapshot?.status === 'error' ? 'error' : 'pending'
         const status = row.id === 'supabase' ? row.health.some(s => s.status === 'error') ? '갱신 확인 필요' : row.health.length ? '사용량 자동 수집' : '사용량 수집 대기' : row.consoleOnly ? '콘솔 확인 · 자동 수신 대기' : row.snapshot?.status === 'ok' ? '수신됨' : row.snapshot?.amount != null ? '이전 값 · 갱신 실패' : '비용 수신 대기'
         return <li key={row.id} className="min-w-0">
-          <button type="button" aria-label={row.showOpenAI ? 'Claude · OpenAI' : row.service.name} aria-pressed={selected === row.id} onClick={() => onSelect(selected === row.id ? 'all' : row.id)} data-cost-tone={row.visual.tone} className={`cost-tile cost-service-card flex h-full w-full flex-col text-left outline-offset-4 ${selected === row.id ? 'cost-service-selected' : ''}`}>
+          <ActionControl type="button" aria-label={row.showOpenAI ? 'Claude · OpenAI' : row.service.name} aria-pressed={selected === row.id} onClick={() => onSelect(selected === row.id ? 'all' : row.id)} data-cost-tone={row.visual.tone} className={`cost-tile cost-service-card flex h-full w-full flex-col text-left outline-offset-4 ${selected === row.id ? 'cost-service-selected' : ''}`}>
             <span className="flex w-full flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-2.5"><span className="cost-icon"><row.visual.icon size={18} aria-hidden="true" /></span><span className="font-bold">{row.showOpenAI ? 'Claude · OpenAI' : row.service.name}{row.plan && <span className={`ml-2 text-[11px] font-normal ${muted}`}>Free</span>}</span></span><span className="cost-badge" data-state={failed ? 'error' : state}>{!failed && state === 'ok' && <CheckCircle2 size={12} aria-hidden="true" />}{failed ? '조회 실패' : row.showOpenAI ? `Claude ${status}` : status}</span></span>
             <span className={`mt-4 text-[11px] ${muted}`}>{row.showOpenAI ? 'Claude 조직 사용량' : `사용량 · ${row.service.role}`}</span>
             <span className="mt-1 text-[17px] font-bold leading-snug tracking-tight tabular-nums">{failed ? '조회 실패' : loading ? '불러오는 중…' : row.usageText}</span>
@@ -93,7 +94,7 @@ export function ServiceOverview({ usage, snapshots, report, tail, selected, onSe
               <span className={`text-xs tabular-nums ${muted}`}>{count(openai.calls)}회{openai.excludedCalls > 0 && ` · ${count(openai.excludedCalls)}회 계산 제외`}</span>
             </span>}
             <span className={`mt-3 flex w-full items-center justify-between gap-2 text-[11px] ${muted}`}><span>{row.partial ? '일부 사용량 기준 예상' : row.id === 'supabase' ? 'Free · 사용량과 잔여 한도' : row.id === 'solapi' ? '잔액은 비용 합계에서 제외' : '실제 비용과 예상 비용은 별도'}</span><span className="cost-accent font-semibold">{selected === row.id ? '상세 닫기 ↑' : '상세 보기 ↓'}</span></span>
-          </button>
+          </ActionControl>
         </li>
       })}</ul>
     </div>

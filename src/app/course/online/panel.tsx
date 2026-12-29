@@ -1,4 +1,5 @@
 'use client'
+import { ChoiceInput } from '@/components/ui/interaction'
 import { ViewStatus } from '@/components/ui/view-status'
 import { confirmAction } from '@/components/ui/confirm-action'
 
@@ -88,7 +89,7 @@ function ExamEditor({view,busy,run,refresh,onEdit}:{view:View;busy:boolean;run:(
         {!view.members.length&&<p className="py-4">배정 가능한 학생이 없어요.</p>}
         {view.members.map(m=><div key={m.id} className="flex items-center gap-2 py-2">
           <label className="flex min-h-12 min-w-0 flex-1 items-center gap-3">
-            <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={targets.includes(m.id)} disabled={!view.delivery||!view.open||!m.canSend||confirm||targets.length>=100&&!targets.includes(m.id)}
+            <ChoiceInput type="checkbox" className="size-5 shrink-0 accent-primary" checked={targets.includes(m.id)} disabled={!view.delivery||!view.open||!m.canSend||confirm||targets.length>=100&&!targets.includes(m.id)}
               onChange={e=>setTargets(e.target.checked?[...targets,m.id]:targets.filter(x=>x!==m.id))}/>
             <span className="break-all font-medium">{m.name}<small className="block text-xs text-muted-foreground">{delivery[m.status]??m.status}</small></span>
           </label>
@@ -107,7 +108,7 @@ function ExamEditor({view,busy,run,refresh,onEdit}:{view:View;busy:boolean;run:(
       <h3 className="text-lg font-bold">응시 방식</h3>
       <p className="text-muted-foreground">초안을 저장하면 공개 전까지 학생의 종이시험 자가채점은 보류됩니다.</p>
       {(['written','choice'] as const).map(m=><label key={m} className="flex cursor-pointer items-start gap-3 rounded-[20px] border p-4 has-checked:border-primary has-checked:bg-primary/5">
-        <input type="radio" name="mode" className="mt-1 size-5 accent-primary" checked={mode===m} onChange={()=>setMode(m)}/>
+        <ChoiceInput type="radio" name="mode" className="mt-1 size-5 accent-primary" checked={mode===m} onChange={()=>setMode(m)}/>
         <span><strong>{m==='written'?'주관식 · 직접 입력':'객관식 · 5지선다'}</strong>
           <span className="mt-1 block leading-6 text-muted-foreground">{m==='written'?'기본 기준에서는 일치하는 정답을 바로 판정하고 나머지 뜻은 GPT가 채점해요. 직접 설정한 채점 기준도 반영돼요.':'기존 문제에 보기를 만들고 다른 모델이 정답을 가린 채 검수해요.'}</span></span>
       </label>)}
@@ -126,7 +127,7 @@ function ExamEditor({view,busy,run,refresh,onEdit}:{view:View;busy:boolean;run:(
         <div className="mt-3 grid gap-2">
           <p className="text-muted-foreground">원본 정답 · {q.original}</p>
           {q.options.length?q.options.map((v,j)=><div key={j} className="flex items-center gap-1">
-            <label className="grid size-12 shrink-0 place-items-center"><input aria-label={(j+1)+'번을 정답으로 선택'} type="radio" name={'answer'+i} checked={v===q.answer} disabled={q.source==='example_choice'||q.source==='example'} onChange={()=>update(i,{answer:v})}/></label>
+            <label className="grid size-12 shrink-0 place-items-center"><ChoiceInput aria-label={(j+1)+'번을 정답으로 선택'} type="radio" name={'answer'+i} checked={v===q.answer} disabled={q.source==='example_choice'||q.source==='example'} onChange={()=>update(i,{answer:v})}/></label>
             <Input className={field} aria-label={(j+1)+'번 보기'} value={v} maxLength={120} readOnly={q.source==='example_choice'||q.source==='example'&&v===q.answer}
               onChange={e=>update(i,{options:q.options.map((o,k)=>k===j?e.target.value:o),answer:v===q.answer?e.target.value:q.answer})}/>
           </div>):<label>정답<Input value={q.answer} maxLength={120} className={field} readOnly={q.source==='example'} onChange={e=>update(i,{answer:e.target.value})}/></label>}
@@ -136,7 +137,7 @@ function ExamEditor({view,busy,run,refresh,onEdit}:{view:View;busy:boolean;run:(
       </details>)}
     </div><div className={footer}>
       {dirty||issues.length>0?<Button variant="action" className={primary} onClick={()=>void run({op:'review',items,redo:dirty?[]:issues})}>{dirty?'수정 저장 및 재검수':'지적 문항 재생성 및 검수'}</Button>:
-        <><label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="size-5 shrink-0 accent-primary" checked={ok} onChange={e=>agree(e.target.checked)}/>문항과 정답을 확인했습니다. 공개 후 구성은 고정됩니다.</label>
+        <><label className="flex min-h-11 items-center gap-3"><ChoiceInput type="checkbox" className="size-5 shrink-0 accent-primary" checked={ok} onChange={e=>agree(e.target.checked)}/>문항과 정답을 확인했습니다. 공개 후 구성은 고정됩니다.</label>
           <Button className={primary} variant="action" disabled={!ok} onClick={()=>void run({op:'publish',acceptFamilies:ok})}>학생 앱에 공개</Button></>}
     </div></>}
   </fieldset>

@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronRight, ChevronLeft } from 'lucide-react'
@@ -98,7 +99,7 @@ export function AttendanceCalendar({
     <div>
       {/* 월 네비게이션 — 스코프 밖 월은 눌러도 갈 곳이 없어 흐리게 둔다 */}
       {!externalMonth && <div className="mb-3 flex items-center justify-between">
-        <button
+        <ActionControl treatment="icon"
           type="button"
           aria-label="이전 달"
           onClick={() => setSelectedMonth(months[idx - 1])}
@@ -106,9 +107,9 @@ export function AttendanceCalendar({
           className={`${PRESS} flex h-11 w-11 items-center justify-center rounded-full disabled:opacity-30`}
         >
           <ChevronLeft className="h-4 w-4 text-[var(--share-body2)]" />
-        </button>
+        </ActionControl>
         <p className="text-[13px] font-extrabold text-[var(--share-ink)]">{year}년 {month}월</p>
-        <button
+        <ActionControl treatment="icon"
           type="button"
           aria-label="다음 달"
           onClick={() => setSelectedMonth(months[idx + 1])}
@@ -116,7 +117,7 @@ export function AttendanceCalendar({
           className={`${PRESS} flex h-11 w-11 items-center justify-center rounded-full disabled:opacity-30`}
         >
           <ChevronRight className="h-4 w-4 text-[var(--share-body2)]" />
-        </button>
+        </ActionControl>
       </div>}
 
       <div role="group" aria-label={(variant==='clinic'?'클리닉':'수업')+' 출결 달력 · '+year+'년 '+month+'월'} className="grid grid-cols-7 gap-y-1 text-center">

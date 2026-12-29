@@ -1,4 +1,5 @@
 'use client'
+import { AlertMessage } from '@/components/ui/interaction'
 
 import { PrintPreview } from '@/components/grade/print-preview'
 import { useEffect, useMemo, useState } from 'react'
@@ -76,7 +77,7 @@ export function VocabClinicPrint({ mode }: { mode: 'student' | 'grading' }) {
 
   if (!loaded) return <div role="status" className="p-6 text-sm text-muted-foreground">시험지를 불러오는 중...</div>
   if (!test || items.length === 0) {
-    return <div role="alert" className="p-6 text-sm text-destructive">시험지 데이터를 찾을 수 없습니다. 설정 탭에서 다시 인쇄해 주세요.</div>
+    return <AlertMessage as="div" className="p-6 text-sm text-destructive">시험지 데이터를 찾을 수 없습니다. 설정 탭에서 다시 인쇄해 주세요.</AlertMessage>
   }
 
   return (

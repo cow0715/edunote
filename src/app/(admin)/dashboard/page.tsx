@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 import { confirmAction } from '@/components/ui/confirm-action'
 
 import {AdminTour} from '@/components/course/admin-tour'
@@ -96,7 +97,7 @@ export default function DashboardPage() {
       </div>
       <div className={`flex w-fit max-w-full flex-wrap gap-1 rounded-[18px] p-1 max-sm:w-full max-sm:[&_button]:flex-1 ${styles.statusFilter}`} role="group" aria-label="수업 상태">
         {([['active', '운영 중'], ['archived', '보관된 반'], ['all', '전체']] as const).map(([value, label]) => (
-          <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className={`inline-flex h-11 items-center justify-center rounded-xl px-3 text-sm font-medium sm:px-4 ${styles.statusButton}`}>{label}</button>
+          <ActionControl key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className={`inline-flex h-11 items-center justify-center rounded-xl px-3 text-sm font-medium sm:px-4 ${styles.statusButton}`}>{label}</ActionControl>
         ))}
       </div>
       </div>
@@ -129,12 +130,12 @@ export default function DashboardPage() {
                   <CardTitle className="flex flex-wrap items-center gap-2 text-lg leading-snug">
                     <span className="min-w-0 wrap-anywhere">{cls.name}</span>
                     {cls.class_type === 'special' && (
-                      <span className="rounded-full bg-[var(--share-box)] px-2 py-0.5 text-xs font-medium text-[var(--share-body2)]">
+                      <span className="rounded-full bg-[var(--share-box)] px-2 py-0.5 text-[13px] font-medium text-[var(--share-body2)]">
                         특강
                       </span>
                     )}
                     {cls.archived_at && (
-                      <span className="rounded-full bg-[var(--share-box)] px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                      <span className="rounded-full bg-[var(--share-box)] px-2 py-0.5 text-[13px] font-medium text-muted-foreground">
                         보관됨
                       </span>
                     )}

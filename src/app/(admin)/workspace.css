@@ -118,3 +118,22 @@
     .admin-panel label:has([role="checkbox"]) { display:flex; align-items:center }
   }
 }
+
+@media screen {
+  .admin-workspace #admin-content :where(h1:not(.text-page,.print-surface *,.published-record *)) {
+    font-size:clamp(26px,2.2vw,30px);
+    letter-spacing:-.04em;
+  }
+  .admin-workspace #admin-content :is(section,article,div).bg-card:is(.rounded-xl,.rounded-2xl,.rounded-\[20px\]):not(.print-surface,.print-surface *) {
+    border-radius:var(--surface-radius);
+    box-shadow:none;
+  }
+  .admin-workspace #admin-content :where([data-slot=card-title],h2) {letter-spacing:-.03em}
+  .admin-workspace :is([data-slot=tabs-list],[role=group]) [data-action-style=choice] {font-weight:600}
+  .admin-workspace [data-slot=card] > [data-slot=card-header] {row-gap:6px}
+  .admin-workspace :is([data-slot=input],[data-slot=native-select]):not(.bg-transparent):focus-visible {
+    outline:2px solid var(--share-blue-deep);
+    outline-offset:1px;
+    box-shadow:none;
+  }
+}

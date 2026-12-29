@@ -1,4 +1,5 @@
 'use client'
+import { AlertMessage } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import {useMemo,useRef,useState} from 'react'
@@ -70,7 +71,7 @@ export function OmrSheet({size}:{size:number}){
      }}>
        <iframe title={layout.title+' 미리보기'} sandbox="" tabIndex={-1} className="pointer-events-none h-[297mm] w-[210mm] origin-top-left scale-[var(--scale)] border-0" srcDoc={courseOmrPrintHtml(layout)}/>
      </div>
-     {blocked&&<p role="alert" className="text-sm">인쇄 창을 열 수 없어요. 팝업을 허용해 주세요.</p>}
+     {blocked&&<AlertMessage className="text-sm">인쇄 창을 열 수 없어요. 팝업을 허용해 주세요.</AlertMessage>}
      <Button className="min-h-12" onClick={()=>setBlocked(!printCourseOmr(layout))}>A4 답안지 인쇄</Button>
    </DialogContent>
  </Dialog>

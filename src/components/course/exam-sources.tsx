@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 import { ViewStatus } from '@/components/ui/view-status'
 
@@ -83,7 +84,7 @@ function LibraryPicker({classId,weekId}: SourceProps) {
       <dt>구성</dt><dd>{choice.counts.expected===45?'풀':'하프'} · {choice.counts.expected}문항 · {choice.teacherMock?.total}점</dd>
     </dl>
     <p className="text-[13px] text-muted-foreground">이 주차의 수강생에게 시험이 배정됩니다. 학생용 파일 공개는 별도로 설정합니다.</p>
-    {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
+    {error&&<AlertMessage className="text-sm text-destructive">{error}</AlertMessage>}
     <div className="flex flex-wrap justify-end gap-2">
       <Button variant="ghost" className="min-h-11" disabled={busy} onClick={()=>{select(undefined);setError('')}}>다시 선택</Button>
       <Button variant="action" className="min-h-11" disabled={busy||!destination} onClick={()=>void assign(choice)}>{busy?'배정 중…':'이 주차에 배정'}</Button>
@@ -96,13 +97,13 @@ function LibraryPicker({classId,weekId}: SourceProps) {
     </form>
     {notice&&<p role="status">{notice}</p>}
     {page.isPending?<ViewStatus loading role="status">자료를 불러오는 중…</ViewStatus>:page.isError?
-      <p role="alert">자료를 불러올 수 없습니다. <Button className="min-h-11" onClick={()=>void page.refetch()}>다시 시도</Button></p>:
+      <AlertMessage>자료를 불러올 수 없습니다. <Button className="min-h-11" onClick={()=>void page.refetch()}>다시 시도</Button></AlertMessage>:
       <>
         {!page.data.items.some(ready)&&<p className="py-2 text-sm text-muted-foreground">현재 목록에 배정 가능한 시험이 없습니다.</p>}
-        {page.data.items.filter(ready).map(item=><button className="flex min-h-14 items-center justify-between gap-3 rounded-xl border p-3 text-left hover:bg-muted" key={item.ref.id} onClick={()=>{select(item);setNotice('')}}>
+        {page.data.items.filter(ready).map(item=><ActionControl treatment="row" className="flex min-h-14 items-center justify-between gap-3 rounded-xl border p-3 text-left hover:bg-muted" key={item.ref.id} onClick={()=>{select(item);setNotice('')}}>
           <span><strong>{item.title}</strong><span className="block text-[13px] text-muted-foreground">{item.teacherMock?.form} · {item.counts.expected}문항 · {item.teacherMock?.total}점</span></span>
           <span className="shrink-0 font-semibold">선택</span>
-        </button>)}
+        </ActionControl>)}
         <div className="flex gap-2">
           {cursor&&<Button variant="ghost" className="min-h-11" onClick={()=>go('')}>처음으로</Button>}
           {page.data.nextCursor&&<Button variant="outline" className="min-h-11" onClick={()=>go(page.data.nextCursor!)}>다음 자료</Button>}

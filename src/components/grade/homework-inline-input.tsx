@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 
 import { useCallback, useRef, useState } from 'react'
@@ -45,12 +46,12 @@ export function HomeworkInlineInput({ studentName, value, total, disabled, onCha
         }}
         className="h-9 w-16 rounded-lg border border-border bg-background px-2 text-center text-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-[var(--share-red)] disabled:opacity-40" />
       <span className="text-[11px] text-muted-foreground">/ {total}</span>
-    </div> : <button type="button" data-homework-trigger aria-label={`${studentName} 숙제 수정`} disabled={disabled}
+    </div> : <ActionControl treatment="icon" type="button" data-homework-trigger aria-label={`${studentName} 숙제 수정`} disabled={disabled}
       onClick={()=>{original.current=value;edited.current=false;if(valid)setText(value===null?'':String(value));setEditing(true)}}
       className="group flex min-h-11 min-w-20 items-center justify-center gap-1 rounded-lg px-2 text-sm tabular-nums hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40 md:min-h-9">
       {!valid ? <span className="font-semibold text-[var(--share-red)]">{text}</span> : value===null ? <span className="text-xs text-muted-foreground">미기록</span> : <><span className={value===0?'font-semibold text-[var(--share-red)]':'font-semibold'}>{value}</span><span className="text-[11px] text-muted-foreground">/ {total}</span></>}
       <GradeEditIcon />
-    </button>}
-    {!valid && <span role="alert" className="text-[10px] text-[var(--share-red)]">0~{total} 입력</span>}
+    </ActionControl>}
+    {!valid && <AlertMessage as="span" className="text-[10px] text-[var(--share-red)]">0~{total} 입력</AlertMessage>}
   </div>
 }

@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import { useEffect,useState } from 'react'
 import { Download,Share,Copy,BookOpenCheck } from 'lucide-react'
@@ -12,8 +13,8 @@ function standalone(){
 }
 
 export function StudentInstallButton(){
-  return <button type="button" className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-primary [@media(display-mode:standalone)]:hidden"
-    onClick={()=>window.dispatchEvent(new Event(openEvent))}><Download size={16}/>설치 안내</button>
+  return <ActionControl type="button" className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-primary [@media(display-mode:standalone)]:hidden"
+    onClick={()=>window.dispatchEvent(new Event(openEvent))}><Download size={16}/>설치 안내</ActionControl>
 }
 
 export function StudentInstall({studentKey,manual=false,inline=false}:{studentKey:string;manual?:boolean;inline?:boolean}){
@@ -94,8 +95,8 @@ export function StudentInstall({studentKey,manual=false,inline=false}:{studentKe
         {kakao&&<p className="mt-3 text-xs text-muted-foreground">다른 브라우저에서는 카카오 로그인이 다시 필요할 수 있어요.</p>}
       </div>}
       {message&&<p className="select-text break-all text-sm" role="status">{message}</p>}
-      {native&&<button disabled={busy} className="min-h-12 rounded-xl bg-primary font-bold text-primary-foreground" onClick={install}>앱 설치하기</button>}
-      {kakao&&<button className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary font-bold text-primary-foreground" onClick={copy}><Copy size={16}/>내 수업 주소 복사</button>}
+      {native&&<ActionControl treatment="primary" disabled={busy} className="min-h-12 rounded-xl bg-primary font-bold text-primary-foreground" onClick={install}>앱 설치하기</ActionControl>}
+      {kakao&&<ActionControl treatment="primary" className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary font-bold text-primary-foreground" onClick={copy}><Copy size={16}/>내 수업 주소 복사</ActionControl>}
 
   </>
   if(inline)return <section className="grid min-w-0 gap-3 text-sm">
@@ -111,7 +112,7 @@ export function StudentInstall({studentKey,manual=false,inline=false}:{studentKe
         <DialogDescription>아이콘을 누르면 이번 주 시험과 숙제를 바로 확인할 수 있어요.</DialogDescription>
       </DialogHeader>
       {instructions}
-      <button className="min-h-11 rounded-xl bg-secondary text-sm font-bold" onClick={close}>지금은 웹으로 계속하기</button>
+      <ActionControl treatment="surface" className="min-h-11 rounded-xl bg-secondary text-sm font-bold" onClick={close}>지금은 웹으로 계속하기</ActionControl>
     </DialogContent>
   </Dialog>
 }

@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import {useRef, useState, type MouseEvent, type ReactNode} from 'react'
 import css from './commentary-navigation.module.css'
@@ -34,10 +35,10 @@ export function CommentaryNavigation({destinations, children}: {
 
   return <div ref={content} onClick={jump} className={css.navigation}>
     {jumped && <aside className={css.return}>
-      <button type="button" onClick={returnToSource}>보던 해설로 돌아가기</button>
+      <ActionControl type="button" onClick={returnToSource}>보던 해설로 돌아가기</ActionControl>
     </aside>}
     {destinations.length>0 && <nav className={css.links} aria-label="해설 바로가기">
-      {destinations.map(({key,label})=><button key={key} type="button" data-commentary-jump={key}>{label}</button>)}
+      {destinations.map(({key,label})=><ActionControl key={key} type="button" data-commentary-jump={key}>{label}</ActionControl>)}
     </nav>}
     {children}
   </div>

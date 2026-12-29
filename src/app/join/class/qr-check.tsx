@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import { useEffect, useRef, useState } from 'react'
 import { CircleCheck,Info,LoaderCircle } from 'lucide-react'
@@ -37,11 +38,11 @@ function Scan({qr}:{qr:string}){
     {!result?<LoaderCircle aria-hidden className="size-8 motion-safe:animate-spin"/>:
       result.time?<CircleCheck aria-hidden className="size-10 text-[var(--share-blue-deep)]"/>:<Info aria-hidden className="size-8 text-muted-foreground"/>}
     <p className="text-lg font-bold">{result?.message??'출석을 확인하고 있어요…'}</p>
-    {result?.choices?.map(option=><button key={option.id} type="button" disabled={saving}
+    {result?.choices?.map(option=><ActionControl treatment="surface" key={option.id} type="button" disabled={saving}
       className="flex min-h-14 w-full flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--share-blue-bg)] px-4 py-3 font-bold text-[var(--share-blue-deep)] disabled:opacity-60"
       onClick={()=>void choose(option.id)}>
       {option.label}<span className="text-sm tabular-nums">{option.time}</span>
-    </button>)}
+    </ActionControl>)}
     {saving&&<span>출석을 저장하고 있어요…</span>}
     {result?.time&&<p className="text-sm text-muted-foreground">등원 시각 <b className="ml-1 text-lg tabular-nums text-foreground">{result.time}</b></p>}
     {result?.login&&<AttendanceLogin href={result.login}/>}

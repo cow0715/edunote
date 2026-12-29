@@ -1,3 +1,4 @@
+import { ChoiceInput } from '@/components/ui/interaction'
 import type { ReactNode, ComponentProps } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import { LearningLink as Link } from './learning-link'
@@ -27,7 +28,7 @@ export function MockRetryFields({ classId, weekId, exam, revision, left, items, 
           <legend className="px-1 text-sm font-bold">{n}번 · {items[n-1].type}</legend>
           {paperFor(n) ?? <p className="text-sm">종이 시험지의 {n}번 문제를 보고 답을 선택하세요.</p>}
           <div className="mt-2 grid grid-cols-5 gap-1 md:mt-4 md:gap-3">{[1,2,3,4,5].map(value=><label key={value} className="grid min-h-11 md:min-h-12 cursor-pointer place-items-center rounded-xl bg-secondary text-lg has-[:checked]:bg-primary has-[:checked]:text-primary-foreground focus-within:ring-2">
-            <input type="radio" className="sr-only" name={'pick'+n} value={value} required aria-label={n+'번 답 '+value}/>{'①②③④⑤'[value-1]}
+            <ChoiceInput type="radio" className="sr-only" name={'pick'+n} value={value} required aria-label={n+'번 답 '+value}/>{'①②③④⑤'[value-1]}
           </label>)}</div>
         </fieldset>)}
       </ActionForm>

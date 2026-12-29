@@ -1,3 +1,4 @@
+import { ActionControl } from '@/components/ui/interaction'
 import {LoginForm} from './signup-progress'
 import { kakaoLogin, type Site } from '@/lib/portal-urls'
 import type { ReactNode } from 'react'
@@ -40,11 +41,11 @@ export function KakaoLogin({site, switching, children, back, notice}: {
       {switching && <input type="hidden" name="switch" value="1"/>}
       {back && <input type="hidden" name="returnTo" value={back}/>}
       {notice && <input type="hidden" name="notice" value={notice}/>}
-      {switching ? <button type="submit" className="flex min-h-14 w-full items-center gap-3 text-left font-medium hover:underline">{children}</button> :
-        <button type="submit" className={kakaoButton}>
+      {switching ? <ActionControl treatment="row" type="submit" className="flex min-h-14 w-full items-center gap-3 text-left font-medium hover:underline">{children}</ActionControl> :
+        <ActionControl type="submit" className={kakaoButton}>
           <KakaoSymbol/>
           카카오로 로그인
-        </button>}
+        </ActionControl>}
     </LoginForm>
   )
 }

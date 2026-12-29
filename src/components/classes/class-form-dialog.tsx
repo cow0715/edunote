@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 import { confirmAction } from '@/components/ui/confirm-action'
 
 import hoverStyles from '@/components/ui/backoffice-interactions.module.css'
@@ -125,7 +126,7 @@ export function ClassFormDialog({ open, onClose, editTarget }: Props) {
             <Label>수업 구분</Label>
             <div className="flex flex-wrap gap-1.5">
               {([['regular', '정규반'], ['special', '특강반']] as const).map(([key, label]) => (
-                <button
+                <ActionControl
                   key={key}
                   type="button"
                   aria-pressed={classType === key}
@@ -137,7 +138,7 @@ export function ClassFormDialog({ open, onClose, editTarget }: Props) {
                     }`}
                 >
                   {label}
-                </button>
+                </ActionControl>
               ))}
             </div>
             {classType === 'special' && (
@@ -211,7 +212,7 @@ export function ClassFormDialog({ open, onClose, editTarget }: Props) {
             <Label>수업 요일</Label>
             <div className="flex flex-wrap gap-1.5">
               {DAYS.map(({ key, label }) => (
-                <button
+                <ActionControl
                   key={key}
                   type="button"
                   aria-pressed={scheduleDays.includes(key)}
@@ -223,7 +224,7 @@ export function ClassFormDialog({ open, onClose, editTarget }: Props) {
                     }`}
                 >
                   {label}
-                </button>
+                </ActionControl>
               ))}
             </div>
             {scheduleDays.length > 0 && (

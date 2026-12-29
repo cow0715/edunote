@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import {RosterSearch,searchRoster} from '@/components/attendance/roster-search'
 import {NoticeChoice} from '@/components/attendance/manual-notice'
@@ -147,11 +148,11 @@ export function AssistantAttendance({students,fields,day,historical}:{
           {(dirty||!value)&&<span className="block text-xs text-muted-foreground">{dirty?'미저장':'미기록'}</span>}
         </div>
         <div role="group" aria-label={s.name+' 출결'} className="grid grid-cols-3 rounded-[18px] bg-muted p-0.5">
-          {options.map(([key,label],index)=><button key={key} disabled={!!pending} type="button"
+          {options.map(([key,label],index)=><ActionControl key={key} disabled={!!pending} type="button"
             ref={index===0?node=>{if(node)controls.current.set(s.id,node);else controls.current.delete(s.id)}:undefined}
             aria-pressed={value===key} aria-label={s.name+' '+label}
             className={'min-h-12 min-w-11 rounded-xl text-sm text-muted-foreground hover:bg-background aria-pressed:bg-background aria-pressed:font-bold sm:min-w-20 '+(key==='absent'?'aria-pressed:text-destructive':key==='present'?'aria-pressed:text-[var(--share-blue-deep)]':'aria-pressed:text-foreground')}
-            onClick={()=>{setNotices(prev=>({...prev,[s.id]:false}));edit(prev=>({...prev,[s.id]:key}));report(null)}}>{label}</button>)}
+            onClick={()=>{setNotices(prev=>({...prev,[s.id]:false}));edit(prev=>({...prev,[s.id]:key}));report(null)}}>{label}</ActionControl>)}
         </div>
         <Button className="min-h-12 min-w-14 px-2 text-sm sm:w-20" variant={dirty?'action':'ghost'} aria-label={s.name+' 출결 저장'} disabled={!!pending||!dirty} onClick={()=>save(s)}>{pending===s.id?'저장 중…':kind&&notices[s.id]?'저장·발송':'저장'}</Button>
         {kind&&<div className="col-span-full rounded-xl bg-muted px-3"><NoticeChoice name={s.name} kind={kind} disabled={!!pending} checked={!!notices[s.id]} onChange={send=>setNotices(prev=>({...prev,[s.id]:send}))}/></div>}

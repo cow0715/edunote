@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 
 import { ReportPicker } from '@/components/course/report-picker'
@@ -156,7 +157,7 @@ function TypeRow({row, detail = false, counts = false}: {row: Series; detail?: b
     </span>}
   </>
   if (action && row.practiceHref) return <Link href={row.practiceHref} prefetch={false} className={`${classes} ${PRESS_ROW}`}>{contents}</Link>
-  if (action && note) return <button type="button" className={`${classes} ${PRESS_ROW}`} onClick={() => note.open(row.id)}>{contents}</button>
+  if (action && note) return <ActionControl type="button" className={`${classes} ${PRESS_ROW}`} onClick={() => note.open(row.id)}>{contents}</ActionControl>
   return <div className={classes}>{contents}</div>
 }
 
@@ -242,11 +243,11 @@ function ReportDetails({rows}: {rows: Series[]}) {
   }, [open])
   const matches = rows.filter(r => r.name.replace(/\s/g,'').includes(query.replace(/\s/g,'')) && (status === 'all' || status === r.status))
   return <div className={SURFACE_CLASS} style={riseStyle(3)}>
-    <button ref={button} type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}
+    <ActionControl ref={button} type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}
       className={`${PRESS_ROW} flex min-h-14 w-full scroll-mt-3 items-center gap-2.5 rounded-[20px] px-5 text-left text-[15px] font-bold`}>
       <LayoutGrid size={17} aria-hidden="true" color={T.body2}/>
       <span className="flex-1">전체 유형과 영역별 정답률</span><Chevron open={open}/>
-    </button>
+    </ActionControl>
     <div id={id} hidden={!open}>
       {open && <div className="px-5 pb-5">
         <div className="[&>div]:w-full [&_button]:min-h-11 [&_button]:text-[13px]">
@@ -278,12 +279,12 @@ function ReportDetails({rows}: {rows: Series[]}) {
           {courseDomainScores(rows).filter(d => d.total).sort((a,b) => a.correct/a.total - b.correct/b.total).map(d => {
             const key = d.categoryId ?? d.name
             return <li key={key}>
-              <button type="button" aria-expanded={domain === key} onClick={() => setDomain(domain === key ? '' : key)}
+              <ActionControl type="button" aria-expanded={domain === key} onClick={() => setDomain(domain === key ? '' : key)}
                 className={`${PRESS_ROW} flex min-h-14 w-full items-center gap-2 rounded-xl text-left`}>
                 <b className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">{d.name}</b>
                 <span className="text-xs tabular-nums text-[var(--share-muted)]">{d.correct}/{d.total} 정답</span>
                 <b className="min-w-10 text-right text-[15px] tabular-nums">{d.rate}%</b><Chevron open={domain === key}/>
-              </button>
+              </ActionControl>
               {domain === key && <ul aria-label={d.name + ' 세부 유형'} className="mb-2 divide-y divide-[var(--share-line)] rounded-[14px] bg-[var(--share-box-on-card)] px-2">
                 {rows.filter(r => courseDomainKey(r) === key).map(r => <li key={r.id}><TypeRow row={r} detail/></li>)}
               </ul>}

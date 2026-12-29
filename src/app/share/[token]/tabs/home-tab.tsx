@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import { useState, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
@@ -131,14 +132,14 @@ export function CommentCard({ memo, date, older }: {
             ))}
           </div>
         )}
-        <button
+        <ActionControl
           type="button"
           aria-expanded={open}
           onClick={() => setOpen(value => !value)}
           className={`${PRESS} -mb-3 mt-1 min-h-11 text-[13px] font-bold text-[var(--share-blue-deep)]`}
         >
           {open ? '이전 코멘트 접기' : `이전 코멘트 ${older.length}개`}
-        </button>
+        </ActionControl>
       </>}
     </div>
   )
@@ -181,7 +182,7 @@ function TodoRow({ title, hint, action, onClick }: {
   title: string; hint: string; action: string; onClick: () => void
 }) {
   return (
-    <button type="button" onClick={onClick} className={`${PRESS_ROW} flex items-center gap-3 px-[22px] py-3.5 text-left`}>
+    <ActionControl treatment="row" type="button" onClick={onClick} className={`${PRESS_ROW} flex items-center gap-3 px-[22px] py-3.5 text-left`}>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-bold">{title}</span>
         <span className="mt-0.5 block text-[12px] text-[var(--share-muted)]">{hint}</span>
@@ -190,7 +191,7 @@ function TodoRow({ title, hint, action, onClick }: {
         {action}
         <ChevronRight className="h-3.5 w-3.5" />
       </span>
-    </button>
+    </ActionControl>
   )
 }
 
@@ -260,7 +261,7 @@ function SummaryRow({ label, metric, selected, onClick }: {
   label: string; metric: PeriodMetric; selected: boolean; onClick: () => void
 }) {
   return (
-    <button
+    <ActionControl
       type="button"
       onClick={onClick}
       aria-pressed={selected}
@@ -284,7 +285,7 @@ function SummaryRow({ label, metric, selected, onClick }: {
         {metric.delta !== null && <span style={{ color: deltaColor(metric.delta) }}>직전 회차 대비 {fmtDelta(metric.delta)}</span>}
         {metric.classDiff !== null && <span style={{ color: deltaColor(metric.classDiff) }}>기간 비교 · {fmtClassDiff(metric.classDiff)}</span>}
       </span>
-    </button>
+    </ActionControl>
   )
 }
 
@@ -293,7 +294,7 @@ function AttendanceRow({ streak, absentCount, onClick }: {
 }) {
   const warn = absentCount > 0
   return (
-    <button type="button" onClick={onClick} className={`${PRESS} flex items-center gap-3 px-[22px] py-3 text-left`}>
+    <ActionControl treatment="row" type="button" onClick={onClick} className={`${PRESS} flex items-center gap-3 px-[22px] py-3 text-left`}>
       <span className="w-16 shrink-0 text-[13px] font-bold text-[var(--share-body2)]">출석</span>
       <span className="flex-1 tabular-nums">
         <span className="text-[20px] font-bold">{fmtCount(streak)}</span>
@@ -306,6 +307,6 @@ function AttendanceRow({ streak, absentCount, onClick }: {
         {warn ? `지각·결석 ${absentCount}회` : '전부 출석'}
       </span>
       <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--share-disabled)]" />
-    </button>
+    </ActionControl>
   )
 }

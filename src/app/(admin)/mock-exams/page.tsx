@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, DataTable } from '@/components/ui/interaction'
 import { confirmAction } from '@/components/ui/confirm-action'
 
 import { schoolLabel, schoolSearchText } from '@/lib/school-directory'
@@ -596,7 +597,7 @@ export default function MockExamsPage() {
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex max-w-full flex-wrap rounded-[18px] bg-muted p-1">
               {gradeTabs.map((item) => (
-                <button
+                <ActionControl
                   key={item.value}
                   aria-pressed={grade === item.value}
                   onClick={() => changeGrade(item.value)}
@@ -606,7 +607,7 @@ export default function MockExamsPage() {
                   )}
                 >
                   {item.label}
-                </button>
+                </ActionControl>
               ))}
             </div>
             <Button className="min-h-12" onClick={handleCreate} disabled={createExam.isPending}>
@@ -723,7 +724,7 @@ export default function MockExamsPage() {
 
                     <div className="flex rounded-full bg-slate-100 p-1">
                       {modeItems.map(({ value, label, icon: Icon }) => (
-                        <button
+                        <ActionControl treatment="surface"
                           key={value}
                           onClick={() => setMode(value)}
                           className={cn(
@@ -733,7 +734,7 @@ export default function MockExamsPage() {
                         >
                           <Icon className="h-4 w-4" />
                           {label}
-                        </button>
+                        </ActionControl>
                       ))}
                     </div>
                   </div>
@@ -770,7 +771,7 @@ export default function MockExamsPage() {
                   <details className="rounded-[20px] bg-slate-50 p-4">
                     <summary className="cursor-pointer text-sm font-bold text-slate-700">문항 메타데이터 검수</summary>
                     <div className="mt-4 max-h-[420px] overflow-auto rounded-2xl bg-white">
-                      <table className="w-full min-w-[760px] text-sm">
+                      <DataTable className="w-full min-w-[760px] text-sm">
                         <thead className="sticky top-0 bg-white text-xs text-muted-foreground">
                           <tr>
                             <th className="px-3 py-2 text-left">번호</th>
@@ -816,7 +817,7 @@ export default function MockExamsPage() {
                             </tr>
                           ))}
                         </tbody>
-                      </table>
+                      </DataTable>
                     </div>
                     <div className="mt-4 flex justify-end">
                       <Button variant="action" className="rounded-full bg-[var(--share-blue-solid)] text-white hover:bg-[var(--share-blue-solid)]/90" onClick={handleSaveQuestions} disabled={updateQuestions.isPending}>
@@ -911,7 +912,7 @@ export default function MockExamsPage() {
                         const result = resultByStudentId.get(student.id)
                         const report = latestReport(result)
                         return (
-                          <button
+                          <ActionControl
                             key={student.id}
                             aria-pressed={selectedStudentId === student.id}
                             onClick={() => handleSelectStudent(student)}
@@ -927,7 +928,7 @@ export default function MockExamsPage() {
                             <div className={cn('mt-1 text-xs', selectedStudentId === student.id ? 'text-blue-100' : 'text-slate-400')}>
                               {schoolLabel(student.school) ?? '학교 미입력'} {report ? '· 발행됨' : ''}
                             </div>
-                          </button>
+                          </ActionControl>
                         )
                       })}
                     </div>
@@ -1042,7 +1043,7 @@ export default function MockExamsPage() {
                                     const value = String(choice)
                                     const selected = manualAnswers[question.question_number] === value
                                     return (
-                                      <button
+                                      <ActionControl
                                         key={choice}
                                         type="button"
                                         aria-pressed={selected}
@@ -1053,7 +1054,7 @@ export default function MockExamsPage() {
                                         )}
                                       >
                                         {choice}
-                                      </button>
+                                      </ActionControl>
                                     )
                                   })}
                                 </div>
@@ -1127,7 +1128,7 @@ export default function MockExamsPage() {
                           <div className="w-full space-y-3 lg:w-64">
                             <div className="flex flex-wrap gap-2">
                               {(Object.keys(reportRecipientLabels) as MockExamReportRecipient[]).map((recipient) => (
-                                <button
+                                <ActionControl
                                   key={recipient}
                                   type="button"
                                   aria-pressed={reportRecipients[recipient]}
@@ -1138,7 +1139,7 @@ export default function MockExamsPage() {
                                   )}
                                 >
                                   {reportRecipientLabels[recipient]}
-                                </button>
+                                </ActionControl>
                               ))}
                             </div>
                             <Button variant="action"
@@ -1161,7 +1162,7 @@ export default function MockExamsPage() {
                         const report = latestReport(result)
                         return (
                           <div key={result.id} className="grid gap-3 border-b border-white p-4 last:border-0 md:grid-cols-[1fr_auto] md:items-center">
-                            <button className="text-left" onClick={() => {
+                            <ActionControl treatment="row" className="text-left" onClick={() => {
                               setSelectedStudentId(result.student_id)
                               setMode('grading')
                             }}>
@@ -1175,7 +1176,7 @@ export default function MockExamsPage() {
                                 <span>듣기 {resultRate(result.listening_correct, result.listening_total)}</span>
                                 <span>독해 {resultRate(result.reading_correct, result.reading_total)}</span>
                               </div>
-                            </button>
+                            </ActionControl>
                             <div className="flex flex-wrap justify-end gap-2">
                               {report && (
                                 <>

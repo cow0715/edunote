@@ -1,4 +1,5 @@
 'use client'
+import { AlertMessage } from '@/components/ui/interaction'
 import { confirmAction } from '@/components/ui/confirm-action'
 
 import { use, useState } from 'react'
@@ -66,7 +67,7 @@ export default function ReportCardDetailPage({ params }: { params: Promise<{ stu
   }
 
   if (isLoading) return <div className="p-6 text-sm text-muted-foreground" role="status">성적표 불러오는 중…</div>
-  if (error || !data) return <div className="p-6 text-sm text-destructive" role="alert">성적표를 불러올 수 없습니다</div>
+  if (error || !data) return <AlertMessage className="p-6 text-sm text-destructive" as="div">성적표를 불러올 수 없습니다</AlertMessage>
 
   const { card, student, metrics, previous, academy, classContext } = data
   const suggestedGrade = suggestGrade(metrics.overallAvg)

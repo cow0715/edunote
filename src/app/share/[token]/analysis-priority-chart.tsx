@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import { useId } from 'react'
 import { ArrowRight } from 'lucide-react'
@@ -72,7 +73,7 @@ export function AnalysisPriorityChart({ types, onTagClick }: {
         return (
           <li key={type.id} className={rowClass} style={{ borderColor: T.line }}>
             {cumulative.wrong > 0 ? (
-              <button
+              <ActionControl treatment="row"
                 type="button"
                 className={`${PRESS_ROW} block w-full min-w-0 rounded-[12px] text-left`}
                 aria-label={`${type.name} 오답 ${cumulative.wrong}문항 보기`}
@@ -80,7 +81,7 @@ export function AnalysisPriorityChart({ types, onTagClick }: {
                 onClick={() => onTagClick(type.id, type.name)}
               >
                 {content}
-              </button>
+              </ActionControl>
             ) : <div>{content}</div>}
           </li>
         )

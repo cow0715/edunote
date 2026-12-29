@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage, ChoiceInput } from '@/components/ui/interaction'
 import { NativeSelect } from '@/components/ui/native-select'
 
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react'
@@ -111,10 +112,10 @@ export function StudentList({rows:source}:{rows:SheetRow[]}) {
           </NativeSelect>
         </div>
         {wide&&filtered.length>0&&<div role="group" aria-label="숙제지 학생 명단" className="grid max-h-[min(58dvh,36rem)] min-w-0 gap-1 overflow-y-auto overscroll-contain">
-          {filtered.map(row=><button key={row.id} type="button" aria-current={selected?.id===row.id} onClick={()=>setSelection(row.id)}
+          {filtered.map(row=><ActionControl treatment="row" key={row.id} type="button" aria-current={selected?.id===row.id} onClick={()=>setSelection(row.id)}
             className="min-h-12 rounded-xl border border-transparent px-3 py-2 text-left text-sm [overflow-wrap:anywhere] hover:bg-muted aria-[current=true]:border-primary aria-[current=true]:bg-muted aria-[current=true]:font-semibold">
             {row.heading}
-          </button>)}
+          </ActionControl>)}
         </div>}
       </div>
       {/* Keep one instance per student so switching rows or rotating a tablet preserves edits. */}
@@ -188,16 +189,16 @@ export function SheetEntry({fields,name,submitted,blank,label,children}:{
       {!submitted&&<fieldset className="grid min-w-0 grid-cols-2 gap-2">
         <legend className="mb-2 font-semibold">{name} 학생이 숙제지를 냈나요?</legend>
         {['yes','no'].map(v=><label key={v} className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border has-[:checked]:border-primary has-[:checked]:bg-muted">
-          <input type="radio" name="submitted" value={v} required checked={choice===v} onChange={()=>setChoice(v)}/> {v==='yes'?'냈어요':'안 냈어요'}
+          <ChoiceInput type="radio" name="submitted" value={v} required checked={choice===v} onChange={()=>setChoice(v)}/> {v==='yes'?'냈어요':'안 냈어요'}
         </label>)}
       </fieldset>}
       {submitted&&<input type="hidden" name="submitted" value="yes"/>}
       <fieldset className="min-w-0" hidden={choice!=='yes'} disabled={choice!=='yes'}>{blank?<LearningLogFields/>:children}</fieldset>
       {choice==='no'&&<p>미제출로 마감하면 추가 접수할 수 없어요. 알림 대상에 포함됩니다.</p>}
-      <button type="submit" disabled={pending||saved||!choice} className="min-h-12 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
+      <ActionControl treatment="primary" type="submit" disabled={pending||saved||!choice} className="min-h-12 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
         {pending?'저장 중…':saved?'저장 완료':name+' · '+(choice==='no'?'미제출 마감':label)}
-      </button>
+      </ActionControl>
     </fieldset>
-    {!pending&&error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
+    {!pending&&error&&<AlertMessage className="text-sm text-destructive">{error}</AlertMessage>}
   </form>
 }

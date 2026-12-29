@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 import { reviewLabel } from '@/lib/mock-retries'
 
 import { LearningLink as Link } from '@/components/course/learning-link'
@@ -83,16 +84,16 @@ function ScoreOverview({ scores }: { scores: ExamScore[] }) {
     <Card>
       <div className="-my-2 flex min-h-11 items-center justify-between gap-2">
         <h2 className="min-w-0 text-[15px] font-extrabold">{when || '모의고사 성적'}</h2>
-        {scores.length > 1 && <button type="button" aria-expanded={showTrend} aria-controls={chartId}
+        {scores.length > 1 && <ActionControl type="button" aria-expanded={showTrend} aria-controls={chartId}
           className={`${PRESS} -mr-2 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-2 text-[13px] font-bold text-[var(--share-blue-deep)] md:hidden`}
           onClick={() => { setOpen(false); setShowTrend(value => !value) }}>
           <ChartNoAxesCombined size={16} aria-hidden="true"/>지난 성적 <Chevron open={showTrend}/>
-        </button>}
-        {scores.length > 1 && <button type="button" aria-expanded={open} aria-controls={historyId}
+        </ActionControl>}
+        {scores.length > 1 && <ActionControl type="button" aria-expanded={open} aria-controls={historyId}
           className={`${PRESS} -mr-2 hidden min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-2 text-[13px] font-semibold text-[var(--share-body2)] md:inline-flex`}
           onClick={() => setOpen(value => !value)}>
           전체 {scores.length}회 <Chevron open={open}/>
-        </button>}
+        </ActionControl>}
       </div>
       <div role="status" aria-atomic="true" className={record.weekId?'sr-only':'mt-3'}>
         <span className="sr-only">{when}</span>
@@ -109,11 +110,11 @@ function ScoreOverview({ scores }: { scores: ExamScore[] }) {
       {scores.length > 1 && <div ref={chart} id={chartId} className={showTrend ? 'mt-2' : 'mt-2 hidden md:block'}>
         <SummaryChart compact={sameTotal} points={points} selectedWeekId={exam.id} onSelectWeek={id => { setSelectedId(id); setOpen(false) }}
           caption={sameTotal ? `회차별 점수 · ${exam.total}점 만점` : '회차별 득점률 · 각 시험 만점 기준'}/>
-        <button type="button" aria-expanded={open} aria-controls={historyId}
+        <ActionControl type="button" aria-expanded={open} aria-controls={historyId}
           className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl text-[13px] font-bold text-[var(--share-body2)] md:hidden"
           onClick={() => setOpen(value => !value)}>
           {open ? '목록 접기' : '시험 목록 보기'} <Chevron open={open}/>
-        </button>
+        </ActionControl>
       </div>}
 
       <div id={historyId}>
@@ -122,7 +123,7 @@ function ScoreOverview({ scores }: { scores: ExamScore[] }) {
             const active = row.id === exam.id
             const label = examWhen(row)
             return <li key={row.id}>
-              <button type="button" aria-current={active ? 'true' : undefined}
+              <ActionControl treatment="row" type="button" aria-current={active ? 'true' : undefined}
                 className={`${PRESS_ROW} flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-2 py-2.5 text-left text-[13px] focus-visible:-outline-offset-2`}
                 style={active ? {background: T.blueBg, color: T.blueDeep} : {color: T.body}}
                 onClick={() => {
@@ -136,7 +137,7 @@ function ScoreOverview({ scores }: { scores: ExamScore[] }) {
                   {row.title}
                 </span>
                 <b className="shrink-0 whitespace-nowrap tabular-nums">{row.score}/{row.total}점</b>
-              </button>
+              </ActionControl>
             </li>
           })}
         </ol>}
@@ -182,10 +183,10 @@ function ExamMistakes({review}: {review: Review}) {
         : !followUp && <p className="mt-3 text-sm font-bold text-[var(--share-body2)]">남은 문제 {retry.remaining.length}개</p>
     )}
     {followUp && <>
-      <button type="button" aria-expanded={showOriginal} onClick={() => setShowOriginal(value => !value)}
+      <ActionControl type="button" aria-expanded={showOriginal} onClick={() => setShowOriginal(value => !value)}
         className="mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 text-[13px] font-bold text-[var(--share-body2)]">
         처음 틀린 문제 {total}개 {showOriginal ? '접기' : '보기'} <Chevron open={showOriginal}/>
-      </button>
+      </ActionControl>
       {showOriginal && <MistakeGroups groups={groups} showAll/>}
     </>}
   </section>
@@ -213,10 +214,10 @@ function MistakeGroups({groups, showAll = false}: {groups: Review['groups']; sho
         </li>
       })}
     </ul>
-    {!showAll && groups.length > 3 && <button type="button" aria-expanded={expanded}
+    {!showAll && groups.length > 3 && <ActionControl type="button" aria-expanded={expanded}
       className="flex min-h-11 w-full items-center justify-center gap-1.5 text-[13px] font-bold text-[var(--share-body2)]"
       onClick={() => setExpanded(!expanded)}>
       {expanded ? '접기' : '나머지 ' + (groups.length - 3) + '개 유형 보기'} <Chevron open={expanded}/>
-    </button>}
+    </ActionControl>}
   </>
 }

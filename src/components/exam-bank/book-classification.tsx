@@ -1,4 +1,5 @@
 'use client'
+import { AlertMessage, ChoiceInput } from '@/components/ui/interaction'
 import { NativeSelect } from '@/components/ui/native-select'
 
 import { useId, useState } from 'react'
@@ -28,7 +29,7 @@ export function BookClassificationFields({ value, onChange, disabled, lockedCode
   return <div className="space-y-4">
     <fieldset disabled={disabled}><legend className="mb-2 text-sm font-medium">교재 선택</legend><div className="grid gap-2 sm:grid-cols-3">
       {BOOK_CATALOG.map((book) => <label key={book.code} className={`flex min-h-20 cursor-pointer items-start gap-2.5 rounded-xl border p-3 ${value.bookCode === book.code ? 'border-foreground/40 bg-muted' : 'border-border bg-background'} ${lockedCode && lockedCode !== book.code ? 'cursor-not-allowed opacity-50' : ''}`}>
-        <input type="radio" name={`${id}-book`} value={book.code} checked={value.bookCode === book.code} disabled={!!lockedCode && lockedCode !== book.code} onChange={() => onChange({ ...value, bookCode: book.code, volume: validBookVolume(book.code, value.volume) ? value.volume : 'full' })} className="mt-1" />
+        <ChoiceInput type="radio" name={`${id}-book`} value={book.code} checked={value.bookCode === book.code} disabled={!!lockedCode && lockedCode !== book.code} onChange={() => onChange({ ...value, bookCode: book.code, volume: validBookVolume(book.code, value.volume) ? value.volume : 'full' })} className="mt-1" />
         <span className="min-w-0"><span className="block text-sm font-medium leading-relaxed">{book.label}</span><span className="mt-1 block text-xs text-muted-foreground">{book.code === 'suwan_english' ? '유형편 · 실전편' : '상 · 하 · 전체'}</span></span>
       </label>)}
     </div></fieldset>
@@ -40,7 +41,7 @@ export function BookClassificationFields({ value, onChange, disabled, lockedCode
     </label>
     <fieldset disabled={disabled}><legend className="mb-2 text-sm font-medium">분권</legend><div className="flex flex-wrap gap-2">
       {bookVolumes(value.bookCode).map((volume) => <label key={volume} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-4 text-sm ${value.volume === volume ? 'bg-muted border-foreground/40' : 'bg-background'}`}>
-        <input type="radio" name={`${id}-volume`} value={volume} checked={value.volume === volume} onChange={() => onChange({ ...value, volume })} />{VOLUME_LABELS[volume]}
+        <ChoiceInput type="radio" name={`${id}-volume`} value={volume} checked={value.volume === volume} onChange={() => onChange({ ...value, volume })} />{VOLUME_LABELS[volume]}
       </label>)}
     </div></fieldset></div>
     <p id={`${id}-year-hint`} className="text-xs leading-relaxed text-muted-foreground">학년도는 교재 표지를 기준으로 선택하세요. 파일명에 적힌 연도와 다를 수 있습니다.</p>
@@ -70,7 +71,7 @@ function ClassificationForm({ document, onClose }: { document: ClassificationDoc
   return <div className="space-y-4">
     <BookClassificationFields value={value} onChange={setValue} disabled={saving} lockedCode={document.book_code} />
     {value.bookCode && <p className="text-sm text-muted-foreground">표시명: {bookTitle(value.bookCode, value.academicYear, value.volume)}</p>}
-    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    {error && <AlertMessage className="text-sm text-destructive">{error}</AlertMessage>}
     <Button variant="action" disabled={saving || !value.bookCode} onClick={() => void save()} className="min-h-11 w-full">{saving ? '저장 중…' : '분류 저장'}</Button>
   </div>
 }

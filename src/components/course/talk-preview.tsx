@@ -1,3 +1,4 @@
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 import { NativeSelect } from '@/components/ui/native-select'
 import Image from 'next/image'
 import {videoExamples} from './notice-actions'
@@ -49,7 +50,7 @@ export function TalkExample({id,rule,students=[],banner,preview,values,scope="al
   return <>
     {!values&&!preview&&button&&<div className="mx-auto mt-3 grid max-w-[370px] gap-2">
       {!fixed&&<div className="flex gap-1 rounded-xl bg-muted p-1">{(['student','parent'] as const).map(role=>
-        <button type="button" key={role} aria-pressed={role===choice} onClick={()=>{setChoice(role);setOpening(false);setChild('')}} className={'min-h-10 flex-1 rounded-lg text-sm font-semibold '+(role===choice?'bg-card text-primary shadow-sm':'text-muted-foreground')}>{role==='student'?'학생용':'학부모용'}</button>)}</div>}
+        <ActionControl type="button" key={role} aria-pressed={role===choice} onClick={()=>{setChoice(role);setOpening(false);setChild('')}} className={'min-h-10 flex-1 rounded-lg text-sm font-semibold '+(role===choice?'bg-card text-primary shadow-sm':'text-muted-foreground')}>{role==='student'?'학생용':'학부모용'}</ActionControl>)}</div>}
     </div>}
     <div className="mx-auto my-3 w-full max-w-[370px] rounded-2xl bg-[#bacee0] px-3 py-5 text-sm text-[#202020]">
     <div className="flex items-start gap-2">
@@ -64,7 +65,7 @@ export function TalkExample({id,rule,students=[],banner,preview,values,scope="al
               <dl className="space-y-2 border-y border-gray-200 py-3">{listItems(id,rule?.listLabels).map(([label,value])=><div className="flex justify-between gap-2" key={label}><dt className="shrink-0 text-gray-500">{label}</dt><dd className="text-right font-medium">{render(value)}</dd></div>)}</dl></>}
             <p className="whitespace-pre-wrap break-words leading-[1.55]">{body||'문구를 입력하세요.'}</p>
             {(preview||values&&button)&&<div className="rounded-md bg-[#f2f3f5] p-3 text-center font-medium">{preview?.button??button}</div>}
-            {!values&&!preview&&button&&!video&&!custom&&parent&&<button type="button" aria-expanded={opening} onClick={()=>setOpening(!opening)} className="block w-full break-words rounded-md bg-[#f2f3f5] p-3 text-center font-medium hover:bg-gray-200">{button}</button>}
+            {!values&&!preview&&button&&!video&&!custom&&parent&&<ActionControl type="button" aria-expanded={opening} onClick={()=>setOpening(!opening)} className="block w-full break-words rounded-md bg-[#f2f3f5] p-3 text-center font-medium hover:bg-gray-200">{button}</ActionControl>}
             {!values&&!preview&&button&&video&&<VideoPicker scope={scope} label={button}/>}
             {!values&&!preview&&button&&!video&&(custom||!parent)&&<a href={href||undefined} aria-disabled={!href} target="_blank" rel="noreferrer" className="block break-words rounded-md bg-[#f2f3f5] p-3 text-center font-medium hover:bg-gray-200 aria-disabled:opacity-50">{button}</a>}
           </div>
@@ -76,7 +77,7 @@ export function TalkExample({id,rule,students=[],banner,preview,values,scope="al
         <option value="">이동할 학생을 선택하세요</option>{students.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
       </NativeSelect>
         {child&&<a className="text-primary font-semibold" target="_blank" rel="noreferrer" href={href}>학부모 리포트 열기 ↗</a>}
-        <button type="button" onClick={()=>{setOpening(false);setChild('')}}>닫기</button>
+        <ActionControl type="button" onClick={()=>{setOpening(false);setChild('')}}>닫기</ActionControl>
       </div>}
     {!preview&&!values&&button&&<p className="mx-auto mb-2 max-w-[370px] break-words text-xs text-muted-foreground">
       {video?'미리보기에서는 등록된 보강 영상을 선택할 수 있어요.':custom?href?'직접 연결 · '+href:'https 주소를 확인하세요.':kind==='invite'?parent?'보호자 인증 후 학부모 리포트가 열려요.':'가입 링크 발급 없이 계정 연결 화면을 열어요.':
@@ -121,12 +122,12 @@ function VideoPicker({scope,label}:{scope:string;label?:string}){
   const [error,setError]=useState(false)
   const current=options?.find(o=>o.id===selected)
   return <div className="grid min-w-0 gap-2">
-    <button type="button" className="min-h-11 rounded-lg border bg-background px-2 text-foreground" disabled={busy} aria-expanded={!!options} onClick={()=>{
+    <ActionControl type="button" className="min-h-11 rounded-lg border bg-background px-2 text-foreground" disabled={busy} aria-expanded={!!options} onClick={()=>{
       if(options){setOptions(undefined);setSelected('');return}
       setError(false)
       start(async()=>{try{setOptions(await videoExamples(scope))}catch{setError(true)}})
-    }}>{busy?'영상 확인 중…':label??(options?'닫기':'등록한 영상 미리보기')}</button>
-    {error&&<p role="alert">영상 목록을 불러오지 못했어요. 다시 시도해 주세요.</p>}
+    }}>{busy?'영상 확인 중…':label??(options?'닫기':'등록한 영상 미리보기')}</ActionControl>
+    {error&&<AlertMessage>영상 목록을 불러오지 못했어요. 다시 시도해 주세요.</AlertMessage>}
     {options&&(options.length?<NativeSelect className="h-11 w-full min-w-0 rounded-xl border bg-background px-2 text-foreground" aria-label="미리 볼 영상" value={selected} onChange={e=>setSelected(e.target.value)}>
       <option value="">미리 볼 영상 선택</option>
       {options.map(row=><option key={row.id} value={row.id}>{row.label}</option>)}

@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 import { ViewStatus } from '@/components/ui/view-status'
 import { confirmAction } from '@/components/ui/confirm-action'
 import { NativeSelect } from '@/components/ui/native-select'
@@ -218,21 +219,21 @@ export default function ClinicPage() {
         <Button variant="outline" className="min-h-11" onClick={()=>open('settings')}><Settings2/>운영 설정</Button>
       </div>
     </header>
-    {isError&&<button role="alert" onClick={()=>void refetch()}>명단을 갱신하지 못했어요. 다시 시도</button>}
+    {isError&&<AlertMessage as="div">명단을 갱신하지 못했어요. <ActionControl className="min-h-11" onClick={()=>void refetch()}>다시 시도</ActionControl></AlertMessage>}
     <section className="min-w-0 space-y-5 rounded-panel bg-card p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold">신청 명단</h2>
-        <NativeSelect aria-label="반 선택" className={selectStyle} value={filter} onChange={e=>{setFilter(e.target.value);setDay(undefined);setSearch('')}}>
+        <NativeSelect aria-label="반 선택" className={selectStyle+' w-full min-[360px]:w-auto min-[360px]:max-w-[62%]'} value={filter} onChange={e=>{setFilter(e.target.value);setDay(undefined);setSearch('')}}>
           <option value="all">전체 반</option>{options}
         </NativeSelect>
       </div>
       <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7" aria-label="운영 요일">
         {WEEKDAYS.map(d=>{
           const count=groups.filter(s=>s.weekday===d.key).reduce((n,s)=>n+(roster.get(s.id)?.length??0),0)
-          return <button key={d.key} disabled={!days.has(d.key)} aria-pressed={selected===d.key}
+          return <ActionControl key={d.key} disabled={!days.has(d.key)} aria-pressed={selected===d.key}
             className={choice+' flex flex-wrap items-center justify-center gap-1 px-1 py-2'} onClick={()=>setDay(d.key)}>
             {d.label}<span className="text-xs tabular-nums">{days.has(d.key)?count:'–'}</span>
-          </button>
+          </ActionControl>
         })}
       </div>
       {!selected?<div className="space-y-4 py-10 text-center">
@@ -288,7 +289,7 @@ export default function ClinicPage() {
               {options}
             </NativeSelect>
           </label>
-          {changedScope?<p role="alert">반 목록이 변경됐습니다. 다른 반을 선택하세요.</p>:<>
+          {changedScope?<AlertMessage>반 목록이 변경됐습니다. 다른 반을 선택하세요.</AlertMessage>:<>
             {panel==='settings'&&<>
               <p className="text-sm text-muted-foreground">이 반의 재원생만 신청할 수 있어요. 요일을 끄면 기존 배정은 유지되고 신청과 QR 출석은 중지됩니다.</p>
               <fieldset disabled={busy} className="min-w-0 space-y-4">
@@ -296,14 +297,14 @@ export default function ClinicPage() {
             <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
               {slotDrafts.map(slot=>{
                 const day = WEEKDAYS.find(item=>item.key===slot.weekday)!
-                return <button key={slot.weekday} type="button"
+                return <ActionControl key={slot.weekday} type="button"
                   aria-label={day.label+' 운영'} aria-pressed={slot.is_active}
                   onClick={()=>updateSlotDraft(slot.weekday,{is_active:!slot.is_active})}
                   className={`${hoverStyles.choice} flex min-h-11 items-center justify-center gap-1 rounded-xl text-sm font-bold transition-colors ${slot.is_active
                     ? 'bg-blue-600 text-white dark:bg-accent dark:text-accent-foreground'
                     : 'bg-muted text-muted-foreground hover:bg-accent'}`}>
                   {slot.is_active && <Check className="size-3.5" aria-hidden/>}{day.label}
-                </button>
+                </ActionControl>
               })}
             </div>
             <div className="mt-3 grid gap-3">
@@ -323,9 +324,9 @@ export default function ClinicPage() {
               })}
             </div>
 
-          {invalidTime && <p role="alert" className="mt-2 text-sm text-destructive">
+          {invalidTime && <AlertMessage className="mt-2 text-sm text-destructive">
             {WEEKDAYS.find(day=>day.key===invalidTime.weekday)?.full} 시작 시각과 그보다 늦은 종료 시각을 입력하세요.
-          </p>}
+          </AlertMessage>}
               </fieldset>
               <p className="text-sm leading-relaxed text-muted-foreground">기존 반별 고정 QR로 신청 학생만 출석할 수 있습니다. 시작 60분 전부터 종료 30분 후까지, 당일에만 가능합니다.</p>
             </>}
@@ -344,7 +345,7 @@ export default function ClinicPage() {
                         const enrollment=enrollmentForSlot(enrollments.filter(e=>e.student_id===s.id),k.id)
                         const checked=assigned.get(k.id)?.has(s.id)??false
                         const pending=enrollment&&enrollment.start_date>today
-                        return <button key={k.id} disabled={busy} className={choice} aria-pressed={checked}
+                        return <ActionControl key={k.id} disabled={busy} className={choice} aria-pressed={checked}
                           aria-label={s.name+' '+dayName(k.weekday)+'요일 '+(checked||pending?'해제':'배정')}
                           onClick={async ()=>{
                             if(pending&&!await confirmAction('기존 신청을 해제할까요?'))return
@@ -352,7 +353,7 @@ export default function ClinicPage() {
                           }}>
                           {dayName(k.weekday)} {formatTime(k.starts_at)}
                           {pending?' · '+formatDate(enrollment.start_date)+'부터':enrollment?.end_date?' · '+formatDate(enrollment.end_date)+' 해제':''}
-                        </button>
+                        </ActionControl>
                       })}
                     </div>
                     {assign.isPending&&assign.variables?.student_id===s.id&&<p role="status" className="text-xs">저장 중…</p>}
@@ -386,14 +387,14 @@ export default function ClinicPage() {
                         </div>
                         <div className="flex gap-1">
                           {(['present','absent'] as const).map(value=>
-                            <button className={choice} key={value} disabled={busy} aria-pressed={status===value}
+                            <ActionControl className={choice} key={value} disabled={busy} aria-pressed={status===value}
                               aria-label={s.name+(value==='present'?' 출석':' 결석')}
                               onClick={()=>{
                                 const next={...changes}
                                 if(changes[s.id]===value||(!record?.qr_review&&record?.status===value))delete next[s.id]
                                 else next[s.id]=value
                                 setChanges(next)
-                              }}>{value==='present'?'출석':'결석'}</button>)}
+                              }}>{value==='present'?'출석':'결석'}</ActionControl>)}
                         </div>
                       </div>
                     })}
@@ -408,7 +409,7 @@ export default function ClinicPage() {
           </Button>
         </SheetFooter>}
         {!changedScope&&panel==='attendance'&&slot&&<SheetFooter>
-          {missingTarget&&<p role="alert">신청 명단이 바뀌었어요. 출석 관리를 다시 열어 주세요.</p>}
+          {missingTarget&&<AlertMessage>신청 명단이 바뀌었어요. 출석 관리를 다시 열어 주세요.</AlertMessage>}
           <Button className="min-h-12" disabled={busy||!dirty||attendance.isError||missingTarget}
             onClick={()=>saveAttendance.mutate({date,clinic_slot_id:slot.id,
               records:Object.entries(changes).map(([student_id,status])=>({student_id,status})),

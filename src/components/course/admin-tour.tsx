@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import {useEffect, useState} from 'react'
 import {CircleHelp} from 'lucide-react'
@@ -66,10 +67,10 @@ export function AdminTour({page}:{page:Page}){
     return ()=>window.clearTimeout(timer)
   },[page])
   return <>
-    <button type="button" data-admin-tour={page+'-help'} onClick={()=>setSteps(adminSteps(page))}
+    <ActionControl treatment="surface" type="button" data-admin-tour={page+'-help'} onClick={()=>setSteps(adminSteps(page))}
       className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-primary hover:bg-muted print:hidden">
       <CircleHelp className="size-4" aria-hidden/>사용법
-    </button>
+    </ActionControl>
     {steps.length>0 && <GuidedTour steps={steps} onEnd={()=>setSteps([])}/>}
   </>
 }

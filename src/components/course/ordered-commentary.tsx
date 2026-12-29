@@ -1,3 +1,4 @@
+import { ActionControl } from '@/components/ui/interaction'
 import type { CSSProperties, ReactNode } from 'react'
 import type { ReadingBlock, RichText, TextStyles, BlockBox } from '@/lib/course-reading-order'
 import type { PackageQuestion } from '@/lib/course-package'
@@ -57,7 +58,7 @@ export function OrderedCommentary({blocks, styles, question, mine, showOwnAnswer
     return commentaryPieces(value).map(({text,marker},i)=>{
       if(!marker||markerCount.get(text)!==1)return text
       if(source)return <span key={i} tabIndex={-1} data-commentary-target={'sentence-'+text}>{text}</span>
-      return <button type="button" key={i} data-sentence="true" data-commentary-jump={'sentence-'+text} aria-label={text+' 원문 근거로 이동'}>{text}</button>
+      return <ActionControl type="button" key={i} data-sentence="true" data-commentary-jump={'sentence-'+text} aria-label={text+' 원문 근거로 이동'}>{text}</ActionControl>
     })
   }
   function rich(value?:RichText, source=false) {

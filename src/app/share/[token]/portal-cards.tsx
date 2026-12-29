@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import {useState} from 'react'
 import {ReportPicker} from '@/components/course/report-picker'
@@ -33,8 +34,8 @@ export function PortalAttendance({data,parent}:{data:ShareData;parent?:boolean})
   if(!all.length)return <Card title="수업 출결"><p className="text-sm text-[var(--share-muted)]">이 기간에 출결 기록이 없어요.</p></Card>
   return <section className="grid min-w-0 gap-4">
     {data.attendance.length>0&&!!data.clinicAttendance?.length&&<div className="flex gap-2">
-      {['전체','수업','클리닉'].map(k=><button key={k} type="button" aria-pressed={scope===k}
-        onClick={()=>{setScope(k);setOnlyIssues(false);setDayFilter('')}} className="min-h-11 flex-1 rounded-full bg-[var(--share-card)] text-sm font-bold aria-pressed:bg-[var(--share-ink)] aria-pressed:text-[var(--share-card)]">{k}</button>)}
+      {['전체','수업','클리닉'].map(k=><ActionControl key={k} type="button" aria-pressed={scope===k}
+        onClick={()=>{setScope(k);setOnlyIssues(false);setDayFilter('')}} className="min-h-11 flex-1 rounded-full bg-[var(--share-card)] text-sm font-bold aria-pressed:bg-[var(--share-ink)] aria-pressed:text-[var(--share-card)]">{k}</ActionControl>)}
     </div>}
     <div className="learner-surface">
       <div className="flex flex-wrap items-center justify-between gap-1">
@@ -48,11 +49,11 @@ export function PortalAttendance({data,parent}:{data:ShareData;parent?:boolean})
         </div>)}
       </dl>
     </div>
-    {parent&&latestIssue&&<button type="button" className="grid min-h-14 gap-1 rounded-2xl bg-[var(--share-blue-bg)] p-4 text-left text-sm"
+    {parent&&latestIssue&&<ActionControl treatment="row" type="button" className="grid min-h-14 gap-1 rounded-2xl bg-[var(--share-blue-bg)] p-4 text-left text-sm"
       onClick={()=>{setSelected(latestIssue.date.slice(0,7));setOnlyIssues(true);setDayFilter('');document.getElementById('attendance-list')?.scrollIntoView?.({block:'nearest'})}}>
       <strong>최근 {latestIssue.kind} {status[latestIssue.status]} · {latestIssue.date}</strong>
       <span className="font-semibold text-[var(--share-blue-deep)]">해당 월 지각·결석 확인하기 →</span>
-    </button>}
+    </ActionControl>}
     <div className="rounded-panel bg-[var(--share-card)] px-3 py-5" role="group" aria-label={title+' 달력 · '+monthName(month)}>
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-1">
         {months.length>1?<ReportPicker title="월별 출결 선택" value={month} options={months.map(m=>({value:m,label:monthName(m)}))} className="bg-[var(--share-box)]" onPick={m=>{setSelected(m);setOnlyIssues(false);setDayFilter('')}}/>:<h3 className="font-bold">{monthName(month)}</h3>}
@@ -64,7 +65,7 @@ export function PortalAttendance({data,parent}:{data:ShareData;parent?:boolean})
           const day=rows.filter(r=>Number(r.date.slice(8))===i+1)
           const date=day[0]?.date
           return <div key={i} style={i===0?{gridColumnStart:first+1}:undefined} className="grid min-h-11 place-items-center py-0.5">
-            {date?<button type="button" aria-label={date+' · '+day.map(r=>r.kind+' '+status[r.status]).join(', ')}
+            {date?<ActionControl type="button" aria-label={date+' · '+day.map(r=>r.kind+' '+status[r.status]).join(', ')}
               aria-pressed={dayFilter===date} aria-controls="attendance-list"
               onClick={()=>{
                 setDayFilter(dayFilter===date?'':date)
@@ -74,7 +75,7 @@ export function PortalAttendance({data,parent}:{data:ShareData;parent?:boolean})
               className="grid min-h-11 w-full content-center gap-1 rounded-2xl bg-[var(--share-blue-bg)] font-bold aria-pressed:ring-2 aria-pressed:ring-inset aria-pressed:ring-[var(--share-blue-deep)]">
               {i+1}
               <span aria-hidden className="flex flex-wrap justify-center gap-1">{day.map(r=><span key={r.kind+r.id} className={'size-1.5 '+(r.kind==='수업'?'rounded-full':'rounded-[1px]')} style={{background:ATT_DOT[r.status]}}/>)}</span>
-            </button>:<span className="text-[var(--share-muted)]">{i+1}</span>}
+            </ActionControl>:<span className="text-[var(--share-muted)]">{i+1}</span>}
           </div>
         })}
       </div>
@@ -86,7 +87,7 @@ export function PortalAttendance({data,parent}:{data:ShareData;parent?:boolean})
     <div id="attendance-list" className="learner-surface mb-5 scroll-mb-24">
       <div className="flex min-h-11 items-center justify-between border-b border-[var(--share-line-strong)]">
         <h3 className="text-[15px] font-bold">날짜별 기록</h3>
-        {filteredDay.length>0?<button type="button" className="min-h-11 text-sm font-semibold text-[var(--share-blue-deep)]" onClick={()=>setDayFilter('')}>한 달 전체 보기</button>:!!issues.length&&<button type="button" className="min-h-11 text-[13px] font-bold text-[var(--share-blue-deep)]" aria-pressed={onlyIssues} onClick={()=>setOnlyIssues(!onlyIssues)}>{onlyIssues?'전체 보기':'지각·결석만 보기'}</button>}
+        {filteredDay.length>0?<ActionControl type="button" className="min-h-11 text-sm font-semibold text-[var(--share-blue-deep)]" onClick={()=>setDayFilter('')}>한 달 전체 보기</ActionControl>:!!issues.length&&<ActionControl type="button" className="min-h-11 text-[13px] font-bold text-[var(--share-blue-deep)]" aria-pressed={onlyIssues} onClick={()=>setOnlyIssues(!onlyIssues)}>{onlyIssues?'전체 보기':'지각·결석만 보기'}</ActionControl>}
       </div>
       {(filteredDay.length?filteredDay:onlyIssues&&issues.length?issues:rows).map(r=><div key={r.kind+r.id} className="flex min-h-16 flex-wrap items-center gap-2 border-b border-[var(--share-line)] py-3 text-sm last:border-0">
         <time className="tabular-nums" dateTime={r.date}>{r.date}</time><span className="text-[var(--share-muted)]">{r.kind}{'clinic_slot' in r&&r.clinic_slot?' · '+r.clinic_slot.starts_at.slice(0,5):''}</span>
@@ -110,7 +111,7 @@ export function ParentMetrics({data,rates,onOpen}:{data:ShareData;rates?:{homewo
   const total=hw.reduce((n,r)=>n+r.w.homework_total,0)
   const completion=rates?.homework??(total?Math.round(hw.reduce((n,r)=>n+(r.score.homework_done??0),0)/total*100):null)
   return (
-    <Card title="기간별 학습 현황" aside={<button className="-my-3 -mr-2 min-h-11 px-2 font-bold text-[var(--share-blue)]" onClick={onOpen}>출결 보기 ›</button>}>
+    <Card title="기간별 학습 현황" aside={<ActionControl className="-my-3 -mr-2 min-h-11 px-2 font-bold text-[var(--share-blue)]" onClick={onOpen}>출결 보기 ›</ActionControl>}>
       <dl className="grid grid-cols-3 divide-x divide-[var(--share-line)] text-center">
         {[['출석률',attendance.length?Math.round(100*attended/attendance.length):null],['숙제 완료율',completion],['단어 통과율',rates?.vocab]].map(([label,value])=>
           <div key={label}><dt className="text-xs text-[var(--share-muted)]">{label}</dt><dd className="mt-1 text-[20px] font-bold tabular-nums">{value==null?'—':value+'%'}</dd></div>)}

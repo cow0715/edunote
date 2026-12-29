@@ -1,4 +1,5 @@
 'use client'
+import { AlertMessage, ChoiceInput } from '@/components/ui/interaction'
 import {useRef,useState} from 'react'
 import {Button} from '@/components/ui/button'
 
@@ -59,9 +60,9 @@ export function BannerEditor({src,onChange,disabled}:{src?:string,onChange:(next
       <span className="font-semibold text-primary">{src?'이미지 교체':'이미지 선택'}</span> 또는 여기로 끌어 놓기
       <span className="mt-1 block text-xs text-muted-foreground">JPG · PNG · 권장 800×400px · 500KB 초과 시 자동 압축</span>
     </label>
-    {error&&<p role="alert" className="text-destructive">{error}</p>}
+    {error&&<AlertMessage className="text-destructive">{error}</AlertMessage>}
     {source&&<label className="grid gap-1">2:1 자르기 위치 · {source.image.naturalWidth>source.image.naturalHeight*2?'좌우':'상하'}
-      <input type="range" min={0} max={100} value={position} disabled={disabled} onChange={e=>{const value=Number(e.target.value);setPosition(value);onChange(prepare(source,value))}}/>
+      <ChoiceInput type="range" min={0} max={100} value={position} disabled={disabled} onChange={e=>{const value=Number(e.target.value);setPosition(value);onChange(prepare(source,value))}}/>
     </label>}
     {src?<div className="flex items-center justify-between gap-2">
       <span className="text-xs text-muted-foreground">저장 시 적용 · 원본 파일은 유지됩니다.</span>

@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage, DataTable } from '@/components/ui/interaction'
 import { ViewStatus } from '@/components/ui/view-status'
 import { confirmAction } from '@/components/ui/confirm-action'
 import { NativeSelect } from '@/components/ui/native-select'
@@ -290,11 +291,11 @@ function StudentList() {
         <div role="group" aria-label="수강 중인 학생 가입 상태" className="grid flex-1 basis-80 grid-cols-3 gap-1 rounded-[18px] bg-muted p-1 sm:max-w-lg">
         {([['attention','연락처 확인'],['student','학생 미가입'],['guardian','보호자 미가입']] as const).map(([key,label])=>{
           const active=connection===key
-          return <button key={key} type="button" aria-pressed={active}
+          return <ActionControl key={key} type="button" aria-pressed={active}
             className={'flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-xs font-medium sm:flex-row sm:gap-2 sm:text-sm '+(active?'bg-[var(--control-selected)] font-bold text-[var(--control-on-selected)]':'text-muted-foreground hover:text-foreground')}
             onClick={()=>setConnection(active?'all':key)}>
             <span>{label}</span><b className="text-sm tabular-nums text-foreground">{segments[key].length}명</b>
-          </button>
+          </ActionControl>
         })}
         </div>
         <GuardianBatch targets={guardianTargets(filtered,byId)} classId={classId}/>
@@ -347,10 +348,10 @@ function StudentList() {
 
       <div className="mt-4">
         {studentsError||(searchClass&&classError)?(
-          <div role="alert" className="flex flex-wrap items-center justify-center gap-3 rounded-panel bg-card p-6 text-sm">
+          <AlertMessage as="div" className="flex flex-wrap items-center justify-center gap-3 rounded-panel bg-card p-6 text-sm">
             {studentsError?'학생 목록을 불러오지 못했어요.':'선택한 반의 명단을 불러오지 못했어요.'}
             <Button variant="outline" onClick={()=>void (studentsError?reloadStudents():reloadClass())}>다시 조회</Button>
-          </div>
+          </AlertMessage>
         ):isLoading || (searchClass&&classLoading) ? (
           <div role="status" aria-label="학생 목록 조회 중" className="space-y-2">
             {[...Array(4)].map((_, i) => (
@@ -371,47 +372,47 @@ function StudentList() {
           </div>
         ) : (
           <div className={styles.roster+" rounded-panel bg-card"}>
-            <table className="w-full text-sm">
+            <DataTable className="w-full text-sm">
               <thead className={'border-b bg-muted '+(showFilters?'':'max-lg:hidden!')}>
                 <tr>
                   <th className={thSortClass} aria-sort={sortKey === 'name' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
-                    <button type="button" className="flex items-center focus-visible:outline-2 focus-visible:outline-ring" onClick={() => handleSort('name')}>
+                    <ActionControl type="button" className="flex items-center focus-visible:outline-2 focus-visible:outline-ring" onClick={() => handleSort('name')}>
                       이름
                       <SortIcon col="name" sortKey={sortKey} sortDir={sortDir} />
-                    </button>
+                    </ActionControl>
                   </th>
                   <th className={thSortClass} aria-sort={sortKey === 'school' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
-                    <button type="button" className="flex items-center focus-visible:outline-2 focus-visible:outline-ring" onClick={() => handleSort('school')}>
+                    <ActionControl type="button" className="flex items-center focus-visible:outline-2 focus-visible:outline-ring" onClick={() => handleSort('school')}>
                       학교
                       <SortIcon col="school" sortKey={sortKey} sortDir={sortDir} />
-                    </button>
+                    </ActionControl>
                   </th>
                   <th className={thSortClass} aria-sort={sortKey === 'grade' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
-                    <button type="button" className="flex items-center focus-visible:outline-2 focus-visible:outline-ring" onClick={() => handleSort('grade')}>
+                    <ActionControl type="button" className="flex items-center focus-visible:outline-2 focus-visible:outline-ring" onClick={() => handleSort('grade')}>
                       학년
                       <SortIcon col="grade" sortKey={sortKey} sortDir={sortDir} />
-                    </button>
+                    </ActionControl>
                   </th>
                   <th className={thClass}>학생 연락처</th>
                   <th className={thClass}>부 연락처</th>
                   <th className={thClass}>모 연락처</th>
                   <th className={thSortClass} aria-sort={sortKey === 'class' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
-                    <button type="button" className="flex items-center focus-visible:outline-2 focus-visible:outline-ring" onClick={() => handleSort('class')}>
+                    <ActionControl type="button" className="flex items-center focus-visible:outline-2 focus-visible:outline-ring" onClick={() => handleSort('class')}>
                       반
                       <SortIcon col="class" sortKey={sortKey} sortDir={sortDir} />
-                    </button>
+                    </ActionControl>
                   </th>
                   <th className={thSortClass} aria-sort={sortKey === 'joined_at' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
-                    <button type="button" className="flex items-center focus-visible:outline-2 focus-visible:outline-ring" onClick={() => handleSort('joined_at')}>
+                    <ActionControl type="button" className="flex items-center focus-visible:outline-2 focus-visible:outline-ring" onClick={() => handleSort('joined_at')}>
                       등록일
                       <SortIcon col="joined_at" sortKey={sortKey} sortDir={sortDir} />
-                    </button>
+                    </ActionControl>
                   </th>
                   <th className={thSortClass} aria-sort={sortKey === 'left_at' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
-                    <button type="button" className="flex items-center focus-visible:outline-2 focus-visible:outline-ring" onClick={() => handleSort('left_at')}>
+                    <ActionControl type="button" className="flex items-center focus-visible:outline-2 focus-visible:outline-ring" onClick={() => handleSort('left_at')}>
                       퇴원일
                       <SortIcon col="left_at" sortKey={sortKey} sortDir={sortDir} />
-                    </button>
+                    </ActionControl>
                   </th>
                   <th className={thClass}>상태</th>
                   <th className={`${thClass} text-right`}>관리</th>
@@ -424,9 +425,9 @@ function StudentList() {
                   return (
                     <tr key={s.id} data-saved={saved===s.id} onAnimationEnd={()=>{if(saved===s.id)setSaved(undefined)}} data-expanded="false" onClick={e=>{if(!(e.target as HTMLElement).closest("button,a,input"))handleEdit(s)}} className="cursor-pointer hover:bg-[var(--control-bg)] focus-within:bg-[var(--control-bg)] transition-colors group">
                       <td className="px-4 py-3 font-medium text-gray-900 whitespace-nowrap">
-                        <button className="inline-flex min-h-11 items-center gap-1 text-left font-semibold hover:underline" aria-label={`${s.name} 정보 수정`} title="학생 정보 수정" onClick={()=>handleEdit(s)}>
+                        <ActionControl treatment="row" className="inline-flex min-h-11 items-center gap-1 text-left font-semibold hover:underline" aria-label={`${s.name} 정보 수정`} title="학생 정보 수정" onClick={()=>handleEdit(s)}>
                           {s.name}
-                        </button>
+                        </ActionControl>
                         {member&&<div className="text-xs text-muted-foreground">학생 {member.linked?"가입 완료":member.status} · 보호자 {member.guardians.length?member.guardians.filter(g=>g.linked).length+'/'+member.guardians.length+'명 가입':'번호 없음'}</div>}
                       </td>
                       <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
@@ -476,7 +477,7 @@ function StudentList() {
                   )
                 })}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )}
       </div>

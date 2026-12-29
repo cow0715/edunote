@@ -1,3 +1,4 @@
+import { ActionControl } from '@/components/ui/interaction'
 import { siteOnly } from './audience'
 import type { DemoControls } from './demo-types'
 import { useEffect, useState } from 'react'
@@ -27,11 +28,11 @@ export function Versions({ db, demo, restore }: { db: SupabaseClient | null; dem
     <small>홈페이지 초안만 복원됩니다. 게시판 글은 그대로 유지됩니다.</small>
     {error || (!rows ? '기록 확인 중…' : !rows.length ? '아직 공개한 기록이 없습니다.' : rows.map((row,i) => {
       const version = siteOnly(hydrate(row.body))
-      return <button className="hp-version" key={i} onClick={() => restore(version)}>
+      return <ActionControl className="hp-version" key={i} onClick={() => restore(version)}>
         <strong>{i ? i+'회 전' : '현재 공개본'} · {new Date(row.published_at).toLocaleString('ko-KR',{ timeZone:'Asia/Seoul' })}</strong>
         <small>{version.blocks.length}개 항목 · {version.blocks.map(b => b.title || b.alt || b.text).filter(Boolean).join(' / ').slice(0,60)}</small>
         <span>초안으로 불러오기</span>
-      </button>
+      </ActionControl>
     }))}
   </>
 }
@@ -74,13 +75,13 @@ export function Library({ db, demo, images, choose }: { db: SupabaseClient | nul
   return <>
     {error || (!rows ? '사진 불러오는 중…' : !Object.keys(rows).length ? '저장된 사진이 없습니다.' :
       <div className="hp-library">{Object.entries(rows).map(([id,src],i) =>
-        <button key={id} onClick={() => choose(id,src)}>
+        <ActionControl key={id} onClick={() => choose(id,src)}>
           {/* eslint-disable-next-line @next/next/no-img-element -- private in-memory thumbnails */}
           <img data-image={id} src={src} alt={(i+1)+'번 사진 사용'} />
-        </button>)}</div>)}
+        </ActionControl>)}</div>)}
     <div className="hp-row">
-      <button disabled={!page} onClick={() => move(page-1)}>이전</button>{page+1}
-      <button disabled={!next || !rows} onClick={() => move(page+1)}>다음</button>
+      <ActionControl disabled={!page} onClick={() => move(page-1)}>이전</ActionControl>{page+1}
+      <ActionControl disabled={!next || !rows} onClick={() => move(page+1)}>다음</ActionControl>
     </div>
   </>
 }

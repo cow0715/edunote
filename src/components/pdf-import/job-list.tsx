@@ -1,4 +1,5 @@
 'use client'
+import { AlertMessage } from '@/components/ui/interaction'
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
@@ -31,7 +32,7 @@ export function PdfImportJobList({ weekId, jobId, onOpenBook, onOpenMaterial, ex
   }, [jobs, client, weekId])
   const visible = jobs.filter(job => (!jobId || job.id === jobId) && !excludedTargetIds.includes(job.target_id))
   const filtered = visible.filter((job) => job.status !== 'succeeded').concat(visible.filter((job) => job.status === 'succeeded').slice(0, weekId ? 3 : 30))
-  if (query.error) return <div role="alert" className="rounded-xl border p-4 text-sm"><p>{query.error.message}</p><Button variant="outline" onClick={() => void query.refetch()}>다시 불러오기</Button></div>
+  if (query.error) return <AlertMessage as="div" className="rounded-xl border p-4 text-sm"><p>{query.error.message}</p><Button variant="outline" onClick={() => void query.refetch()}>다시 불러오기</Button></AlertMessage>
   if (!filtered.length) return weekId ? null : <p className="text-sm text-muted-foreground">{query.isLoading ? '처리 내역을 불러오는 중…' : '등록 내역이 없습니다.'}</p>
   async function retry(id: string) {
     setRetrying(id)
@@ -104,12 +105,12 @@ export function PdfImportJobList({ weekId, jobId, onOpenBook, onOpenMaterial, ex
           </ProcessingDetails>}
           {storageError && storageError !== job.error && <p className="mt-1 text-destructive">{storageError}</p>}
           {job.status === 'succeeded' && job.result?.needs_review === true && !issues.length && !storageError && <p className="text-muted-foreground">원문 정답을 확인하고 확정해 주세요. 기존 정답과 학생 답안은 변경하지 않았습니다.</p>}
-          {issues.length > 0 && <div className="rounded-xl bg-destructive/5 p-3" role="alert">
+          {issues.length > 0 && <AlertMessage className="rounded-xl bg-destructive/5 p-3" as="div">
             <p className="text-destructive">저장되지 않았거나 처리가 끝나지 않은 문항 {new Set(issues.map((issue) => issue.question_number)).size}개가 있습니다.</p>
             <ul className="mt-1 space-y-1 text-destructive" aria-label="미완료 문항과 사유">
               {issues.map((issue) => <li key={`${issue.stage}-${issue.question_number}`}>{issue.stage === 'questions' ? '문제' : '해설'} {issue.question_number}번: {issue.reason}</li>)}
             </ul>
-          </div>}
+          </AlertMessage>}
           {exclusions.length > 0 && <ProcessingDetails label={`추출 대상 제외 ${exclusions.length}문항`}>
             <ul className="space-y-1">{exclusions.map((item) => <li key={item.question_number}>{item.question_number}번: {item.reason}</li>)}</ul>
           </ProcessingDetails>}

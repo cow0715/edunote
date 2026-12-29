@@ -1,3 +1,5 @@
+import {Input as FieldInput} from '@/components/ui/input'
+import { ActionControl, AlertMessage, ChoiceInput } from '@/components/ui/interaction'
 import { AutoTextarea } from '../auto-textarea'
 import { useConfirmation } from './confirmation'
 import { HomepageSelect } from '../homepage-select'
@@ -186,7 +188,7 @@ function Reply({q, demo, drafts, onChange}: {
           </a>
         : <small>사진 보관 기간이 지났습니다.</small>)}
       {stale && <div className={styles.conflict}>
-        <p role="alert">질문이나 답변, 공개 상태가 변경됐습니다.</p>
+        <AlertMessage>질문이나 답변, 공개 상태가 변경됐습니다.</AlertMessage>
         {q.answer && <p>현재 답변<br/>{q.answer}</p>}
       </div>}
       <form className={styles.form} onSubmit={e => {
@@ -204,39 +206,39 @@ function Reply({q, demo, drafts, onChange}: {
           <div className={styles.answerLabel}>
             <label htmlFor={fieldId}>{stale ? '이전 초안' : '답변'}</label>
             <span>{answer.length.toLocaleString()} / 4,000</span>
-            {draft && <button type="button" onClick={() => {
+            {draft && <ActionControl type="button" onClick={() => {
               ask({ title: '작성 중인 답변을 버릴까요?', action: '버리기', destructive: true, onConfirm: () => drafts.discard(q.id) })
-            }}>초안 버리기</button>}
+            }}>초안 버리기</ActionControl>}
           </div>
           <AutoTextarea id={fieldId} rows={4} required maxLength={4000} value={answer} readOnly={!!stale}
             onChange={e => drafts.edit(q, e.target.value, publish)} placeholder="답변 입력"/>
         </div>
-        {stale ? <button type="button" onClick={() => drafts.edit(q,
+        {stale ? <ActionControl type="button" onClick={() => drafts.edit(q,
           answer === (draft.source.answer ?? '') ? (q.answer ?? '') : answer, false
-        )}>초안 이어 쓰기</button> : <>
+        )}>초안 이어 쓰기</ActionControl> : <>
           {q.requested_public
             ? <label className={styles.approval}>
-              <input type="checkbox" checked={publish} onChange={e => drafts.edit(q, answer, e.target.checked)}/>
+              <ChoiceInput type="checkbox" checked={publish} onChange={e => drafts.edit(q, answer, e.target.checked)}/>
               질문과 답변 공개 승인
               <span>작성자 동의 완료 · 첨부 사진 비공개</span>
             </label>
             : <span className={styles.private}><LockKeyhole size={15}/>공개 미동의 · 비공개 답변만 가능</span>}
           <div className={styles.actions}>
-            <button type="button" className={styles.remove} onClick={() => {
+            <ActionControl type="button" className={styles.remove} onClick={() => {
               ask({
                 title: q.answer ? '질문과 답변을 삭제할까요?' : '질문을 삭제할까요?',
                 detail: '삭제한 글은 복구할 수 없습니다.', action: '삭제', destructive: true,
                 onConfirm: () => void onChange(null),
               })
-            }}><Trash2 size={15}/>질문 삭제</button>
-            {q.answer && <button type="button" onClick={() => {
+            }}><Trash2 size={15}/>질문 삭제</ActionControl>
+            {q.answer && <ActionControl type="button" onClick={() => {
               ask({
                 title: '답변을 회수할까요?', detail: '답변이 사라지고 미답변 상태로 돌아갑니다.',
                 action: '회수', destructive: true, onConfirm: () => void onChange({answer: null, published: false}),
               })
-            }}>답변 회수</button>}
-            <button type="submit" className="primary"
-              disabled={!text || (text === q.answer && canPublish === q.published)}>{saveLabel}</button>
+            }}>답변 회수</ActionControl>}
+            <ActionControl type="submit" className="primary"
+              disabled={!text || (text === q.answer && canPublish === q.published)}>{saveLabel}</ActionControl>
           </div>
         </>}
       </form>
@@ -340,21 +342,21 @@ function QuestionList({db, demo, drafts, initialPending, onPendingChange, center
         {result && <small className={styles.total} aria-live="polite">{result.total}건</small>}
         {drafts.entries.size > 0 && <small>초안 {drafts.entries.size}</small>}
       </h2>
-      {!center&&<button type="button" disabled={busy || loading} onClick={() => { setMessage(''); refresh() }}>
+      {!center&&<ActionControl type="button" disabled={busy || loading} onClick={() => { setMessage(''); refresh() }}>
         <RefreshCw size={15}/>새로고침
-      </button>}
+      </ActionControl>}
     </div>
     <div className={styles.toolbar} inert={busy}>
       {(!center||center==='all')&&<div className={styles.tabs} role="group" aria-label="답변 상태">
-        {states.map(state => <button type="button" key={state} aria-pressed={f.state === state} onClick={() => filter({state})}>
+        {states.map(state => <ActionControl type="button" key={state} aria-pressed={f.state === state} onClick={() => filter({state})}>
           {state}{state === '미답변' && pending !== undefined && <span>{pending}</span>}
-        </button>)}
+        </ActionControl>)}
       </div>}
       <HomepageSelect label="공개 상태" value={f.visibility} onChange={value => filter({visibility:value as Filters['visibility']})}
         options={visibility.map(value => ({value, label:value}))}/>
       <label className={styles.search}>
         <Search size={17} aria-hidden/>
-        <input type="search" aria-label="질문 제목 검색" placeholder="제목 검색" value={f.term} onChange={e => filter({term: e.target.value})}/>
+        <FieldInput type="search" aria-label="질문 제목 검색" placeholder="제목 검색" value={f.term} onChange={e => filter({term: e.target.value})}/>
       </label>
     </div>
     <p className={styles.notice} role="status">{loading ? '질문을 불러오는 중입니다.' : !result ? '질문을 불러오지 못했습니다. 새로고침해 주세요.' : message}</p>
@@ -366,13 +368,13 @@ function QuestionList({db, demo, drafts, initialPending, onPendingChange, center
       {!result.rows.length && <div className={styles.empty}>
         {f.term || f.page || ((!center||center==='all')&&f.state !== '전체') || f.visibility !== defaultFilters.visibility ? <>
           <p>조건에 맞는 질문이 없습니다.</p>
-          <button type="button" onClick={() => filter({...defaultFilters,...(center&&center!=='all'?{state:f.state}:{})})}>{center?'검색 조건 초기화':'전체 질문 보기'}</button>
+          <ActionControl type="button" onClick={() => filter({...defaultFilters,...(center&&center!=='all'?{state:f.state}:{})})}>{center?'검색 조건 초기화':'전체 질문 보기'}</ActionControl>
         </> : <p>{center==='pending'?'미답변 홈페이지 질문이 없습니다.':center==='done'?'답변 완료한 홈페이지 질문이 없습니다.':'아직 등록된 질문이 없습니다.'}</p>}
       </div>}
       {result.total > pageSize && <div className={styles.pages}>
-        <button type="button" disabled={!f.page} onClick={() => filter({page: f.page - 1})}><ChevronLeft size={16}/>이전</button>
+        <ActionControl type="button" disabled={!f.page} onClick={() => filter({page: f.page - 1})}><ChevronLeft size={16}/>이전</ActionControl>
         {f.page + 1} / {Math.ceil(result.total / pageSize)}
-        <button type="button" disabled={(f.page + 1) * pageSize >= result.total} onClick={() => filter({page: f.page + 1})}>다음<ChevronRight size={16}/></button>
+        <ActionControl type="button" disabled={(f.page + 1) * pageSize >= result.total} onClick={() => filter({page: f.page + 1})}>다음<ChevronRight size={16}/></ActionControl>
       </div>}
     </div>}
   </section>

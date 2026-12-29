@@ -1,4 +1,5 @@
 'use client'
+import { AlertMessage } from '@/components/ui/interaction'
 
 import { useState } from 'react'
 import { ArrowLeft, Loader2, X } from 'lucide-react'
@@ -142,7 +143,7 @@ export function BatchGradePanel(props: Props) {
               <Button type="button" variant="action" disabled={busy || !canStart || readyCount === 0 || duplicateIds.size > 0} onClick={onStart} className="h-12 w-full rounded-xl">{readyCount}명 {kind === 'exam' ? '답안 인식' : '채점 시작'}</Button>
             </>}
             {processing && <p className="py-2 text-center text-sm text-[var(--share-muted)]">완료 {completed} / 전체 {items.length}장</p>}
-            {continueError && <p role="alert" className="text-sm text-destructive">{continueError}</p>}
+            {continueError && <AlertMessage className="text-sm text-destructive">{continueError}</AlertMessage>}
             {phase === 'done' && <div className="flex gap-2">
               {failed > 0 && <Button type="button" variant="action" disabled={busy || !canStart} onClick={onRetry} className="h-12 flex-1 rounded-xl">실패 {failed}건 재시도</Button>}
               {kind === 'exam' && onContinue && done > 0 && failed === 0

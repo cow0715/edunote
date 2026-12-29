@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 
 import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -16,7 +17,7 @@ function Notice({message}:{message:string}){
   const detail=message||(status==='duplicate'?'이미 연결된 계정이에요. 기존 로그인으로 접속해 주세요.':
     status==='denied'?'연결된 강사 계정이 없어요. 조교는 이메일로 로그인해 주세요.':
     status||params.get('login')==='retry'?'로그인을 완료하지 못했어요. 다시 시도해 주세요.':'')
-  return detail?<p role="alert" className="mb-4 text-sm text-destructive">{detail}</p>:null
+  return detail?<AlertMessage className="mb-4 text-sm text-destructive">{detail}</AlertMessage>:null
 }
 function LoginNotice({message}:{message:string}){
   return <Suspense fallback={null}><Notice message={message}/></Suspense>
@@ -72,7 +73,7 @@ export default function LoginPage() {
       </header>
       <section aria-busy={loading}>
           {!link&&<>
-            <button type="button" disabled={loading} className={kakaoButton} onClick={()=>kakao(false)}><KakaoSymbol/>강사 카카오 로그인</button>
+            <ActionControl type="button" disabled={loading} className={kakaoButton} onClick={()=>kakao(false)}><KakaoSymbol/>강사 카카오 로그인</ActionControl>
             <div className="my-5 flex items-center gap-3 text-sm font-medium text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">강사·조교 이메일 로그인</div>
           </>}
           <LoginNotice message={message}/>
@@ -102,7 +103,7 @@ export default function LoginPage() {
               {loading ? '확인 중…' : link?'확인 후 카카오 연결':'이메일로 로그인'}
             </Button>
           </form>
-          <button type="button" disabled={loading} className="mt-3 min-h-12 w-full text-sm font-semibold text-[var(--share-blue-deep)]" onClick={()=>{setMessage('');setLink(!link)}}>{link?'로그인으로 돌아가기':'처음이신가요? 강사 계정에 카카오 연결'}</button>
+          <ActionControl type="button" disabled={loading} className="mt-3 min-h-12 w-full text-sm font-semibold text-[var(--share-blue-deep)]" onClick={()=>{setMessage('');setLink(!link)}}>{link?'로그인으로 돌아가기':'처음이신가요? 강사 계정에 카카오 연결'}</ActionControl>
           {!link&&<Link href="/course" className="flex min-h-11 items-center justify-center text-sm text-muted-foreground underline">학생 로그인</Link>}
           {!link&&<p className="mt-4 text-center text-sm text-muted-foreground">
             계정이 없나요?{' '}

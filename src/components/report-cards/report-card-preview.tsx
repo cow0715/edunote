@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 import { Textarea as FieldTextarea } from '@/components/ui/textarea'
 
 import { schoolLabel } from '@/lib/school-directory'
@@ -506,13 +507,13 @@ export function ReportCardPreview({ student, card, metrics, previous, academy, c
                         className="flex-1 text-sm text-gray-700 leading-relaxed bg-transparent border-none outline-none resize-none p-0 min-h-[20px] print:appearance-none"
                         rows={2}
                       />
-                      <button
+                      <ActionControl treatment="surface"
                         type="button"
                         onClick={() => onInsightDelete?.(i)}
                         className="mt-0.5 p-0.5 rounded text-gray-300 hover:text-red-400 hover:bg-red-50 print:hidden opacity-0 group-hover:opacity-100 transition-opacity"
                       >
                         <XIcon className="h-3 w-3" />
-                      </button>
+                      </ActionControl>
                     </div>
                   ) : (
                     <p className="text-sm text-gray-700 leading-relaxed">{line.text}</p>
@@ -520,13 +521,13 @@ export function ReportCardPreview({ student, card, metrics, previous, academy, c
                 </div>
               ))}
               {isEditable && (
-                <button
+                <ActionControl treatment="surface"
                   type="button"
                   onClick={onInsightAdd}
                   className="flex items-center gap-2 px-4 py-2.5 text-xs text-gray-400 hover:text-blue-500 hover:bg-blue-50/50 w-full transition-colors print:hidden"
                 >
                   <Plus className="h-3 w-3" /> 인사이트 추가
-                </button>
+                </ActionControl>
               )}
             </div>
           </section>

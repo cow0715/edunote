@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 // share 리포트 공용 UI 프리미티브.
 // 색·간격·모션은 share-tokens.ts 의 토큰만 쓴다. 탭 파일은 여기 있는 것만 조합한다.
@@ -26,7 +27,7 @@ export function Segmented<V extends string>({ value, options, onChange, size = '
       {options.map((o) => {
         const active = o.value === value
         return (
-          <button
+          <ActionControl
             key={o.value}
             type="button"
             aria-pressed={active}
@@ -36,7 +37,7 @@ export function Segmented<V extends string>({ value, options, onChange, size = '
             } ${active && !equalWidth ? 'bg-[var(--control-selected)]' : ''} ${active ? 'text-[var(--control-on-selected)]' : 'text-[var(--share-body2)]'}`}
           >
             {o.label}
-          </button>
+          </ActionControl>
         )
       })}
     </div>
@@ -55,7 +56,7 @@ export function Chip({ children, tone = 'gray', onClick }: {
         : { background: T.box, color: T.body2 }
   const cls = 'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-bold'
   return onClick
-    ? <button type="button" onClick={onClick} className={`${cls} min-h-11 ${PRESS}`} style={style}>{children}</button>
+    ? <ActionControl type="button" onClick={onClick} className={`${cls} min-h-11 ${PRESS}`} style={style}>{children}</ActionControl>
     : <span className={cls} style={style}>{children}</span>
 }
 
@@ -119,7 +120,7 @@ export function AccordionRow({ id, header, open, onToggle, children }: {
 }) {
   return (
     <div id={id} className="scroll-mt-4">
-      <button
+      <ActionControl
         type="button"
         aria-expanded={open}
         onClick={onToggle}
@@ -127,7 +128,7 @@ export function AccordionRow({ id, header, open, onToggle, children }: {
       >
         <span className="min-w-0 flex-1">{header}</span>
         <span className="pt-1"><Chevron open={open} /></span>
-      </button>
+      </ActionControl>
       {open && children && (
         <div className="px-4 pb-4" style={{ animation: 'share-rise .25s cubic-bezier(.2,.8,.2,1) both' }}>
           {children}

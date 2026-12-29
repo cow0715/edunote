@@ -1,3 +1,4 @@
+import { DataTable } from '@/components/ui/interaction'
 import {AdminTour} from '@/components/course/admin-tour'
 import styles from './week-layout.module.css'
 import { WeekFiles } from './week-files'
@@ -72,7 +73,7 @@ export async function WeekMockExams({classId,weekId,teacher,date,resultsOnly=fal
       return <article key={exam.id} className="grid min-w-0 grid-cols-1 gap-4 border-t border-[var(--share-line)] pt-5"><div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"><h3 className="text-base font-bold">{exam.title}</h3>
         <p className="text-sm text-muted-foreground">{keys.length===45?'풀':'하프'} · {keys.length}문항 · 제출 {submitted.size}명 · 미제출 {students.size-submitted.size}명</p>{teacher&&<OmrSheet size={keys.length}/>}</div>
         {teacher && missing.length>0 && <MissingExamTypes classId={classId} weekId={weekId} exam={exam.id} tags={tags} missing={missing}/>}
-        <div className="overflow-x-auto"><table className={styles.results}>
+        <div className="overflow-x-auto"><DataTable className={styles.results}>
           <caption className="sr-only">{exam.title} 학생별 채점 현황</caption>
           <thead><tr>{['학생','OMR','제출 시각','오답 복습률','최초 점수','정답 수'].map(h=><th key={h} scope="col" className="px-3 py-2">{h}</th>)}</tr></thead>
           <tbody>{Array.from(students).sort((a,b)=>a[1].localeCompare(b[1],'ko')).map(([id,name])=>{
@@ -82,7 +83,7 @@ export async function WeekMockExams({classId,weekId,teacher,date,resultsOnly=fal
             return <tr key={id} className="border-t border-[var(--share-line)] hover:bg-muted/50 [&>td]:px-3 [&>td]:py-3"><th scope="row" className="px-3 py-2">{name}</th><td data-label="답안">{a?'제출':'미제출'}</td>
               <td data-label="제출 시각">{a?new Date(a.submitted_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'—'}</td>
               <td data-admin-tour="review" data-label="오답 복습률">{retry ? retry.label : result?'오답 없음':'대기'}</td><td data-label="최초 점수" className="font-bold text-[var(--share-blue-deep)]">{result?result.score+' / '+result.total+'점':'—'}</td><td data-label="정답 수">{result?result.correct+' / '+keys.length:'—'}</td></tr>
-          })}</tbody></table></div>
+          })}</tbody></DataTable></div>
         {!students.size && <p>이 회차에 배정된 응시 대상이 없습니다.</p>}
         {teacher&&<Correction scope={{classId,weekId}} exam={exam.id} items={keys} tags={tags} rows={Array.from(submitted,([id,a])=>({name:students.get(id)??'학생',answers:a.answers}))}/>}
       </article>

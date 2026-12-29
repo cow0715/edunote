@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import type { ReactNode } from 'react'
 import {
@@ -40,7 +41,7 @@ export function StudentMenu({view,open,questions,clinic,resources}:{
     </>
     return key==='questions'
       ? <LearningLink key={key} className={className} href={questions}>{content}</LearningLink>
-      : <button key={key} type="button" className={className} onClick={()=>open(key)}>{content}</button>
+      : <ActionControl key={key} type="button" className={className} onClick={()=>open(key)}>{content}</ActionControl>
   }
   function group(title:string,keys:Destination[]) {
     return <section className="learner-surface">

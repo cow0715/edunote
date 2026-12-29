@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, ChoiceInput } from '@/components/ui/interaction'
 import {NativeSelect} from '@/components/ui/native-select'
 import {Textarea} from '@/components/ui/textarea'
 import {confirmAction} from '@/components/ui/confirm-action'
@@ -100,7 +101,7 @@ export function NoticeCenter({dispatch={},fallback=false,incomplete,until,showHi
               </NativeSelect>
               {k==='weekly'?<NativeSelect aria-label="리포트 요일" className={select} disabled={off} value={draft.weekday} onChange={e=>setDraft({...draft,weekday:Number(e.target.value)})}>{[...'일월화수목금토'].map((day,i)=><option key={day} value={i}>{day}요일</option>)}</NativeSelect>:
                 <NativeSelect className={select} aria-label={events[k][0]+' 발송 시점'} disabled={off} value={item.time?'time':'now'} onChange={e=>change(k,{time:e.target.value==='time'?'18:00':''})}><option value="now">발생 즉시</option><option value="time">시간 지정</option></NativeSelect>}
-              {(item.time||k==='weekly')&&<input disabled={off} className="min-h-11 min-w-0 rounded-xl border bg-background px-2" type="time" aria-label={events[k][0]+' 시각'} value={item.time} onChange={e=>change(k,{time:e.target.value})}/>}
+              {(item.time||k==='weekly')&&<Input disabled={off} className="min-h-11 min-w-0 rounded-xl border bg-background px-2" type="time" aria-label={events[k][0]+' 시각'} value={item.time} onChange={e=>change(k,{time:e.target.value})}/>}
     </>
   }
   function deadline(k:'mock'|'vocab'){
@@ -108,7 +109,7 @@ export function NoticeCenter({dispatch={},fallback=false,incomplete,until,showHi
           <NativeSelect className={select} aria-label={events[k][0]+' 기한'} value={draft.rules[k].retryDays??3} onChange={e=>change(k,{retryDays:Number(e.target.value)})}>
             {Array.from({length:31},(_,day)=><option key={day} value={day}>{day?day+'일 후':'당일'}</option>)}
           </NativeSelect>
-          <input type="time" className="min-h-11 rounded-xl border bg-background px-2" aria-label={events[k][0]+' 마감 시각'} value={draft.rules[k].retryTime??'21:00'} onChange={e=>change(k,{retryTime:e.target.value})}/>
+          <Input type="time" className="min-h-11 rounded-xl border bg-background px-2" aria-label={events[k][0]+' 마감 시각'} value={draft.rules[k].retryTime??'21:00'} onChange={e=>change(k,{retryTime:e.target.value})}/>
     </>
   }
   const designKey:TalkKey=editingParent?'guardian':kind
@@ -190,7 +191,7 @@ export function NoticeCenter({dispatch={},fallback=false,incomplete,until,showHi
     <nav aria-label="알림 관리" className="grid grid-cols-3 rounded-[18px] bg-muted p-1 sm:max-w-lg">
       {([2,3,1] as const).map((id,i)=>{
         const active=tab===id||id===3&&(tab===0||tab===5)
-        return <button key={id} className={'min-h-11 rounded-[14px] text-sm font-semibold '+(active?'bg-card text-foreground':'text-muted-foreground hover:text-foreground')} aria-pressed={active} onClick={()=>navigate(id)}>{['발송 현황','발송 설정','메시지 관리'][i]}</button>
+        return <ActionControl key={id} className={'min-h-11 rounded-[14px] text-sm font-semibold '+(active?'bg-card text-foreground':'text-muted-foreground hover:text-foreground')} aria-pressed={active} onClick={()=>navigate(id)}>{['발송 현황','발송 설정','메시지 관리'][i]}</ActionControl>
       })}
     </nav>
     {tab===2&&<NoticeFeed {...{history,classId,classes,until,incomplete,smsError,showHistory}}/>}
@@ -217,7 +218,7 @@ export function NoticeCenter({dispatch={},fallback=false,incomplete,until,showHi
     </div>}
     {tab===0&&<section className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={draft.quiet} onChange={e=>setDraft({...draft,quiet:e.target.checked})}/> 야간 알림은 오전 8시로 가정 (21시~08시)</label>
+        <label className="flex min-h-11 items-center gap-2"><ChoiceInput type="checkbox" checked={draft.quiet} onChange={e=>setDraft({...draft,quiet:e.target.checked})}/> 야간 알림은 오전 8시로 가정 (21시~08시)</label>
       </div>
       {groups.map(([title,items])=><section key={title} className="grid min-w-0 gap-2">
         <h2 className="font-semibold">{title}</h2>
@@ -227,13 +228,13 @@ export function NoticeCenter({dispatch={},fallback=false,incomplete,until,showHi
           const off=!item.student&&!item.parent
           const open=expandedRule===k
           return <div key={k} className="px-3 text-sm">
-            <button type="button" className="flex min-h-16 w-full items-center gap-2 py-2 text-left" aria-expanded={open} onClick={()=>setExpandedRule(open?undefined:k)}>
+            <ActionControl type="button" className="flex min-h-16 w-full items-center gap-2 py-2 text-left" aria-expanded={open} onClick={()=>setExpandedRule(open?undefined:k)}>
               <span className="flex-1"><b>{events[k][0]}</b>
                 <span className="mt-1 block text-xs text-muted-foreground">{k==='weekly'?'매주 '+[...'일월화수목금토'][draft.weekday]+'요일':triggers[k]}</span>
               </span>
               <span className={'text-right text-xs '+(off?'text-muted-foreground':'font-medium text-primary')}>{off?'사용 안 함':[item.student?'학생':'',item.parent?'보호자':''].filter(Boolean).join(' · ')+' / '+(item.time||'즉시')}</span>
               <ChevronRight size={16} className={open?'rotate-90':''}/>
-            </button>
+            </ActionControl>
             {open&&<div className="flex flex-wrap items-center gap-2 pb-4 max-sm:[&_select]:flex-1">
               {timing(k)}
             <Button variant="outline" className="min-h-11" aria-label={events[k][0]+' 미리보기'} onClick={()=>{setKind(k);setParentDraft(false);setDialog('preview')}}>미리보기</Button>
@@ -250,9 +251,9 @@ export function NoticeCenter({dispatch={},fallback=false,incomplete,until,showHi
             const external=key==='attendance'||key==='correction'||key==='online'
             const label=key==='guardian'||key==='invite'||external?channels[key][0]:events[key][0]
             const status=external?'솔라피 관리':reviewStatus(key)
-            return <button key={key} className="flex min-h-14 w-full items-center gap-2 py-2 text-left text-sm hover:bg-muted" onClick={()=>{if(!external)choose(key);setSelected(key)}}>
+            return <ActionControl treatment="row" key={key} className="flex min-h-14 w-full items-center gap-2 py-2 text-left text-sm hover:bg-muted" onClick={()=>{if(!external)choose(key);setSelected(key)}}>
               <span className="flex-1 font-medium">{label}</span><span className={muted}>{status}</span><ChevronRight size={16}/>
-            </button>
+            </ActionControl>
           })}</div>
         </section>)}
     </div>}
@@ -392,11 +393,11 @@ function ListEditor({labels,selected=labels,update}:{labels:string[];selected?:s
       const active=i<selected.length
       return <div key={label} className="flex items-center border-b">
         <label className="flex min-h-11 flex-1 items-center gap-2">
-          <input className="size-4 accent-primary" type="checkbox" checked={active} disabled={active&&selected.length===1}
+          <ChoiceInput className="size-4 accent-primary" type="checkbox" checked={active} disabled={active&&selected.length===1}
             onChange={()=>update(active?selected.filter(v=>v!==label):[...selected,label])}/>{label}
         </label>
-        {active&&[-1,1].map(step=><button type="button" key={step} className="size-11 rounded-lg hover:bg-muted disabled:opacity-30"
-          aria-label={label+(step<0?' 위로':' 아래로')} disabled={i+step<0||i+step>=selected.length} onClick={()=>move(i,step)}>{step<0?'↑':'↓'}</button>)}
+        {active&&[-1,1].map(step=><ActionControl treatment="icon" type="button" key={step} className="size-11 rounded-lg hover:bg-muted disabled:opacity-30"
+          aria-label={label+(step<0?' 위로':' 아래로')} disabled={i+step<0||i+step>=selected.length} onClick={()=>move(i,step)}>{step<0?'↑':'↓'}</ActionControl>)}
       </div>
     })}
   </fieldset>

@@ -1,7 +1,17 @@
 /* Shared appearance tokens. Screen-only dark rules keep printed output light. */
 :root {
-  --surface-radius: 24px;
   --control-radius: 14px;
+  --action-radius: 15px;
+  --surface-radius: 24px;
+  --panel-radius: 26px;
+  --touch-target: 44px;
+  --primary-height: 52px;
+  --press-time: 140ms;
+  --notice-surface: #242A33;
+  --scrim: rgb(15 23 32 / 45%);
+  --action-danger: #C52C3A;
+  --notice-success: #85B6FF;
+  --notice-error: #FF949E;
   --upload-bg: #F5F7FA;
   --control-selected: #FFFFFF;
   --control-on-selected: #191F28;
@@ -33,6 +43,8 @@
 
 @media screen {
   :root.dark {
+    --notice-surface: #373E48;
+    --scrim: rgb(0 0 0 / 62%);
     --upload-bg: #272A30;
     --control-selected: #2D2D35;
     --control-on-selected: #E5E8EB;

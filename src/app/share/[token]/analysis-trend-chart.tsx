@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 import { NativeSelect } from '@/components/ui/native-select'
 
 import { useId, useState } from 'react'
@@ -183,13 +184,13 @@ export function AnalysisTrendChart({ types, allTypes, weeks, onTagClick, improve
       </details>
 
       {selected.wrong > 0 && (
-        <button
+        <ActionControl treatment="surface"
           type="button" aria-label={`${selected.name} 오답 ${selected.wrong}문항 보기`} onClick={() => onTagClick(selected.id, selected.name)}
           className={`${PRESS} mt-4 flex w-full items-center justify-center gap-2 rounded-[14px] px-4 py-3 text-[13px] font-extrabold`}
           style={{ background: T.control, color: T.onControl }}
         >
           오답 {selected.wrong}문항 보기 <ArrowRight size={15} aria-hidden="true" />
-        </button>
+        </ActionControl>
       )}
     </div>
   )

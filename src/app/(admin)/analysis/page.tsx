@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, DataTable } from '@/components/ui/interaction'
 import { ViewStatus } from '@/components/ui/view-status'
 import { schoolLabel } from '@/lib/school-directory'
 import {directPortalEnabled} from '@/lib/direct-portal'
@@ -23,14 +24,14 @@ type SortDirection = 'asc' | 'desc'
 
 // ── 출결 배지 ──────────────────────────────────────────────
 function AttendanceBadge({ status }: { status?: string }) {
-  if (!status) return <span className="inline-flex h-6 w-9 items-center justify-center rounded text-[10px] font-medium bg-gray-100 text-gray-400">-</span>
+  if (!status) return <span className="inline-flex h-6 w-9 items-center justify-center rounded text-[13px] font-medium bg-[var(--share-box)] text-muted-foreground">-</span>
   const map: Record<string, { label: string; cls: string }> = {
-    present: { label: '출석', cls: 'bg-blue-50 text-blue-600' },
+    present: { label: '출석', cls: 'bg-[var(--share-blue-bg)] text-[var(--share-blue-deep)]' },
     late:    { label: '지각', cls: 'bg-yellow-50 text-yellow-600' },
     absent:  { label: '결석', cls: 'bg-red-50 text-red-500' },
   }
-  const { label, cls } = map[status] ?? { label: status, cls: 'bg-gray-100 text-gray-500' }
-  return <span className={cn('inline-flex h-6 w-9 items-center justify-center rounded text-[10px] font-medium', cls)}>{label}</span>
+  const { label, cls } = map[status] ?? { label: status, cls: 'bg-[var(--share-box)] text-[var(--share-muted)]' }
+  return <span className={cn('inline-flex h-6 w-9 items-center justify-center rounded text-[13px] font-medium', cls)}>{label}</span>
 }
 
 // ── 전화번호 복사 버튼 ─────────────────────────────────────
@@ -44,10 +45,10 @@ function CopyPhone({ phone }: { phone: string | null }) {
     setTimeout(() => setCopied(false), 2000)
   }
   return (
-    <button onClick={handleCopy} className="flex items-center gap-1 text-sm text-gray-700 hover:text-blue-600 transition-colors group">
+    <ActionControl onClick={handleCopy} className="flex items-center gap-1 text-sm text-gray-700 hover:text-[var(--share-blue-deep)] transition-colors group">
       <span>{phone}</span>
-      {copied ? <Check className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 text-gray-400" />}
-    </button>
+      {copied ? <Check className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 text-muted-foreground" />}
+    </ActionControl>
   )
 }
 
@@ -157,25 +158,25 @@ function MemoTab({ studentId }: { studentId: string }) {
       </div>
 
       {isLoading ? (
-        <ViewStatus loading className="text-xs text-gray-400 text-center py-4">불러오는 중...</ViewStatus>
+        <ViewStatus loading className="text-xs text-muted-foreground text-center py-4">불러오는 중...</ViewStatus>
       ) : !memos?.length ? (
-        <p className="text-xs text-gray-400 text-center py-6">작성된 메모가 없습니다</p>
+        <p className="text-xs text-muted-foreground text-center py-6">작성된 메모가 없습니다</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {memos.map((memo) => (
-            <li key={memo.id} className="group flex items-start gap-2 rounded-lg border bg-gray-50 px-3 py-2.5">
+            <li key={memo.id} className="group flex items-start gap-2 rounded-lg border bg-[var(--share-box-on-card)] px-3 py-2.5">
               <div className="flex-1 min-w-0">
-                <p className="text-xs text-gray-400 mb-0.5">
+                <p className="text-xs text-muted-foreground mb-0.5">
                   {new Date(memo.created_at).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                 </p>
                 <p className="text-sm text-gray-800 whitespace-pre-wrap break-words">{memo.content}</p>
               </div>
-              <button
+              <ActionControl
                 onClick={() => deleteMemo(memo.id)}
                 className="opacity-0 group-hover:opacity-100 mt-0.5 text-gray-300 hover:text-red-400 transition-all shrink-0"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-              </button>
+              </ActionControl>
             </li>
           ))}
         </ul>
@@ -246,7 +247,7 @@ function StudentSheet({
           <div className="flex items-start justify-between">
             <div>
               <SheetTitle className="text-lg">{student.name}</SheetTitle>
-              <p className="text-sm text-gray-500 mt-0.5">
+              <p className="text-sm text-[var(--share-muted)] mt-0.5">
                 {[student.grade, schoolLabel(student.school)].filter(Boolean).join(' · ')}
               </p>
             </div>
@@ -254,7 +255,7 @@ function StudentSheet({
               href={`/share/${student.share_token}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-blue-600 transition-colors border rounded-md px-2.5 py-1.5"
+              className="flex items-center gap-1.5 text-xs text-[var(--share-muted)] hover:text-[var(--share-blue-deep)] transition-colors border rounded-md px-2.5 py-1.5"
             >
               <Link2 className="h-3.5 w-3.5" />
               공유 링크
@@ -263,15 +264,15 @@ function StudentSheet({
 
           <div className="mt-3 flex flex-col gap-1.5">
             <div className="flex items-center gap-2 text-sm text-gray-600">
-              <span className="w-16 shrink-0 text-gray-400 text-xs">학생</span>
+              <span className="w-16 shrink-0 text-muted-foreground text-xs">학생</span>
               <CopyPhone phone={student.phone} />
             </div>
             <div className="flex items-center gap-2 text-sm text-gray-600">
-              <span className="w-16 shrink-0 text-gray-400 text-xs">부</span>
+              <span className="w-16 shrink-0 text-muted-foreground text-xs">부</span>
               <CopyPhone phone={student.father_phone} />
             </div>
             <div className="flex items-center gap-2 text-sm text-gray-600">
-              <span className="w-16 shrink-0 text-gray-400 text-xs">모</span>
+              <span className="w-16 shrink-0 text-muted-foreground text-xs">모</span>
               <CopyPhone phone={student.mother_phone} />
             </div>
           </div>
@@ -294,12 +295,12 @@ function StudentSheet({
             {/* 성적 이력 */}
             <TabsContent value="scores" className="mt-0 p-4 flex flex-col gap-3">
               {weeks.length === 0 ? (
-                <ViewStatus className="text-sm text-gray-400 text-center py-8">등록된 주차가 없습니다</ViewStatus>
+                <ViewStatus className="text-sm text-muted-foreground text-center py-8">등록된 주차가 없습니다</ViewStatus>
               ) : (
                 <>
                   {chartData.length >= 2 && (
                     <div className="rounded-xl border bg-white p-3">
-                      <p className="text-xs text-gray-400 mb-2">시험 점수 추이</p>
+                      <p className="text-xs text-muted-foreground mb-2">시험 점수 추이</p>
                       <ResponsiveContainer width="100%" height={90}>
                         <LineChart data={chartData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
                           <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#9ca3af' }} tickLine={false} axisLine={false} />
@@ -312,14 +313,14 @@ function StudentSheet({
                         </LineChart>
                       </ResponsiveContainer>
                       <div className="flex items-center gap-3 mt-1">
-                        <span className="flex items-center gap-1 text-[10px] text-gray-500"><span className="inline-block w-4 h-0.5 bg-blue-500 rounded" />{student.name}</span>
-                        <span className="flex items-center gap-1 text-[10px] text-gray-400"><span className="inline-block w-4 border-t border-dashed border-gray-300" />반 평균</span>
+                        <span className="flex items-center gap-1 text-[13px] text-[var(--share-muted)]"><span className="inline-block w-4 h-0.5 bg-blue-500 rounded" />{student.name}</span>
+                        <span className="flex items-center gap-1 text-[13px] text-muted-foreground"><span className="inline-block w-4 border-t border-dashed border-gray-300" />반 평균</span>
                       </div>
                     </div>
                   )}
                   <div className="rounded-xl border overflow-hidden">
-                    <table className="w-full text-sm">
-                      <thead className="bg-gray-50 text-xs text-gray-500">
+                    <DataTable className="w-full text-sm">
+                      <thead className="bg-[var(--share-box-on-card)] text-xs text-[var(--share-muted)]">
                         <tr>
                           <th className="text-left px-3 py-2">차시</th>
                           <th className="text-center px-3 py-2">시험</th>
@@ -358,7 +359,7 @@ function StudentSheet({
                           )
                         })}
                       </tbody>
-                    </table>
+                    </DataTable>
                   </div>
                 </>
               )}
@@ -367,11 +368,11 @@ function StudentSheet({
             {/* 출결 이력 */}
             <TabsContent value="attendance" className="mt-0 p-4">
               {weeks.length === 0 ? (
-                <ViewStatus className="text-sm text-gray-400 text-center py-8">등록된 주차가 없습니다</ViewStatus>
+                <ViewStatus className="text-sm text-muted-foreground text-center py-8">등록된 주차가 없습니다</ViewStatus>
               ) : (
                 <div className="rounded-xl border overflow-hidden">
-                  <table className="w-full text-sm">
-                    <thead className="bg-gray-50 text-xs text-gray-500">
+                  <DataTable className="w-full text-sm">
+                    <thead className="bg-[var(--share-box-on-card)] text-xs text-[var(--share-muted)]">
                       <tr>
                         <th className="text-left px-3 py-2">차시</th>
                         <th className="text-left px-3 py-2">날짜</th>
@@ -384,7 +385,7 @@ function StudentSheet({
                         return (
                           <tr key={week.id} className="border-t">
                             <td className="px-3 py-2 font-medium text-gray-600">{week.week_number}차시</td>
-                            <td className="px-3 py-2 text-gray-500">{week.start_date ?? '-'}</td>
+                            <td className="px-3 py-2 text-[var(--share-muted)]">{week.start_date ?? '-'}</td>
                             <td className="px-3 py-2 text-center">
                               <AttendanceBadge status={status} />
                             </td>
@@ -392,7 +393,7 @@ function StudentSheet({
                         )
                       })}
                     </tbody>
-                  </table>
+                  </DataTable>
                 </div>
               )}
             </TabsContent>
@@ -426,9 +427,9 @@ function SortHeader({
 }) {
   const active = sortCol === column
   return (
-    <button
+    <ActionControl
       onClick={() => onSort(column)}
-      className={cn('flex items-center gap-0.5 hover:text-blue-600 transition-colors', active && 'text-blue-600', className)}
+      className={cn('flex items-center gap-0.5 hover:text-[var(--share-blue-deep)] transition-colors', active && 'text-[var(--share-blue-deep)]', className)}
     >
       {label}
       {active ? (
@@ -436,7 +437,7 @@ function SortHeader({
       ) : (
         <ChevronsUpDown className="h-3 w-3 opacity-40" />
       )}
-    </button>
+    </ActionControl>
   )
 }
 
@@ -489,7 +490,7 @@ const StudentRow = memo(function StudentRow({
       aria-selected={selected}
       onClick={() => onSelect(student)}
     >
-      <td className="px-4 py-3 text-gray-400 text-xs">{idx + 1}</td>
+      <td className="px-4 py-3 text-muted-foreground text-xs">{idx + 1}</td>
       <td className="px-4 py-3 font-medium text-gray-900">{student.name}</td>
       <td className="px-4 py-3">
         <Sparkline data={sparkData} />
@@ -625,22 +626,22 @@ export default function AnalysisPage() {
     <div className="flex flex-col h-full">
       {/* 헤더 */}
       <div className="flex items-center gap-2 mb-5">
-        <Users className="h-6 w-6 text-blue-600" />
+        <Users className="h-6 w-6 text-[var(--share-blue-deep)]" />
         <div>
           <h1 className="text-page font-bold text-gray-900">학생 현황</h1>
-          <p className="mt-0.5 text-sm text-gray-500">반별 학생 누적 성적 및 출결 현황</p>
+          <p className="mt-0.5 text-sm text-[var(--share-muted)]">반별 학생 누적 성적 및 출결 현황</p>
         </div>
       </div>
 
       {/* 반 선택 탭 */}
       {classesLoading ? (
         <div className="flex gap-2 mb-4">
-          {[1, 2, 3].map((i) => <div key={i} className="h-9 w-24 rounded-lg bg-gray-100 animate-pulse" />)}
+          {[1, 2, 3].map((i) => <div key={i} className="h-9 w-24 rounded-lg bg-[var(--share-box)] animate-pulse" />)}
         </div>
       ) : (
         <div className="flex flex-wrap gap-2 mb-4">
           {(classes ?? []).map((cls) => (
-            <button
+            <ActionControl
               key={cls.id}
               aria-pressed={selectedClassId === cls.id}
               onClick={() => handleClassSelect(cls.id)}
@@ -652,7 +653,7 @@ export default function AnalysisPage() {
               )}
             >
               {cls.name}
-            </button>
+            </ActionControl>
           ))}
         </div>
       )}
@@ -661,22 +662,22 @@ export default function AnalysisPage() {
       {!selectedClassId ? (
         <div className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed py-20 text-center">
           <Users className="mb-3 h-10 w-10 text-gray-300" />
-          <p className="text-sm text-gray-500">반을 선택하면 학생 현황이 표시됩니다</p>
+          <p className="text-sm text-[var(--share-muted)]">반을 선택하면 학생 현황이 표시됩니다</p>
         </div>
       ) : overviewLoading ? (
         <div className="flex flex-col gap-2">
-          {[1, 2, 3, 4, 5].map((i) => <div key={i} className="h-12 rounded-lg bg-gray-100 animate-pulse" />)}
+          {[1, 2, 3, 4, 5].map((i) => <div key={i} className="h-12 rounded-lg bg-[var(--share-box)] animate-pulse" />)}
         </div>
       ) : students.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center rounded-xl border border-dashed py-20 text-center">
           <Users className="mb-3 h-10 w-10 text-gray-300" />
-          <ViewStatus className="text-sm text-gray-500">등록된 학생이 없습니다</ViewStatus>
+          <ViewStatus className="text-sm text-[var(--share-muted)]">등록된 학생이 없습니다</ViewStatus>
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border bg-white">
-          <table className="w-full text-sm">
+          <DataTable className="w-full text-sm">
             <thead>
-              <tr className="border-b bg-gray-50 text-xs text-gray-500">
+              <tr className="border-b bg-[var(--share-box-on-card)] text-xs text-[var(--share-muted)]">
                 <th className="px-4 py-3 text-left w-10">#</th>
                 <th className="px-4 py-3 text-left min-w-[100px]">
                   <SortHeader label="이름" column="name" sortCol={sortCol} sortDir={sortDir} onSort={handleSort} />
@@ -685,19 +686,19 @@ export default function AnalysisPage() {
                 <th className="px-3 py-3 text-center w-16">
                   <div className="flex flex-col items-center gap-0.5">
                     <SortHeader label="단어" column="vocab" sortCol={sortCol} sortDir={sortDir} onSort={handleSort} className="justify-center" />
-                    {latestWeek?.start_date && <span className="text-[10px] text-gray-400 font-normal">{latestWeek.start_date.slice(5).replace('-', '/')}</span>}
+                    {latestWeek?.start_date && <span className="text-[13px] text-muted-foreground font-normal">{latestWeek.start_date.slice(5).replace('-', '/')}</span>}
                   </div>
                 </th>
                 <th className="px-3 py-3 text-center w-16">
                   <div className="flex flex-col items-center gap-0.5">
                     <SortHeader label="시험" column="reading" sortCol={sortCol} sortDir={sortDir} onSort={handleSort} className="justify-center" />
-                    {latestWeek?.start_date && <span className="text-[10px] text-gray-400 font-normal">{latestWeek.start_date.slice(5).replace('-', '/')}</span>}
+                    {latestWeek?.start_date && <span className="text-[13px] text-muted-foreground font-normal">{latestWeek.start_date.slice(5).replace('-', '/')}</span>}
                   </div>
                 </th>
                 <th className="px-3 py-3 text-center w-16">
                   <div className="flex flex-col items-center gap-0.5">
                     <SortHeader label="과제율" column="homework" sortCol={sortCol} sortDir={sortDir} onSort={handleSort} className="justify-center" />
-                    {latestWeek?.start_date && <span className="text-[10px] text-gray-400 font-normal">{latestWeek.start_date.slice(5).replace('-', '/')}</span>}
+                    {latestWeek?.start_date && <span className="text-[13px] text-muted-foreground font-normal">{latestWeek.start_date.slice(5).replace('-', '/')}</span>}
                   </div>
                 </th>
                 <th className="px-4 py-3 text-left min-w-[130px]">부 전화</th>
@@ -727,7 +728,7 @@ export default function AnalysisPage() {
                 />
               ))}
             </tbody>
-          </table>
+          </DataTable>
         </div>
       )}
 

@@ -38,7 +38,7 @@
 .hm p { white-space: pre-wrap }
 .hm h2 small { color: var(--accent); font-size: 15px }
 .hm button, .hm input, .hm textarea {
-  min-height: 42px;
+  min-height: var(--touch-target, 44px);
   padding: 8px 13px;
   border: 1px solid var(--edge);
   border-radius: var(--control-radius, 14px);
@@ -507,4 +507,17 @@
   .hm .hm-heading:has(.hm-tools) { align-items:stretch; flex-direction:column }
   .hm .hm-heading .hm-tools button { flex:1; padding-inline:3px }
   .hm .hm-heading .hm-tools svg { display:none }
+}
+
+@media screen {
+  .hm :is(input:not([type=radio],[type=checkbox],[type=file]),textarea) {
+    background:var(--wash);
+    border-color:transparent;
+    border-radius:14px;
+  }
+  .hm .primary { min-height:44px; font-weight:650 }
+  .hm [role=alert]:not(:empty) { color:var(--danger); background:var(--share-red-bg,#fee); padding:12px 14px; border-radius:14px }
+}
+@media (prefers-reduced-motion:reduce) {
+  .hm button, .hm button:active {transition:none;transform:none}
 }

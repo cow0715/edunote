@@ -1,4 +1,5 @@
 'use client'
+import { AlertMessage } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { useRef, useState } from 'react'
@@ -89,7 +90,7 @@ export function BookBundleUpload({ onBack, onAccepted }: { onBack: () => void; o
       <label className="space-y-1 text-sm"><span>분권</span><NativeSelect className="h-11 w-full rounded-lg border bg-background px-3" value={row.selection.volume} onChange={e => { requestKey.current = null; setRows(old => old.map((r,i) => i!==index?r:{...r,selection:{...r.selection,volume:e.target.value as BookVolume}})) }}>{bookVolumes(row.selection.bookCode).map(v => <option key={v} value={v}>{VOLUME_LABELS[v]}</option>)}</NativeSelect></label>
     </div></fieldset>)}
     <p className="text-xs leading-relaxed text-muted-foreground">묶음 최대 ${rows.length*5 || 20} (파일 수 × $5). 새 파일은 기존 사용액과 예약액을 포함한 총한도를 함께 씁니다. 파일별 최대 $0.50로 대표 구간을 검증하고 승인 후 전체를 처리합니다.</p>
-    {(error || issue) && <p role="alert" className="text-sm text-destructive">{error || issue}</p>}{message && <p role="status" className="text-sm">{message}</p>}
+    {(error || issue) && <AlertMessage className="text-sm text-destructive">{error || issue}</AlertMessage>}{message && <p role="status" className="text-sm">{message}</p>}
     <div className="flex flex-wrap gap-2"><Button variant="action" className="min-h-11" disabled={busy || checking || !rows.length || !!issue || !!message || year<1900 || year>2200} onClick={() => void upload()}>{busy?'묶음 접수 중…':'교재 묶음 등록 시작'}</Button><Button variant="ghost" className="min-h-11" disabled={busy} onClick={() => void upload(true)}>이전 접수 이어 확인</Button></div>
   </section>
 }
@@ -101,7 +102,7 @@ export function BookBundleHistory({ bundles, jobs = [], onOpenBook }: { bundles:
   }
   return <div className="space-y-5">{bundles.map(bundle => <section key={bundle.id} aria-label="교재 묶음 처리" className="space-y-3">
     <h2 className="text-sm font-semibold">교재 {bundle.files.length}개 묶음{bundle.state !== 'ready' && ' · 접수 준비 중'}</h2>
-    {bundle.stop_reason && !bundle.files.every(file => file.status === 'published' || registrationCount(file) !== null) && <p role="alert" className="rounded-xl bg-destructive/5 p-3 text-sm text-destructive">{bundle.stop_reason}</p>}
+    {bundle.stop_reason && !bundle.files.every(file => file.status === 'published' || registrationCount(file) !== null) && <AlertMessage className="rounded-xl bg-destructive/5 p-3 text-sm text-destructive">{bundle.stop_reason}</AlertMessage>}
     {bundle.files.map(file => {
       const count = registrationCount(file)
       const status = count !== null || file.status === 'published' ? '등록 완료'

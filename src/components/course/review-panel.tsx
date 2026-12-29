@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 import { confirmAction } from '@/components/ui/confirm-action'
 import { NativeSelect } from '@/components/ui/native-select'
 import {useEffect,useState,useTransition,type Dispatch,type SetStateAction} from 'react'
@@ -124,7 +125,7 @@ export function ReviewPanel({id,selected,onSelect,onAsset,readable,review,enable
             {list.map(item=><option key={item.code} value={item.code}>{item.name}</option>)}
           </NativeSelect>
         </label>
-        {!options?.categories.length&&<p className="text-xs text-muted-foreground">{options?.online?'목록 조회 실패 · API 권한과 허용 IP를 확인하세요.':'연동 전 예시 목록입니다. 실제 검수에 사용되지 않습니다.'} <button className="min-h-11 underline" type="button" onClick={()=>setReload(v=>v+1)}>다시 조회</button></p>}
+        {!options?.categories.length&&<p className="text-xs text-muted-foreground">{options?.online?'목록 조회 실패 · API 권한과 허용 IP를 확인하세요.':'연동 전 예시 목록입니다. 실제 검수에 사용되지 않습니다.'} <ActionControl className="min-h-11 underline" type="button" onClick={()=>setReload(v=>v+1)}>다시 조회</ActionControl></p>}
         <div className="rounded-xl bg-muted p-3 text-sm" role="status">
           <b>검수 전 자동 점검 · {!options?'확인 중':problems.length?problems.length+'건 확인 필요':'기본 항목 통과'}</b>
           {options&&<ul className="mt-1 list-disc space-y-1 pl-4">{problems.map(issue=><li key={issue}>{issue}</li>)}</ul>}

@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 
 import { useMemo, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
@@ -72,7 +73,7 @@ export function WrongNoteTab({
         {segments.map(({ id, label, count }) => {
           const active = subTab === id
           return (
-            <button
+            <ActionControl
               key={id}
               type="button"
               aria-pressed={active}
@@ -89,7 +90,7 @@ export function WrongNoteTab({
               >
                 {count}
               </span>
-            </button>
+            </ActionControl>
           )
         })}
       </div>
@@ -212,14 +213,14 @@ export function WrongNoteTab({
                               <WrongVocabRow key={va.id} answer={va} />
                             ))}
                           </div>
-                          <button
+                          <ActionControl treatment="surface"
                             type="button"
                             onClick={() => onOpenVocabList(week.id, 'all')}
                             className={`${PRESS} flex w-full items-center justify-center gap-1 border-t border-[var(--share-line)] px-5 py-3 text-[12px] font-bold text-[var(--share-blue-deep)]`}
                           >
                             이 주차 단어장 전체 보기
                             <ChevronRight className="h-3.5 w-3.5" />
-                          </button>
+                          </ActionControl>
                         </div>
                       )}
                     </section>
@@ -253,7 +254,7 @@ function CtaCard({ tone, title, hint, onClick }: {
   onClick: () => void
 }) {
   return (
-    <button
+    <ActionControl treatment="row"
       type="button"
       onClick={onClick}
       className={`${PRESS_STRONG} flex w-full items-center gap-3 rounded-[20px] px-[22px] py-[18px] text-left`}
@@ -264,7 +265,7 @@ function CtaCard({ tone, title, hint, onClick }: {
         <span className="mt-0.5 block text-[12px] opacity-70">{hint}</span>
       </span>
       <ChevronRight className="h-5 w-5 shrink-0" />
-    </button>
+    </ActionControl>
   )
 }
 

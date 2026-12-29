@@ -1,4 +1,5 @@
 'use client'
+import { AlertMessage } from '@/components/ui/interaction'
 
 import { Camera, ImagePlus } from 'lucide-react'
 import { FileUpload } from '@/components/ui/file-upload'
@@ -70,6 +71,6 @@ export function ExamPhotoButton({ weekId, studentId, disabled, onResult }: {
   return (<div className="flex flex-wrap gap-2 [&_button]:min-h-12">
     <FileUpload compact iconOnly icon={<Camera aria-hidden="true" className="size-5" />} label="카메라로 촬영" accept="image/*" capture="environment" onChange={handleFile} disabled={disabled} loading={loading} beforeSelect={beforeSelect(false)}/>
     <FileUpload compact iconOnly icon={<ImagePlus aria-hidden="true" className="size-5" />} label={loading ? 'OCR 중...' : '사진 선택'} accept="image/*,application/pdf" multiple inputRef={fileRef} onChange={handleFile} disabled={disabled} loading={loading} beforeSelect={beforeSelect(true)}/>
-    {error && <span role="alert" className="text-xs text-red-500">{error}</span>}
+    {error && <AlertMessage as="span" className="text-xs text-red-500">{error}</AlertMessage>}
   </div>)
 }

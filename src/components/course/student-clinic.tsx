@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage, ChoiceInput } from '@/components/ui/interaction'
 import { toast } from '@/components/ui/feedback'
 
 import { useEffect, useState } from 'react'
@@ -49,10 +50,10 @@ export function StudentClinic() {
     if (history.state?.clinicSheet) history.back()
   }
 
-  if (!schedule) return message ? <button type="button" className="min-h-11 text-sm" onClick={()=>{
+  if (!schedule) return message ? <ActionControl type="button" className="min-h-11 text-sm" onClick={()=>{
     setMessage('')
     setAttempt(n=>n+1)
-  }}>클리닉 · {message} 다시 불러오기</button> : <p role="status" className="px-4 py-3 text-sm text-[var(--share-muted)]">클리닉 일정 확인 중…</p>
+  }}>클리닉 · {message} 다시 불러오기</ActionControl> : <p role="status" className="px-4 py-3 text-sm text-[var(--share-muted)]">클리닉 일정 확인 중…</p>
 
   const {slots,version} = schedule
   if (!slots.length) return message ? <p role="status">{message}</p> : null
@@ -110,7 +111,7 @@ export function StudentClinic() {
         {slots.map(slot=>{
           const checked = draft?.includes(slot.id) ?? false
           return <label key={slot.id} className="flex min-h-14 cursor-pointer flex-wrap items-center gap-3 rounded-2xl bg-[var(--share-box)] px-4 py-3 text-sm has-checked:bg-[var(--share-blue-bg)] has-checked:text-[var(--share-blue-deep)] has-checked:ring-2 has-checked:ring-inset has-checked:ring-[var(--share-blue-deep)] has-disabled:cursor-default has-focus-visible:outline-2">
-            <input type="checkbox" className="peer sr-only" checked={checked} disabled={busy||slot.scheduled}
+            <ChoiceInput type="checkbox" className="peer sr-only" checked={checked} disabled={busy||slot.scheduled}
               onChange={event=>{if(draft)setDraft(event.target.checked?[...draft,slot.id]:draft.filter(id=>id!==slot.id))}}/>
             <span className="grid size-6 place-items-center rounded-full border border-[var(--share-muted)] peer-checked:border-transparent peer-checked:bg-[var(--share-blue-solid)]">
               {checked && <Check size={16} color="white" aria-hidden/>}
@@ -123,14 +124,14 @@ export function StudentClinic() {
       </div>
       <div className="sticky bottom-0 grid gap-3 bg-[var(--share-card)] pt-2">
         {changed && <p role="status" className="text-sm font-bold">{chosen.length?'저장 후 · '+summary(chosen):'모든 요일의 신청이 취소돼요.'}</p>}
-        {message && <p role="alert" className="text-sm">{message}</p>}
+        {message && <AlertMessage className="text-sm">{message}</AlertMessage>}
         <div className="flex gap-2 text-sm font-bold">
-          <button type="button" className="min-h-14 flex-1 rounded-xl bg-[var(--share-box)]" disabled={busy}
-            onClick={()=>{setMessage('');closeSheet()}}>닫기</button>
-          <button type="button" className="min-h-14 flex-[2] rounded-xl bg-[var(--share-blue-solid)] text-white disabled:opacity-50"
+          <ActionControl treatment="surface" type="button" className="min-h-14 flex-1 rounded-xl bg-[var(--share-box)]" disabled={busy}
+            onClick={()=>{setMessage('');closeSheet()}}>닫기</ActionControl>
+          <ActionControl treatment="primary" type="button" className="min-h-14 flex-[2] rounded-xl bg-[var(--share-blue-solid)] text-white disabled:opacity-50"
             disabled={busy||!changed} onClick={save}>
             {busy?'저장 중…':!chosen.length && enrolled.length?'신청 모두 취소':enrolled.length?'변경 저장':'신청하기'}
-          </button>
+          </ActionControl>
         </div>
       </div>
     </SheetContent>

@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 import { confirmAction } from '@/components/ui/confirm-action'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -204,7 +205,7 @@ export function MobileCapture({ draftKey, active, onConfirm, onBusyChange, onVie
             </>}
 
             {error && <div className="space-y-3 rounded-xl bg-[var(--share-red-bg)] p-4">
-              <p role="alert" className="text-xs leading-relaxed text-[var(--share-red)]">{error}</p>
+              <AlertMessage className="text-xs leading-relaxed text-[var(--share-red)]">{error}</AlertMessage>
               {cameraUnavailable && <Button type="button" variant="outline" disabled={!loaded || busy} className="h-11 rounded-xl shadow-none" onClick={() => { stopCamera(); cameraInput.current?.click() }}>기본 카메라로 촬영</Button>}
             </div>}
             <input ref={cameraInput} aria-label="기본 카메라로 촬영" type="file" accept="image/*" capture="environment" hidden onChange={(event) => { const files = Array.from(event.target.files ?? []); event.target.value = ''; void addFiles(files) }} />
@@ -222,21 +223,21 @@ export function MobileCapture({ draftKey, active, onConfirm, onBusyChange, onVie
                 <p className="text-sm font-bold">보관한 답안 {photos.length}장 <span className="ml-1 text-xs font-normal text-[var(--share-muted)]">눌러서 크게 확인</span></p>
                 <div className="grid grid-cols-2 gap-3">
                   {photos.map((photo, index) => <div key={photo.id} className="relative overflow-hidden rounded-xl bg-[var(--share-card)]">
-                    <button type="button" aria-label={`사진 ${index + 1} 크게 확인`} onClick={() => setSelected(photo.id)} className="w-full p-3 text-left focus-visible:outline-2">
+                    <ActionControl treatment="row" type="button" aria-label={`사진 ${index + 1} 크게 확인`} onClick={() => setSelected(photo.id)} className="w-full p-3 text-left focus-visible:outline-2">
                       {photo.blob.type.startsWith('image/') ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={photo.url} alt={`답안지 ${index + 1}`} className="aspect-[3/4] w-full rounded-lg object-contain" />
                       ) : <div className="flex aspect-[3/4] flex-col items-center justify-center gap-2"><FileText className="size-10 text-[var(--share-muted)]" /><span className="text-xs">PDF</span></div>}
                       <p className="mt-2 text-xs font-semibold">답안 {index + 1}</p><p className="mt-1 truncate text-[11px] text-[var(--share-muted)]">{photo.name}</p>
-                    </button>
-                    <button type="button" aria-label={`답안 ${index + 1} 삭제`} disabled={busy} className="absolute top-1 right-1 flex size-11 items-center justify-center rounded-full bg-[var(--share-canvas)]/90 text-[var(--share-muted)] focus-visible:outline-2" onClick={() => operate(async () => { await save(current.current.filter((item) => item.id !== photo.id)); if (!current.current.length) { setReview(false); onViewChange?.('add') } })}><X className="size-4" /></button>
+                    </ActionControl>
+                    <ActionControl treatment="icon" type="button" aria-label={`답안 ${index + 1} 삭제`} disabled={busy} className="absolute top-1 right-1 flex size-11 items-center justify-center rounded-full bg-[var(--share-canvas)]/90 text-[var(--share-muted)] focus-visible:outline-2" onClick={() => operate(async () => { await save(current.current.filter((item) => item.id !== photo.id)); if (!current.current.length) { setReview(false); onViewChange?.('add') } })}><X className="size-4" /></ActionControl>
                   </div>)}
                 </div>
               </>}
               <details className="border-t border-[var(--share-line)] pt-3 text-xs text-[var(--share-muted)]">
                 <summary className="min-h-11 cursor-pointer py-3">보관함 관리</summary>
                 <p className="py-2 leading-relaxed">이 기기·브라우저에만 보관됩니다. 채점 후 필요 없어진 사진은 정리해주세요. 브라우저 데이터를 삭제하면 복구되지 않습니다.</p>
-                <button type="button" disabled={busy} className="min-h-11 rounded-lg py-2 text-[var(--share-red)] focus-visible:outline-2" onClick={async () => { if (await confirmAction('이 주차의 보관 사진을 모두 삭제할까요?')) void operate(async () => { await save([]); setSelected(null); setReview(false); onViewChange?.('add') }) }}>보관 사진 모두 삭제</button>
+                <ActionControl treatment="surface" type="button" disabled={busy} className="min-h-11 rounded-lg py-2 text-[var(--share-red)] focus-visible:outline-2" onClick={async () => { if (await confirmAction('이 주차의 보관 사진을 모두 삭제할까요?')) void operate(async () => { await save([]); setSelected(null); setReview(false); onViewChange?.('add') }) }}>보관 사진 모두 삭제</ActionControl>
               </details>
             </>}
           </div>
@@ -269,7 +270,7 @@ export function MobileCapture({ draftKey, active, onConfirm, onBusyChange, onVie
 
           <div className="relative min-h-0 overflow-hidden bg-black">
             <video ref={attachPreview} autoPlay playsInline muted onCanPlay={() => setCameraReady(true)} aria-label="답안지 카메라 미리보기" className="absolute inset-0 h-full w-full object-contain" />
-            {error ? <p role="alert" className="absolute inset-x-4 top-2 mx-auto max-w-sm rounded-xl bg-[var(--share-red-bg)] p-3 text-sm text-[var(--share-red-deep)]">{error}</p> : (
+            {error ? <AlertMessage className="absolute inset-x-4 top-2 mx-auto max-w-sm rounded-xl bg-[var(--share-red-bg)] p-3 text-sm text-[var(--share-red-deep)]">{error}</AlertMessage> : (
               <p aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-2 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-full bg-black/65 px-3 py-1.5 text-center text-xs text-white">종이 전체가 보이게 맞춰 주세요</p>
             )}
           </div>

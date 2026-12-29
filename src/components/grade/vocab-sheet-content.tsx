@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 
 import { AnswerPhotoDialog } from './answer-photo-dialog'
@@ -112,14 +113,14 @@ export function VocabSheetContent({ row, weekId, weekScoreId, vocabAnswers, voca
       {/* 사진 채점 */}
       <div className="flex items-center gap-3 flex-wrap">
         {photoUrl && (
-          <button
+          <ActionControl treatment="surface"
             type="button"
             onClick={() => setPhotoOpen(true)}
             className="flex items-center gap-1 min-h-11 rounded-xl border px-4 py-2 text-sm text-gray-500 hover:bg-gray-100 transition-colors"
           >
             <Camera className="h-3 w-3" />
             원본 사진 보기
-          </button>
+          </ActionControl>
         )}
       </div>
 
@@ -139,14 +140,14 @@ export function VocabSheetContent({ row, weekId, weekScoreId, vocabAnswers, voca
             {(() => {
               const regradeCount = editableVocab.filter((a) => dirtyIds.has(a.id) && !a.teacher_locked).length
               return regradeCount > 0 ? (
-                <button
+                <ActionControl treatment="surface"
                   type="button"
                   onClick={regrade}
                   disabled={regrading || saving}
                   className="min-h-11 text-xs px-3 rounded-xl bg-[var(--share-blue-bg)] text-[var(--share-blue)] hover:bg-[var(--share-blue-bg)] disabled:opacity-50 font-medium"
                 >
                   {regrading ? '채점 중…' : `재채점 (${regradeCount}개)`}
-                </button>
+                </ActionControl>
               ) : null
             })()}
           </div>
@@ -187,7 +188,7 @@ export function VocabSheetContent({ row, weekId, weekScoreId, vocabAnswers, voca
                 <span id={'vocab-verdict-'+a.id} className="sr-only">
                   {a.number}번 {a.is_correct ? '정답' : '오답'} 판정 변경
                 </span>
-                <button
+                <ActionControl treatment="surface"
                   type="button"
                   disabled={regrading || saving}
                   aria-describedby={'vocab-verdict-'+a.id}
@@ -209,7 +210,7 @@ export function VocabSheetContent({ row, weekId, weekScoreId, vocabAnswers, voca
                   className={cn('size-11 shrink-0 rounded-xl text-center font-bold hover:bg-muted sm:size-8', a.is_correct ? 'text-emerald-700 dark:text-emerald-300' : 'text-destructive')}
                 >
                   {a.is_correct ? '✓' : '✗'}
-                </button>
+                </ActionControl>
               </>
             )
 

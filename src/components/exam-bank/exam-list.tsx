@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 import { ViewStatus } from '@/components/ui/view-status'
 import { confirmAction } from '@/components/ui/confirm-action'
 
@@ -79,7 +80,7 @@ export function ExamList({ selectedId, onOpenBook, onRegister }: { selectedId?: 
   })
 
   if (isLoading) return <ViewStatus loading className="text-sm text-muted-foreground">불러오는 중...</ViewStatus>
-  if (error) return <div role="alert"><p>{error.message}</p><Button onClick={() => void refetch()}>다시 불러오기</Button></div>
+  if (error) return <AlertMessage as="div"><p>{error.message}</p><Button onClick={() => void refetch()}>다시 불러오기</Button></AlertMessage>
   if (!exams?.length) return <div className="space-y-3"><ViewStatus className="text-sm text-muted-foreground">등록된 자료가 없습니다.</ViewStatus>{onRegister && <Button onClick={onRegister}>자료 등록</Button>}</div>
   const visible = exams.filter((exam) => kind === 'all' || (kind === 'book' ? exam.material_kind === 'textbook' : exam.material_kind !== 'textbook'))
 
@@ -98,7 +99,7 @@ export function ExamList({ selectedId, onOpenBook, onRegister }: { selectedId?: 
                 <FileText className="h-4 w-4 text-foreground" />
               </div>
               {/* 정보 */}
-              <button
+              <ActionControl
                 aria-expanded={isExpanded}
                 className="min-h-11 min-w-0 flex-1 text-left"
                 onClick={() => setExpandedId(isExpanded ? null : exam.id)}
@@ -111,35 +112,35 @@ export function ExamList({ selectedId, onOpenBook, onRegister }: { selectedId?: 
                   <span className="text-xs text-muted-foreground">{exam.material_kind === 'textbook' ? `교재${exam.exam_year ? ` · ${exam.exam_year}학년도` : ''}` : `${exam.exam_year}년 ${exam.exam_month}월 · 고${exam.grade}`}</span>
                   <span className="text-xs font-medium text-foreground">{qCount}문항</span>
                 </div>
-              </button>
+              </ActionControl>
               {/* 액션 버튼 */}
               <div className="flex w-full shrink-0 flex-wrap items-center justify-end gap-0.5 sm:w-auto">
                 {exam.material_kind === 'textbook' && onOpenBook && books.data?.documents.find((d) => d.exam_bank_id === exam.id) && <Button variant="ghost" size="sm" className="min-h-11" onClick={() => onOpenBook(books.data!.documents.find((d) => d.exam_bank_id === exam.id)!.id)}>분류·처리 상세</Button>}
-                <button
+                <ActionControl treatment="icon"
                   onClick={() => setExpandedId(isExpanded ? null : exam.id)}
                   aria-label={isExpanded ? `${exam.title} 접기` : `${exam.title} 문항 보기`}
                   className="min-h-11 min-w-11 rounded-xl p-3 text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
                   {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                </button>
+                </ActionControl>
                 {exam.material_kind !== 'textbook' && <FetchStatsButton examId={exam.id} formType={exam.form_type || '홀수형'} />}
                 {exam.material_kind !== 'textbook' && (
-                <button
+                <ActionControl treatment="icon"
                   onClick={() => setExplanationTarget(exam.id)}
                   className="min-h-11 min-w-11 rounded-xl p-3 text-muted-foreground hover:bg-muted hover:text-foreground"
                   aria-label={exam.title+" 해설 PDF 업로드"}
                   title="해설 PDF 업로드"
                 >
                   <BookOpen className="h-4 w-4" />
-                </button>
+                </ActionControl>
                 )}
-                <button
+                <ActionControl treatment="icon"
                   onClick={async () => { if (await confirmAction('이 자료와 모든 문항을 삭제하시겠습니까?')) deleteMutation.mutate(exam.id) }}
                   aria-label={`${exam.title} 삭제`}
                   className="min-h-11 min-w-11 rounded-xl p-3 text-muted-foreground hover:bg-muted hover:text-destructive"
                 >
                   <Trash2 className="h-4 w-4" />
-                </button>
+                </ActionControl>
               </div>
             </div>
             {isExpanded && (

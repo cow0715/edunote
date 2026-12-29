@@ -1,14 +1,12 @@
 /* Shared application controls. Keep OS pickers and native form semantics. */
 :root {
-  --notice-surface: #242a33;
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23667382' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 @media screen {
   .dark {
-    --notice-surface: #373e48;
     --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23abb5c1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
-  select[data-slot="native-select"]:not([multiple],[size]) {
+  select[data-slot="native-select"]:not([multiple],[size]:not([size="1"])) {
     appearance: none;
     background-image: var(--select-arrow);
     background-size: 16px 16px;
@@ -39,17 +37,17 @@
   }
   .app-confirm {
     margin:auto; width:min(calc(100% - 32px),380px); max-height:85dvh; overflow:auto;
-    border-radius:24px; background:var(--card); color:var(--foreground); padding:24px; pointer-events:auto;
+    border-radius:var(--surface-radius); background:var(--card); color:var(--foreground); padding:24px; pointer-events:auto;
   }
-  .app-confirm::backdrop { background:rgb(15 23 32 / 45%); }
+  .app-confirm::backdrop { background:var(--scrim); }
   .app-confirm h2 { font-size:19px; font-weight:700; line-height:1.5; white-space:pre-line; overflow-wrap:anywhere; }
   .app-confirm footer { display:flex; gap:8px; margin-top:24px; }
-  .app-confirm button { flex:1; min-height:48px; border-radius:14px; font-weight:600; color:var(--foreground); background:var(--muted); }
+  .app-confirm button { flex:1; min-height:var(--primary-height); border-radius:var(--action-radius); font-weight:600; color:var(--foreground); background:var(--muted); }
   .app-confirm button:last-child { color:white; background:var(--share-blue-solid); }
-  .app-confirm[data-danger=true] button:last-child { background:#c52c3a; }
+  .app-confirm[data-danger=true] button:last-child { background:var(--action-danger); }
 }
 @media (forced-colors: active) {
-  select[data-slot="native-select"]:not([multiple],[size]) { appearance:auto; background-image:none; padding-right:8px; }
+  select[data-slot="native-select"]:not([multiple],[size]:not([size="1"])) { appearance:auto; background-image:none; padding-right:8px; }
 }
 @media (pointer:coarse) {
   :where(button[data-slot=button], [data-slot=select-trigger], select[data-slot=native-select], input[type=time], input[type=date]) { min-height:44px; }
