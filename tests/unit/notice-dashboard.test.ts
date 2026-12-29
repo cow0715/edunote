@@ -23,3 +23,17 @@ it('blocks dispatch on pause or lookup error and separates correction from arriv
     expect(db.rpc).not.toHaveBeenCalled()
   }finally{vi.unstubAllEnvs()}
 })
+
+it.each(['homework','vocab'] as const)('checks the shared %s pause before any recipient lookup',async kind=>{
+  vi.clearAllMocks()
+  vi.stubEnv('COURSE_REVIEW_TEACHER_ID','t')
+  try{
+    db.maybeSingle.mockResolvedValueOnce({data:{config:{paused:true}}}).mockResolvedValueOnce({data:null})
+    expect(await noticeRecipients(kind,'e',['s'],false)).toMatchObject([{mobile:null,reason:'paused'}])
+    expect(db.match).toHaveBeenCalledWith({teacher_id:'t',scope:'dispatch:'+kind})
+    expect(db.rpc).not.toHaveBeenCalled()
+    db.rpc.mockResolvedValueOnce({data:[]})
+    await noticeRecipients(kind,'e',['s'],false)
+    expect(db.rpc).toHaveBeenCalledWith('course_notice_recipients',expect.objectContaining({p_record:false,p_kind:kind}))
+  }finally{vi.unstubAllEnvs()}
+})

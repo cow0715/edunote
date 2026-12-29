@@ -1,4 +1,4 @@
-import {allowed} from '@/lib/week-policy'
+import {allowed,dueLabel,finalized} from '@/lib/week-policy'
 import { paper,myAttempt } from '@/app/course/online/service'
 import { OnlineTest,Waiting } from '@/app/course/online/student'
 import { displayed } from '@/app/course/online/model'
@@ -30,7 +30,7 @@ export default async function StudentTaskPage({params}:{params:Promise<{kind:str
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
   if(kind==='homework'){
     const {data:week,error}=await db.from('week')
-      .select('id,class_id,week_number,start_date,course_tasks,class!inner(learning_mode),course_homework_sheet(id,revision,submitted,completed,remaining)')
+      .select('id,class_id,week_number,start_date,course_policy,course_tasks,class!inner(learning_mode),course_homework_sheet(id,revision,submitted,completed,remaining)')
       .eq('id',id).in('class_id',classes).lte('start_date',today)
       .eq('course_homework_sheet.student_id',studentId).maybeSingle()
     if(error) throw error
@@ -39,7 +39,8 @@ export default async function StudentTaskPage({params}:{params:Promise<{kind:str
     const tasks: string[]=week.course_tasks
     const sheet=week.course_homework_sheet[0]
     return <TaskScreen title="이번 주 과제" week={week.week_number} kind="과제 체크">
-      {sheet && (!sheet.submitted||!sheet.remaining.length) ? <>
+      <p className="text-sm text-muted-foreground">{dueLabel(week.course_policy,!!sheet)}</p>
+      {finalized(week.course_policy)?<p>제출이 종료됐어요. 완료 {sheet?.completed?.length??0} / {tasks.length}개</p>:sheet && (!sheet.submitted||!sheet.remaining.length) ? <>
         <p role="status">{sheet.submitted?'모든 과제를 완료했어요.':'선생님이 과제 기록을 확인하고 있어요.'}</p>
         <ul className="my-3 divide-y rounded-xl border px-4">
           {[...sheet.completed,...sheet.remaining].map(item=><li key={item} className="flex min-h-11 items-center justify-between gap-3 py-2">
@@ -63,9 +64,11 @@ export default async function StudentTaskPage({params}:{params:Promise<{kind:str
     if(!attempt&&!allowed(week.course_policy,'mock'))return <TaskScreen title={exam.title} week={week.week_number} kind="답안 입력 불가"><p>모의고사 답안 입력 기간이 아닙니다.</p></TaskScreen>
     if(!attempt && !await canStartExam(studentId,week.class_id,week.start_date,week.id,'mock')) notFound()
     if(!attempt) return <TaskScreen title={exam.title} week={week.week_number} kind="모의고사 답안지" omrSize={exam.items.length}>
+      <p className="text-sm text-muted-foreground">{dueLabel(week.course_policy,false)}</p>
       <StudentOmr classId={week.class_id} weekId={week.id} id={studentId} exam={id} size={exam.items.length}/>
     </TaskScreen>
     const rounds=attempt.retry_rounds
+    if(finalized(week.course_policy))return <TaskScreen title={exam.title} week={week.week_number} kind="최종 종료"><p>답안과 복습 기록은 학습 기록에서 확인해 주세요.</p></TaskScreen>
     const left=pendingMock(exam.items,attempt.answers,rounds??[])
     if(!rounds||!left.length) return <TaskScreen title={exam.title} week={week.week_number} kind="답안 제출 완료">
       <p role="status">{left.length?'최초 답안을 저장했어요.':rounds?.length?'오답 복습 완료':'모든 문제를 맞혔어요.'}</p>
@@ -83,6 +86,7 @@ export default async function StudentTaskPage({params}:{params:Promise<{kind:str
         textStyles={paper.text_styles} wrong={wrong} fallback="/course"/>
     }
     return <TaskScreen title={exam.title} week={week.week_number} kind="모의고사 오답 복습">
+      <p className="text-sm text-muted-foreground">{dueLabel(week.course_policy,true)}</p>
       <MockRetryFields classId={week.class_id} weekId={week.id} exam={id} revision={rounds.length}
         left={left} items={items} paperFor={n=>paper?.items?.[n-1]?.seat===n?<PackageReview question={paper.items[n-1]} part="paper" tokens={paper.tokens} assets={paper.assets} textStyles={paper.text_styles}/>:null}/>
     </TaskScreen>
@@ -103,7 +107,7 @@ export default async function StudentTaskPage({params}:{params:Promise<{kind:str
   if(!check && !await canStartExam(studentId,week.class_id,week.start_date,week.id,'vocab')) notFound()
   if(online?.published_at&&!check){
     if(response?.status==='graded')return <Waiting id={id} failed={false}/>
-    return <OnlineTest key={id} id={id} title={test.title}
+    return <OnlineTest due={dueLabel(week.course_policy,false)} key={id} id={id} title={test.title}
       items={online.items.map(({prompt,source,options})=>({prompt,source,options}))}
       initial={response?{revision:response.revision,answers:response.answers}:null}/>
   }
@@ -113,8 +117,10 @@ export default async function StudentTaskPage({params}:{params:Promise<{kind:str
   const marks=(check?.marked_items ?? []) as SelfMark[]
   const selfCheck=<VocabPaper fields={fields} items={items} initial={marks.filter(m=>m.missed).map(m=>m.id)}/>
   return <TaskScreen title={test.title} week={week.week_number} kind={!check?'단어 자가채점':rounds.length>1?'단어 재시험':'단어시험'}>
+    {finalized(week.course_policy)?<p>최종 종료 · 자가채점 {marks.filter(m=>!m.missed).length} / {marks.length}개</p>:<>
+    <p className="text-sm text-muted-foreground">{dueLabel(week.course_policy,rounds.length>1||!!rounds[0]?.every(x=>x.verdict))}</p>
     {check ? <><StudentVocabQuiz dedicated rounds={rounds} fields={fields}/>
-      {!rounds.length && <details className="mt-4"><summary className="min-h-11">자가채점 수정</summary>{selfCheck}</details>}</> : selfCheck}
+      {!rounds.length && <details className="mt-4"><summary className="min-h-11">자가채점 수정</summary>{selfCheck}</details>}</> : selfCheck}</>}
     {online?.published_at&&response?.status==='graded'&&response.verdicts&&
       <details className="my-4 rounded-panel bg-card px-4">
         <summary className="cursor-pointer py-4 font-semibold">첫 시험 결과 · {response.verdicts.filter(Boolean).length} / {online.items.length}개</summary>

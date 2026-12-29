@@ -172,12 +172,12 @@ it('counts previous retries without marking the latest passing score as failed',
 })
 
 it('keeps the pending roster and returns to the last student',()=>{
-  const rows=['a','b','c'].map((id,i)=>({id,name:'학생'+id,attendance:i===2?'absent':'',note:null,homework:'미접수',
+  const rows=['a','b','c'].map((id,i)=>({id,name:'학생'+id,attendance:i===2?'absent':'',note:null,assignedTasks:true,homework:'미접수',
     mock:[{title:'모의',assigned:true,score:null,retry:null,answers:[]}],vocab:[]}))
   const view=<WeekOverview questions={4} policy={null} titles={['모의']} classId="c" weekId="w" date="2026-12-10" rows={rows}/>
   render(view)
   expect(screen.getByRole('link',{name:/반 전체 미답변 질문 4건/}).getAttribute('href')).toContain('records?tab=questions')
-  expect(screen.getByRole('button',{name:'숙제 확인 필요 3'})).toBeTruthy()
+  expect(screen.getByRole('button',{name:'숙제 확인 필요 2'})).toBeTruthy()
   fireEvent.click(screen.getByRole('button',{name:'미입력 2'}))
   expect(screen.queryByRole('link',{name:'학생c'})).toBeNull()
   expect(screen.getByText('시험 상태를 눌러 상세 보기')).toBeTruthy()

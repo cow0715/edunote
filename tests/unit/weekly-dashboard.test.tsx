@@ -16,10 +16,16 @@ const mock = (own:boolean,attempted:boolean,visible=true)=>mockWorkRow({
 describe('역할별 홈',()=>{
   it('완료된 결과는 접고 남은 복습 동작만 한 번 표시한다',()=>{
     const html=home([mock(true,true)])
-    expect(html).toContain('이번 주 학습 완료')
+    expect(html).toContain('오답 복습이 남았어요')
     expect(html).toMatch(/남은 오답 1문제 다시 풀기.*<details.*완료 내역.*0 \/ 10점/)
     expect(html.match(/href="#review"/g)).toHaveLength(1)
     expect(html).not.toContain('<details open')
+  })
+  it('최종 종료된 미제출은 완료로 세지 않는다',()=>{
+    const html=home([{id:'h',week:'w',status:'ended',pending:false,name:'과제',body:'최종 종료 · 제출 불가'}])
+    expect(html).toContain('종료된 학습이 있어요')
+    expect(html).toContain('0 / 1 완료')
+    expect(html).not.toContain('data-next-task')
   })
   it('미응시 시험을 숙제와 완료 내역보다 앞에 둔다',()=>{
     const html=home([{id:'h',week:'w',status:'homework',pending:true,name:'숙제',body:'남은 범위'},mock(true,false)])

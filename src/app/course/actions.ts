@@ -1,6 +1,6 @@
 'use server'
 
-import { allowed,readPolicy } from '@/lib/week-policy'
+import { allowed,readPolicy,finalized } from '@/lib/week-policy'
 import { paper as onlinePaper } from './online/service'
 import { dayLabel, missingPaper, validateSheet } from '@/lib/homework-sheet'
 import { reviseHomework } from '@/lib/homework-progress'
@@ -95,6 +95,8 @@ async function mutate(f:FormData) {
       checked((await db.from('course_activity').insert({week_id:weekId,student_id:ownStudent,kind:'question',title,url:null})).error)
       return '질문을 등록했어요.'
     }
+    if((quizOp||op==='vocabCheck'||op==='attempt'||op==='mockRetry'||op==='studentHomework')&&finalized(weekResult.data.course_policy))
+      throw new Error('최종 종료된 주차입니다. 선생님께 연장을 요청해 주세요.')
     if(quizOp || op==='vocabCheck' || op==='attempt' || op==='mockRetry'){
       // A form opened before a schedule change must follow the same date gate as the task page.
       const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())

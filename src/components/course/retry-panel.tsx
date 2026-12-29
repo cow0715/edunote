@@ -37,7 +37,7 @@ export function RetryPanel({classId,weekId,kind,title,rows}:{classId:string;week
       {data&&<fieldset disabled={busy} className="grid min-w-0 gap-3" onChange={()=>setMessage('')}>
         <p className="text-muted-foreground">수업일 {data.date} · 이번 주차 {kind==='mock'?'모의고사':'단어시험'}에만 적용돼요.</p>
         {kind==='vocab'&&<label>시험 범위<Input maxLength={80} placeholder={title} value={range} onChange={e=>setRange(e.target.value)}/><small>비워두면 시험 제목을 사용해요.</small></label>}
-        <label>응시 기한 (한국 시간)<Input type="datetime-local" className="min-w-0 w-full" min={data.date+'T00:00'} value={due} onChange={e=>setDeadline(e.target.value)}/></label>
+        <p className="text-sm text-muted-foreground">아래 시각은 문구 예시용이에요. 실제 보완 기한은 입력·공개 설정에서 정해요.</p><label>응시 기한 (한국 시간)<Input type="datetime-local" className="min-w-0 w-full" min={data.date+'T00:00'} value={due} onChange={e=>setDeadline(e.target.value)}/></label>
         <div className="flex flex-wrap items-center justify-between gap-2">
           {deadline?<Button variant="secondary" onClick={()=>setDeadline('')}>기본 기한으로 복원</Button>:<span>기본 기한 적용 중</span>}
           <Button disabled={due<data.date} onClick={()=>load(true)}>이번 주차에 저장</Button>

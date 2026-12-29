@@ -30,15 +30,23 @@ export function Policy({scope,value,date,kind,legacyMock=[],now=0,caption}:{capt
  const [saving,setSaving]=useState(false)
  const initial={...(value??{mock:'open',vocab:'open',parent:'open'}),...(kind?{[kind]:!value||value[kind]==='open'||(value[kind].includes('T')&&Date.parse(value[kind])<=now)?'ended':'open'}:{})}
  const mixed=!value&&legacyMock.includes(false)
- const short=kind&&!mixed&&!Object.values(initial).some(v=>v.includes("T"))
+ const short=kind&&!value?.lockAt&&!mixed&&!['mock','vocab','parent'].some(k=>initial[k as 'mock'|'vocab'|'parent'].includes('T'))
  const action=kind&&initial[kind]==='ended'?'입력 마감하기':kind&&value?.[kind]==='ended'?'입력 다시 열기':'입력 열기'
- return <Dialog open={open} onOpenChange={next=>{if(!saving)setOpen(next)}}><DialogTrigger asChild><Button variant={caption?'action':kind?'default':'outline'} size="sm" className="min-h-11 px-2.5 text-[13px] font-semibold max-[360px]:px-1.5" aria-label={caption??(kind?(kind==='mock'?'모의고사':'단어 시험')+' '+action:'입력·공개 설정')}>{caption??(kind?action:'공개 설정')}</Button></DialogTrigger>
- <DialogContent showCloseButton={false} className="max-h-[90dvh] overflow-y-auto overscroll-contain pt-0 max-sm:px-4" aria-describedby={undefined}><WeekDialogHeader disabled={saving}>{kind?(kind==='mock'?'모의고사':'단어 시험')+(initial[kind]==='ended'?' 입력 마감':' 입력 열기'):'시험 입력과 학부모 공개'}</WeekDialogHeader>
- <p className="text-sm text-muted-foreground">{date} · 한국 시간 기준입니다. 마감 후에도 모의고사 복습과 단어 재시험은 가능해요.</p>
+ return <Dialog open={open} onOpenChange={next=>{if(!saving)setOpen(next)}}><DialogTrigger asChild><Button variant={caption?'action':kind?'default':'outline'} size="sm" className="min-h-11 px-2.5 text-[13px] font-semibold max-[360px]:px-1.5" aria-label={caption??(kind?(kind==='mock'?'모의고사':'단어 시험')+' '+action:'입력·공개 설정')}>{caption??(kind?action:'기한·공개 설정')}</Button></DialogTrigger>
+ <DialogContent showCloseButton={false} className="max-h-[90dvh] overflow-y-auto overscroll-contain pt-0 max-sm:px-4" aria-describedby={undefined}><WeekDialogHeader disabled={saving}>{kind?(kind==='mock'?'모의고사':'단어 시험')+(initial[kind]==='ended'?' 입력 마감':' 입력 열기'):'학습 기한과 공개 설정'}</WeekDialogHeader>
+ <p className="text-sm text-muted-foreground">{date} · 한국 시간 기준입니다. 입력 마감 후에도 보완할 수 있고, 최종 종료부터 학생 제출이 잠겨요.</p>
  {mixed&&<p className="text-sm">저장하면 두 시험에 같은 학부모 공개 기준이 적용됩니다. {mixed&&'현재 비공개인 모의고사가 있어요. 공개 범위를 직접 선택해 주세요.'}</p>}
  <ActionForm onPendingChange={setSaving} fields={{...scope,op:'weekPolicy',previousPolicy:JSON.stringify(value??null)}} label={short?(initial[kind]==='ended'?'입력 마감 확인':'입력 열기 확인'):'설정 저장'} onSaved={()=>setOpen(false)}>
- {short&&<p className="text-sm">{initial[kind]==='ended'?'학생이 새로 제출할 수 없게 됩니다.':'학생이 지금부터 제출할 수 있습니다.'} {initial.parent==='after'&&initial.mock==='ended'&&initial.vocab==='ended'?'두 시험이 모두 마감되어 학부모에게 성적이 공개됩니다.':initial.parent==='after'?'두 시험이 모두 마감될 때까지 학부모에게 성적이 보이지 않습니다.':'학부모 공개 범위는 유지됩니다.'}</p>}
+ {short&&<p className="text-sm">{initial[kind]==='ended'?'학생이 새로 제출할 수 없게 됩니다.':'학생이 지금부터 제출할 수 있습니다.'} {initial.parent==='after'&&[initial.mock,initial.vocab].every(v=>v==='ended'||v==='off')?'실시 시험이 모두 마감되어 학부모에게 성적이 공개됩니다.':initial.parent==='after'?'실시 시험이 모두 마감될 때까지 학부모에게 성적이 보이지 않습니다.':'학부모 공개 범위는 유지됩니다.'}</p>}
  {(['mock','vocab','parent'] as const).map((k,i)=>short?<input type="hidden" key={k} name={k} value={initial[k]}/>:<Mode key={k} name={k} title={['모의고사 답안','단어시험 결과','학부모 성적'][i]} initial={mixed&&k==='parent'?'':initial[k]}/>)}
+ <fieldset hidden={!!short} className="grid min-w-0 gap-3 border-t pt-4">
+   <legend className="font-semibold">주차 학습 기한</legend>
+   <p className="text-sm text-muted-foreground">빈칸은 제한 없음이에요. 최초 제출과 보완 기한 이후에도 제출할 수 있어요. 최종 종료는 시험·복습·학생 직접 제출 과제를 모두 잠가요. 시각을 지우면 종료를 해제해요.</p>
+   {(['firstDue','followDue','lockAt'] as const).map((key,i)=><label key={key} className="grid min-w-0 gap-1 text-sm font-medium">{['최초 제출 기한','보완 기한','최종 종료'][i]}
+     <FieldInput type="datetime-local" className="min-h-11 min-w-0 w-full text-base" name={key} min={date?date+'T00:00':undefined} defaultValue={value?.[key]?.slice(0,16)??''}/>
+   </label>)}
+   <p className="text-sm text-muted-foreground">한 종류만 진행하면 나머지는 미실시로 설정하세요. 기한을 저장해도 독촉 알림은 예약되지 않아요.</p>
+ </fieldset>
  </ActionForm></DialogContent></Dialog>
 }
 function Mode({name,title,initial}:{name:string;title:string;initial:string}){
@@ -46,7 +54,7 @@ function Mode({name,title,initial}:{name:string;title:string;initial:string}){
  return <div className="grid gap-2 py-2"><label className="grid gap-1 text-sm font-medium">{title}
  <NativeSelect required name={name} className="h-11 min-w-0 rounded-xl border bg-background px-3 text-base sm:text-sm" value={mode} onChange={e=>set(e.target.value)}>
  {!initial&&<option disabled value="">공개 범위 선택</option>}<option value="closed">{name==='parent'?'비공개':'입력 전'}</option><option value="open">{name==='parent'?'공개':'입력 열기'}</option>
- {name==='parent'?<option value="after">두 시험 마감 시</option>:<option value="ended">입력 마감</option>}<option value="time">수업일 시각 예약</option></NativeSelect></label>
+ {name==='parent'?<option value="after">실시 시험 마감 시</option>:<><option value="ended">입력 마감</option><option value="off">미실시</option></>}<option value="time">수업일 시각 예약</option></NativeSelect></label>
  {mode==='time'&&<FieldInput required type="time" aria-label={title+' 예약 시각'} className="h-11 min-w-0 rounded-xl border px-3 text-base sm:text-sm" name={name+'Time'} defaultValue={initial.slice(11,16)}/>}</div>
 }
 export function OmrSheet({size}:{size:number}){

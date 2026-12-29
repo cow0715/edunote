@@ -100,7 +100,7 @@ export async function AssistantRoster({classId,result,weekId,fromTab,record}:{cl
       </form>
     </details>
     <details className="rounded-xl border px-4"><summary className="cursor-pointer py-4 font-semibold">알림 예정 및 보류 이력</summary>
-      <h2 className="font-bold">예정 조건 · 실제 발송 중지</h2>
+      <h2 className="font-bold">시뮬레이션 · 실제 발송 상태는 알림 관리에서 확인</h2>
       {plan.conditional.map(r=><p key={r.kind}>{events[r.kind][0]} · {r.audience} · {r.timing}</p>)}
       {plan.scheduled.map(r=><p key={r.id}>{r.name} · {r.role} · {r.time} · {r.status}</p>)}
       {!plan.scheduled.length&&!plan.conditional.length&&<p>예정된 알림이 없습니다.</p>}

@@ -1,5 +1,5 @@
 import { ViewStatus } from '@/components/ui/view-status'
-import {allowed} from '@/lib/week-policy'
+import {allowed,dueLabel,finalized} from '@/lib/week-policy'
 import {onlineList} from '@/app/course/online/service'
 import { classifyCourseItems } from '@/lib/course-taxonomy'
 import { loadCourseTags } from '@/lib/course-taxonomy-server'
@@ -181,7 +181,7 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
   const activeSheets = studentHome ? sheets : guardianHome ? overview?.familySheets : undefined
   if (!availableTests.length && !course.courseWeeks.length && !activeSheets?.length && !(studentHome&&started.some(week=>course.studentHomeworkClasses.has(week.class_id)&&course.examWeeks.has(week.id)&&week.course_tasks?.length))) return null
   const tasks = started.flatMap(week => {
-    const mocks = exams.filter(e=>e.week_id===week.id&&(!own||allowed(week.course_policy,'mock')||attempts.some(a=>a.exam_id===e.id))).slice(0,all?undefined:1).map((exam):WorkRow => {
+    const mocks = exams.filter(e=>e.week_id===week.id&&(!own||(finalized(week.course_policy)&&week.course_policy?.mock!=='off')||allowed(week.course_policy,'mock')||attempts.some(a=>a.exam_id===e.id))).slice(0,all?undefined:1).map((exam):WorkRow => {
       const attempt=attempts.find(a=>a.exam_id===exam.id)
       const rounds:MockRound[]|undefined=attempt?.retry_rounds
       const left=rounds&&(own||exam.results_public)?pendingMock(exam.items,attempt!.answers,rounds).length:0
@@ -191,7 +191,7 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
         own, studentHome, overview:!!overview, href:'/course/task/omr/'+exam.id,
       })
     })
-    const vocab = availableTests.filter(t=>t.week_id===week.id && (own?(allowed(week.course_policy,'vocab')||recorded.has(t.id)||submitted(t.id)):allowed(week.course_policy,'parent')) && t.vocab_test_item.length).slice(0,all?undefined:1).map((test):WorkRow => {
+    const vocab = availableTests.filter(t=>t.week_id===week.id && (own?((finalized(week.course_policy)&&week.course_policy?.vocab!=='off')||allowed(week.course_policy,'vocab')||recorded.has(t.id)||submitted(t.id)):allowed(week.course_policy,'parent')) && t.vocab_test_item.length).slice(0,all?undefined:1).map((test):WorkRow => {
       const state=online.get(test.id)
       if(state&&own&&!recorded.has(test.id)){
         const waiting=submitted(test.id)
@@ -213,7 +213,7 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
       const note = status==='passed' ? (rounds.length>1?(rounds.length-1)+'차 재시험 통과':'통과') : status==='review' ? '조교 확인 중'
         : status==='retry' ? (own?'오답 '+wrong+'개':'재시험 대기') : status==='open' ? '응시 중' : '결과 입력 전'
       const task=studentHome&&pending?{name:'단어시험',detail:test.title,note:marks?marks.filter(m=>!m.missed).length+' / '+marks.length+'개 · '+note:note}:undefined
-      return {id:test.id,week:week.id,pending,name:'단어시험',completedLabel:test.title,resultHref:state&&own?'/course/task/vocab/'+test.id:undefined,status:status==='passed'?'done':status,body:<>
+      return {id:test.id,week:week.id,pending,follow:rounds.length>1||status==='retry',name:'단어시험',completedLabel:test.title,resultHref:state&&own?'/course/task/vocab/'+test.id:undefined,status:status==='passed'?'done':status,body:<>
         {!task&&<TaskLine name="단어시험" detail={test.title} indicator={studentHome ? !pending : undefined}
           value={marks ? marks.filter(m=>!m.missed).length+' / '+marks.length+'개' : undefined} note={note} warn={status==='retry'}/>}
         {state&&own&&check&&<Link prefetch={false} className="inline-flex min-h-12 items-center text-sm font-semibold text-[var(--share-blue-deep)]" href={'/course/task/vocab/'+test.id}>단어시험 결과 보기</Link>}
@@ -254,9 +254,22 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
           </details>}
         </>})
     }
+    if(own)for(const row of rows){
+      if(row.name==='숙제'||(!row.pending&&!row.review?.left)||row.status==='review'||row.status==='missing')continue
+      if(finalized(week.course_policy)){
+        row.status='ended'
+        row.pending=false
+        row.body=<TaskLine name={row.name} note="최종 종료 · 제출 불가"/>
+        row.review=undefined
+        continue
+      }
+      const label=dueLabel(week.course_policy,row.follow||row.status==='homework'||!!row.review)
+      if(row.review)row.review.due=label
+      else if(label)row.body=<div className="grid gap-1">{row.body}<p className="text-sm text-muted-foreground">{label}</p></div>
+    }
     return rows
   })
-  const thisWeek = tasks.filter(t=>current.has(t.week) && (!all || !own || t.pending))
+  const thisWeek = tasks.filter(t=>current.has(t.week) && (!all || !own || t.pending || t.status==='ended'))
   const past = tasks.filter(row => {
     if (current.has(row.week)) return false
     if (guardianHome && thisWeek.length) return row.status === 'homework' && !!row.remaining

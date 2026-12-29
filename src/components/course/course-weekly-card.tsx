@@ -33,15 +33,16 @@ export type WeeklyOverview = {
 export type WorkRow = {
   id: string
   week: string
+  follow?: boolean
   pending: boolean
   body: ReactNode
-  status: 'input' | 'retry' | 'review' | 'open' | 'done' | 'unpublished' | 'missing' | 'homework'
+  status: 'ended' | 'input' | 'retry' | 'review' | 'open' | 'done' | 'unpublished' | 'missing' | 'homework'
   name: string
   completedLabel?:string
   resultHref?:string
   homeworkProgress?: string
   remaining?: number
-  review?: {href:string; left:number}
+  review?: {due?:string;href:string; left:number}
 }
 
 function familyHeadline(rows: WorkRow[]) {
@@ -153,8 +154,8 @@ function StudentWeek({rows,weeks,attendance}:{rows:WorkRow[];weeks:Week[];attend
     .sort((a,b)=>Number(a.status==='homework')-Number(b.status==='homework'))
   const waiting=rows.filter(r=>r.status!=='done'&&!ready.includes(r))
   const reviews=rows.filter(r=>r.review)
-  const heading=ready.length?'남은 할 일 '+ready.length+'개':waiting.some(r=>r.status==='missing')?'마감된 숙제가 있어요'
-    :waiting.length?'결과 확인 대기 중':'이번 주 학습 완료'
+  const heading=!ready.length&&reviews.length?'오답 복습이 남았어요':ready.length?'남은 할 일 '+ready.length+'개':waiting.some(r=>r.status==='missing')?'마감된 숙제가 있어요'
+    :waiting.some(r=>r.status==='ended')?'종료된 학습이 있어요':waiting.length?'결과 확인 대기 중':'이번 주 학습 완료'
   return <section aria-label="이번 주 학습" className="learner-surface grid gap-4">
     <div className="flex items-center justify-between gap-2">
       <div className="min-w-0">
@@ -163,7 +164,7 @@ function StudentWeek({rows,weeks,attendance}:{rows:WorkRow[];weeks:Week[];attend
           {attendance && <span className="inline-flex items-center gap-1 text-[var(--share-body2)]"><span className="size-1.5 rounded-full" style={{background:ATT_DOT[attendance]}}/>{ATT_LABEL_KO[attendance]}</span>}
         </p>
         <h2 className="learner-summary">{heading}</h2>
-        {total>0&&<p className="mt-2 text-sm font-semibold text-[var(--share-body2)] tabular-nums">{finished.length+' / '+total+' 완료'}</p>}
+        {total>0&&<p className="mt-2 text-sm font-semibold text-[var(--share-body2)] tabular-nums">{finished.length+' / '+total+(reviews.length?' 제출 완료':' 완료')}</p>}
       </div>
       <LearningSymbol done={finished.length===total&&total>0&&!waiting.length}/>
     </div>
@@ -178,6 +179,7 @@ function StudentWeek({rows,weeks,attendance}:{rows:WorkRow[];weeks:Week[];attend
     </div>}
     {waiting.length>0&&<div className="grid gap-2 px-2"><WeekRows rows={waiting} weeks={weeks}/></div>}
     {reviews.map(r=>r.review&&<div key={r.id} className={ready.length?'[&_a]:bg-[var(--share-box)] [&_a]:text-[var(--share-blue-deep)] [&_a]:mt-0':'[&_a]:mt-0'}>
+      {r.review.due&&<p className="text-sm text-[var(--share-muted)]">{r.review.due}</p>}
       <TaskLink href={r.review.href}>{(reviews.length>1?r.completedLabel+' · ':'')+'남은 오답 '+r.review.left+'문제 다시 풀기'}</TaskLink>
     </div>)}
     {finished.length>0&&<Disclosure title={'완료 내역 · '+finished.length+'개'}>
@@ -251,11 +253,12 @@ export function WeeklyCard({thisWeek,past,started,own,all,overview,studentHome,g
     const outstanding=[...thisWeek,...past]
     const retry=outstanding.filter(t=>t.status==='retry')
     const waiting=outstanding.filter(t=>t.status==='review')
-    const first=outstanding.filter(t=>t.status!=='retry'&&t.status!=='review')
+    const ended=outstanding.filter(t=>t.status==='ended')
+    const first=outstanding.filter(t=>t.status!=='ended'&&t.status!=='retry'&&t.status!=='review')
     return <Card title="남은 시험" aside={outstanding.length+'개'}>
       <div className="grid gap-4">
-        {[first,retry,waiting].map((group,i)=>group.length>0&&<section key={i} className="grid gap-3 border-t border-[var(--share-line-strong)] pt-3">
-          <h3 className="text-sm font-bold text-[var(--share-blue-deep)]">{['응시 대기','재시험','채점 확인'][i]} · {group.length}개</h3>
+        {[first,retry,waiting,ended].map((group,i)=>group.length>0&&<section key={i} className="grid gap-3 border-t border-[var(--share-line-strong)] pt-3">
+          <h3 className="text-sm font-bold text-[var(--share-blue-deep)]">{['응시 대기','재시험','채점 확인','최종 종료'][i]} · {group.length}개</h3>
           <WeekRows rows={group} weeks={started}/>
         </section>)}
       </div>

@@ -26,3 +26,26 @@ it('uses effective class settings, preserves delayed Sunday reports on Monday an
   expect(plan.scheduled).toMatchObject([{classId:'a',role:'학부모',time:'2026-12-14 08:00',status:'번호 없음'}])
   expect(plan.conditional.some(r=>r.kind==='invite'||(r.classId==='b'&&r.kind==='vocab'))).toBe(false)
 })
+
+it('separates channel policy from the roster and scheduled examples',()=>{
+  const base=defaults()
+  const group={id:'c',name:'수업'}
+  const student={id:'s',classIds:['c'],name:'학생',status:'미가입',phone:'미등록',guardians:[]}
+  const run=(dispatch?:import('@/lib/notice-dashboard').DispatchMap,override=base)=>noticePlan([group],[student],base,{c:override},new Date(),dispatch)
+  const paused=run({homework:{paused:true},vocab:{paused:false,configured:false}})
+  expect(paused.conditional.filter(r=>['homework','check','again'].includes(r.kind)).map(r=>r.actual)).toEqual(Array(3).fill('학생만 · 중지됨'))
+  expect(paused.active).toBe(1)
+  expect(paused.scheduled[0].status).toBe('번호 없음')
+  expect(paused.conditional.filter(r=>r.actual.includes('미구현'))).toHaveLength(5)
+  const other=defaults()
+  other.rules.vocab.student=false
+  other.rules.vocab.parent=true
+  const reverse=run({homework:{paused:false},vocab:{paused:true,unavailable:'검수 필요'}},other)
+  expect(reverse.channels.map(r=>r.status)).toEqual(['사용 중 · 발생 시 자격 확인','중지됨 · 검수 필요'])
+  expect(reverse.conditional.find(r=>r.kind==='vocab')).toMatchObject({audience:'학부모',actual:'학생만 · 중지됨 · 검수 필요'})
+  other.rules.vocab.parent=false
+  expect(run({},other).channels.every(r=>r.status==='설정 확인 필요')).toBe(true)
+  expect(run().active).toBe(0)
+  expect(run({homework:{paused:false,unavailable:'승인 필요'}}).channels[0].status).toBe('발송 불가 · 승인 필요')
+  expect(noticePlan([],[],base,{},new Date(),{homework:{paused:false},vocab:{paused:false}}).active).toBe(2)
+})

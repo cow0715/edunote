@@ -45,3 +45,12 @@ it('keeps visibility settings locked until the save resolves and retains edits o
  expect(screen.queryByRole('dialog')).toBeNull()
  expect(savePolicy).toHaveBeenCalledTimes(2)
 })
+
+it('keeps saved deadlines when editing visibility',()=>{
+ render(<Policy scope={scope} date="2026-12-17" value={{mock:'open',vocab:'open',parent:'closed',firstDue:'2026-12-17T20:00:00+09:00'}}/>)
+ fireEvent.click(screen.getByRole('button',{name:'입력·공개 설정'}))
+ fireEvent.change(screen.getByLabelText('최종 종료'),{target:{value:'2026-12-18T20:00'}})
+ const data=new FormData(screen.getByText('설정 저장').closest('form')!)
+ expect(data.get('firstDue')).toBe('2026-12-17T20:00')
+ expect(data.get('lockAt')).toBe('2026-12-18T20:00')
+})

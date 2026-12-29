@@ -184,8 +184,9 @@ it('groups identical rules but keeps a different recipient setting visible',asyn
   fireEvent.click(screen.getByRole('button',{name:'발송 설정'}))
   fireEvent.click(screen.getByRole('button',{name:'예상 일정'}))
   await screen.findByText(/조건별 알림 ·/)
-  expect(screen.getAllByText('숙제 미완료')).toHaveLength(2)
-  expect(screen.getAllByText('단어 재시험')).toHaveLength(1)
+  const rules=within(screen.getByText(/조건별 알림 ·/).parentElement!)
+  expect(rules.getAllByText('숙제 미완료')).toHaveLength(2)
+  expect(rules.getAllByText('단어 재시험')).toHaveLength(1)
   expect(screen.getByText('2개 수업')).toBeTruthy()
 })
 

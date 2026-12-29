@@ -6,7 +6,8 @@ import { RosterSearch, searchRoster } from '../attendance/roster-search'
 import {NoticeChoice,ManualNotice,todayInKorea,validArrival} from '@/components/attendance/manual-notice'
 import {QrArrival,noticeKind,type Arrival} from '@/components/attendance/qr-arrival'
 import {Policy,WeekDialogHeader} from './weekly-controls'
-import {allowed,type WeekPolicy} from '@/lib/week-policy'
+import {learningProgress} from '@/lib/learning-progress'
+import {allowed,finalized,type WeekPolicy} from '@/lib/week-policy'
 import Link from 'next/link'
 import type { mockRetryProgress } from '@/lib/mock-retries'
 import { useSearchParams } from 'next/navigation'
@@ -21,9 +22,9 @@ import {directPortalEnabled} from '@/lib/direct-portal'
 import {LessonGuide} from './lesson-guide'
 
 export type Student = {
-  id:string; historical?:boolean; token?:string; homework:string; name:string; arrival?:Arrival; attendance:string; note:string|null
+  id:string; assignedTasks?:boolean; historical?:boolean; token?:string; homework:string; name:string; arrival?:Arrival; attendance:string; note:string|null
   mock:{title:string;assigned:boolean;score:string|null;retry:ReturnType<typeof mockRetryProgress>;answers:{answer:number;selected:number;type:string}[]}[]
-  vocab:{title:string;score:string|null;state:string;retry:boolean;missed:number[]
+  vocab:{active?:boolean;title:string;score:string|null;state:string;retry:boolean;missed:number[]
     rounds:{paper:boolean;total:number;correct:number;wrong:string[];pending:number}[]}[]
 }
 type Part='mock'|'vocab'|'attendance'
@@ -116,14 +117,13 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
   const [now,tick]=useState(()=>Date.now())
   // Revisit timed releases only at the next boundary, not every 15 seconds for every row.
   useEffect(()=>{
-    if(!policy)return
-    const releases=Object.values(policy).map(value=>Date.parse(value)).filter(time=>time>now)
+    const releases=[...Object.values(policy??{}),date?date+'T00:00:00+09:00':''].map(value=>Date.parse(value)).filter(time=>time>now)
     if(!releases.length)return
     const delay=Math.min(...releases)-Date.now()
     const timer=setTimeout(()=>tick(Date.now()),Math.max(0,Math.min(delay,2147483647)))
     return ()=>clearTimeout(timer)
-  },[policy,now])
-  const parent=policy?allowed(policy,'parent',false,now)?'공개':policy.parent==='closed'?'비공개':policy.parent==='after'?'두 시험 마감 후 공개':policy.parent.slice(11,16)+' 공개 예정':legacyMock.includes(false)?'모의고사 '+(legacyMock.includes(true)?'일부 공개':'비공개')+' · 단어 공개':'공개'
+  },[date,policy,now])
+  const parent=policy?allowed(policy,'parent',false,now)?'공개':policy.parent==='closed'?'비공개':policy.parent==='after'?'실시 시험 마감 후 공개':policy.parent.slice(11,16)+' 공개 예정':legacyMock.includes(false)?'모의고사 '+(legacyMock.includes(true)?'일부 공개':'비공개')+' · 단어 공개':'공개'
   const search=useSearchParams()
   const selected=search.get('student')
   const opener=useRef<HTMLButtonElement|null>(null)
@@ -144,12 +144,14 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
   },[date,selectedRow,refresh])
   const base='/dashboard/'+classId+'/weeks/'+weekId
   const present=rows.filter(r=>['present','late'].includes(r.attendance)).length
-  const pending=(r:Student)=>!r.historical&&r.attendance!=='absent'&&((r.mock[0]?.assigned&&!r.mock[0].score)||(r.vocab[0]?.state==='미입력'))
-  const retries=(r:Student)=>r.vocab.filter(t=>t.retry).length
+  const pending=(r:Student)=>!r.historical&&r.attendance!=='absent'&&((policy?.mock!=='off'&&r.mock.some(m=>m.assigned&&!m.score))||(policy?.vocab!=='off'&&r.vocab.some(v=>v.state==='미입력')))
+  const retries=(r:Student)=>policy?.vocab==='off'?0:r.vocab.filter(t=>t.retry).length
   const multiple=rows.some(r=>r.mock.length>1||r.vocab.length>1)
-  const groups=[rows,rows.filter(pending),rows.filter(r=>!r.historical&&retries(r)),rows.filter(r=>!r.historical&&['미완료','미제출','확인 필요','미접수'].includes(r.homework)),rows.filter(r=>r.attendance==='absent'),rows.filter(r=>!r.historical&&!r.attendance)]
-  const labels=['전체','미입력','재시험','숙제 확인 필요','결석','출결 미기록']
-  const openTasks=new Set([...groups[1],...groups[2],...groups[3],...groups[5]]).size
+  const progress=new Map(rows.map(row=>[row,learningProgress(row,policy,date,now)]))
+  const stages=['미제출','보완 필요','확인 중','기한 경과','종료 미완료','학습 완료']
+  const groups=[rows,rows.filter(pending),rows.filter(r=>!r.historical&&r.attendance!=='absent'&&retries(r)),rows.filter(r=>!r.historical&&r.attendance!=='absent'&&(['미완료','미제출','확인 필요'].includes(r.homework)||(r.homework==='미접수'&&!!r.assignedTasks))),rows.filter(r=>r.attendance==='absent'),rows.filter(r=>!r.historical&&!r.attendance),...stages.map(stage=>rows.filter(r=>progress.get(r)?.state===stage))]
+  const labels=['전체','미입력','재시험','숙제 확인 필요','결석','출결 미기록',...stages]
+  const openTasks=new Set([...groups[1],...groups[2],...groups[3],...groups[5],...groups.slice(6,11).flat()]).size
   const requested=Number(search.get('filter'))
   const initial=Number.isInteger(requested)&&groups[requested]?requested:0
   const [filter,setFilter]=useState(initial)
@@ -189,6 +191,7 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
     row?.querySelector('a')?.focus({preventScroll:true})
   },[anchor,selected])
 
+  const detailProgress=student&&progress.get(student)
   if(selected) return <div className="grid min-w-0 gap-4">
     <nav aria-label="학생 이동" className="flex flex-wrap items-center gap-2">
       <Link href={listUrl+(filter?'&':'?')+'returnTo='+encodeURIComponent(selected)} className="mr-auto inline-flex min-h-11 items-center text-muted-foreground hover:underline">← {labels[filter]} 목록</Link>
@@ -198,6 +201,15 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
       </>}
     </nav>
     {student?<><h2 ref={studentHeading} tabIndex={-1} className="text-xl font-bold [overflow-wrap:anywhere]">{student.name} · <AttendanceStatus studentName={student.name} status={student.attendance}/></h2>
+      {detailProgress?.active&&<section className="grid gap-3 rounded-panel bg-card p-5">
+        <h3 className="font-semibold">학습 현황 · {detailProgress.state}</h3>
+        {([['최초 제출',detailProgress.first,policy?.firstDue],['보완',detailProgress.follow,policy?.followDue],['강사 확인',detailProgress.review,null]] as const).map(([title,items,deadline])=>items.length>0&&
+          <div key={title} className="grid gap-1 border-t pt-3 text-sm">
+            <div className="flex flex-wrap justify-between gap-1 text-muted-foreground"><span>{title}</span>{deadline&&<span>{deadline.slice(0,16).replace('T',' ')}까지</span>}</div>
+            <p className="font-medium">{[...new Set(items)].join(' · ')}</p>
+          </div>)}
+        {policy?.lockAt&&<p className="text-sm text-muted-foreground">최종 종료 · {policy.lockAt.slice(0,16).replace('T',' ')} (한국 시간)</p>}
+      </section>}
       {student.historical?<p className="text-sm text-muted-foreground">이전 수강생 · 숙제 {student.homework} · 숙제 기록 조회 전용</p>:<div className="flex flex-wrap gap-2"><Button asChild className="min-h-11 max-sm:grow" variant="outline"><Link href={base+'/records?tab=work&sheet='+student.id}>숙제 · {student.homework}</Link></Button>
     <Button asChild className="min-h-11 max-sm:grow" variant="outline"><Link href={base+'/records?tab=add&makeup='+encodeURIComponent(student.id)}>보강 안내</Link></Button>{student.token&&<Button asChild className="min-h-11 max-sm:grow" variant="outline"><a href={'/share/'+student.token} target="_blank" rel="noreferrer">학부모 화면</a></Button>}</div>}
     <div className="grid items-start gap-4 lg:grid-cols-2">{(['mock','vocab'] as const).map(part=>
@@ -220,7 +232,7 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
         const pool=assigned.filter(r=>r.attendance!=='absent')
         const n=pool.filter(r=>r[kind][0]?.score).length
         const mode=policy?.[kind]
-        const state=!date?'수업일 미정':mode==='ended'?'입력 마감':mode==='closed'?'입력 전':
+        const state=!date?'수업일 미정':finalized(policy,now)?'최종 종료':mode==='off'?'미실시':mode==='ended'?'입력 마감':mode==='closed'?'입력 전':
           Date.parse(date+'T00:00:00+09:00')>now?date+'부터 입력 가능':
           mode?.includes('T')&&Date.parse(mode)>now?mode.slice(11,16)+' 예약':'입력 가능'
         const infoId=examInfoId+'-'+kind
@@ -240,6 +252,13 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
         </div>}
       </article>
     })}</div>
+    {policy&&(policy.firstDue||policy.followDue||policy.lockAt)&&<section className="rounded-panel bg-card p-5">
+      <h2 className="font-bold">학습 기한 <span className="text-sm font-normal text-muted-foreground">한국 시간</span></h2>
+      <dl className="mt-3 grid gap-3 sm:grid-cols-3">{(['firstDue','followDue','lockAt'] as const).map((key,i)=><div key={key} className="flex items-center justify-between gap-2 sm:grid">
+        <dt className="text-sm text-muted-foreground">{['최초 제출','보완','최종 종료'][i]}</dt><dd className="font-semibold tabular-nums">{policy[key]?.slice(0,16).replace('T',' ')??'제한 없음'}</dd>
+      </div>)}</dl>
+      <p className="mt-3 text-sm text-muted-foreground">{finalized(policy,now)?'학생 제출이 종료됐어요.':'기한이 지나도 최종 종료 전까지 열린 활동을 제출할 수 있어요.'} 자동 독촉은 없어요.</p>
+    </section>}
     <div role="group" aria-label="학부모 성적 공개" className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">출석 {present}명 · 결석자는 제출률에서 제외<b className="mt-1 block text-sm text-foreground">학부모 성적 · {parent}</b></p><Policy legacyMock={legacyMock} value={policy} date={date} scope={{classId,weekId}}/></div>
     <div onKeyDown={event=>{if(pane && event.key==='Escape' && !event.defaultPrevented && !(event.target instanceof HTMLInputElement))closePane()}} className={pane?'grid min-w-0 grid-cols-[minmax(0,1.75fr)_minmax(340px,1fr)] items-start gap-4':'min-w-0'}>
     <section id="week-roster" className="min-w-0 overflow-hidden rounded-panel bg-card py-3 md:px-2">
@@ -257,13 +276,13 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
         <Button variant="ghost" size="icon" className="size-11" aria-label="현황 새로고침" onClick={refresh??undefined}><RefreshCw className="size-4"/></Button>
       </div>
       <p id={criteriaId} hidden={!showCriteria} className="pb-2 text-xs text-muted-foreground">
-        출석 {present}명 · 미입력은 최근 시험 기준이며 결석자는 제외합니다. 재시험은 단어시험 전체 회차 기준입니다.
+        학습 상태는 학생별 대표 상태입니다. 출석 {present}명 · 미입력은 최근 시험 기준이며 결석자는 제외합니다. 재시험은 단어시험 전체 회차 기준입니다.
       </p>
       {unmatchedAttendance>0&&<p role="status" className="mx-3 rounded-xl bg-muted p-3 text-sm">이 반의 수강 이력과 연결되지 않은 출결 {unmatchedAttendance}건은 집계에서 제외했습니다. 학생 관리에서 반 배정 이력을 확인하세요.</p>}
       {(rows.length>=12||query)&&<div className="px-3 pb-3"><RosterSearch query={query} onChange={value=>{setDetail(null);setQuery(value)}} count={queue.length}
         priority={priority} onPriority={filter===5?undefined:setPriority}/></div>}
       <div role="group" aria-label="학생 현황 필터" className="flex flex-wrap gap-1 px-3 pb-3 [&_button]:min-h-11">
-        {labels.map((name,i)=>(
+        {labels.map((name,i)=>i>=6&&!groups[i].length&&filter!==i?null:(
           <Button key={name} ref={i===0?allFilter:undefined} size="sm" aria-label={name+' '+groups[i].length}
           variant={filter===i?'secondary':'ghost'} aria-pressed={filter===i} onClick={()=>choose(i)}>
             <span className={filter===i?'underline decoration-2 underline-offset-4':undefined}>{i===3?<>숙제 확인<span className="max-sm:sr-only"> 필요</span></>:name}</span> <span className={filter===i?'font-semibold tabular-nums':'tabular-nums text-muted-foreground'}>{groups[i].length}</span>
@@ -275,12 +294,16 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
           <th className="w-[18%] py-3 pl-3 text-left">학생</th><th>모의고사</th><th className="w-[20%]">단어 시험</th><th className="w-[13%]">출결</th><th>숙제</th><th>재시험</th>
         </tr></thead>
         <tbody>{queue.map(row=>{
+          const learning=progress.get(row)!
           const exam=row.mock[0], word=row.vocab[0]
           const rowInfo=examInfoId+'-row-'+row.id
           const open=(part:Part,button:HTMLButtonElement)=>{opener.current=button;save.reset();setManualTime(undefined);setNotify(false);setChoice(undefined);setDetail({row,part})}
           const highlighted = pane?.row.id === row.id
           return <tr data-current={highlighted} id={'week-row-'+row.id} key={row.id} className="border-t border-[var(--share-line)] hover:bg-muted/40 data-[current=true]:bg-[var(--share-blue-bg)] md:h-14 md:[&>*:first-child]:rounded-l-2xl md:[&>*:last-child]:rounded-r-2xl [&_button]:min-h-12 [&_button]:w-full [&_button]:hover:underline">
-            <th scope="row" className={highlighted?"text-left font-bold text-[var(--share-blue-deep)] md:pl-3":"text-left font-semibold md:pl-3"}><Link className="flex min-h-12 items-center [overflow-wrap:anywhere] hover:underline" href={studentUrl(row.id)}>{row.name}{highlighted&&<Check aria-hidden className="ml-1 size-4 shrink-0"/>}{row.historical&&<span className="ml-1 text-xs text-muted-foreground">이전 수강생</span>}<ChevronRight className="size-3 shrink-0 text-muted-foreground"/></Link></th>
+            <th scope="row" className={highlighted?"text-left font-bold text-[var(--share-blue-deep)] md:pl-3":"text-left font-semibold md:pl-3"}><Link className="flex min-h-12 items-center [overflow-wrap:anywhere] hover:underline" href={studentUrl(row.id)}>{row.name}{highlighted&&<Check aria-hidden className="ml-1 size-4 shrink-0"/>}{row.historical&&<span className="ml-1 text-xs text-muted-foreground">이전 수강생</span>}<ChevronRight className="size-3 shrink-0 text-muted-foreground"/></Link>
+              {learning.active&&<span className={'block pb-2 text-[13px] font-medium '+(learning.state==='기한 경과'?'text-destructive':'text-muted-foreground')}>{learning.state}
+                {!!learning.actions.length&&<span className="block font-normal">{learning.actions.join(' · ')}</span>}
+              </span>}</th>
             <td data-label="모의고사">{exam?<button aria-label={row.name+' 모의고사 상세'} aria-describedby={rowInfo+'-mock'} onClick={event=>open('mock',event.currentTarget)}>
               <span id={rowInfo+'-mock'}>
                 {exam.score?<ScoreValue score={exam.score}/>:(exam.assigned?'미제출':'미배정')}
