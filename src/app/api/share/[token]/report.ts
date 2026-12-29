@@ -122,13 +122,17 @@ export const reportAccess = cache(async (token:string,parentOnly=false) => {
 })
 
 export async function loadReport(token:string,periodId:string|null,allScope=false) {
-  const supabase=createServiceClient()
   const found=await reportAccess(token)
   if(found.status==='auth')return NextResponse.json({error:'인증이 필요합니다.'},{status:401})
   if (found.status==='expired') return NextResponse.json({error:SHARE_EXPIRED_ERROR},{status:410})
   if (found.status==='closed') return NextResponse.json({error:SHARE_CLOSED_ERROR},{status:403})
   if (found.status!=='ok') return NextResponse.json({error:SHARE_NOT_FOUND_ERROR},{status:404})
-  const {student,access}=found
+  return buildReport(found.student,found.access,periodId,allScope)
+}
+
+// Server-only. The caller must authorize the student before building the report.
+export async function buildReport(student:StudentRow,access:Awaited<ReturnType<typeof loadShareAccess>>,periodId:string|null,allScope=false) {
+  const supabase=createServiceClient()
   const enrollments = access.enrollments as EnrollmentRow[]
   const allClassIds = [...new Set(enrollments.map((cs) => cs.class_id).filter(Boolean))]
 

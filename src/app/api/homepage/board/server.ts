@@ -74,6 +74,18 @@ type Post = z.infer<typeof record>['body']
 async function allowedPosts(db: Db, guardian?: Guardian, id?: string) {
   const student = await currentStudent(db, guardian)
   if (!student) return reject(401)
+  return studentPosts(db,student,!!guardian,id)
+}
+
+export async function previewPosts(student:Student,parent:boolean) {
+  const posts=await studentPosts(createServiceClient(),student,parent)
+  if(posts instanceof Response)return []
+  return posts.map(summary).map(({id,section,title,text,category,date,pinned})=>
+    ({id,section,title,text,category,date,pinned})).sort((a,b)=>
+      Number(b.pinned)-Number(a.pinned)||b.date.localeCompare(a.date)||a.id.localeCompare(b.id))
+}
+
+async function studentPosts(db:Db, student:Student, guardian:boolean, id?:string) {
   const enrollment = await db.from('class_student')
     .select('class_id,class!inner(archived_at,teacher_id,teacher!inner(approval_status))')
     .eq('student_id', student.id).is('left_at', null).lte('joined_at', new Date().toISOString())

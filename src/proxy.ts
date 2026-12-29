@@ -169,6 +169,12 @@ export async function proxy(request: NextRequest) {
     for(const cookie of supabaseResponse.cookies.getAll())response.cookies.set(cookie)
     return response
   }
+  if(pathname.startsWith('/portal-preview/')){
+    if(request.method!=='GET'&&request.method!=='HEAD')return new NextResponse(null,{status:405})
+    supabaseResponse.headers.set('Cache-Control','private, no-store')
+    supabaseResponse.headers.set('Referrer-Policy','no-referrer')
+    supabaseResponse.headers.set('Content-Security-Policy',"connect-src 'none'; form-action 'none'; frame-src 'none'; frame-ancestors 'none'")
+  }
   return supabaseResponse
 }
 

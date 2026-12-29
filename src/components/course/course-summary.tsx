@@ -27,9 +27,9 @@ export { TaskLine, WeeklyCard } from './course-weekly-card'
 
 const states:Record<string,string>={open:'대기',submitted:'확인 대기',confirmed:'확인 완료',revise:'보완 요청'}
 const kinds:Record<string,string>={makeup:'보강',question:'질문',material:'자료'}
-const loadWeeks = cache(async (studentId: string, periodId?: string, parent=false) => {
-  const [account,classes]=await Promise.all([parent?null:studentAccount(),activeClasses(studentId)])
-  const own=!parent && account===studentId
+const loadWeeks = cache(async (studentId: string, periodId?: string, parent=false,preview=false) => {
+  const [account,classes]=await Promise.all([parent||preview?null:studentAccount(),activeClasses(studentId)])
+  const own=!parent && (preview || account===studentId)
   if(!classes.length)return null
   const db=createServiceClient()
   const [weekRows, periods, classRows] = await Promise.all([
@@ -50,8 +50,8 @@ const loadWeeks = cache(async (studentId: string, periodId?: string, parent=fals
   return {weeks,weekIds,own,teachers,studentHomeworkClasses}
 })
 
-export const loadCourse = cache(async (studentId:string,periodId?:string,parent=false)=>{
-  const scope=await loadWeeks(studentId,periodId,parent)
+export const loadCourse = cache(async (studentId:string,periodId?:string,parent=false,preview=false)=>{
+  const scope=await loadWeeks(studentId,periodId,parent,preview)
   if (!scope) return null
   const {weeks,weekIds,own}=scope
   const db=createServiceClient()
@@ -95,8 +95,8 @@ export const loadCourse = cache(async (studentId:string,periodId?:string,parent=
   return {today, own, weeks, examWeeks, courseWeeks,studentHomeworkClasses:scope.studentHomeworkClasses, exams:papers, activities:activities.data.filter(a=>a.kind!=='homework'&&(a.kind!=='material'||examWeeks.has(a.week_id)||extra.get(a.week_id)?.material)),extra, attempts:attempts.data, weekIds}
 })
 
-export async function courseVocabHistory(studentId:string, periodId?:string, parent=false) {
-  const course = await loadWeeks(studentId,periodId,parent)
+export async function courseVocabHistory(studentId:string, periodId?:string, parent=false,preview=false) {
+  const course = await loadWeeks(studentId,periodId,parent,preview)
   if (!course) return []
   const db = createServiceClient()
   const tests = await db.from('vocab_test').select('id,title,week_id').in('week_id',course.weekIds).order('created_at')
@@ -133,8 +133,8 @@ export async function courseVocabHistory(studentId:string, periodId?:string, par
   })).sort((a,b)=>Date.parse(b.updated)-Date.parse(a.updated))
 }
 
-export async function courseExamOverview(studentId:string, periodId?:string, parent=false) {
-  const course = await loadCourse(studentId,periodId,parent)
+export async function courseExamOverview(studentId:string, periodId?:string, parent=false,preview=false) {
+  const course = await loadCourse(studentId,periodId,parent,preview)
   if (!course?.courseWeeks.length) return undefined
   const wrong = visibleResults(course).reduce((sum, row) => sum + row.result.wrong.length, 0)
   return {wrong,weekIds:course.courseWeeks}
@@ -280,8 +280,8 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
 })
 
 type View = 'allTasks' | 'lessons' | 'tasks' | 'home' | 'score' | 'analysis' | 'wrongnote'
-export async function CourseSummary({ studentId, periodId, parent=false, view = 'home',sheets,overview }: { overview?: WeeklyOverview; sheets?:WeeklySheet[]; parent?:boolean; studentId: string; periodId?: string; view?: View }) {
-  const course = await loadCourse(studentId, periodId,parent)
+export async function CourseSummary({ studentId, periodId, parent=false, preview=false, view = 'home',sheets,overview }: { overview?: WeeklyOverview; sheets?:WeeklySheet[]; parent?:boolean; preview?:boolean; studentId: string; periodId?: string; view?: View }) {
+  const course = await loadCourse(studentId, periodId,parent,preview)
   if (!course) return view==='tasks'?<Card title={parent?'이번 주 시험':'이번 주 할 일'}><ViewStatus className="text-sm">선택한 기간에 등록된 수업이 없어요.</ViewStatus></Card>:null
   const { own, weeks, exams, activities, attempts } = course
   if(view==='allTasks')return WeeklyWork(course,studentId,true)

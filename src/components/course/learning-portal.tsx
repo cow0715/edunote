@@ -19,8 +19,8 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { VocabHistory } from './vocab-history'
 import { courseReportMetrics } from './course-report-metrics'
 
-async function EarlierHomework({id,visible}:{id:string;visible:string[]}) {
-  if(await studentAccount()!==id)return null
+async function EarlierHomework({id,visible,preview}:{preview:boolean;id:string;visible:string[]}) {
+  if(!preview&&await studentAccount()!==id)return null
   const starts=await enrollmentStarts(id)
   if(!starts.size)return null
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
@@ -39,26 +39,27 @@ async function EarlierHomework({id,visible}:{id:string;visible:string[]}) {
     </LearningLink>)}</Card>
 }
 
-export async function LearningPortal({id,token,periodId,audience,notice,cleanUrls,startTab,switchChild}:{
-  switchChild?:React.ReactNode;cleanUrls?:boolean;startTab?:string
+export async function LearningPortal({id,token,periodId,audience,notice,cleanUrls,startTab,switchChild,previewReport}:{
+  previewReport?:ShareData;switchChild?:React.ReactNode;cleanUrls?:boolean;startTab?:string
   notice?:string;id:string|null; token:string; periodId?:string; audience:'student'|'parent'
 }) {
   const parent=audience==='parent'
-  const guardianSession=parent?(await cookies()).get(parentCookie)?.value:undefined
+  const preview=!!previewReport
+  const guardianSession=parent&&!preview?(await cookies()).get(parentCookie)?.value:undefined
   const authenticatedParent=parent&&!!guardianSession
-  const courseRequest=id?loadCourse(id,periodId,parent):Promise.resolve(null)
+  const courseRequest=id?loadCourse(id,periodId,parent,preview):Promise.resolve(null)
   const homeworkRequest=courseRequest.then(async course=>{
     if (!course || !id) return {data:[],error:null}
     return await createServiceClient().from('course_homework_sheet')
       .select('week_id,submitted,completed,remaining,checks,revision,course_homework_notice(stage,revision,items)').eq('student_id',id).in('week_id',course.weekIds)
   })
   const [report,course,overview,history,sheets,metrics]=await Promise.all([
-    id?loadReport(token,periodId??null).then(async response=>response.ok?await response.json() as ShareData:undefined):undefined,
+    previewReport??(id?loadReport(token,periodId??null).then(async response=>response.ok?await response.json() as ShareData:undefined):undefined),
     courseRequest,
-    id?courseExamOverview(id,periodId,parent):undefined,
-    id?courseVocabHistory(id,periodId,parent):[],
+    id?courseExamOverview(id,periodId,parent,preview):undefined,
+    id?courseVocabHistory(id,periodId,parent,preview):[],
     homeworkRequest,
-    id?courseReportMetrics(id,periodId,parent):[],
+    id?courseReportMetrics(id,periodId,parent,preview):[],
   ])
   const student=!parent && !!course?.own
   if (sheets.error && !['42P01','PGRST205'].includes(sheets.error.code)) throw sheets.error
@@ -82,7 +83,7 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
     const last=entry.rounds.at(-1)
     return last?roundStatus(last,entry.rounds.length-1):entry.marks.some(m=>m.missed)?'retry':'passed'
   })
-  const props={studentId:id??'',periodId,parent}
+  const props={studentId:id??'',periodId,parent,preview}
   const questions=student?course?.activities.filter(item=>item.kind==='question')??[]:[]
   const work=homework.length>0&&<HomeworkRecords homework={homework} student={student} questions={questions} completed={completed}/>
   const compactHomework=<Card title="숙제 확인">
@@ -92,7 +93,7 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
     <ShareClient key={notice??'portal'} report={report} params={Promise.resolve({token})} audience={audience}
       rates={{homework:homework.length?Math.round(completed/homework.length*100):null,
         vocab:status.length?Math.round(status.filter(s=>s==='passed').length/status.length*100):null}}
-      canSubmit={student} courseExam={overview}
+      canSubmit={student&&!preview} courseExam={overview}
       courseVocab={student&&history.length?{reviewByWord,count:history.reduce((n,h)=>n+h.mistakes.length,0),panel:<VocabHistory entries={history} notes/>}:undefined}
       portalHome={id?{
         metrics,cleanUrls,startTab,switchChild,authenticatedParent,
@@ -106,8 +107,8 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
         pendingExams:student?<CourseSummary {...props} view="allTasks"/>:null,
         focusWeek:homeworkLink?destination?.target:videos[0]?.week_id??metrics.find(row=>destination?.target&&(row.mock?.recordId===destination.target||row.vocab?.recordId===destination.target))?.weekId,
         readerKey:hashToken(JSON.stringify(['board',audience,id,guardianSession])),
-        allowAuto:!notice&&!periodId,
-        secondary:student&&id&&!periodId?<EarlierHomework id={id} visible={course?.weekIds??[]}/>:null,
+        allowAuto:!preview&&!notice&&!periodId,
+        secondary:student&&id&&!periodId?<EarlierHomework preview={preview} id={id} visible={course?.weekIds??[]}/>:null,
         footer:<>
           {authenticatedParent&&!cleanUrls&&<form action={async()=>{
             'use server'

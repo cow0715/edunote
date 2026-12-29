@@ -5,6 +5,7 @@ const auth = vi.hoisted(() => ({
   cookies: new Map<string, string>(),
   student: vi.fn<() => Promise<string | null>>(),
   from: vi.fn(),
+  rpc: vi.fn(),
 }))
 vi.mock('next/headers', () => ({
   cookies: async () => ({ get: (key: string) => ({ value: auth.cookies.get(key) }) }),
@@ -13,7 +14,7 @@ vi.mock('@/lib/course-access', () => ({
   hashToken: (token: string) => 'hash-' + token,
   studentAccount: auth.student,
 }))
-vi.mock('@/lib/supabase/service', () => ({ createServiceClient: () => ({ from: auth.from }) }))
+vi.mock('@/lib/supabase/service', () => ({ createServiceClient: () => ({ from: auth.from, rpc: auth.rpc }) }))
 
 const child = { id: 'a', mother_phone: '010-0000-1111', father_phone: '010-0000-2222' }
 const link = { student_id: 'a', kakao_id: 'guardian', relation: 'mother', roster_phone: '01000001111' }
@@ -38,6 +39,7 @@ function database(links = [link], expiry = '2099-01-01T00:00:00Z') {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  auth.rpc.mockResolvedValue({data:null,error:null})
   auth.cookies.clear()
   auth.cookies.set('edunote_ask', 'different-question-account')
   auth.cookies.set('edunote_guardian', 'valid')
@@ -88,4 +90,14 @@ it('limits parent board preview to the current student in development',async()=>
     vi.stubEnv('NODE_ENV','production')
     expect(await boardReader(own)(child,true)).toBe(false)
   } finally { vi.unstubAllEnvs() }
+})
+
+it('limits the extra guardian role to the registered child of a live guardian session',async()=>{
+  database([])
+  auth.rpc.mockResolvedValue({data:'a',error:null})
+  expect(await canReadReport(child,true)).toBe(true)
+  expect(auth.rpc).toHaveBeenCalledWith('portal_test_child',{p_kakao:'guardian'})
+  expect(await canReadReport({...child,id:'b'},true)).toBe(false)
+  auth.cookies.clear()
+  expect(await canReadReport(child,true)).toBe(false)
 })

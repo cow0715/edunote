@@ -488,6 +488,10 @@ function StudentList() {
         onClose={()=>setDetailId(undefined)}
         actions={<>
           <div className="grid grid-cols-1 gap-2 min-[375px]:grid-cols-2 [&_button]:whitespace-normal">
+            {(['student','parent'] as const).map(role=><Button key={role} variant="secondary"
+              onClick={()=>window.open('/portal-preview/'+detail.id+'?role='+role,'_blank','noopener,noreferrer')}>
+              <ExternalLink/>{role==='student'?'학생':'학부모'} 화면 미리보기
+            </Button>)}
             <Button variant="secondary" onClick={()=>{setDetailId(undefined);setReportCardTarget(detail)}}><FileText/>성적표</Button>
             {!directPortalEnabled && <Button variant="secondary" onClick={()=>window.open('/share/'+detail.share_token,'_blank','noopener,noreferrer')}><ExternalLink/>학부모 리포트</Button>}
           </div>

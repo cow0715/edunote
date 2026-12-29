@@ -5,6 +5,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { HomepageQuestionsLink } from '@/components/course/homepage-links'
 import Questions from '@/app/course/questions/page'
 
+vi.mock('server-only',()=>({}))
 const access = vi.hoisted(() => ({
   studentAccount: vi.fn<() => Promise<string | null>>(),
   enrollmentStarts: vi.fn<(student:string)=>Promise<Map<string,string>>>(),

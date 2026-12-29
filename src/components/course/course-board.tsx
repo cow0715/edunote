@@ -1,4 +1,5 @@
 'use client'
+import {usePortalPreview} from './portal-preview'
 import { ActionControl } from '@/components/ui/interaction'
 import { ViewStatus } from '@/components/ui/view-status'
 import { Input as FieldInput } from '@/components/ui/input'
@@ -31,6 +32,8 @@ type BoardProps = {
 
 // A change of reader, child or screen discards all private content, including outstanding requests.
 export function CourseBoard({guardianToken,...props}:BoardProps) {
+  const preview=usePortalPreview()
+  if(preview)return <CourseTextBoard posts={preview.posts} resources={props.resources} onBack={props.onBack} onResources={props.onResources}/>
   const student = guardianToken === undefined
   const base = student ? '/api/share/board' : '/api/share/' + encodeURIComponent(guardianToken) + '/board'
   return <Board key={JSON.stringify([base,props.readerKey,props.resources])} base={base} student={student} {...props}/>

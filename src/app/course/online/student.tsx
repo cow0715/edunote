@@ -2,6 +2,7 @@
 import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 
 import Link from 'next/link'
+import {usePortalPreview} from '@/components/course/portal-preview'
 import {useCallback,useEffect,useRef,useState} from 'react'
 import {useRouter} from 'next/navigation'
 import {ChevronLeft,ChevronRight,Check,LayoutGrid} from 'lucide-react'
@@ -12,10 +13,11 @@ import {checkOnline,saveOnline} from './student-actions'
 import type {Attempt,Question} from './model'
 
 export function Waiting({id,failed}:{id:string;failed:boolean}){
+  const preview=usePortalPreview()
   const router=useRouter()
   const [late,setLate]=useState(false)
   useEffect(()=>{
-    if(failed)return
+    if(preview||failed)return
     let stop=false,timer:ReturnType<typeof setTimeout>
     const poll=async()=>{
       if(stop)return
@@ -29,7 +31,7 @@ export function Waiting({id,failed}:{id:string;failed:boolean}){
     timer=setTimeout(poll,2500)
     const warn=setTimeout(()=>setLate(true),20000)
     return ()=>{stop=true;clearTimeout(timer);clearTimeout(warn)}
-  },[id,failed,router])
+  },[id,failed,router,preview])
   return <main className="learner-app mx-auto grid max-w-md gap-4 px-5 py-16 text-center">
     <Check className="mx-auto size-12 rounded-full bg-primary/10 p-2 text-primary" aria-hidden/>
     <h1 className="text-xl font-bold">답안 제출 완료</h1>
@@ -41,6 +43,7 @@ export function Waiting({id,failed}:{id:string;failed:boolean}){
 
 type Props={id:string;title:string;items:Question[];initial:Pick<Attempt,'answers'|'revision'>|null}
 export function OnlineTest({id,title,items,initial}:Props){
+  const preview=usePortalPreview()
   const router=useRouter()
   const [answers,setAnswers]=useState<string[]>(()=>initial?.answers??items.map(()=>''))
   const [index,move]=useState(()=>Math.max(0,answers.findIndex(a=>!a.trim())))
@@ -82,16 +85,17 @@ export function OnlineTest({id,title,items,initial}:Props){
     queue.current=queue.current.then(job,job)
   },[id,router])
   useEffect(()=>{
+    if(preview)return
     const hide=()=>{if(document.hidden&&!submitLock.current)persist()}
     const leave=(event:BeforeUnloadEvent)=>{if(!closed.current&&last.current!==latest.current){event.preventDefault();event.returnValue=''}}
     document.addEventListener('visibilitychange',hide)
     window.addEventListener('beforeunload',leave)
     return ()=>{document.removeEventListener('visibilitychange',hide);window.removeEventListener('beforeunload',leave);if(timer.current)clearTimeout(timer.current)}
-  },[persist])
+  },[persist,preview])
   const q=items[index]
   const remaining=answers.flatMap((a,i)=>a.trim()?[]:[i])
   const count=items.length-remaining.length
-  const locked=sending||saving==='conflict'
+  const locked=!!preview||sending||saving==='conflict'
   function write(value:string){
     if(locked||submitLock.current)return
     const next=latest.current.map((a,i)=>i===index?value:a)

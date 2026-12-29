@@ -1,4 +1,5 @@
 'use client'
+import {usePortalPreview} from './portal-preview'
 import { ActionControl, AlertMessage, ChoiceInput } from '@/components/ui/interaction'
 import { toast } from '@/components/ui/feedback'
 
@@ -12,7 +13,8 @@ const days = ['월','화','수','목','금','토','일']
 const retry = '연결을 확인하고 다시 시도해 주세요.'
 
 export function StudentClinic() {
-  const [schedule,setSchedule] = useState<Schedule>()
+  const preview=usePortalPreview()
+  const [schedule,setSchedule] = useState<Schedule|undefined>(preview?.clinic)
   const [draft,setDraft] = useState<string[] | null>(null)
   const [busy,setBusy] = useState(false)
   const [message,setMessage] = useState('')
@@ -27,6 +29,7 @@ export function StudentClinic() {
       window.addEventListener('popstate',back)
       return ()=>window.removeEventListener('popstate',back)
     }
+    if(preview)return
     let active = true
     let request=0
     async function load() {
@@ -43,13 +46,14 @@ export function StudentClinic() {
     void load()
     window.addEventListener('focus',load)
     return ()=>{ active=false; window.removeEventListener('focus',load) }
-  },[attempt,editing])
+  },[attempt,editing,preview])
 
   function closeSheet() {
     setDraft(null)
     if (history.state?.clinicSheet) history.back()
   }
 
+  if(preview&&!schedule)return null
   if (!schedule) return message ? <ActionControl type="button" className="min-h-11 text-sm" onClick={()=>{
     setMessage('')
     setAttempt(n=>n+1)
@@ -60,7 +64,7 @@ export function StudentClinic() {
   const enrolled = slots.filter(slot=>slot.enrolled)
   const changed = draft && slots.some(slot=>slot.enrolled!==draft.includes(slot.id))
   async function save() {
-    if (!draft || busy) return
+    if (preview || !draft || busy) return
     setBusy(true)
     setMessage('')
     try {
@@ -111,7 +115,7 @@ export function StudentClinic() {
         {slots.map(slot=>{
           const checked = draft?.includes(slot.id) ?? false
           return <label key={slot.id} className="flex min-h-14 cursor-pointer flex-wrap items-center gap-3 rounded-2xl bg-[var(--share-box)] px-4 py-3 text-sm has-checked:bg-[var(--share-blue-bg)] has-checked:text-[var(--share-blue-deep)] has-checked:ring-2 has-checked:ring-inset has-checked:ring-[var(--share-blue-deep)] has-disabled:cursor-default has-focus-visible:outline-2">
-            <ChoiceInput type="checkbox" className="peer sr-only" checked={checked} disabled={busy||slot.scheduled}
+            <ChoiceInput type="checkbox" className="peer sr-only" checked={checked} disabled={!!preview||busy||slot.scheduled}
               onChange={event=>{if(draft)setDraft(event.target.checked?[...draft,slot.id]:draft.filter(id=>id!==slot.id))}}/>
             <span className="grid size-6 place-items-center rounded-full border border-[var(--share-muted)] peer-checked:border-transparent peer-checked:bg-[var(--share-blue-solid)]">
               {checked && <Check size={16} color="white" aria-hidden/>}
@@ -129,7 +133,7 @@ export function StudentClinic() {
           <ActionControl treatment="surface" type="button" className="min-h-14 flex-1 rounded-xl bg-[var(--share-box)]" disabled={busy}
             onClick={()=>{setMessage('');closeSheet()}}>닫기</ActionControl>
           <ActionControl treatment="primary" type="button" className="min-h-14 flex-[2] rounded-xl bg-[var(--share-blue-solid)] text-white disabled:opacity-50"
-            disabled={busy||!changed} onClick={save}>
+            disabled={!!preview||busy||!changed} onClick={save}>
             {busy?'저장 중…':!chosen.length && enrolled.length?'신청 모두 취소':enrolled.length?'변경 저장':'신청하기'}
           </ActionControl>
         </div>

@@ -15,6 +15,9 @@ export async function canReadReport(student:Contacts & {id:string},parentOnly=fa
         .eq('kakao_id',session.data.kakao_id).in('relation',['mother','father'])
       if(links.error)throw links.error
       if(links.data.some(l=>l.roster_phone===koreanKakaoMobile(l.relation==='mother'?student.mother_phone:student.father_phone)))return true
+      const test=await db.rpc('portal_test_child',{p_kakao:session.data.kakao_id})
+      if(test.error)throw test.error
+      if(test.data===student.id)return true
     }
   }
   return !parentOnly&&await studentAccount()===student.id

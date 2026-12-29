@@ -58,8 +58,8 @@ async function classRates(db: ReturnType<typeof createServiceClient>, studentId:
 
 // Called by LearningPortal after student or guardian authorization. loadCourse
 // shares the request's period, enrollment and exam-recipient checks.
-export async function courseReportMetrics(studentId: string, periodId?: string, parent = false): Promise<CourseReportWeek[]> {
-  const course = await loadCourse(studentId, periodId, parent)
+export async function courseReportMetrics(studentId: string, periodId?: string, parent = false, preview = false): Promise<CourseReportWeek[]> {
+  const course = await loadCourse(studentId, periodId, parent, preview)
   if (!course || (!parent && !course.own)) return []
   const db = createServiceClient()
   const weeks = new Map<string, CourseReportWeek>()

@@ -78,6 +78,10 @@ beforeEach(() => {
     ],
   }
   mocks.service.mockReturnValue({
+    rpc: async (name:string)=>{
+      if(name!=='portal_test_child')throw new Error(name)
+      return {data:null,error:null}
+    },
     storage: { from: () => ({ download: mocks.download }) },
     from: (name: string) => {
       let data = tables[name]

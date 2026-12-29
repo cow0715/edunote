@@ -89,7 +89,7 @@ it('compares only original submissions to the same paper, not point weights, ret
       homework: {correct: 2, total: 3, classRate: null}},
     {weekId: 'second'},
   ])
-  expect(mocks.loadCourse).toHaveBeenCalledWith('me', 'winter', false)
+  expect(mocks.loadCourse).toHaveBeenCalledWith('me', 'winter', false, false)
   expect(from).toHaveBeenCalledTimes(4)
 })
 
@@ -97,7 +97,7 @@ it('keeps a protected week empty for guardians even with a simultaneous student 
   const {from} = setup()
   mocks.loadCourse.mockResolvedValue({...course, exams: [{...exam, results_public: false}]})
   const parent = await courseReportMetrics('me', undefined, true)
-  expect(mocks.loadCourse).toHaveBeenCalledWith('me', undefined, true)
+  expect(mocks.loadCourse).toHaveBeenCalledWith('me', undefined, true, false)
   expect(parent.find(w => w.weekId === 'first')?.mock).toBeUndefined()
   expect(parent.find(w => w.weekId === 'first')?.vocab?.correct).toBe(3)
   expect(from).not.toHaveBeenCalledWith('course_attempt')

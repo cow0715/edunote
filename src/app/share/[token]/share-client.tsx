@@ -18,6 +18,7 @@ import { pathTab,tabPath } from '@/lib/portal-urls'
 import { CourseRecordTarget } from '@/components/course/course-records'
 import { ChevronLeft, BookOpenCheck, CalendarCheck, Menu } from 'lucide-react'
 import { CourseNoteContext } from '@/components/course/course-wrong-note'
+import {usePortalPreview} from '@/components/course/portal-preview'
 import { CourseBoard } from '@/components/course/course-board'
 import { ParentMetrics, PortalAttendance } from './portal-cards'
 import { PortalHomeTab, type PortalHomeData } from './tabs/portal-home-tab'
@@ -100,6 +101,7 @@ type PortalProps={
   audience?:'student'|'parent';rates?:{homework:number|null;vocab:number|null}}
 export default function ShareClient({ report,audience,rates,portalHome,params, coursePanels, courseVocab, courseExam, canSubmit = false }: PortalProps & { report?:ShareData; params: Promise<{ token: string }>; courseVocab?:{count:number;panel:ReactNode;reviewByWord?:Record<string,boolean>}; coursePanels?:Partial<Record<TabId, ReactNode>>; courseExam?:{wrong:number;weekIds:string[]}; canSubmit?:boolean }) {
   const { token } = use(params)
+  const preview=usePortalPreview()
   const router = useRouter()
   const searchParams = useSearchParams()
   const selectedPeriodId = searchParams.get('periodId')
@@ -168,6 +170,13 @@ export default function ShareClient({ report,audience,rates,portalHome,params, c
       activeTab={activeTab}
       onTabChange={navigate}
       onSelectPeriod={id=>{
+        if(preview){
+          const url=new URL(location.href)
+          if(id)url.searchParams.set('periodId',id)
+          else url.searchParams.delete('periodId')
+          location.assign(url)
+          return
+        }
         const next=new URLSearchParams()
         if(id)next.set('periodId',id)
         const child=clean==='parent'?searchParams.get('child'):null
@@ -234,7 +243,8 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
   const periodDialogRef = useRef<HTMLDivElement>(null)
   const pendingWrongScroll = useRef<string | null>(null)
   const pendingRecord = useRef<string | null>(null)
-  const guide=useStudentTour(audience==='student'?portalHome?.readerKey:undefined,!loading && activeTab==='home' && !!portalHome?.allowAuto && !periodSheetOpen)
+  const preview=usePortalPreview()
+  const guide=useStudentTour(!preview&&audience==='student'?portalHome?.readerKey:undefined,!loading && activeTab==='home' && !!portalHome?.allowAuto && !periodSheetOpen)
   const [selectedWeek,setWeek]=useState(portalHome?.focusWeek)
   const [recordTarget, setRecordTarget] = useState<string | null>(null)
 
@@ -606,7 +616,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
             {audience && !pageTitle && headerLine && <p className="text-[13px] leading-snug text-[var(--share-muted)] [overflow-wrap:anywhere]">{headerLine}</p>}
           </div>
         </div>
-        {audience ? <PortalProfile onTour={guide.replay} parent={parent} name={student.name} clean={portalHome?.cleanUrls}
+        {preview?null:audience ? <PortalProfile onTour={guide.replay} parent={parent} name={student.name} clean={portalHome?.cleanUrls}
           signedIn={studentMode || portalHome?.authenticatedParent} switchChild={portalHome?.switchChild}/> : <ThemeToggle compact />}
 
         {canSwitchPeriod && activeTab!=='menu' && <PeriodButton label={periodLabel} trigger={periodTriggerRef} open={() => setPeriodSheetOpen(true)}/>}
@@ -692,7 +702,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
           <AnalysisTab model={model} periodLabel={periodLabel} onTagClick={openDrawerTag} onOpenWrongNote={() => openWrongNote('reading')} />
         )}
 
-        {activeTab==='wrongnote' && studentMode && portalHome?.readerKey && !!courseExam?.wrong && (noteType || wrongNoteTab==='reading') && !loading && <StudentTaskTour reader={portalHome.readerKey} lesson="notes"/>}
+        {!preview && activeTab==='wrongnote' && studentMode && portalHome?.readerKey && !!courseExam?.wrong && (noteType || wrongNoteTab==='reading') && !loading && <StudentTaskTour reader={portalHome.readerKey} lesson="notes"/>}
         {activeTab === 'wrongnote' && studentMode && courseExam && noteType && coursePanels?.wrongnote}
         {activeTab === 'wrongnote' && !(studentMode && courseExam && noteType) && (
           <CourseRecordTarget.Provider value={{id:noteTarget}}>
@@ -713,7 +723,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
 
         {activeTab === 'vocab' && (
           <VocabTab
-            practice={studentMode} showHeading={!pageTitle}
+            practice={studentMode&&!preview} showHeading={!pageTitle}
             reviewByWord={studentMode ? courseVocab?.reviewByWord : undefined}
             model={model}
             filter={vocabFilter}
