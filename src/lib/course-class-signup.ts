@@ -11,13 +11,23 @@ export async function classSignupInfo(token: string) {
   if (!classSignupToken.test(token)) return null
   const db = createServiceClient()
   const { data, error } = await db.from('course_class_qr')
-    .select('token,class_id,expires_at, class!inner(name, learning_mode, archived_at), week(start_date)')
+    .select('*, class!inner(name, learning_mode, archived_at)')
     .eq('token', token).gt('expires_at', new Date().toISOString())
     .eq('class.learning_mode', 'csat').is('class.archived_at', null).maybeSingle()
   if (error) throw error
   const group = data?.class as unknown as { name: string } | undefined
-  const week = data?.week as unknown as { start_date: string } | undefined
-  return group ? { name: group.name, date: week?.start_date, classId:data!.class_id, fixed:data!.expires_at==='infinity' } : null
+  if (!group || !data) return null
+  const info = { name: group.name, classId: String(data.class_id) }
+  if (typeof data.registration_open !== 'boolean') {
+    return { ...info, date: null, message: '서버 업데이트 중이에요. 신규 가입은 잠시 후 다시 시도해 주세요.' }
+  }
+  if (!data.registration_open) return { ...info, date: null, message: '신규 가입이 닫혀 있어요.' }
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date())
+  const lesson = await db.from('week').select('start_date').eq('class_id', info.classId)
+    .gte('start_date', today).order('start_date').limit(1).maybeSingle()
+  if (lesson.error) throw lesson.error
+  const date = lesson.data?.start_date ?? null
+  return { ...info, date, message: date ? '' : '예정된 수업이 없어 가입할 수 없어요. 선생님께 일정을 확인해 주세요.' }
 }
 
 export async function classSignupDraft() {

@@ -31,7 +31,8 @@ export async function startClassSignup(_: string, form: FormData) {
   const now = new Date()
   const db = createServiceClient()
   try {
-    if (!(await classSignupInfo(qr))?.date) return '가입 QR이 만료됐어요. 선생님께 새 QR을 요청해 주세요.'
+    const info = await classSignupInfo(qr)
+    if (!info?.date) return info?.message || '사용할 수 없는 QR이에요. 선생님께 문의해 주세요.'
     const token = courseToken()
     const { error } = await db.from('course_class_qr_draft').insert({
       token_hash: hashToken(token), qr_token: qr, name, school, mother_phone: mother, father_phone: father,

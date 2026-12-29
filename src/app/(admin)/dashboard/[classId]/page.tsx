@@ -719,7 +719,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
           </h2>
           <div className="flex flex-wrap gap-2 [&_button]:min-h-11">
             {directPortalEnabled && !cls.archived_at && cls.learning_mode === 'csat' &&
-              <ClassQrSettings key={classId} classId={classId} name={cls.name} weeks={sortedClassWeeks} />}
+              <ClassQrSettings key={classId} classId={classId} name={cls.name} />}
             {!cls.archived_at && <CourseDialog classId={classId} />}
             <Button data-admin-tour="add" size="sm" variant="outline" onClick={() => setAddOpen(true)}>
               <UserPlus aria-hidden="true" />

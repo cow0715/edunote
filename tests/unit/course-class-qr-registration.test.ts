@@ -188,4 +188,57 @@ describe('class QR registration persistence', () => {
     await save('z'.repeat(32),true,true)
     expect((await scan()).status).toBe('closed')
   })
+
+  it('preserves a live temporary print and drafts, rechecks the KST schedule and keeps attendance independent',async()=>{
+    const day="(now() at time zone 'Asia/Seoul')::date"
+    const student=(await db.query<{id:string}>("select id from student where phone='01011112222'")).rows[0].id
+    await db.query("select open_course_class_qr($1,$2,$3,$4,now()+interval '4 hours')",[teacher,group,week,token])
+    await draft(firstDraft,'신규','01077778888')
+    await db.exec(`
+      create table clinic_slot(id uuid,teacher_id uuid,class_id uuid,weekday text,starts_at time,ends_at time,is_active boolean,use_common boolean);
+      create table clinic_enrollment(teacher_id uuid,student_id uuid,clinic_slot_id uuid,start_date date,end_date date);
+      create table clinic_attendance(teacher_id uuid,student_id uuid,clinic_slot_id uuid,date date,status text,scanned_at timestamptz,qr_review boolean,unique(teacher_id,student_id,date,clinic_slot_id));
+      delete from attendance;
+    `)
+    await db.exec(readFileSync('supabase/migrations/20261229000002_preserve_class_qr.sql','utf8'))
+    const save=async(open:boolean,rotate=false,expected=token)=>(await db.query<{t:string}>(
+      "select save_fixed_qr($1,$2,$3,$4,$5,$6,null,null) t",[teacher,group,expected,rotate?'j'.repeat(32):null,rotate,open])).rows[0].t
+    const scan=async()=>(await db.query<{r:{status:string}}>('select scan_lesson_attendance($1,$2) r',[token,student])).rows[0].r.status
+    expect((await db.query("select token,registration_open,expires_at<'infinity' as temporary from course_class_qr")).rows)
+      .toEqual([{token,registration_open:true,temporary:true}])
+    expect(await scan()).toBe('present')
+    expect(await save(false)).toBe(token)
+    expect(await scan()).toBe('duplicate')
+    const register=()=>finish(firstDraft,'700','01033334444','5'.repeat(64))
+    expect(await register()).toEqual({status:'closed'})
+    expect(await save(true)).toBe(token)
+    await db.exec('update week set start_date='+day+'-7')
+    expect(await register()).toEqual({status:'unscheduled'})
+    await db.exec('delete from week')
+    expect(await register()).toEqual({status:'unscheduled'})
+    expect((await db.query("select id from student where name='신규'")).rows).toHaveLength(0)
+    const schedule=async(offset:number)=>(await db.query<{d:string}>('insert into week values(gen_random_uuid(),$1,'+day+'+$2::int) returning start_date::text d',[group,offset])).rows[0].d
+    await schedule(-2)
+    await schedule(7)
+    const next=await schedule(3)
+    expect(await register()).toMatchObject({status:'linked',start_date:next})
+    expect((await db.query(`select w.start_date::text as d from class_student cs join student s on cs.student_id=s.id
+      join week w on w.class_id=cs.class_id where s.name='신규' and cs.joined_at<=now()
+      and w.start_date>=(cs.joined_at at time zone 'Asia/Seoul')::date order by w.start_date limit 1`)).rows).toEqual([{d:next}])
+    const today=await schedule(0)
+    await draft(firstDraft,'오늘','01077779999')
+    expect(await finish(firstDraft,'701','01033335555','4'.repeat(64))).toMatchObject({status:'linked',start_date:today})
+    const roster=async()=>(await db.query('select * from class_student order by student_id')).rows
+    const before=await roster()
+    await draft(firstDraft)
+    expect(await finish(firstDraft,'100','01011112222','3'.repeat(64))).toMatchObject({status:'existing'})
+    expect(await roster()).toEqual(before)
+    await draft(firstDraft)
+    await expect(save(true,false,'stale')).rejects.toThrow('QR changed')
+    expect(await save(false,true)).toBe('j'.repeat(32))
+    expect(await scan()).toBe('closed')
+    expect(await finish(firstDraft)).toEqual({status:'expired'})
+    expect((await db.query('select registration_open from course_class_qr')).rows).toEqual([{registration_open:true}])
+    expect(await roster()).toEqual(before)
+  })
 })

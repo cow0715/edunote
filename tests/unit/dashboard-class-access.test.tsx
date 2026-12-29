@@ -59,39 +59,53 @@ vi.mock('@/hooks/use-students', () => ({
 afterEach(() => {
   portal.enabled = false
   cleanup()
+  vi.unstubAllGlobals()
+  window.history.replaceState(null,"","/")
   vi.clearAllMocks()
   vi.restoreAllMocks()
 })
 
-async function showDetail() {
+async function showDetail(openQr=false) {
+  vi.stubGlobal('ResizeObserver',class {observe(){} disconnect(){} unobserve(){}})
   const params = Promise.resolve({ classId: course.id })
   await act(async () => {
     render(<Suspense><ClassDetailPage params={params} /></Suspense>)
   })
+  if(openQr)return screen.getByRole("dialog")
   return screen.getByRole('link', { name: /2024년 6월 2일 .*수업 열기/ })
 }
 
-it('반 화면에서 바로 출석·등록 QR을 열고 첫 수업을 기본 선택한다', async () => {
+it('반 화면에서 바로 출석·등록 QR을 열고 주차 선택 없이 가입을 허용한다', async () => {
   portal.enabled = true
   await showDetail()
   fireEvent.click(screen.getByRole('button', {name:'출석·등록 QR'}))
   expect(screen.getByRole('dialog', {name:/영어 A · 출석·등록 QR/})).toBeTruthy()
-  expect((await screen.findByRole('combobox', {name:/수강 시작 주차/}) as HTMLSelectElement).value).toBe('first')
+  expect((await screen.findByRole('switch',{name:'신규 가입 허용'},{timeout:5000})).getAttribute('aria-checked')).toBe('true')
+  expect(screen.queryByLabelText(/수강 시작 주차/)).toBeNull()
+})
+
+it('이전 주차 주소도 반 QR 조회만 요청한다',async()=>{
+  portal.enabled=true
+  window.history.replaceState(null,'','/?qrWeek=second')
+  await showDetail(true)
+  await screen.findByRole('switch')
+  expect(vi.mocked(manageClassQr).mock.calls[0][2].get('mode')).toBe('load')
+  window.history.replaceState(null,'','/')
 })
 
 it('QR 재발급은 저장된 설정만 사용하고 취소하면 요청하지 않는다', async () => {
   portal.enabled = true
-  vi.mocked(manageClassQr).mockResolvedValueOnce({ready:true,url:'demo',week:'first',starts:'18:00',ends:'20:00'})
+  vi.mocked(manageClassQr).mockResolvedValueOnce({ready:true,url:'demo',registrationOpen:true,starts:'18:00',ends:'20:00'})
   await showDetail()
   fireEvent.click(screen.getByRole('button', {name:'출석·등록 QR'}))
-  fireEvent.click(await screen.findByText('신규 등록 및 출석 시간 설정'))
-  fireEvent.change(screen.getByLabelText(/수강 시작 주차/), {target:{value:'second'}})
+  fireEvent.click(await screen.findByText('신규 등록 및 출석 시간 설정',{},{timeout:5000}))
+  fireEvent.click(screen.getByRole('switch'))
   fireEvent.change(screen.getByLabelText('수업 시작'), {target:{value:'19:00'}})
-  fireEvent.click(screen.getByText('QR 재발급 및 폐기'))
+  fireEvent.click(screen.getByText('QR 재발급'))
   const rotate=screen.getByRole('button',{name:'재발급'}) as HTMLButtonElement
   const settings=new FormData(rotate.form!)
-  expect(settings.get('week')).toBe('first')
-  expect(settings.get('starts')).toBe('18:00')
+  expect(settings.get('registration')).toBeNull()
+  expect(settings.get('starts')).toBeNull()
   const confirm=vi.spyOn(window,'confirm').mockReturnValue(false)
   fireEvent.click(rotate)
   expect(confirm).toHaveBeenCalledTimes(1)

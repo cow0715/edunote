@@ -18,7 +18,7 @@ it('guides a mock-only lesson through attendance, submission and closing without
     mock:[{title:'하프 1회',assigned:true,score:'12 / 24점' as string|null,retry:null,answers:[]}]}))
   const guide=(mock:string,rows=people)=><LessonGuide {...props} rows={rows} policy={{mock,vocab:'closed',parent:'closed'}}/>
   const {rerender}=render(guide('closed',[]))
-  expect(screen.getByText('출석·등록 QR 열기').getAttribute('href')).toContain('qrWeek=w')
+  expect(screen.getByText('반 QR 보기').getAttribute('href')).toBe('/dashboard/c?qr=1')
   people[0].attendance=''
   rerender(guide('closed'))
   expect(screen.getByText('출결 미기록 1명')).toBeTruthy()

@@ -41,28 +41,28 @@ export default async function ClassSignupPage({ searchParams }: { searchParams: 
   const qr = typeof query.qr === 'string' ? query.qr : draft?.qr_token ?? ''
   const info = await classSignupInfo(qr)
   if (!info) return <ClassScreen title="QR을 확인해 주세요" description="사용할 수 없는 QR이에요. 선생님께 현재 반의 QR을 요청해 주세요."><Link className="flex min-h-[52px] items-center justify-center rounded-[15px] bg-[var(--share-blue-solid)] font-bold text-[var(--share-on-solid)]" href="/login">학생 로그인</Link></ClassScreen>
-  if(info.fixed&&!query.error&&query.register!=='1'){
-    const student=await studentAccount()
+  const student=await studentAccount()
+  if(student&&(await activeClasses(student)).includes(info.classId))return <ClassScreen title={info.name}>
+    <QrCheck qr={qr}/>
+    <Link className="flex min-h-13 items-center justify-center rounded-2xl bg-card text-base font-semibold" href="/">내 수업으로 이동</Link>
+  </ClassScreen>
+  if(!query.error&&query.register!=='1'){
     const path='/join/class?qr='+qr
     if(!student)return <ClassScreen title={info.name} description="로그인하면 오늘 수업의 출석을 확인해요.">
       <AttendanceLogin href={kakaoLogin+'?returnTo='+encodeURIComponent(path)}/>
-      {info.date&&<RegistrationLink href={path+'&register=1'}/>}
-    </ClassScreen>
-    if((await activeClasses(student)).includes(info.classId))return <ClassScreen title={info.name}>
-      <QrCheck qr={qr}/>
-      <Link className="flex min-h-13 items-center justify-center rounded-2xl bg-card text-base font-semibold" href="/">내 수업으로 이동</Link>
+      {info.date?<RegistrationLink href={path+'&register=1'}/>:<p>{info.message}</p>}
     </ClassScreen>
     return <ClassScreen title={info.name} description="이 반의 수강생이 아니에요. 반을 확인해 주세요.">
-      {info.date&&<RegistrationLink href={path+'&register=1'}/>}
+      {info.date?<RegistrationLink href={path+'&register=1'}/>:<p>{info.message}</p>}
     </ClassScreen>
   }
-  if(!info.date)return <ClassScreen title="신규 등록이 닫혀 있어요" description="담당 선생님께 문의해 주세요."><Link className="flex min-h-[52px] items-center justify-center rounded-[15px] bg-[var(--share-blue-solid)] font-bold text-[var(--share-on-solid)]" href="/login">학생 로그인</Link></ClassScreen>
+  if(!info.date)return <ClassScreen title={info.name} description={info.message}><Link className="flex min-h-[52px] items-center justify-center rounded-[15px] bg-[var(--share-blue-solid)] font-bold text-[var(--share-on-solid)]" href="/login">학생 로그인</Link></ClassScreen>
   const form = draft && draft.qr_token === qr ? {
     name: draft.name, school: draft.school,
     mother_phone: draft.mother_phone ?? (draft.relation === 'mother' ? draft.guardian_phone : null),
     father_phone: draft.father_phone ?? (draft.relation === 'father' ? draft.guardian_phone : null),
   } : undefined
-  return <ClassScreen compact title="신규 수강생 등록" description={<><span className="font-semibold text-foreground">{info.name}</span><br/>수강 시작일 · {info.date}</>}>
+  return <ClassScreen compact title="신규 수강생 등록" description={<><span className="font-semibold text-foreground">{info.name}</span><br/>예정 수강 시작일 · {info.date}</>}>
     {typeof query.error === 'string' && Object.hasOwn(messages, query.error) && <AlertMessage>{messages[query.error]}</AlertMessage>}
     <ClassSignupForm qr={qr} draft={form}/>
   </ClassScreen>
@@ -70,5 +70,5 @@ export default async function ClassSignupPage({ searchParams }: { searchParams: 
 
 async function matchesRegistration(qr:string,id:string){
   const info=await classSignupInfo(qr)
-  return info?.fixed&&info.classId===id
+  return info?.classId===id
 }
