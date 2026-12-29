@@ -271,7 +271,7 @@ export function launchFiles(live, review, options) {
   }
   const webAssets = 'public/homepage-view/revision'
   for (const name of readdirSync(webAssets)) {
-    if (['favicon.svg','favicon-16.png','favicon-32.png','favicon-48.png','favicon-96.png','apple-touch-icon-180.png','icon-512.png'].includes(name)) {
+    if (['favicon.ico','favicon.svg','favicon-16.png','favicon-32.png','favicon-48.png','favicon-96.png','apple-touch-icon-180.png','icon-512.png'].includes(name)) {
       files[name] = readFileSync(webAssets + '/' + name)
       continue
     }
@@ -326,6 +326,7 @@ export function launchFiles(live, review, options) {
   const styleVersion = createHash('sha256').update(files['site.css']).digest('hex').slice(0,12)
   const brandHead = `
 <meta property="og:site_name" content="${brand}">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" type="image/x-icon">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
 <link rel="icon" href="/favicon-96.png" sizes="96x96" type="image/png">
