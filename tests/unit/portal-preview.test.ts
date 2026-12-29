@@ -53,8 +53,8 @@ it('constructs only the selected student report and never supplies a share token
   mocks.report.mockResolvedValue({ok:true,json:async()=>({})})
   for(const role of ['student','parent']){
     const view=await page(role)
+    expect(mocks.report).toHaveBeenLastCalledWith(student,{canView:true},null,false,role==='student')
     const portal=view.props.children.at(-1).props.children
     expect(portal.props).toMatchObject({id:studentId,token:'',audience:role,previewReport:{}})
   }
-  expect(mocks.report).toHaveBeenCalledWith(student,{canView:true},null)
 })

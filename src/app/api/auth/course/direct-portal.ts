@@ -17,16 +17,18 @@ export async function finishDirectPortal(
     if (notice) path.searchParams.set('notice', notice)
     return NextResponse.redirect(path)
   }
-  if (linking && !phone) return back('phone')
+  const attendance = role === 'student' && backPath.startsWith('/join/class?qr=')
+  const reconnect = (reason: string) => NextResponse.redirect(new URL(backPath+'&connect='+reason, callback))
+  if (linking && !phone) return attendance ? reconnect('phone') : back('phone')
 
   const value = courseToken()
   const { data, error } = await createServiceClient().rpc('portal_direct_login', {
     p_role: role, p_kakao: String(kakaoId), p_session: hashToken(value), p_phone: phone,
   })
   if (error) return back('retry')
-  if(role==='student'&&backPath.startsWith('/join/class?qr=')&&(data==='mismatch'||data==='consent')){
-    return NextResponse.redirect(new URL(backPath+'&register=1',callback))
-  }
+  // An unlinked roster student can connect even when the class has stopped admitting new students.
+  if (attendance && data === 'consent' && !linking) return reconnect('1')
+  if (attendance && data === 'mismatch') return reconnect('mismatch')
   if (data === 'consent' && !linking) return back('connect')
   if (data !== 'linked') return back('mismatch')
   const ttl = role === 'parent' ? parentLifetime : 7 * 86400

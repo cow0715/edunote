@@ -100,7 +100,7 @@ async function mutate(f:FormData) {
       const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
       if(!weekResult.data.start_date || weekResult.data.start_date>today)
         throw new Error('해당 주차가 시작된 후에 제출할 수 있어요.')
-      if((op==='attempt'||op==='vocabCheck') && !await canStartExam(ownStudent,classId,weekResult.data.start_date,weekId,op==='attempt'?'mock':'vocab'))
+      if(!await canStartExam(ownStudent,classId,weekResult.data.start_date,weekId,op==='attempt'||op==='mockRetry'?'mock':'vocab'))
         throw new Error('수강 시작일 이전 시험은 제출할 수 없어요.')
     }
     if((op==='attempt'||op==='vocabCheck')&&!allowed(weekResult.data.course_policy,op==='attempt'?'mock':'vocab'))throw new Error('지금은 입력 기간이 아닙니다.')

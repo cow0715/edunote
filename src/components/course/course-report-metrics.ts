@@ -98,6 +98,7 @@ export async function courseReportMetrics(studentId: string, periodId?: string, 
     if (tests.error) throw tests.error
     if (sheets.error && !['42P01', 'PGRST205'].includes(sheets.error.code)) throw sheets.error
     for (const test of tests.data) {
+      if(!course.vocabWeeks.has(test.week_id))continue
       const row = week(test.week_id)
       if(parent&&!allowed(course.weeks.find(w=>w.id===test.week_id)?.course_policy,'parent'))continue
       const marks = test.course_vocab_check[0]?.marked_items
@@ -110,6 +111,7 @@ export async function courseReportMetrics(studentId: string, periodId?: string, 
           ? input.filter(item => !item.missed).length : null})
     }
     for (const sheet of sheets.data ?? []) {
+      if(!course.examWeeks.has(sheet.week_id))continue
       const row = week(sheet.week_id)
       const correct = sheet.completed.length
       const total = correct + sheet.remaining.length

@@ -1,3 +1,4 @@
+import { courseWeekScope, enrolledForLesson } from '@/lib/course-week-access'
 import { ViewStatus } from '@/components/ui/view-status'
 import {allowed} from '@/lib/week-policy'
 import {onlineList} from '@/app/course/online/service'
@@ -41,19 +42,24 @@ const loadWeeks = cache(async (studentId: string, periodId?: string, parent=fals
   const regular = classRows.data.filter(row => row.class_type === 'regular').map(row => row.id)
   const selectedClasses = regular.length ? regular : classes
   const selectedPeriods = periods.data.filter(period => periodId ? period.id === periodId : period.is_current && selectedClasses.includes(period.class_id))
-  const weeks = weekRows.data.filter(week => selectedPeriods.some(period => isWeekInPeriod(week,period)) ||
+  const lessons = weekRows.data.filter(week => selectedPeriods.some(period => isWeekInPeriod(week,period)) ||
     (!periodId && selectedClasses.includes(week.class_id) && !periods.data.some(period => period.class_id === week.class_id)))
-  const weekIds=(weeks??[]).map(w=>w.id)
-  if(!weekIds.length)return null
+  const starts=await enrollmentStarts(studentId)
+  const prior=own?lessons.filter(w=>w.start_date&&!enrolledForLesson(w,starts)).map(w=>w.id):[]
+  const permissions=prior.length?await db.from('course_week_extra').select('week_id,mock,vocab,material')
+    .eq('student_id',studentId).in('week_id',prior):{data:[],error:null}
+  if(permissions.error)throw permissions.error
+  const scope=courseWeekScope(lessons,starts,permissions.data)
+  if(!scope.weekIds.length)return null
   const teachers = new Map<string,string>(classRows.data.map(row=>[row.id,row.teacher_id]))
   const studentHomeworkClasses=new Set(classRows.data.filter(row=>row.learning_mode==='csat').map(row=>row.id))
-  return {weeks,weekIds,own,teachers,studentHomeworkClasses}
+  return {...scope,own,teachers,studentHomeworkClasses}
 })
 
 export const loadCourse = cache(async (studentId:string,periodId?:string,parent=false,preview=false)=>{
   const scope=await loadWeeks(studentId,periodId,parent,preview)
   if (!scope) return null
-  const {weeks,weekIds,own}=scope
+  const {weeks,weekIds,examWeeks,extra}=scope
   const db=createServiceClient()
   const [exams,activities]=await Promise.all([
     db.from('course_exam').select('id,week_id,title,items,results_public,package_name').in('week_id',weekIds).order('created_at',{ascending:false}),
@@ -79,27 +85,23 @@ export const loadCourse = cache(async (studentId:string,periodId?:string,parent=
 
   const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
   const tags = new Map(catalogs)
-  const starts=await enrollmentStarts(studentId)
-  const examWeeks=new Set(weeks.filter(w=>w.start_date >= (starts.get(w.class_id)??'9999-12-31')).map(w=>w.id))
-  const prior=weekIds.filter(id=>!examWeeks.has(id))
-  const permissions=prior.length?await db.from('course_week_extra').select('week_id,mock,vocab,material').eq('student_id',studentId).in('week_id',prior):{data:[],error:null}
-  if(permissions.error)throw permissions.error
-  const extra=new Map(permissions.data.map(x=>[x.week_id,x]))
-  const submitted=new Set(attempts.data.map(a=>a.exam_id))
-  const papers = exams.data.filter(exam => eligible.has(exam.id) && (examWeeks.has(exam.week_id)||extra.get(exam.week_id)?.mock||submitted.has(exam.id))).map(exam => {
+  const papers = exams.data.filter(exam => eligible.has(exam.id) && (examWeeks.has(exam.week_id)||extra.get(exam.week_id)?.mock)).map(exam => {
     const teacher = teacherByWeek.get(exam.week_id)
     const items = classifyCourseItems(exam.items as CourseItem[], (teacher && tags.get(teacher)) || [])
     return {...exam, items,results_public:allowed(weeks.find(w=>w.id===exam.week_id)?.course_policy,'parent',exam.results_public)}
   })
   const courseWeeks = weeks.filter(w => papers.some(e => e.week_id === w.id)).map(w => w.id)
-  return {today, own, weeks, examWeeks, courseWeeks,studentHomeworkClasses:scope.studentHomeworkClasses, exams:papers, activities:activities.data.filter(a=>a.kind!=='homework'&&(a.kind!=='material'||examWeeks.has(a.week_id)||extra.get(a.week_id)?.material)),extra, attempts:attempts.data, weekIds}
+  const visibleActivities=activities.data.filter(a=>a.kind!=='homework' && (examWeeks.has(a.week_id) ||
+    ((a.kind==='material'||a.kind==='makeup') && extra.get(a.week_id)?.material)))
+  return {...scope,today,courseWeeks,exams:papers,activities:visibleActivities,attempts:attempts.data}
+
 })
 
 export async function courseVocabHistory(studentId:string, periodId?:string, parent=false,preview=false) {
   const course = await loadWeeks(studentId,periodId,parent,preview)
-  if (!course) return []
+  if (!course?.vocabWeeks.size) return []
   const db = createServiceClient()
-  const tests = await db.from('vocab_test').select('id,title,week_id').in('week_id',course.weekIds).order('created_at')
+  const tests = await db.from('vocab_test').select('id,title,week_id').in('week_id',[...course.vocabWeeks]).order('created_at')
   if (tests.error) throw tests.error
   if (!tests.data.length) return []
   const checks = await db.from('course_vocab_check').select('test_id,marked_items,online_rounds,updated_at')
@@ -166,8 +168,9 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
   if (!started.length) return null
   const current = new Set(started.filter(w=>Date.parse(today)-Date.parse(w.start_date)<7*86400000).map(w=>w.id))
   const db = createServiceClient()
-  const tests = await db.from('vocab_test').select('id,title,week_id,vocab_test_item(id,test_number)')
-    .in('week_id',started.map(w=>w.id)).eq('is_active',true).order('created_at',{ascending:false})
+  const vocabIds=started.filter(w=>course.vocabWeeks.has(w.id)).map(w=>w.id)
+  const tests = vocabIds.length ? await db.from('vocab_test').select('id,title,week_id,vocab_test_item(id,test_number)')
+    .in('week_id',vocabIds).eq('is_active',true).order('created_at',{ascending:false}) : {data:[],error:null}
   if (tests.error) throw tests.error
   const checks = tests.data.length ? await db.from('course_vocab_check').select('test_id,marked_items,revision,online_rounds')
     .eq('student_id',studentId).in('test_id',tests.data.map(t=>t.id)) : {data:[],error:null}
@@ -175,7 +178,7 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
   const recorded=new Set(checks.data.map(row=>row.test_id))
   const online=await onlineList(tests.data.map(t=>t.id),studentId)
   const submitted=(id:string)=>['grading','submitted','failed','graded'].includes(online.get(id)??'')
-  const availableTests=tests.data.filter(test=>online.get(test.id)!=='preparing'&&(course.examWeeks.has(test.week_id)||course.extra?.get(test.week_id)?.vocab||recorded.has(test.id)||submitted(test.id)))
+  const availableTests=tests.data.filter(test=>online.get(test.id)!=='preparing')
   const studentHome = own && !all && !!sheets
   const guardianHome = !own && !!overview?.familySheets
   const activeSheets = studentHome ? sheets : guardianHome ? overview?.familySheets : undefined

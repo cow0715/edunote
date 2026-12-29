@@ -56,9 +56,9 @@ export async function StudentTask({kind,id,studentId}:{kind:string;id:string;stu
     if (error) throw error
     if (!exam) notFound()
     const week=exam.week as unknown as {id:string;class_id:string;week_number:number;start_date:string;course_policy:import('@/lib/week-policy').WeekPolicy|null}
+    if(!await canStartExam(studentId,week.class_id,week.start_date,week.id,'mock')) notFound()
     const attempt=exam.course_attempt[0]
     if(!attempt&&!allowed(week.course_policy,'mock'))return <TaskScreen title={exam.title} week={week.week_number} kind="답안 입력 불가"><p>모의고사 답안 입력 기간이 아닙니다.</p></TaskScreen>
-    if(!attempt && !await canStartExam(studentId,week.class_id,week.start_date,week.id,'mock')) notFound()
     if(!attempt) return <TaskScreen title={exam.title} week={week.week_number} kind="모의고사 답안지" omrSize={exam.items.length}>
       <StudentOmr classId={week.class_id} weekId={week.id} id={studentId} exam={id} size={exam.items.length}/>
     </TaskScreen>
@@ -91,13 +91,13 @@ export async function StudentTask({kind,id,studentId}:{kind:string;id:string;stu
   if (error) throw error
   if (!test || !test.vocab_test_item.length) notFound()
   const week=test.week as unknown as {id:string;class_id:string;week_number:number;start_date:string;course_policy:import('@/lib/week-policy').WeekPolicy|null}
+  if(!await canStartExam(studentId,week.class_id,week.start_date,week.id,'vocab')) notFound()
   const check=test.course_vocab_check[0]
   const online=await paper(id,true)
   if(online&&!online.published_at&&!check)return <TaskScreen title={test.title} week={week.week_number} kind="단어시험"><p>선생님이 시험을 준비하고 있어요.</p></TaskScreen>
   const response=online?.published_at?await myAttempt(id,studentId):null
   if(response&&response.status!=='draft'&&response.status!=='graded')return <Waiting id={id} failed={response.status==='failed'}/>
   if(!check&&!allowed(week.course_policy,'vocab'))return <TaskScreen title={test.title} week={week.week_number} kind="답안 입력 불가"><p>단어시험 응시 기간이 아닙니다.</p></TaskScreen>
-  if(!check && !await canStartExam(studentId,week.class_id,week.start_date,week.id,'vocab')) notFound()
   if(online?.published_at&&!check){
     if(response?.status==='graded')return <Waiting id={id} failed={false}/>
     return <OnlineTest key={id} id={id} title={test.title}

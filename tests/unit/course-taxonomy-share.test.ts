@@ -93,3 +93,36 @@ it('남은 오답 복습은 최초 응시의 유형 이름이 바뀌어도 현�
   expect(screen.props.examId).toBe(exam)
   expect(screen.props.wrong[0]).toMatchObject({number:1,type:'순서',tagId:'order-a'})
 })
+
+it('shows only explicitly granted prior work to students, independently of past attempts and parent reports',async()=>{
+  const prior={id:'prior',class_id:'a',week_number:0,start_date:'2025-12-25'}
+  const grant={week_id:prior.id,student_id:'student',mock:false,vocab:false,material:true}
+  rows.course_week_extra=[grant]
+  rows.week.push(prior)
+  rows.course_exam.push({...rows.course_exam[0],id:'past',week_id:prior.id,week:prior})
+  rows.course_exam_recipient.push({exam_id:'past',student_id:'student'})
+  rows.course_attempt.push({...attempts[0],exam_id:'past'})
+  rows.course_activity.push(...['material','question','homework'].map(kind=>({week_id:prior.id,kind})))
+  try {
+    const student=await loadCourse('student')
+    expect(student?.weekIds).toContain('prior')
+    expect(student?.activities.map(a=>a.kind)).toEqual(['material'])
+    expect(student?.exams.map(e=>e.id)).not.toContain('past')
+    expect(student?.vocabWeeks.has('prior')).toBe(false)
+    expect((await loadCourse('student',undefined,true))?.weekIds).not.toContain('prior')
+    grant.material=false
+    grant.mock=true
+    const mock=await loadCourse('student')
+    expect(mock?.exams.map(e=>e.id)).toContain('past')
+    expect(mock?.activities).toEqual([])
+    grant.mock=false
+    expect((await loadCourse('student'))?.weekIds).not.toContain('prior')
+  } finally {
+    rows.week.pop()
+    rows.course_exam.pop()
+    rows.course_exam_recipient.pop()
+    rows.course_attempt.pop()
+    rows.course_activity.splice(-3)
+    delete rows.course_week_extra
+  }
+})

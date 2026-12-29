@@ -241,4 +241,21 @@ describe('class QR registration persistence', () => {
     expect((await db.query('select registration_open from course_class_qr')).rows).toEqual([{registration_open:true}])
     expect(await roster()).toEqual(before)
   })
+  it('links an existing roster student and scans a closed class without new signup or changed enrollment',async()=>{
+    const qr='j'.repeat(32)
+    const sid=(await db.query<{id:string}>("insert into student(teacher_id,name,phone) values($1,'미연결','01060001234') returning id",[teacher])).rows[0].id
+    await db.query("insert into class_student values($1,$2,now()-interval '5 days',null)",[group,sid])
+    await db.query("select save_fixed_qr($1,$2,$3,null,false,false,null,null)",[teacher,group,qr])
+    const login=async(phone:string|null)=>(await db.query("select portal_direct_login('student','987654',$1,$2) as status",['2'.repeat(64),phone])).rows[0]
+    const roster=async()=>(await db.query('select * from class_student order by student_id')).rows
+    const before=await roster()
+    expect(await login(null)).toEqual({status:'consent'})
+    expect(await login('01099990000')).toEqual({status:'mismatch'})
+    expect(await login('01060001234')).toEqual({status:'linked'})
+    const scan=async()=>(await db.query("select scan_lesson_attendance($1,$2)->>'status' as status",[qr,sid])).rows[0]
+    expect(await scan()).toEqual({status:'present'})
+    expect(await scan()).toEqual({status:'duplicate'})
+    expect(await roster()).toEqual(before)
+    expect((await db.query('select school,mother_phone from student where id=$1',[sid])).rows).toEqual([{school:null,mother_phone:null}])
+  })
 })

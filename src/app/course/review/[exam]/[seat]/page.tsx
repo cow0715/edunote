@@ -5,7 +5,7 @@ import { CourseExplanation } from '@/components/course/course-practice'
 import { PackagePractice, packageQuestions } from '@/components/course/package-practice'
 import { gradeCourseAttempt, type CourseItem } from '@/lib/course-exam'
 import { notFound, redirect } from 'next/navigation'
-import { activeClasses, studentAccount } from '@/lib/course-access'
+import { activeClasses, canStartExam, studentAccount } from '@/lib/course-access'
 import { createServiceClient } from '@/lib/supabase/service'
 import type { PackageQuestion, PackageTokens } from '@/lib/course-package'
 
@@ -23,13 +23,14 @@ export default async function ReviewPage({params,searchParams}:{params:Promise<{
   if (!classes.length) notFound()
   if (attempt.error) throw attempt.error
   if (!attempt.data) notFound()
-  const {data,error} = await db.from('course_exam').select('title,items,package_review,week_id,week!inner(class_id)')
+  const {data,error} = await db.from('course_exam').select('title,items,package_review,week_id,week!inner(class_id,start_date)')
     .eq('id',exam).in('week.class_id',classes).maybeSingle()
   if (error) throw error
   const item: PackageQuestion | undefined = data?.package_review?.items[number-1]
   if (!data || !item || item.seat !== number || !data.items[number-1] ||
       data.items[number-1].answer === attempt.data.answers[number-1]) notFound()
-  const week = data.week as unknown as {class_id:string}
+  const week = data.week as unknown as {class_id:string;start_date:string}
+  if(!week || !await canStartExam(student,week.class_id,week.start_date,data.week_id,'mock'))notFound()
   const tags = week?.class_id ? await loadClassTags(week.class_id) : []
   const items = classifyCourseItems(data.items as CourseItem[], tags)
   const misses = gradeCourseAttempt(items,attempt.data.answers).wrong

@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { ClassScreen, RegistrationLink } from './class-screen'
-import { AttendanceLogin } from '@/components/course/kakao-button'
+import { AttendanceLogin, kakaoButton, KakaoSymbol } from '@/components/course/kakao-button'
 import { createServiceClient } from '@/lib/supabase/service'
 import { StudentInstall } from '@/components/course/student-install'
 import { hashToken, activeClasses, studentAccount } from '@/lib/course-access'
@@ -21,7 +21,7 @@ const messages: Record<string, string> = {
   retry: '카카오 연결을 완료하지 못했어요. 다시 시도해 주세요.',
 }
 
-export default async function ClassSignupPage({ searchParams }: { searchParams: Promise<{ qr?: string; error?: string; done?: string; register?:string }> }) {
+export default async function ClassSignupPage({ searchParams }: { searchParams: Promise<{ qr?: string; error?: string; done?: string; register?:string; connect?:string }> }) {
   const host = (await headers()).get('host')
   if (!host || (siteFor('https://' + host) !== 'student' && siteFor('http://' + host) !== 'student')) notFound()
   const query = await searchParams
@@ -48,6 +48,17 @@ export default async function ClassSignupPage({ searchParams }: { searchParams: 
   </ClassScreen>
   if(!query.error&&query.register!=='1'){
     const path='/join/class?qr='+qr
+    if(!student && (query.connect==='1'||query.connect==='phone'||query.connect==='mismatch')){
+      const mismatch=query.connect==='mismatch'
+      const params=new URLSearchParams({connect:'1',returnTo:path})
+      if(mismatch)params.set('switch','1')
+      return <ClassScreen title={info.name} description="이미 명단에 있다면 카카오계정 전화번호를 학생 번호와 대조해 계정을 연결하고 출석을 확인해요.">
+        {mismatch&&<AlertMessage>명단과 계정을 연결하지 못했어요. 수업에 등록한 번호로 다시 로그인하거나 선생님께 문의해 주세요.</AlertMessage>}
+        {query.connect==='phone'&&<AlertMessage>계정 연결을 위해 카카오에서 학생 전화번호 제공에 동의해 주세요.</AlertMessage>}
+        <a className={kakaoButton} href={kakaoLogin+'?'+params}><KakaoSymbol/>{mismatch?'다른 카카오계정으로 다시 연결':'카카오계정 연결 후 출석'}</a>
+        {info.date?<RegistrationLink href={path+'&register=1'}/>:<p>{info.message}</p>}
+      </ClassScreen>
+    }
     if(!student)return <ClassScreen title={info.name} description="로그인하면 오늘 수업의 출석을 확인해요.">
       <AttendanceLogin href={kakaoLogin+'?returnTo='+encodeURIComponent(path)}/>
       {info.date?<RegistrationLink href={path+'&register=1'}/>:<p>{info.message}</p>}

@@ -3,7 +3,7 @@ type Membership = { student_id: string; joined_at?: string | null; left_at?: str
 const seoulDay = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Seoul'})
 
 // DB timestamps represent instants. A lesson date is a Korean calendar day.
-function enrollmentDay(value?:string|null) {
+export function enrollmentDay(value?:string|null) {
   if (!value || !value.includes('T')) return value
   const timestamp=Date.parse(value)
   return Number.isFinite(timestamp) ? seoulDay.format(timestamp) : value.slice(0,10)

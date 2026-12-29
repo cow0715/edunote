@@ -16,11 +16,11 @@ afterEach(()=>{vi.unstubAllEnvs();vi.resetAllMocks()})
 const qr='r'.repeat(32)
 const path='/join/class?qr='+qr
 const origin='https://student.chujihye.com'
-it('resumes the QR after Kakao login and sends a new account to registration',async()=>{
+it('resumes the QR and offers roster linking before signup',async()=>{
   mocks.rpc.mockResolvedValueOnce({data:'linked'}).mockResolvedValueOnce({data:'consent'})
   const login=()=>finishDirectPortal('student',123,false,null,origin+'/api/auth/kakao/callback',path)
   expect((await login()).headers.get('location')).toBe(origin+path)
-  expect((await login()).headers.get('location')).toBe(origin+path+'&register=1')
+  expect((await login()).headers.get('location')).toBe(origin+path+'&connect=1')
   expect(mocks.set).toHaveBeenCalledTimes(1)
 })
 it('only accepts the session student and schedules a single first arrival',async()=>{
@@ -50,4 +50,15 @@ it('offers overlapping lessons and keeps clinic records out of regular notices',
   }
   expect(mocks.rpc).toHaveBeenCalledWith('scan_lesson_attendance',{p_token:qr,p_student:'session-student',p_target:'slot'})
   expect(mocks.schedule).not.toHaveBeenCalled()
+})
+
+it('keeps the original class QR through phone consent and account retries without registering a student',async()=>{
+  mocks.rpc.mockResolvedValueOnce({data:'mismatch'}).mockResolvedValueOnce({data:'linked'})
+  const connect=(phone:string|null)=>finishDirectPortal('student',123,true,phone,origin+'/api/auth/kakao/callback',path)
+  expect((await connect(null)).headers.get('location')).toBe(origin+path+'&connect=phone')
+  expect((await connect('01011112222')).headers.get('location')).toBe(origin+path+'&connect=mismatch')
+  expect(mocks.set).not.toHaveBeenCalled()
+  expect((await connect('01022223333')).headers.get('location')).toBe(origin+path)
+  expect(mocks.rpc).toHaveBeenLastCalledWith('portal_direct_login',expect.objectContaining({p_phone:'01022223333'}))
+  expect(mocks.set).toHaveBeenCalledTimes(1)
 })

@@ -11,6 +11,7 @@ const exam = {id: 'mock', week_id: 'first', items, results_public: true}
 const own = {exam_id: 'mock', answers: [1, 0], retry_rounds: [{remaining: []}]}
 const weekIds = ['future', 'empty', 'first', 'second', 'legacy']
 const course = {
+  examWeeks:new Set(weekIds), vocabWeeks:new Set(weekIds),
   own: true, today: '2026-12-15', weekIds, courseWeeks: ['future', 'empty', 'first'],
   weeks: weekIds.map(id => ({id, start_date: id === 'future' ? '2027-01-01' : '2026-12-01'})),
   exams: [exam, {...exam, id: 'earlier'}, {...exam, id: 'unsubmitted', week_id: 'empty'},

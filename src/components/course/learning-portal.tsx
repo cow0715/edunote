@@ -1,3 +1,4 @@
+import { firstUpcomingLessons } from '@/lib/course-week-access'
 import { ActionControl } from '@/components/ui/interaction'
 import { StudentClinic } from './student-clinic'
 import { enrollmentStarts, hashToken, studentAccount } from '@/lib/course-access'
@@ -49,18 +50,19 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
   const authenticatedParent=parent&&!!guardianSession
   const courseRequest=id?loadCourse(id,periodId,parent,preview):Promise.resolve(null)
   const homeworkRequest=courseRequest.then(async course=>{
-    if (!course || !id) return {data:[],error:null}
+    if (!course?.examWeeks.size || !id) return {data:[],error:null}
     return await createServiceClient().from('course_homework_sheet')
-      .select('week_id,submitted,completed,remaining,checks,revision,course_homework_notice(stage,revision,items)').eq('student_id',id).in('week_id',course.weekIds)
+      .select('week_id,submitted,completed,remaining,checks,revision,course_homework_notice(stage,revision,items)').eq('student_id',id).in('week_id',[...course.examWeeks])
   })
   const [report,course,overview,history,sheets,metrics]=await Promise.all([
-    previewReport??(id?loadReport(token,periodId??null).then(async response=>response.ok?await response.json() as ShareData:undefined):undefined),
+    previewReport??(id?loadReport(token,periodId??null,false,!parent).then(async response=>response.ok?await response.json() as ShareData:undefined):undefined),
     courseRequest,
     id?courseExamOverview(id,periodId,parent,preview):undefined,
     id?courseVocabHistory(id,periodId,parent,preview):[],
     homeworkRequest,
     id?courseReportMetrics(id,periodId,parent,preview):[],
   ])
+  const upcoming=course?firstUpcomingLessons(course.weeks,course.examWeeks,course.today):new Set<string>()
   const student=!parent && !!course?.own
   if (sheets.error && !['42P01','PGRST205'].includes(sheets.error.code)) throw sheets.error
   const homework=(sheets.data??[]).map(row=>{
@@ -97,12 +99,12 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
       courseVocab={student&&history.length?{reviewByWord,count:history.reduce((n,h)=>n+h.mistakes.length,0),panel:<VocabHistory entries={history} notes/>}:undefined}
       portalHome={id?{
         metrics,cleanUrls,startTab,switchChild,authenticatedParent,
-        weeks:course?.weeks.filter(w=>w.start_date<=course.today || course.activities.some(t=>t.week_id===w.id&&t.kind!=='question') || metrics.some(row=>row.weekId===w.id)).map(w=>({
+        weeks:course?.weeks.filter(w=>w.start_date<=course.today || upcoming.has(w.id) || course.activities.some(t=>t.week_id===w.id&&t.kind!=='question') || metrics.some(row=>row.weekId===w.id)).map(w=>({
           value:w.id,label:w.week_number+'주차 · '+w.start_date,
-          date:w.start_date,upcoming:w.start_date>course.today,
+          extra:!course.examWeeks.has(w.id),date:w.start_date,upcoming:w.start_date>course.today,
           status:report?.attendance.find(a=>a.class_id===w.class_id&&a.date===w.start_date)?.status,
           resources:course.activities.some(t=>t.week_id===w.id&&t.kind!=='question')
-        })).sort((a,b)=>Number(a.upcoming)-Number(b.upcoming)||b.date.localeCompare(a.date)),
+        })).sort((a,b)=>Number(a.extra)-Number(b.extra)||Number(a.upcoming)-Number(b.upcoming)||(a.upcoming?1:-1)*a.date.localeCompare(b.date)),
         clinic:student&&!periodId?<StudentClinic/>:null,
         pendingExams:student?<CourseSummary {...props} view="allTasks"/>:null,
         focusWeek:homeworkLink?destination?.target:videos[0]?.week_id??metrics.find(row=>destination?.target&&(row.mock?.recordId===destination.target||row.vocab?.recordId===destination.target))?.weekId,

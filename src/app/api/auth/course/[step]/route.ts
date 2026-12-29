@@ -97,6 +97,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ step
   ))
   const direct=directPortalEnabled&&(site==='student'||site==='parent')&&site===role&&(guardian==='direct'||guardian==='direct-link')
   if(direct&&query.get('error')==='access_denied'&&guardian==='direct-link'){
+    if(role==='student'&&backPath.startsWith('/join/class?qr=')){
+      return NextResponse.redirect(new URL(backPath+'&connect=phone',callback))
+    }
     return NextResponse.redirect(new URL(resume('/login?login=phone'),callback))
   }
   if(direct&&query.get('error')==='invalid_scope'){

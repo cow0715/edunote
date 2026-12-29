@@ -363,6 +363,7 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
     expect((await upload()).status).toBe(201)
     expect((await upload()).status).toBe(200)
     expect(tables.get('course_exam')).toHaveLength(1)
+    tables.get('course_exam')![0].week=startedWeek
     await expect(review()).rejects.toThrow()
     auth.teacher=false
     const form=new FormData()

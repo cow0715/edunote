@@ -1,3 +1,5 @@
+import { enrollmentDay } from '@/lib/week-roster'
+import { enrolledForLesson, hasWeekGrant } from '@/lib/course-week-access'
 import { cache } from 'react'
 import type { QuestionPresentation } from '@/lib/question-presentation'
 import { createServiceClient } from '@/lib/supabase/server'
@@ -16,6 +18,7 @@ type ClassRow = {
   school_name: string | null
   grade_level: number | null
   class_type: 'regular' | 'special' | null
+  learning_mode: string
   archived_at: string | null
 }
 
@@ -121,17 +124,17 @@ export const reportAccess = cache(async (token:string,parentOnly=false) => {
   return {status:'ok',student:{id,teacher_id,name,school,grade},access} as const
 })
 
-export async function loadReport(token:string,periodId:string|null,allScope=false) {
+export async function loadReport(token:string,periodId:string|null,allScope=false,studentView=false) {
   const found=await reportAccess(token)
   if(found.status==='auth')return NextResponse.json({error:'인증이 필요합니다.'},{status:401})
   if (found.status==='expired') return NextResponse.json({error:SHARE_EXPIRED_ERROR},{status:410})
   if (found.status==='closed') return NextResponse.json({error:SHARE_CLOSED_ERROR},{status:403})
   if (found.status!=='ok') return NextResponse.json({error:SHARE_NOT_FOUND_ERROR},{status:404})
-  return buildReport(found.student,found.access,periodId,allScope)
+  return buildReport(found.student,found.access,periodId,allScope,studentView)
 }
 
 // Server-only. The caller must authorize the student before building the report.
-export async function buildReport(student:StudentRow,access:Awaited<ReturnType<typeof loadShareAccess>>,periodId:string|null,allScope=false) {
+export async function buildReport(student:StudentRow,access:Awaited<ReturnType<typeof loadShareAccess>>,periodId:string|null,allScope=false,studentView=false) {
   const supabase=createServiceClient()
   const enrollments = access.enrollments as EnrollmentRow[]
   const allClassIds = [...new Set(enrollments.map((cs) => cs.class_id).filter(Boolean))]
@@ -140,7 +143,7 @@ export async function buildReport(student:StudentRow,access:Awaited<ReturnType<t
   const [{ data: allClassRows }, { data: allPeriodsData }, {data:periodWeekRows}] = await Promise.all([
     supabase
       .from('class')
-      .select('id, name, start_date, end_date, academic_year, school_name, grade_level, class_type, archived_at')
+      .select('id, name, start_date, end_date, academic_year, school_name, grade_level, class_type, learning_mode, archived_at')
       .in('id', allClassIds),
     supabase
       .from('class_period')
@@ -166,8 +169,20 @@ export async function buildReport(student:StudentRow,access:Awaited<ReturnType<t
   // 기간 선택 시트가 "N회차" 를 보여주고 0회차 기간을 못 고르게 막으려면 회차 수가 필요하다.
   // week 에는 기간 컬럼이 없다 — 기간 소속은 아래 응답 조립과 같은 날짜 매핑(getPeriodForWeek)으로 정한다.
   // (예전엔 존재하지 않는 week.class_period_id 를 조회해 항상 0회차가 됐고, 시트의 다른 기간이 전부 비활성화됐다.)
+  // Preserve legacy reports. In active course classes only enrollment dates count toward the report.
+  const starts=new Map(enrollments.map(e=>[e.class_id,enrollmentDay(e.joined_at)??'']))
+  const inEnrollment=(w:Pick<WeekForPeriod,'class_id'|'start_date'>)=>classById.has(w.class_id) &&
+    (classById.get(w.class_id)?.learning_mode!=='csat'||enrolledForLesson(w,starts))
+  const periodWeeks=(periodWeekRows??[]) as WeekForPeriod[]
+  const prior=studentView?periodWeeks.filter(w=>w.start_date&&!inEnrollment(w)).map(w=>w.id):[]
+  const grants=prior.length?await supabase.from('course_week_extra').select('week_id,mock,vocab,material')
+    .eq('student_id',student.id).in('week_id',prior):{data:[],error:null}
+  if(grants.error)throw grants.error
+  // Allow selecting a previous period with an explicit assignment, without exposing its other scores.
+  const assigned=new Set(grants.data.filter(hasWeekGrant).map(g=>g.week_id))
   const weekCountByPeriod = new Map<string, number>()
-  for (const row of (periodWeekRows ?? []) as WeekForPeriod[]) {
+  for (const row of periodWeeks) {
+    if(!inEnrollment(row)&&!assigned.has(row.id))continue
     const period = getPeriodForWeek(row, allPeriods)
     if (!period) continue
     weekCountByPeriod.set(period.id, (weekCountByPeriod.get(period.id) ?? 0) + 1)
@@ -237,6 +252,7 @@ export async function buildReport(student:StudentRow,access:Awaited<ReturnType<t
   const includesDate = (period: ClassPeriod, date: string) =>
     period.start_date <= date && (!period.end_date || date <= period.end_date)
   const attendance = (attendanceRecords ?? []).map(row=>row.status==='absent'?{...row,scanned_at:null}:row).filter(row => {
+    if (!inEnrollment({class_id: row.class_id, start_date: row.date})) return false
     const period = selectedPeriodByClassId.get(row.class_id)
     return allScope || !period || includesDate(period, row.date)
   })
@@ -244,6 +260,7 @@ export async function buildReport(student:StudentRow,access:Awaited<ReturnType<t
     const slot = Array.isArray(row.clinic_slot) ? row.clinic_slot[0] : row.clinic_slot
     if (!slot?.class_id) return allScope || !selectedPeriods.length || selectedPeriods.some(period => includesDate(period, row.date))
     if (!selectedClassIds.includes(slot.class_id)) return false
+    if (!inEnrollment({class_id: slot.class_id, start_date: row.date})) return false
     const period = selectedPeriodByClassId.get(slot.class_id)
     return allScope || !period || includesDate(period, row.date)
   })
@@ -262,7 +279,7 @@ export async function buildReport(student:StudentRow,access:Awaited<ReturnType<t
     allSelectedWeeks,
     allPeriods.filter((period) => selectedClassIds.includes(period.class_id)),
   )
-  const weeks = filteredWeeks.map((week) => {
+  const weeks = filteredWeeks.filter(inEnrollment).map((week) => {
     const display = displayMap.get(week.id)
     return {
       ...week,
