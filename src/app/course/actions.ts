@@ -4,7 +4,7 @@ import { allowed,readPolicy } from '@/lib/week-policy'
 import { paper as onlinePaper } from './online/service'
 import { dayLabel, missingPaper, validateSheet } from '@/lib/homework-sheet'
 import { reviseHomework } from '@/lib/homework-progress'
-import { confirmationRound, sourceWords, type SelfMark, type SourceItem } from '@/lib/course-vocab-quiz'
+import { gradePaper } from './grade-paper'
 import { changeVocabQuiz, readQuiz } from './vocab-quiz'
 import { scheduleAttendance } from '@/lib/attendance-delivery'
 import { after } from 'next/server'
@@ -300,36 +300,8 @@ async function mutate(f:FormData) {
   if (op === 'vocabCheck') {
     const testId = required(f, 'testId', 40)
     if(await onlinePaper(testId,true))throw Error('온라인 시험은 학생 앱에서 직접 응시해 주세요.')
-    const { data, error } = await db.from('vocab_test').select('vocab_test_item(id,test_number,vocab_word(english_word,correct_answer),vocab_word_variant(word,meaning))')
-      .eq('id', testId).eq('week_id', weekId).eq('is_active', true).single()
-    checked(error)
-    const items = data?.vocab_test_item ?? []
-    const missed = new Set(f.getAll('missed').map(String))
-    const currentIds = items.map(item => String(item.id)).sort().join(',')
-    if (!items.length || currentIds !== field(f, 'itemIds') || [...missed].some(id => !items.some(item => item.id === id))) {
-      throw new Error('단어시험 구성이 변경되었습니다. 새로고침해 주세요.')
-    }
-    const marked = items.map(item => ({ id: item.id, number: item.test_number, missed: missed.has(item.id) }))
-    const row = {test_id:testId, student_id:ownStudent, marked_items:marked, online_rounds:[confirmationRound(sourceWords(items as unknown as SourceItem[]),marked)], updated_at:new Date().toISOString()}
-    const revision = field(f,'revision')
-    const saved = revision === ''
-      ? await db.from('course_vocab_check').insert(row)
-      : await db.from('course_vocab_check').update({...row,revision:Number(revision)+1})
-          .eq('test_id',testId).eq('student_id',ownStudent).eq('revision',Number(revision))
-          .eq('online_rounds','[]').select('test_id').single()
-    if(revision==='' && saved.error?.code==='23505'){
-      // A retried first submission must not replace the paper result or restart the quiz.
-      const previous=await db.from('course_vocab_check').select('marked_items')
-        .eq('test_id',testId).eq('student_id',ownStudent).single()
-      checked(previous.error)
-      const original=(previous.data?.marked_items ?? []) as SelfMark[]
-      const byId=new Map(original.map(item=>[item.id,item.missed]))
-      if(original.length===marked.length && marked.every(item=>byId.get(item.id)===item.missed))
-        return '이미 같은 단어시험 결과가 저장되어 있어요.'
-      throw new Error('이미 제출한 시험이에요. 이번 입력은 반영되지 않고 최초 결과가 유지돼요.')
-    }
-    checked(saved.error)
-    return '첫 시험 결과를 저장했어요. 온라인 확인시험을 풀어 주세요.'
+    if(!ownStudent)throw Error('학생 계정으로 로그인해 주세요.')
+    return gradePaper(f,ownStudent,weekId,testId)
   }
   if(op==='exam'){
     if(!teacher) throw new Error('강사 권한이 필요합니다.')

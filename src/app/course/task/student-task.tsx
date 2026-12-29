@@ -85,7 +85,7 @@ export async function StudentTask({kind,id,studentId}:{kind:string;id:string;stu
     </TaskScreen>
   }
   const {data:test,error}=await db.from('vocab_test')
-    .select('title,week!inner(id,class_id,week_number,start_date,course_policy),vocab_test_item(id,test_number),course_vocab_check(revision,online_rounds,marked_items)')
+    .select('title,week!inner(id,class_id,week_number,start_date,course_policy),vocab_test_item(id,test_number,prompt_text,prompt_source),course_vocab_check(revision,online_rounds,marked_items)')
     .eq('id',id).eq('is_active',true).in('week.class_id',classes).lte('week.start_date',today)
     .eq('course_vocab_check.student_id',studentId).maybeSingle()
   if (error) throw error
@@ -107,11 +107,22 @@ export async function StudentTask({kind,id,studentId}:{kind:string;id:string;stu
   const fields={classId:week.class_id,weekId:week.id,testId:id,revision:String(check?.revision ?? '')}
   const rounds=(check?.online_rounds ?? []) as QuizRound[]
   const items=[...test.vocab_test_item].sort((a,b)=>a.test_number-b.test_number)
-  const marks=(check?.marked_items ?? []) as SelfMark[]
-  const selfCheck=<VocabPaper fields={fields} items={items} initial={marks.filter(m=>m.missed).map(m=>m.id)}/>
-  return <TaskScreen title={test.title} week={week.week_number} kind={!check?'단어 자가채점':rounds.length>1?'단어 재시험':'단어시험'}>
-    {check ? <><StudentVocabQuiz dedicated rounds={rounds} fields={fields}/>
-      {!rounds.length && <details className="mt-4"><summary className="min-h-11">자가채점 수정</summary>{selfCheck}</details>}</> : selfCheck}
+  const marks=(check?.marked_items ?? []) as (SelfMark & {answer?:string})[]
+  return <TaskScreen title={test.title} week={week.week_number} kind={!check?'단어시험 답안 제출':rounds.length>1?'단어 재시험':'단어시험'}>
+    {check ? <>
+      {!online && marks.length>0 && <details className="mb-4 rounded-panel bg-card px-4">
+        <summary className="cursor-pointer py-4 font-semibold">첫 시험 결과 · 정답 {marks.filter(m=>!m.missed).length} / {marks.length}개</summary>
+        <ol className="divide-y">{items.map(item=>{
+          const mark=marks.find(m=>m.id===item.id)
+          return mark && <li key={item.id} className="flex gap-3 py-3">
+            <b>{item.test_number}번</b>
+            <span className="min-w-0 flex-1 break-words">{mark.answer===undefined?'':mark.answer||'미응답'}</span>
+            <span className={mark.missed?'text-destructive':'text-primary'}>{mark.missed?'오답':'정답'}</span>
+          </li>
+        })}</ol>
+      </details>}
+      <StudentVocabQuiz dedicated rounds={rounds} fields={fields}/>
+    </> : <VocabPaper studentId={studentId} fields={fields} items={items}/>}
     {online?.published_at&&response?.status==='graded'&&response.verdicts&&
       <details className="my-4 rounded-panel bg-card px-4">
         <summary className="cursor-pointer py-4 font-semibold">첫 시험 결과 · {response.verdicts.filter(Boolean).length} / {online.items.length}개</summary>

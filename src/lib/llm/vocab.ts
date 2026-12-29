@@ -85,7 +85,18 @@ export async function gradeVocabPhoto(
   mimeType: string,
   options: GradeVocabPhotoOptions = {},
 ): Promise<VocabGradingResult[]> {
-  const { correctAnswers, customRules, exampleItems, expectedItems } = options
+  const execution = options.execution ?? createLlmExecution()
+  const ocrItems = await readVocabPhoto(fileData, mimeType, { ...options, execution })
+  return gradeVocabResponses(ocrItems, { ...options, execution })
+}
+
+export type OcrItem = { number: number; english_word: string; student_answer: string | null }
+
+export async function readVocabPhoto(
+  fileData: string, mimeType: string,
+  options: Pick<GradeVocabPhotoOptions, 'exampleItems' | 'expectedItems' | 'execution'>,
+): Promise<OcrItem[]> {
+  const { exampleItems, expectedItems } = options
   const execution = options.execution ?? createLlmExecution()
   const fileContent = buildFileBlock(fileData, mimeType, '지원하지 않는 파일 형식 (이미지 또는 PDF만 가능)')
 
@@ -95,7 +106,6 @@ export async function gradeVocabPhoto(
   const clovaText = await callClovaOCR(fileData, mimeType)
   const tOcr = Date.now()
 
-  type OcrItem = { number: number; english_word: string; student_answer: string | null }
   let ocrItems: OcrItem[]
 
   if (clovaText !== null) {
@@ -125,6 +135,12 @@ export async function gradeVocabPhoto(
     ocrItems = parseJsonArrayResponse<OcrItem>(visionParsed.text, 'gradeVocabPhoto:OCR')
   }
 
+  return ocrItems
+}
+
+export async function gradeVocabResponses(ocrItems: OcrItem[], options: GradeVocabPhotoOptions) {
+  const { correctAnswers, customRules, exampleItems } = options
+  const execution = options.execution ?? createLlmExecution()
   // ── Step 2: 채점 ─────────────────────────────────────────────────────
   const itemsWithAnswer: VocabItem[] = correctAnswers
     ? ocrItems.map((item) => ({ ...item, correct_answer: correctAnswers.get(item.number) ?? null }))
@@ -149,7 +165,7 @@ export async function gradeVocabPhoto(
   }))
   const tGrade = Date.now()
   const meaningResults = meaningItems.length > 0 ? await gradeVocabItems(meaningItems, customRules, { execution }) : []
-  console.log(`[gradeVocabPhoto] 채점 완료: 뜻 ${meaningItems.length}개 + 예문 ${codeGradedItems.length}개 (${Date.now() - tGrade}ms) · 총 ${Date.now() - t0}ms`)
+  console.log(`[gradeVocabPhoto] 채점 완료: 뜻 ${meaningItems.length}개 + 예문 ${codeGradedItems.length}개 (${Date.now() - tGrade}ms)`)
   return [...meaningResults, ...codeResults].sort((a, b) => a.number - b.number)
 }
 

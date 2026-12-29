@@ -8,40 +8,9 @@ import { insertRows, updateRows, type Statement } from '@/lib/db/statements'
 import { saveErrorResponse, SaveError } from '@/lib/db/errors'
 import { getAuth, getTeacherId, assertWeekOwner, err, ok } from '@/lib/api'
 import { gradeVocabPhoto } from '@/lib/anthropic'
-import type { VocabOcrExampleItem, VocabOcrExpectedItem } from '@/lib/prompts'
-import { extractBlankAnswer, extractChoiceAnswerIndex, parseChoiceOptions } from '@/lib/vocab-example-blank'
-
+import { prepareVocabPhoto, type VocabTestItemForGrading } from '@/lib/vocab-photo'
 // 한 학생 15~20초. 일괄 채점(15명 안쪽)을 한 요청에서 병렬로 돌릴 수 있게 Pro 상한까지.
 export const maxDuration = 300
-
-type VocabWordForGrading = {
-  id: string
-  number: number
-  english_word: string
-  correct_answer: string | null
-  example_sentence?: string | null
-  test_word?: string | null
-  test_source?: string | null
-  vocab_word_variant_id?: string | null
-}
-
-type VocabTestItemForGrading = {
-  test_number: number
-  sort_order: number
-  prompt_source: string | null
-  prompt_text: string | null
-  vocab_word: VocabWordForGrading | VocabWordForGrading[] | null
-  vocab_word_variant: {
-    id: string
-    word: string
-    meaning: string | null
-    relation_type: string
-  } | { id: string; word: string; meaning: string | null; relation_type: string }[] | null
-}
-
-function one<T>(value: T | T[] | null | undefined): T | null {
-  return Array.isArray(value) ? value[0] ?? null : value ?? null
-}
 
 async function monitoredPOST(request: Request, args: { params: Promise<{ id: string }> }) {
   try { return await handlePost(request, args) } catch (error) { return saveErrorResponse(error) }
@@ -108,60 +77,7 @@ async function handlePost(request: Request, { params }: { params: Promise<{ id: 
     return err('시험용 단어를 먼저 선택해주세요', 422)
   }
 
-  // 예문 파트 문항: OCR 파서에 인쇄 원문을 알려주기 위해 따로 모은다 (정답은 넣지 않음)
-  const exampleItems: VocabOcrExampleItem[] = []
-
-  const gradingWords: VocabWordForGrading[] = testItems.length > 0
-    ? testItems
-        .flatMap((item) => {
-          const word = one(item.vocab_word)
-          if (!word) return []
-          const variant = one(item.vocab_word_variant)
-          const source = item.prompt_source ?? 'word'
-
-          if (source === 'example_meaning' || source === 'example' || source === 'example_choice') {
-            const kind = source === 'example' ? 'blank' : source === 'example_choice' ? 'choice' : 'meaning'
-            exampleItems.push({
-              number: item.test_number,
-              printed_sentence: item.prompt_text ?? word.example_sentence ?? '',
-              kind,
-            })
-            // 예문뜻: 정답은 단어의 한글 뜻 / 예문빈칸: 문장 속 영어 표면형 / 예문선택: 정답 후보 단어
-            let correctAnswer: string | null = word.correct_answer
-            if (kind === 'blank') {
-              correctAnswer = extractBlankAnswer(word.example_sentence, item.prompt_text) ?? word.english_word
-            } else if (kind === 'choice') {
-              const index = extractChoiceAnswerIndex(word.example_sentence, item.prompt_text)
-              const options = parseChoiceOptions(item.prompt_text)
-              correctAnswer = (index !== null && options ? options[index] : null) ?? word.english_word
-            }
-            return [{
-              ...word,
-              number: item.test_number,
-              english_word: word.english_word,
-              correct_answer: correctAnswer,
-              test_word: word.english_word,
-              test_source: source,
-              vocab_word_variant_id: null,
-            }]
-          }
-
-          return [{
-            ...word,
-            number: item.test_number,
-            english_word: variant?.word ?? item.prompt_text ?? word.english_word,
-            correct_answer: variant?.meaning ?? word.correct_answer,
-            test_word: variant?.word ?? item.prompt_text ?? word.english_word,
-            test_source: variant?.relation_type ?? source,
-            vocab_word_variant_id: variant?.id ?? null,
-          }]
-        })
-    : (existingVocabWords ?? []) as VocabWordForGrading[]
-
-  const correctAnswerMap = new Map<number, string | null>(
-    gradingWords.map((w) => [w.number, w.correct_answer ?? null])
-  )
-
+  const { gradingWords, options } = prepareVocabPhoto(testItems, existingVocabWords ?? [])
   if (activeTest && (!gradingWords.length || gradingWords.length !== testItems.length)) throw new SaveError('시험 문항이 누락됐습니다.',422)
   const storagePath = `${weekId}/${studentId}/${randomUUID()}`
   const bucket = supabase.storage.from('vocab-photos')
@@ -175,20 +91,10 @@ async function handlePost(request: Request, { params }: { params: Promise<{ id: 
   if (promptError) throw new SaveError('채점 규칙 조회 실패',503)
   const customRules = promptRow?.content ?? undefined
 
-  // 시험지에 인쇄된 전체 문항 목록 — 사진 일부가 안 보여도 OCR 목록이 중간에 끊기지 않게 앵커로 준다.
-  // 예문 파트 번호는 단어 대신 null (문장 원문은 exampleItems 로 따로 전달 — 정답 오염 방지)
-  const exampleNumbers = new Set(exampleItems.map((item) => item.number))
-  const expectedItems: VocabOcrExpectedItem[] = gradingWords
-    .map((w) => ({ number: w.number, word: exampleNumbers.has(w.number) ? null : (w.test_word ?? w.english_word) }))
-    .sort((a, b) => a.number - b.number)
-
   let results
   try {
     results = await gradeVocabPhoto(fileData, mimeType, {
-      correctAnswers: correctAnswerMap.size > 0 ? correctAnswerMap : undefined,
-      customRules,
-      exampleItems: exampleItems.length > 0 ? exampleItems : undefined,
-      expectedItems: expectedItems.length > 0 ? expectedItems : undefined,
+      ...options, customRules,
     })
   } catch (e) {
     console.error('[grade-vocab-photo] AI 채점 실패', e)

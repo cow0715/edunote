@@ -9,6 +9,9 @@ import ReviewPage from '@/app/course/review/[exam]/[seat]/page'
 import { CourseSummary } from '@/components/course/course-summary'
 
 vi.mock('server-only',()=>({}))
+const gradePaperAnswers=vi.hoisted(()=>vi.fn(async (rows:{number:number;student_answer:string}[])=>
+  rows.map(row=>({...row,is_correct:row.student_answer!=='오답'}))))
+vi.mock('@/lib/llm/vocab',async load=>({...await load<typeof import('@/lib/llm/vocab')>(),gradeVocabResponses:gradePaperAnswers}))
 
 const auth = vi.hoisted(()=>({ teacher:true, student:'student' as string|null, classes:['class'] }))
 const catalog = vi.hoisted(() => ({tags:[] as import('@/lib/course-taxonomy').CourseTag[]}))
@@ -28,7 +31,7 @@ vi.mock('next/server',async (load) => ({
 }))
 vi.mock('@/lib/course-retry-delivery',()=>({dispatchCourseRetryNotice:notifyRetry,dispatchMockNotice:notifyMock}))
 vi.mock('@/lib/supabase/service',()=>({createServiceClient:()=>db}))
-const tables = new Map<string, Array<Record<string,unknown>>>([['course_online_vocab',[]]])
+const tables = new Map<string, Array<Record<string,unknown>>>([['course_online_vocab',[]],['prompts',[]]])
 const db = createClient('http://localhost:54321','test-key',{global:{fetch: async (input,options)=>{
   const url = new URL(String(input))
   const table = url.pathname.split('/').at(-1)!
@@ -433,13 +436,18 @@ it('자가채점 후 오답과 정답 표본을 한 번만 출제하고 확인�
   Object.assign(auth,{teacher:false,student:'student',classes:['class']})
   tables.set('week',[startedWeek])
   const words=['read','buy'].map((word,i)=>({id:String(i),test_number:i+1,vocab_word:{english_word:word,correct_answer:['읽다','사다'][i]},vocab_word_variant:null}))
-  tables.set('vocab_test',[{id:'vocab',week_id:'week',is_active:true,vocab_test_item:words}])
+  tables.set('vocab_test',[{id:'vocab',week_id:'week',is_active:true,item_count:words.length,vocab_test_item:words}])
   for(const missed of [false,true]){
     tables.set('course_vocab_check',[])
     notifyRetry.mockClear()
     const form=new FormData()
     for(const [k,v] of Object.entries({op:'vocabCheck',classId:'class',weekId:'week',testId:'vocab',itemIds:'0,1'}))form.set(k,v)
-    if(missed)form.set('missed','1')
+    gradePaperAnswers.mockClear()
+    form.set('missed','1')
+    expect((await courseAction({ok:false,message:''},form)).ok).toBe(false)
+    form.delete('missed')
+    form.set('answer-0','읽다')
+    form.set('answer-1',missed?'오답':'사다')
     expect((await courseAction({ok:false,message:''},form)).ok).toBe(true)
     const rounds=tables.get('course_vocab_check')![0].online_rounds as QuizRound[]
     expect(rounds).toHaveLength(1)
@@ -449,9 +457,10 @@ it('자가채점 후 오답과 정답 표본을 한 번만 출제하고 확인�
     // A second tab may load the same questions in a different database order.
     const original=structuredClone(tables.get('course_vocab_check'))
     words.reverse()
-    expect(await courseAction({ok:false,message:''},form)).toMatchObject({ok:true,message:expect.stringContaining('이미')})
-    form.set('missed','0')
+    expect(await courseAction({ok:false,message:''},form)).toMatchObject({ok:false,message:expect.stringContaining('이미')})
+    form.set('answer-0','오답')
     expect(await courseAction({ok:false,message:''},form)).toMatchObject({ok:false,message:expect.stringContaining('최초')})
+    expect(gradePaperAnswers).toHaveBeenCalledOnce()
     words.reverse()
     expect(tables.get('course_vocab_check')).toEqual(original)
     expect(notifyRetry).not.toHaveBeenCalled()
@@ -517,11 +526,12 @@ it('단어장 엑셀에서 선택한 문항으로 학생 자가채점과 확인�
   expect(items).toHaveLength(10)
   tables.set('week',[startedWeek])
   tables.set('course_online_vocab',[])
-  tables.set('vocab_test',[{id:'vocab',week_id:'week',is_active:true,vocab_test_item:items}])
+  tables.set('vocab_test',[{id:'vocab',week_id:'week',is_active:true,item_count:items.length,vocab_test_item:items}])
   tables.set('course_vocab_check',[])
   Object.assign(auth,{teacher:false,student:'student',classes:['class']})
   const form=new FormData()
-  for(const [key,value] of Object.entries({op:'vocabCheck',weekId:'week',classId:'class',testId:'vocab',itemIds:items.map(i=>i.id).sort().join(','),missed:items[2].id}))form.set(key,value)
+  for(const [key,value] of Object.entries({op:'vocabCheck',weekId:'week',classId:'class',testId:'vocab',itemIds:items.map(i=>i.id).sort().join(',')}))form.set(key,value)
+  items.forEach((item,i)=>form.set('answer-'+item.id,i===2?'오답':'정답'))
   expect(await courseAction({ok:false,message:''},form)).toMatchObject({ok:true})
   const record=tables.get('course_vocab_check')![0]
   record.revision=0

@@ -22,7 +22,7 @@ afterEach(()=>{
 
 it.each([
   ['ask','질문 등록 중…'],['studentHomework','과제 제출 중…'],['mockRetry','복습 저장 중…'],
-  ['vocabCheck','시험 결과 저장 중…'],['vocabStart','시험 결과 확인 중…'],['vocabRetry','재시험 준비 중…'],['logout','로그아웃 중…'],
+  ['vocabCheck','답안 채점 중…'],['vocabStart','시험 결과 확인 중…'],['vocabRetry','재시험 준비 중…'],['logout','로그아웃 중…'],
 ])('shows progress and prevents duplicate submissions for %s',async(op,text)=>{
   let finish!:()=>void
   save.mockImplementationOnce(()=>new Promise(resolve=>{finish=()=>resolve({ok:false,message:'확인 필요'})}))
@@ -222,35 +222,27 @@ it('keeps the original choice numbers when revisiting and submitting two-column 
 
 const items=[{id:'c',test_number:1},{id:'a',test_number:2},{id:'b',test_number:3}]
 
-it('keeps missed vocabulary choices through confirmation and edits, then sends only the final missed IDs',async()=>{
-  render(<VocabPaper fields={fields} items={items} initial={['c']}/>)
-  expect(screen.queryByText('첫 시험 결과 저장')).toBeNull()
-  fireEvent.click(screen.getByLabelText('2번'))
-  fireEvent.click(screen.getByText('오답 2개 확인'))
-  expect(screen.getByText('틀린 번호 · 1, 2번')).toBeTruthy()
-  fireEvent.click(screen.getByText('번호 다시 선택'))
-  expect((screen.getByLabelText('1번') as HTMLInputElement).checked).toBe(true)
-  fireEvent.click(screen.getByLabelText('2번'))
-  fireEvent.click(screen.getByLabelText('3번'))
-  fireEvent.click(screen.getByText('오답 2개 확인'))
-  expect(screen.getByText('틀린 번호 · 1, 3번')).toBeTruthy()
+it('제출 전 답안을 수정하고 채점 성공 후에는 수정할 수 없다',async()=>{
+  render(<VocabPaper fields={fields} items={items}/>)
+  fireEvent.click(screen.getByText('답안 직접 입력하기'))
+  fireEvent.change(screen.getByLabelText('1번 답안'),{target:{value:'초안'}})
+  fireEvent.click(screen.getByText('제출 전 확인'))
+  expect(screen.getByText(/미응답 2개/)).toBeTruthy()
+  fireEvent.click(screen.getByText('답안 다시 확인'))
+  expect(screen.getByDisplayValue('초안')).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('1번 답안'),{target:{value:'수정'}})
+  fireEvent.click(screen.getByText('제출 전 확인'))
   expect(save).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByText('첫 시험 결과 저장'))
-  await screen.findByText('vocabCheck 저장')
+  fireEvent.click(screen.getByText('최종 제출하고 채점하기'))
+  await screen.findByText(/채점이 끝났어요/)
   expect(save).toHaveBeenCalledOnce()
-  const payload=save.mock.calls[0][1]
-  expect(payload.getAll('missed')).toEqual(['c','b'])
-  expect(payload.get('itemIds')).toBe('a,b,c')
-  expect(payload.get('testId')).toBe('words')
+  expect(Object.fromEntries(save.mock.calls[0][1])).toEqual({...fields,op:'vocabCheck',itemIds:'a,b,c','answer-c':'수정','answer-a':'','answer-b':''})
+  expect(screen.queryByRole('button')).toBeNull()
 })
 
-it('requires a separate all-correct confirmation and submits no missed field',async()=>{
-  render(<VocabPaper fields={fields} items={items} initial={[]}/>)
-  fireEvent.click(screen.getByText('모두 맞았어요'))
-  expect(screen.getByText('모두 정답으로 기록돼요.')).toBeTruthy()
+it('빈 시험지는 제출할 수 없다',()=>{
+  render(<VocabPaper fields={fields} items={items}/>)
+  fireEvent.click(screen.getByText('답안 직접 입력하기'))
+  expect(screen.getByText('제출 전 확인').matches(':disabled')).toBe(true)
   expect(save).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByText('첫 시험 결과 저장'))
-  await screen.findByText('vocabCheck 저장')
-  expect(save).toHaveBeenCalledOnce()
-  expect(Object.fromEntries(save.mock.calls[0][1])).toEqual({...fields,op:'vocabCheck',itemIds:'a,b,c'})
 })
