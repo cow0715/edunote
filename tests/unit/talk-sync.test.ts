@@ -139,3 +139,25 @@ it.each([{status:'INSPECTING'},{channelId:'other'},{templateId:'other'},{isDelet
     await syncTalkReviews()
     expect(upsert).toHaveBeenCalledTimes(1)
   })
+
+it('limits discovery to explicit manual imports and checks the unique candidate again',async()=>{
+  const {rows,api,upsert}=setup()
+  rows.length=0
+  const template=(key:'attendance'|'correction'|'online')=>({
+    ...registration(key,pending(key).latest,'CH',studentOrigin),templateId:key,status:'APPROVED',
+  })
+  const payload={repository:'cow0715/edunote',ref:'refs/heads/main',workflow_ref:'cow0715/edunote/.github/workflows/talk-reviews.yml@refs/heads/main'}
+  const req=new Request('https://admin.chujihye.com/api/cron/talk-reviews?import=1',{method:'POST',headers:{authorization:'Bearer token'}})
+  mocks.verify.mockResolvedValueOnce({payload:{...payload,event_name:'schedule'}})
+    .mockResolvedValue({payload:{...payload,event_name:'workflow_dispatch'}})
+  expect((await POST(req)).status).toBe(401)
+  await syncTalkReviews()
+  expect(api).not.toHaveBeenCalled()
+  api.mockResolvedValueOnce(Response.json({templateList:[template('attendance'),template('online')],nextKey:'next'}))
+    .mockResolvedValueOnce(Response.json({templateList:[{...template('attendance'),templateId:'duplicate'},
+      {...template('correction'),status:'INSPECTING'},{...template('online'),channelId:'other'}]}))
+  expect(await (await POST(req)).json()).toEqual({report:{attendance:'ambiguous',online:'processed',correction:'unapproved'}})
+  expect(upsert).toHaveBeenCalledTimes(1)
+  expect(rows[0].config.live?.id).toBe('online')
+  expect(api).toHaveBeenCalledTimes(3)
+})

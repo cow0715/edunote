@@ -3,7 +3,7 @@ import {createHmac,randomBytes} from 'node:crypto'
 import {isDeepStrictEqual} from 'node:util'
 import {inspectionIssues,templateOrigin} from './talk-inspection'
 import {preflight} from './notice-planning'
-import {isOperational,remoteMessage,studentOrigin,type OperationalKey} from './operational-talk'
+import {isOperational,operational,remoteMessage,studentOrigin,type OperationalKey} from './operational-talk'
 import {compatibleVersion,deliveryVersion,isCourseMessage,awaitingApplication,needsReviewSync,switchVersion,type CourseMessage} from './talk-application'
 import {type ReviewKey,registration,reconcile,type Review,type Remote,type Version} from './talk-review'
 import {channelKeys,type Channel} from './notice-dashboard'
@@ -63,8 +63,7 @@ function legacyId(key:OperationalKey){
     key==='correction'?process.env.SOLAPI_ATTENDANCE_CORRECTION_TEMPLATE_ID:process.env.SOLAPI_ONLINE_VOCAB_TEMPLATE_ID
 }
 
-async function formerTemplate(key:OperationalKey,channel:string,nextId:string){
-  const id=legacyId(key)
+async function formerTemplate(key:OperationalKey,channel:string,nextId:string,id=legacyId(key)){
   if(!id||id===nextId)return
   const remote=await templateApi('GET','/'+encodeURIComponent(id))
   const copy=remoteMessage(key,remote,channel)
@@ -91,7 +90,19 @@ export async function autoApply(key:Channel,review:Review,channel:string,remote?
   return switchVersion(review,next,true)
 }
 
-export async function syncTalkReviews(){
+async function listForImport(channelId:string){
+  const params=new URLSearchParams({channelId,limit:'100'})
+  const all:Remote[]=[]
+  for(let page=0;page<5;page++){
+    const result=await templateApi<{templateList:Remote[];nextKey?:string}>('GET','?'+params)
+    all.push(...result.templateList.filter(t=>!t.isDeleted&&t.channelId===channelId))
+    if(!result.nextKey)return all
+    params.set('startKey',result.nextKey)
+  }
+  throw Error('전체 목록을 확인하지 못했어요.')
+}
+
+export async function syncTalkReviews(discover=false){
   const {COURSE_REVIEW_TEACHER_ID:teacher,SOLAPI_KAKAO_PF_ID:channel,SOLAPI_API_KEY:key,SOLAPI_API_SECRET:secret}=process.env
   if(process.env.VERCEL_ENV!=='production'||!teacher||!channel||!key||!secret||process.env.COURSE_ALIMTALK_REVIEW_RELEASE!=='approved')return
   const db=createServiceClient()
@@ -100,15 +111,30 @@ export async function syncTalkReviews(){
   if(rows.error)throw rows.error
   // Import only untouched scopes. A concurrent editor always wins on the composite primary key.
   const existing=new Set(rows.data.map(row=>row.scope))
-  const imports=channelKeys.filter(isOperational).filter(key=>!existing.has('review:'+key)).map(async key=>{
-    if(!legacyId(key))return
-    const previous=await formerTemplate(key,channel,'')
+  const missing=channelKeys.filter(isOperational).filter(key=>!existing.has('review:'+key))
+  const report:Partial<Record<OperationalKey,string>>={}
+  const list=discover&&missing.some(key=>!legacyId(key))?await listForImport(channel):[]
+  const imports=missing.map(async key=>{
+    let id=legacyId(key)
+    if(!id){
+      if(!discover)return
+      const related=list.filter(t=>operational[key].fields.every(f=>t.content?.includes('#{'+f+'}')))
+      const approved=related.filter(t=>t.status==='APPROVED')
+      const candidates=approved.filter(t=>t.templateId&&remoteMessage(key,t,channel))
+      if(candidates.length!==1){
+        report[key]=candidates.length?'ambiguous':approved.length?'incompatible':related.length?'unapproved':'no-match'
+        return
+      }
+      id=candidates[0].templateId
+    }
+    const previous=await formerTemplate(key,channel,'',id)
     if(!previous)throw Error('기존 발송본 검증 실패')
     const version={...previous,n:1}
     const config=switchVersion({latest:version,approved:version},version,true)
     const saved=await table().upsert({teacher_id:teacher,scope:'review:'+key,config},
       {onConflict:'teacher_id,scope',ignoreDuplicates:true})
     if(saved.error)throw saved.error
+    report[key]='processed'
   })
   const updates=rows.data.map(async row=>{
     const id=channelKeys.find(k=>row.scope==='review:'+k)
@@ -128,6 +154,7 @@ export async function syncTalkReviews(){
   })
   const results=await Promise.allSettled([...imports,...updates])
   if(results.some(r=>r.status==='rejected'))throw Error('일부 알림톡 검수 조회 실패')
+  return report
 }
 
 // Authenticated deployment check. Never return channel IDs, template text or credentials.
