@@ -5,7 +5,7 @@ import {finishDirectPortal} from '@/app/api/auth/course/direct-portal'
 const mocks=vi.hoisted(()=>({rpc:vi.fn(),schedule:vi.fn(),student:vi.fn(),set:vi.fn()}))
 vi.mock('server-only',()=>({}))
 vi.mock('next/headers',()=>({
-  headers:async()=>new Headers({origin:'https://student.chujihye.com'}),cookies:async()=>({set:mocks.set}),
+  headers:async()=>new Headers({origin:'https://student.chujihye.com'}),cookies:async()=>({set:mocks.set,get:()=>undefined}),
 }))
 vi.mock('@/lib/supabase/service',()=>({createServiceClient:()=>({rpc:mocks.rpc})}))
 vi.mock('@/lib/course-access',()=>({studentAccount:mocks.student,courseToken:()=>'session',hashToken:()=>'hash',sessionCookie:'student',cookieOptions:{}}))

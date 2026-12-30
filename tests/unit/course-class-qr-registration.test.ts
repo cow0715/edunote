@@ -258,4 +258,59 @@ describe('class QR registration persistence', () => {
     expect(await roster()).toEqual(before)
     expect((await db.query('select school,mother_phone from student where id=$1',[sid])).rows).toEqual([{school:null,mother_phone:null}])
   })
+
+  const currentQr='j'.repeat(32)
+  async function application(n:number){
+    const key='aa'+String(n).repeat(62)
+    await db.query("insert into course_class_qr_draft(token_hash,qr_token,name,school,mother_phone,expires_at) values($1,$2,'학생중간','학교',$3,now()+interval '20 minutes')",[key,currentQr,'0109000000'+n])
+    return async(account='9999'+n)=>(await db.query<{r:{student:string;status:string;attendance:{status:string}}}>(
+      'select finish_and_scan_course_class_qr($1,$2,$3,$4) r',[key,account,'0108000000'+n,'bb'+String(n).repeat(62)])).rows[0].r
+  }
+
+  it('links an unlinked roster student through the signup form even after closure, preserving blank contacts and dates',async()=>{
+    await db.exec(readFileSync('supabase/migrations/20261230120000_class_qr_signup_arrival.sql','utf8'))
+    const id=(await db.query<{id:string}>("insert into student(teacher_id,name,phone) values($1,'학생중간','01080000006') returning id",[teacher])).rows[0].id
+    await db.query("insert into class_student values($1,$2,now()-interval '5 days',null)",[group,id])
+    const before=async()=>(await db.query('select joined_at,school,mother_phone,father_phone from class_student join student on student.id=student_id where student_id=$1',[id])).rows
+    const roster=await before()
+    const apply=await application(6)
+    expect(await apply()).toMatchObject({status:'existing',student:id,attendance:{status:'present'}})
+    expect(await before()).toEqual(roster)
+    expect(await apply()).toEqual({status:'expired'})
+    expect((await db.query("select kakao_id from course_membership where student_id=$1",[id])).rows).toEqual([{kakao_id:'99996'}])
+    const other=await application(6)
+    expect(await other('111111')).toEqual({status:'mismatch'})
+    expect(await before()).toEqual(roster)
+  })
+
+  it('rolls back signup on arrival failure, then commits exactly one arrival without a browser scan',async()=>{
+    const apply=await application(7)
+    expect(await apply()).toEqual({status:'closed'})
+    await db.query('select save_fixed_qr($1,$2,$3,null,false,true,null,null)',[teacher,group,currentQr])
+    await db.exec("alter table attendance add constraint fail_scan check(status <> 'present') not valid")
+    await expect(apply()).rejects.toThrow(/fail_scan/)
+    expect((await db.query("select id from student where phone='01080000007'")).rows).toEqual([])
+    await db.exec('alter table attendance drop constraint fail_scan')
+    const result=await apply()
+    expect(result).toMatchObject({status:'linked',attendance:{status:'present'}})
+    expect((await db.query("select scan_lesson_attendance($1,$2)->>'status' as status",[currentQr,result.student])).rows).toEqual([{status:'duplicate'}])
+    expect((await db.query('select qr_notice from attendance where student_id=$1',[result.student])).rows).toEqual([{qr_notice:'pending'}])
+  })
+
+  it('ignores submitted family fields on an open class and keeps an already recorded arrival',async()=>{
+    const id=(await db.query<{id:string}>("insert into student(teacher_id,name,phone,mother_phone) values($1,'학생중간','01080000009','01050009999') returning id",[teacher])).rows[0].id
+    await db.query("insert into class_student values($1,$2,now()-interval '3 days',null)",[group,id])
+    await db.query('select scan_lesson_attendance($1,$2)',[currentQr,id])
+    const apply=await application(9)
+    expect(await apply()).toMatchObject({status:'existing',attendance:{status:'duplicate'}})
+    expect((await db.query('select school,mother_phone from student where id=$1',[id])).rows).toEqual([{school:null,mother_phone:'01050009999'}])
+  })
+
+  it('registers between lessons without creating attendance',async()=>{
+    await db.exec("delete from week where start_date=(now() at time zone 'Asia/Seoul')::date")
+    const apply=await application(8)
+    const result=await apply()
+    expect(result).toMatchObject({status:'linked',attendance:{status:'holiday'}})
+    expect((await db.query('select id from attendance where student_id=$1',[result.student])).rows).toEqual([])
+  })
 })

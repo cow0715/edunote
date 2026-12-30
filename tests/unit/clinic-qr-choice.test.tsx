@@ -21,3 +21,10 @@ it('shows overlapping lessons, then submits only the selected clinic',async()=>{
   expect(checkIn).toHaveBeenLastCalledWith('fixed','slot')
   expect(screen.queryByRole('button')).toBeNull()
 })
+
+it('renders the server arrival without scanning again on visibility changes',()=>{
+  render(<QrCheck qr="fixed" initial={{time:'18:10',message:'출석을 완료했어요'}}/>)
+  fireEvent(document,new Event('visibilitychange'))
+  expect(screen.getByText('18:10')).toBeTruthy()
+  expect(checkIn).not.toHaveBeenCalled()
+})

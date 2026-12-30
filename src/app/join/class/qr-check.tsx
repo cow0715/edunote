@@ -7,11 +7,12 @@ import { Button } from '@/components/ui/button'
 import { AttendanceLogin } from '@/components/course/kakao-button'
 import { checkIn } from './actions'
 
-export function QrCheck({qr}:{qr:string}){
-  return <Scan key={qr} qr={qr}/>
+type ScanProps = {qr:string; initial?:Awaited<ReturnType<typeof checkIn>>}
+export function QrCheck({qr,initial}:ScanProps){
+  return <Scan key={qr} qr={qr} initial={initial}/>
 }
 
-function Scan({qr}:{qr:string}){
+function Scan({qr,initial}:ScanProps){
   const [saving,setSaving]=useState(false)
   async function choose(target:string){
     if(saving)return
@@ -20,9 +21,10 @@ function Scan({qr}:{qr:string}){
     catch {setResult({message:'출석 기록을 확인하지 못했어요.',retry:true})}
     finally {setSaving(false)}
   }
-  const [result,setResult]=useState<Awaited<ReturnType<typeof checkIn>>>()
+  const [result,setResult]=useState(initial)
   const started=useRef('')
   useEffect(()=>{
+    if(initial)return
     // A link preview or a Next.js prefetch must never record an arrival.
     function scan(){
       if(document.visibilityState!=='visible'||started.current===qr)return
@@ -33,7 +35,7 @@ function Scan({qr}:{qr:string}){
     scan()
     document.addEventListener('visibilitychange',scan)
     return ()=>document.removeEventListener('visibilitychange',scan)
-  },[qr])
+  },[qr,initial])
   return <div role="status" className="grid w-full justify-items-start gap-3 pb-3">
     {!result?<LoaderCircle aria-hidden className="size-8 motion-safe:animate-spin"/>:
       result.time?<CircleCheck aria-hidden className="size-10 text-[var(--share-blue-deep)]"/>:<Info aria-hidden className="size-8 text-muted-foreground"/>}
