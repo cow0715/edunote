@@ -8,7 +8,7 @@ import { changeVocabQuiz, readQuiz } from './vocab-quiz'
 import { scheduleAttendance } from '@/lib/attendance-delivery'
 import { after } from 'next/server'
 import { nextMockRound, pendingMock } from '@/lib/mock-retries'
-import { dispatchHomeworkNotice } from '@/lib/course-retry-delivery'
+import { dispatchAnswerNotice, dispatchHomeworkNotice } from '@/lib/course-retry-delivery'
 import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import { submittedProblem } from './questions/problem'
@@ -400,8 +400,14 @@ async function mutate(f:FormData) {
     if(!item || item.updated_at!==field(f,'version')) throw new Error('기록이 변경되었습니다. 새로고침해 주세요.')
     const state=field(f,'state')
     if(item.kind!=='question'||!['confirmed','revise'].includes(state))throw new Error('확인할 질문이 없습니다.')
-    const change={state,staff_note:required(f,'staff_note',3000)}
-    checked((await db.from('course_activity').update({...change,updated_at:new Date().toISOString()}).eq('id',id).eq('updated_at',item.updated_at).select('id').single()).error)
+    const change={state,staff_note:required(f,'staff_note',3000),updated_at:new Date().toISOString()}
+    checked((await db.from('course_activity').update(change).eq('id',id).eq('updated_at',item.updated_at).select('id').single()).error)
+    if(teacher&&state==='confirmed'&&item.state!=='confirmed'){
+      after(async()=>{
+        try{await dispatchAnswerNotice(id,item.student_id,classId,change.updated_at)}
+        catch{console.error('질문 답변 알림 처리 실패')}
+      })
+    }
     return '반영했습니다.'
   }
   throw new Error('지원하지 않는 요청입니다.')

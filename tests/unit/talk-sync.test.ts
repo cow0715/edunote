@@ -56,18 +56,18 @@ function setup(){
   vi.stubGlobal('fetch',api)
   return {rows,writes,api,upsert}
 }
-it('switches six senders once and never overwrites a restoration or paused settings',async()=>{
+it('switches seven senders once and never overwrites a restoration or paused settings',async()=>{
   const {rows,writes,api}=setup()
   await syncTalkReviews()
-  expect(writes).toHaveBeenCalledTimes(6)
+  expect(writes).toHaveBeenCalledTimes(7)
   for(const {scope,config} of rows){
     expect(config.live?.id).toBe(scope.slice(7))
     expect(config.history?.[0].id).toBe(scope.slice(7)+'-old')
   }
   for(const row of rows)row.config=switchVersion(row.config,row.config.history![0],false)
   await syncTalkReviews()
-  expect(api).toHaveBeenCalledTimes(6)
-  expect(writes).toHaveBeenCalledTimes(6)
+  expect(api).toHaveBeenCalledTimes(7)
+  expect(writes).toHaveBeenCalledTimes(7)
   expect(mocks.from.mock.calls.every(([table])=>table==='course_notice_settings')).toBe(true)
 })
 it('isolates a failed request, retains the old sender and retries only the failed template',async()=>{
@@ -77,7 +77,7 @@ it('isolates a failed request, retains the old sender and retries only the faile
   expect(rows[0].config.live?.n).toBe(1)
   expect(rows[1].config.live?.n).toBe(2)
   await syncTalkReviews()
-  expect(api).toHaveBeenCalledTimes(7)
+  expect(api).toHaveBeenCalledTimes(8)
   expect(rows[0].config.live?.n).toBe(2)
 })
 it('checks workflow identity and ignores previews',async()=>{
@@ -180,10 +180,10 @@ it('requires a manual dispatch and verifies the two first submissions without du
   const approvedCopy=messageCopy('attendance')
   const templates=[{...registration('attendance',{...pending('attendance').latest,copy:approvedCopy},'CH',studentOrigin),status:'PENDING',templateId:'A'}]
   const api=vi.fn(async(url:string,options:RequestInit)=>{
-    if(url.endsWith('/categories'))return Response.json([{code:'003001',name:'출결'}])
+    if(url.endsWith('/categories'))return Response.json([{code:'003001',name:'출결'},{code:'004001',name:'교육'}])
     if(url.includes('?'))return Response.json({templateList:templates})
     if(options.method==='POST'){
-      const item={...JSON.parse(String(options.body)),status:'PENDING',templateId:'B'}
+      const item={...JSON.parse(String(options.body)),status:'PENDING',templateId:templates.length===1?'B':'C'}
       templates.push(item)
       return Response.json(item)
     }
@@ -196,4 +196,8 @@ it('requires a manual dispatch and verifies the two first submissions without du
   expect(api.mock.calls.filter(([,o])=>o.method==='POST')).toHaveLength(1)
   expect(api.mock.calls.filter(([,o])=>o.method==='PUT')).toHaveLength(2)
   expect(saved.get('review:correction')?.config.latest.copy).toEqual(messageCopy('correction'))
+  const answer=new Request(req.url.replace('attendance-v1','answer-v1'),req)
+  for(let i=0;i<2;i++)expect(await (await POST(answer)).json()).toEqual({report:{answer:'INSPECTING'}})
+  expect(saved.get('review:answer')?.config.latest.copy).toEqual(messageCopy('answer'))
+  expect(api.mock.calls.filter(([,o])=>o.method==='PUT')).toHaveLength(3)
 })

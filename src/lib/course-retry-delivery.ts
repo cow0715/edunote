@@ -48,10 +48,10 @@ async function finalStatus(id:string|null,status:ReturnType<typeof solapiDeliver
   }catch{return status}
   return status
 }
-function deliveryConfig(kind: 'vocab' | 'homework' = 'vocab') {
+function deliveryConfig(kind: 'vocab' | 'homework' | 'answer' = 'vocab') {
   if(!lessonDispatchEnabled())return null
   const { SOLAPI_API_KEY: key, SOLAPI_API_SECRET: secret, SOLAPI_KAKAO_PF_ID: pfId } = process.env
-  const templateId = kind === 'vocab' ? process.env.SOLAPI_VOCAB_RETRY_TEMPLATE_ID : process.env.SOLAPI_HOMEWORK_TEMPLATE_ID
+  const templateId = kind === 'vocab' ? process.env.SOLAPI_VOCAB_RETRY_TEMPLATE_ID : kind === 'homework' ? process.env.SOLAPI_HOMEWORK_TEMPLATE_ID : undefined
   return key && secret && pfId && (templateId || process.env.COURSE_REVIEW_TEACHER_ID) && (!courseSmsEnabled() || fallbackSender()) ? { key, secret, pfId, templateId } : null
 }
 
@@ -97,6 +97,49 @@ export async function submitCourseAlimtalk(config: { key:string; secret:string; 
       variables,
     } } }),
   })
+}
+
+// Only the initial teacher confirmation can claim the unique question hold.
+// A lost response must never cause a second POST.
+export async function dispatchAnswerNotice(id:string,student:string,classId:string,version:string){
+  const config=deliveryConfig('answer')
+  if(!config||!process.env.COURSE_REVIEW_TEACHER_ID)return
+  const db=createServiceClient()
+  const holds=()=>db.from('course_notice_hold')
+  const claim=await holds().update({answer_status:'sending',answer_updated_at:new Date().toISOString()})
+    .match({kind:'answer',event_key:id,student_id:student,class_id:classId,answer_version:version})
+    .is('answer_status',null).select('id').maybeSingle()
+  if(claim.error)throw claim.error
+  if(!claim.data)return
+  let status='no_config'
+  let messageId:string|null=null
+  let attempted=false
+  try{
+    const {operationalTemplate}=await import('./operational-delivery')
+    const templateId=await operationalTemplate('answer')
+    if(templateId){
+      const [recipient]=await noticeRecipients('answer',id,[student],true)
+      const phone=recipient?.mobile
+      status=recipient?.reason==='paused'?'paused':'skipped'
+      if(phone&&recipient.recipient_role==='student'&&allowedCourseRecipient(phone)&&
+        await studentNoticeAllowed('answer',id,student,phone)){
+        attempted=true
+        status='unknown'
+        const response=await submitCourseAlimtalk({...config,templateId},phone,{'#{이동경로}':'questions?question='+id})
+        if(response.ok){
+          const result=await response.json()
+          if(typeof result.messageId==='string'&&result.messageId){
+            messageId=result.messageId
+            status=await finalStatus(messageId,solapiDeliveryStatus(result.statusCode),config.key,config.secret)
+          }
+        }else if(response.status>=400&&response.status<500&&response.status!==408)status='failed'
+      }
+    }
+  }catch{status=attempted?'unknown':'failed'}
+  const saved=await holds().update({answer_status:status,answer_message_id:messageId,answer_updated_at:new Date().toISOString()})
+    .eq('id',claim.data.id).eq('answer_status','sending')
+  if(saved.error)throw saved.error
+  if(attempted)await recordUsage({provider:'solapi',feature:'질문 답변 알림톡 요청',units:1})
 }
 
 async function sendNotice(key: NoticeKey, config: NonNullable<ReturnType<typeof deliveryConfig>>) {
@@ -198,6 +241,23 @@ export async function maintainCourseRetryDelivery() {
   if (expired.error) throw new Error('만료된 카카오 세션 정리 실패')
   const config = deliveryConfig()
   if (!config) return
+  if(process.env.COURSE_REVIEW_TEACHER_ID){
+    const holds=()=>db.from('course_notice_hold')
+    const stale=await holds().update({answer_status:'unknown',answer_updated_at:now.toISOString()})
+      .eq('answer_status','sending').lt('answer_updated_at',new Date(now.getTime()-15*60_000).toISOString())
+    if(stale.error)throw stale.error
+    const answers=await holds().select('answer_message_id').eq('answer_status','accepted').order('answer_updated_at').limit(100)
+    if(answers.error)throw answers.error
+    const ids=answers.data.map(row=>String(row.answer_message_id))
+    if(ids.length){
+      const {messageList}=await new SolapiMessageService(config.key,config.secret).getMessages({messageIds:ids,limit:ids.length})
+      for(const id of ids){
+        const changed=await holds().update({answer_status:solapiDeliveryStatus(messageList[id]?.statusCode),answer_updated_at:now.toISOString()})
+          .eq('answer_message_id',id).eq('answer_status','accepted')
+        if(changed.error)throw changed.error
+      }
+    }
+  }
   // Reconcile receipts only. Pending notices may predate the rollout.
   // A terminated function might have reached SOLAPI before recording its message ID.
   const interrupted = await db.from('course_vocab_retry_notice').update({ delivery_status: 'unknown', status_updated_at: now.toISOString() })

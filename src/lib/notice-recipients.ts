@@ -2,7 +2,7 @@ import {dispatchKey} from './notice-dashboard'
 import {createServiceClient} from './supabase/service'
 import {koreanKakaoMobile} from './course-kakao-phone'
 
-type Kind='attendance'|'homework'|'vocab'
+type Kind='answer'|'attendance'|'homework'|'vocab'
 type Recipient={sid:string;recipient_role:'student'|'mother'|'father';mobile:string|null;reason:string|null}
 
 // Only the service can resolve recipients. Missing configuration, rows or permissions never allow a send.

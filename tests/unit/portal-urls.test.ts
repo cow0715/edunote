@@ -90,3 +90,10 @@ it('only accepts explicitly configured Preview aliases in the Vercel Preview env
   expect(siteFor('https://student.chujihye.com')).toBeNull()
   expect(allowsLegacyOAuth()).toBe(false)
 })
+
+it('preserves only the student question detail URL across login',()=>{
+  const path='/questions?question=01234567-1234-1234-1234-123456789abc'
+  expect(allowedReturn('student',path)).toBe(path)
+  expect(allowedReturn('parent',path)).toBeUndefined()
+  for(const bad of [path+'&write=1','//example.org'+path,path.slice(0,-1)])expect(allowedReturn('student',bad)).toBeUndefined()
+})

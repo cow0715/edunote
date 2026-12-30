@@ -1,3 +1,4 @@
+import {operational} from './operational-talk'
 import {directPortalEnabled} from '@/lib/direct-portal'
 import type {Kind} from './notice-center'
 
@@ -16,7 +17,7 @@ export const presets:Record<TalkKey,Preset>={
   overdue:{format:'title',title:'재시험 마감 안내',body:'#{학생명} 학생의 #{시험명} 재시험 응시 기록이 아직 없어요. #{마감}까지 응시해 주세요.',button:'재시험 응시하기'},
   absent:{format:'title',title:'결석이 기록됐어요',body:'#{학생명} 학생의 #{수업일} 수업이 결석으로 기록됐어요. 출결 기록이 다르면 담당 강사에게 알려 주세요.',button:'출결 기록 확인하기'},
   makeup:{format:'image',title:'보강 영상',body:'#{학생명} 학생, #{수업일}에 진행한 #{주차}주차 수업의 보강 영상이 등록됐어요. 아래 버튼으로 유튜브에서 시청해 주세요.',button:'보강 영상 보기'},
-  answer:{format:'image',title:'질문 답변',body:'#{학생명} 학생, #{시험명} #{문항}번에 남긴 질문에 선생님이 답변을 등록했어요.',button:'답변 확인하기'},
+  answer:{format:'plain',title:'',body:operational.answer.body,button:'답변 확인하기'},
   weekly:{format:'list',title:'주간 학습 리포트',body:'#{학생명} 학생의 #{주차}주차 학습 결과입니다. 상세 리포트에서 오답 유형과 재시험 내역을 확인해 주세요.',button:'자녀 학습 리포트 보기',items:[['출결','#{출결}'],['숙제','#{숙제결과}'],['모의고사','#{점수}점'],['단어시험','#{단어결과}']]},
 }
 const samples:Record<string,string>={확인단계:'재확인',미완료항목:'Day 3 · 2~5번',재시험차수:'2',학생명:'김민수',주차:'3',숙제:'구문 독해',범위:'24~25쪽',시험명:'하프 모의고사 3회',오답수:'3',단어범위:'Day 11~15',마감:'12월 16일 오후 9시',수업일:'12월 12일',문항:'18',출결:'출석',숙제결과:'5개 중 4개 완료',점수:'88',단어결과:'재시험 2회차 통과'}

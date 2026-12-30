@@ -67,7 +67,7 @@ export function OperationalMessage({id,info,draft,review,readable,enabled,onDirt
         <label className="grid gap-2 font-semibold">메시지 본문
           <Textarea ref={input} className="min-h-40 font-normal leading-6" maxLength={1000} value={form.content} onChange={e=>change({content:e.target.value})}/>
         </label>
-        <div className="flex justify-between text-sm text-muted-foreground"><span>눌러서 변수 넣기</span><span>{form.content.length} / 1,000</span></div>
+        <div className="flex justify-between text-sm text-muted-foreground"><span>{id==='answer'?'학생 이름 없이 작성해 주세요.':'눌러서 변수 넣기'}</span><span>{form.content.length} / 1,000</span></div>
         <div className="flex flex-wrap gap-2">{operational[id].fields.map(f=><Button key={f} className="min-h-11" variant="secondary" onClick={()=>insert(f)}>{f}</Button>)}</div>
         <div className="flex flex-wrap justify-end gap-2">
           {latest&&<Button variant="ghost" onClick={async()=>{
@@ -85,6 +85,7 @@ export function OperationalMessage({id,info,draft,review,readable,enabled,onDirt
       <h3 className="text-lg font-bold">미리보기</h3>
       <div className="grid gap-4 rounded-control bg-muted p-4 text-[15px] leading-6">
         <p className="whitespace-pre-wrap">{talkSample(copy.content,sampleValues)||'본문을 입력해 주세요.'}</p>
+        {copy.button&&<span className="rounded-control bg-card p-3 text-center font-medium">{copy.button}</span>}
       </div>
       <p className="text-sm text-muted-foreground">예시 정보로 채운 초안이에요. 실제 발송되지 않아요.</p>
     </aside>
