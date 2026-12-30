@@ -48,6 +48,14 @@ export async function startClassSignup(_: string, form: FormData) {
   redirect(kakaoLogin + '?classSignup=1')
 }
 
+export async function chooseFromReceipt(qr:string,target:string):Promise<ScanResult>{
+  const result=await savedArrival(qr)
+  if(!result?.choices?.some(choice=>choice.id===target)){
+    return {message:'출석을 확인하려면 반 QR을 다시 스캔해 주세요.'}
+  }
+  return checkIn(qr,target)
+}
+
 export async function checkIn(qr:string,target?:string):Promise<ScanResult>{
   if(target!==undefined && (typeof target!=='string'||!target||target.length>36))return {message:'다시 스캔해 주세요.'}
   if(!classSignupToken.test(qr)||siteFor((await headers()).get('origin')??'')!=='student')return {message:'교실 QR을 다시 스캔해 주세요.'}

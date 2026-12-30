@@ -5,7 +5,6 @@ import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { ClassScreen, RegistrationLink } from './class-screen'
 import { AttendanceLogin, kakaoButton, KakaoSymbol } from '@/components/course/kakao-button'
-import { createServiceClient } from '@/lib/supabase/service'
 import { StudentInstall } from '@/components/course/student-install'
 import { hashToken, activeClasses, studentAccount } from '@/lib/course-access'
 import { savedArrival } from '@/lib/course-qr-receipt'
@@ -26,16 +25,25 @@ export default async function ClassSignupPage({ searchParams }: { searchParams: 
   const host = (await headers()).get('host')
   if (!host || (siteFor('https://' + host) !== 'student' && siteFor('http://' + host) !== 'student')) notFound()
   const query = await searchParams
-  if (typeof query.done === 'string' && /^[a-f0-9-]{36}$/i.test(query.done)) {
+  // Completion URLs never fall through to a fresh scan, even after logout or QR rotation.
+  if (query.done !== undefined || query.checked !== undefined) {
+    const qr = query.qr
+    const result = typeof qr === 'string' && await savedArrival(qr)
+    if (!result || typeof qr !== 'string' || (query.done === undefined && query.checked !== '1')) return expiredResult()
     const student = await studentAccount()
-    if (student && (await activeClasses(student)).includes(query.done)) {
-      const { data } = await createServiceClient().from('class').select('name').eq('id', query.done).maybeSingle()
-      return <ClassScreen title={(data?.name ?? '수업') + ' 등록이 완료됐어요'}>
-        {typeof query.qr==='string'&&await matchesRegistration(query.qr,query.done)?<QrCheck qr={query.qr} initial={await savedArrival(query.qr)}/>:<AlertMessage>출석 결과를 확인하려면 반 QR을 다시 스캔해 주세요.</AlertMessage>}
-        <StudentInstall inline studentKey={hashToken('install:'+student).slice(0,20)}/>
-        <SignupLink home href="/" className="flex min-h-13 items-center justify-center rounded-xl bg-primary font-semibold text-primary-foreground">내 수업으로 가기</SignupLink>
+    const info = student && await classSignupInfo(qr)
+    if (!student || !info || (query.done !== undefined && query.done !== info.classId)) return expiredResult()
+    if (!(await activeClasses(student)).includes(info.classId)) {
+      if (query.done !== undefined) return expiredResult()
+      return <ClassScreen title={info.name} description="이 반의 수강생이 아니에요. 반을 확인해 주세요.">
+        {info.date?<RegistrationLink href={'/join/class?qr='+qr+'&register=1'}/>:<p>{info.message}</p>}
       </ClassScreen>
     }
+    return <ClassScreen title={query.done ? info.name+' 등록이 완료됐어요' : info.name}>
+      <QrCheck qr={qr} initial={result}/>
+      {query.done && <StudentInstall inline studentKey={hashToken('install:'+student).slice(0,20)}/>}
+      <SignupLink home href="/" className="flex min-h-13 items-center justify-center rounded-xl bg-primary font-semibold text-primary-foreground">내 수업으로 가기</SignupLink>
+    </ClassScreen>
   }
 
   const draft = await classSignupDraft()
@@ -44,7 +52,7 @@ export default async function ClassSignupPage({ searchParams }: { searchParams: 
   if (!info) return <ClassScreen title="QR을 확인해 주세요" description="사용할 수 없는 QR이에요. 선생님께 현재 반의 QR을 요청해 주세요."><Link className="flex min-h-[52px] items-center justify-center rounded-[15px] bg-[var(--share-blue-solid)] font-bold text-[var(--share-on-solid)]" href="/login">학생 로그인</Link></ClassScreen>
   const student=await studentAccount()
   if(student&&(await activeClasses(student)).includes(info.classId))return <ClassScreen title={info.name}>
-    <QrCheck qr={qr} initial={query.checked==='1'?await savedArrival(qr):undefined}/>
+    <QrCheck qr={qr}/>
     <Link className="flex min-h-13 items-center justify-center rounded-2xl bg-card text-base font-semibold" href="/">내 수업으로 이동</Link>
   </ClassScreen>
   if(!query.error&&query.register!=='1'){
@@ -80,7 +88,8 @@ export default async function ClassSignupPage({ searchParams }: { searchParams: 
   </ClassScreen>
 }
 
-async function matchesRegistration(qr:string,id:string){
-  const info=await classSignupInfo(qr)
-  return info?.classId===id
+function expiredResult(){
+  return <ClassScreen title="출석 결과를 확인할 수 없어요" description="출석을 확인하려면 반 QR을 다시 스캔해 주세요.">
+    <SignupLink home href="/" className="flex min-h-13 items-center justify-center rounded-xl bg-primary font-semibold text-primary-foreground">내 수업으로 가기</SignupLink>
+  </ClassScreen>
 }

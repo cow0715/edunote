@@ -1,5 +1,5 @@
 import {afterEach,expect,it,vi} from 'vitest'
-import {checkIn} from '@/app/join/class/actions'
+import {checkIn,chooseFromReceipt} from '@/app/join/class/actions'
 import {finishDirectPortal} from '@/app/api/auth/course/direct-portal'
 
 const mocks=vi.hoisted(()=>({rpc:vi.fn(),schedule:vi.fn(),student:vi.fn(),set:vi.fn()}))
@@ -17,11 +17,12 @@ const qr='r'.repeat(32)
 const path='/join/class?qr='+qr
 const origin='https://student.chujihye.com'
 it('resumes the QR and offers roster linking before signup',async()=>{
-  mocks.rpc.mockResolvedValueOnce({data:'linked'}).mockResolvedValueOnce({data:'consent'})
+  mocks.rpc.mockResolvedValueOnce({data:{status:'linked',attendance:{status:'present',id:'arrival',time:'17:59'}}}).mockResolvedValueOnce({data:{status:'consent'}})
   const login=()=>finishDirectPortal('student',123,false,null,origin+'/api/auth/kakao/callback',path)
-  expect((await login()).headers.get('location')).toBe(origin+path)
+  expect((await login()).headers.get('location')).toBe(origin+path+'&checked=1')
   expect((await login()).headers.get('location')).toBe(origin+path+'&connect=1')
-  expect(mocks.set).toHaveBeenCalledTimes(1)
+  expect(mocks.set).toHaveBeenCalledTimes(2)
+  expect(mocks.schedule).toHaveBeenCalledTimes(1)
 })
 it('only accepts the session student and schedules a single first arrival',async()=>{
   vi.stubEnv('EDUNOTE_DOMAIN','chujihye.com')
@@ -53,12 +54,33 @@ it('offers overlapping lessons and keeps clinic records out of regular notices',
 })
 
 it('keeps the original class QR through phone consent and account retries without registering a student',async()=>{
-  mocks.rpc.mockResolvedValueOnce({data:'mismatch'}).mockResolvedValueOnce({data:'linked'})
+  mocks.rpc.mockResolvedValueOnce({data:{status:'mismatch'}}).mockResolvedValueOnce({data:{status:'linked',attendance:{status:'present',id:'arrival',time:'17:59'}}})
   const connect=(phone:string|null)=>finishDirectPortal('student',123,true,phone,origin+'/api/auth/kakao/callback',path)
   expect((await connect(null)).headers.get('location')).toBe(origin+path+'&connect=phone')
   expect((await connect('01011112222')).headers.get('location')).toBe(origin+path+'&connect=mismatch')
   expect(mocks.set).not.toHaveBeenCalled()
-  expect((await connect('01022223333')).headers.get('location')).toBe(origin+path)
-  expect(mocks.rpc).toHaveBeenLastCalledWith('portal_direct_login',expect.objectContaining({p_phone:'01022223333'}))
-  expect(mocks.set).toHaveBeenCalledTimes(1)
+  expect((await connect('01022223333')).headers.get('location')).toBe(origin+path+'&checked=1')
+  expect(mocks.rpc).toHaveBeenLastCalledWith('login_and_scan_class_qr',expect.objectContaining({p_token:qr,p_phone:'01022223333'}))
+  expect(mocks.set).toHaveBeenCalledTimes(2)
+  expect(mocks.schedule).toHaveBeenCalledTimes(1)
+})
+
+it('does not issue a session or send a notice on an arrival error',async()=>{
+  mocks.rpc.mockResolvedValueOnce({error:{message:'failed'}})
+  const response=await finishDirectPortal('student',123,false,null,origin+'/api/auth/kakao/callback',path)
+  expect(response.headers.get('location')).toContain('login=retry')
+  expect(mocks.set).not.toHaveBeenCalled()
+  expect(mocks.schedule).not.toHaveBeenCalled()
+})
+
+it('rejects stale completion choices without scanning',async()=>{
+  expect((await chooseFromReceipt(qr,'regular')).message).toContain('다시 스캔')
+  expect(mocks.rpc).not.toHaveBeenCalled()
+})
+
+it('leaves ordinary student logins independent of attendance',async()=>{
+  mocks.rpc.mockResolvedValueOnce({data:'linked'})
+  await finishDirectPortal('student',123,false,null,origin+'/api/auth/kakao/callback','/')
+  expect(mocks.rpc).toHaveBeenCalledWith('portal_direct_login',expect.objectContaining({p_role:'student'}))
+  expect(mocks.schedule).not.toHaveBeenCalled()
 })

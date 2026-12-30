@@ -306,6 +306,28 @@ describe('class QR registration persistence', () => {
     expect((await db.query('select school,mother_phone from student where id=$1',[id])).rows).toEqual([{school:null,mother_phone:'01050009999'}])
   })
 
+  it('atomically links the roster and scans a closed class without any client request',async()=>{
+    await db.exec(readFileSync('supabase/migrations/20261230130000_class_qr_login_arrival.sql','utf8'))
+    const sid=(await db.query<{id:string}>("insert into student(teacher_id,name,phone) values($1,'직접연결','01060112233') returning id",[teacher])).rows[0].id
+    await db.query("insert into class_student values($1,$2,now()-interval '3 days',null)",[group,sid])
+    const open=(yes:boolean)=>db.query('select save_fixed_qr($1,$2,$3,null,false,$4,null,null)',[teacher,group,currentQr,yes])
+    await open(false)
+    const login=async(phone:string|null,key='aa',qr=currentQr)=>(await db.query<{r:unknown}>(
+      "select login_and_scan_class_qr($1,'410070',$2,$3) r",[qr,key+'e'.repeat(62),phone])).rows[0].r
+    expect(await login(null)).toEqual({status:'consent'})
+    expect(await login('01099990000')).toEqual({status:'mismatch'})
+    await expect(login('01060112233','aa',token)).rejects.toThrow('QR expired')
+    await db.exec("alter table attendance add constraint fail_direct check(status <> 'present') not valid")
+    await expect(login('01060112233')).rejects.toThrow(/fail_direct/)
+    expect((await db.query("select * from course_session where kakao_id='410070'")).rows).toEqual([])
+    expect((await db.query("select * from course_membership where student_id=$1",[sid])).rows).toEqual([])
+    await db.exec('alter table attendance drop constraint fail_direct')
+    expect(await login('01060112233')).toMatchObject({status:'linked',attendance:{status:'present'}})
+    expect(await login(null,'ab')).toMatchObject({status:'linked',attendance:{status:'duplicate'}})
+    expect((await db.query('select qr_notice from attendance where student_id=$1',[sid])).rows).toEqual([{qr_notice:'pending'}])
+    await open(true)
+  })
+
   it('registers between lessons without creating attendance',async()=>{
     await db.exec("delete from week where start_date=(now() at time zone 'Asia/Seoul')::date")
     const apply=await application(8)

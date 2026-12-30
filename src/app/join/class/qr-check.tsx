@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CircleCheck,Info,LoaderCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AttendanceLogin } from '@/components/course/kakao-button'
-import { checkIn } from './actions'
+import { checkIn, chooseFromReceipt } from './actions'
 
 type ScanProps = {qr:string; initial?:Awaited<ReturnType<typeof checkIn>>}
 export function QrCheck({qr,initial}:ScanProps){
@@ -17,7 +17,7 @@ function Scan({qr,initial}:ScanProps){
   async function choose(target:string){
     if(saving)return
     setSaving(true)
-    try {setResult(await checkIn(qr,target))}
+    try {setResult(initial ? await chooseFromReceipt(qr,target) : await checkIn(qr,target))}
     catch {setResult({message:'출석 기록을 확인하지 못했어요.',retry:true})}
     finally {setSaving(false)}
   }
