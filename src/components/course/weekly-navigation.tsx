@@ -17,8 +17,8 @@ export function WeeklyNavigation({weeks,week,pick,attendance,parent,exam,metrics
   const status=week.status==='present'?'출석':week.status==='absent'?'결석':week.status==='late'?'지각':'기록 없음'
   return <section aria-label="주차별 탐색" className="learner-surface">
     <div className="flex items-center justify-between gap-2">
-      <span className="flex shrink-0 items-center gap-1.5 pl-1 text-xs font-semibold text-[var(--share-body2)]"><CalendarDays size={16} aria-hidden/>{parent?'주간기록':exam?'시험 주차':'수업 주차'}</span>
-      <ReportPicker title="조회 주차 선택" value={week.value} options={weeks} className="max-w-[62%]" onPick={pick}/>
+      <span className="flex shrink-0 items-center gap-1.5 pl-1 text-xs font-semibold text-[var(--share-body2)]"><CalendarDays size={16} aria-hidden/>{parent?'수업 주차':exam?'시험 주차':'수업 주차'}</span>
+      <ReportPicker title="조회 주차 선택" value={week.value} options={weeks} displayLabel={week.label.replace(/(\d{4})-(\d{2})-(\d{2})$/,(_,year,m,d)=>Number(m)+'/'+Number(d))} className="min-w-0 max-w-[65%]" onPick={pick}/>
     </div>
     {weeks.length>1 && <div className="mt-4 grid grid-flow-col auto-cols-fr gap-1.5">
       {visible.map(w=>{

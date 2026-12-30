@@ -231,14 +231,14 @@ export default function WeekDetailPage({ params, view = 'home' }: { view?: 'home
                 {!legacy&&<p className="text-xs text-muted-foreground">숙제 체크리스트를 저장하면 항목 수가 총 개수에 반영됩니다.</p>}
                 <div className="flex items-center justify-end gap-3 py-1">
                   <p role="status" className="text-xs text-muted-foreground">{isDirty ? '기본 정보 미저장' : '기본 정보 변경 없음'}</p>
-                  <Button type="submit" variant="action" className="min-h-11" disabled={updateWeek.isPending || !isDirty}>
+                  <Button type="submit" variant={isDirty?"action":"secondary"} className="min-h-11" disabled={updateWeek.isPending || !isDirty}>
                     {updateWeek.isPending ? '저장 중...' : '기본 정보 저장'}
                   </Button>
                 </div>
                 </fieldset>
               </form>
-              {!legacy&&<section className="grid gap-2 border-t py-4 sm:[&_form>button]:min-h-11 sm:[&_form>button]:justify-self-end">
-                <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">숙제 체크리스트{editedTasks?' · 미저장':''}</h3>
+              {!legacy&&<section className="mt-4 grid gap-3 rounded-panel bg-muted p-4 sm:[&_form>button]:min-h-11 sm:[&_form>button]:justify-self-end">
+                <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">숙제 체크리스트{editedTasks&&<span className="ml-2 text-sm font-medium text-primary">미저장</span>}</h3>
                 {previousTasks&&<Button className="min-h-11" size="sm" variant="outline" disabled={panelStates.weekTasks?.busy || previousTasks===(taskText??taskList(week))} onClick={copyTasks}>이전 주차 불러오기</Button>}</div>
                 {editedTasks&&<div className="flex flex-wrap items-center justify-between gap-2"><p role="status" className="text-sm">저장 전 · {taskText?.split('\n').filter(t=>t.trim()).length}개 항목</p><Button className="min-h-11" variant="ghost" disabled={panelStates.weekTasks?.busy} onClick={()=>setTaskText(null)}>저장본으로 되돌리기</Button></div>}
                 <p className="text-sm text-muted-foreground">한 칸에 하나씩 최대 20개까지 입력하세요. 모두 비우면 5일 학습 기록지를 사용합니다. 숙제 접수 후에는 변경할 수 없습니다.</p>

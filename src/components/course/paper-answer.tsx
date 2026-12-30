@@ -1,3 +1,5 @@
+import { ActionControl } from '@/components/ui/interaction'
+import { Input } from '@/components/ui/input'
 import { splitChoiceSentence } from '@/lib/vocab-example-blank'
 
 export type PaperItem = {
@@ -32,7 +34,7 @@ export function PaperAnswer({ item, value, change, next }: {
   const english = item.prompt_source === 'example' || item.prompt_source === 'example_choice'
   const blank = english && !choice && text.split(/_{3,}/)
   const target = item.prompt_source==='example_meaning' && text.match(/\(([^()]+)\)/)?.[1]
-  const input = <input type="text" aria-label={number+' 답안'} maxLength={200} autoComplete="off"
+  const input = <Input type="text" aria-label={number+' 답안'} maxLength={200} autoComplete="off"
     spellCheck={false} autoCapitalize="none" autoCorrect="off" enterKeyHint="next"
     placeholder={english?'영어 답안':'한글 뜻'} value={value} onChange={e=>change(e.target.value)}
     onKeyDown={e=>{
@@ -45,11 +47,11 @@ export function PaperAnswer({ item, value, change, next }: {
     {choice ? <div role="group" aria-label={number+' 답안'} className="min-w-0 flex-1 break-words leading-7">
       {choice.before}
       <span className="my-1 inline-flex max-w-full gap-0.5 rounded-xl bg-secondary p-0.5 align-middle">
-        {choice.options.map((word,index)=><button key={index} type="button" aria-pressed={value===word}
+        {choice.options.map((word,index)=><ActionControl key={index} type="button" aria-pressed={value===word}
           onClick={()=>change(value===word?'':word)}
           className="min-h-11 min-w-11 rounded-[10px] px-2.5 font-semibold text-muted-foreground [overflow-wrap:anywhere] aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:underline aria-pressed:underline-offset-4">
           {word}
-        </button>)}
+        </ActionControl>)}
       </span>
       {choice.after}
     </div> : blank && blank.length===2 ? <div className="min-w-0 flex-1 break-words leading-7">

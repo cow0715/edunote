@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, DataTable } from '@/components/ui/interaction'
 
 import { FileUpload } from '@/components/ui/file-upload'
 
@@ -192,7 +193,7 @@ export default function OcrTest() {
               <CardTitle className="text-sm">결과 비교</CardTitle>
             </CardHeader>
             <CardContent className="overflow-x-auto">
-              <table className="w-full text-sm border-collapse">
+              <DataTable className="w-full text-sm border-collapse">
                 <thead>
                   <tr className="border-b">
                     <th className="text-left py-2 pr-4 font-medium text-muted-foreground whitespace-nowrap">번호</th>
@@ -242,7 +243,7 @@ export default function OcrTest() {
                     )
                   })}
                 </tbody>
-              </table>
+              </DataTable>
               <p className="text-xs text-muted-foreground mt-3">
                 빨간색 = 다수결과 다른 결과 (오인식 의심)
               </p>
@@ -258,10 +259,10 @@ export default function OcrTest() {
               return (
                 <Card key={id}>
                   <CardHeader className="pb-2">
-                    <button className="flex min-h-11 items-center justify-between text-left" aria-expanded={expanded} onClick={() => toggleRaw(id)}>
+                    <ActionControl className="flex min-h-11 items-center justify-between text-left" aria-expanded={expanded} onClick={() => toggleRaw(id)}>
                       <span className="text-sm font-semibold">{label} — 원본 OCR 텍스트</span>
                       {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                    </button>
+                    </ActionControl>
                   </CardHeader>
                   {expanded && (
                     <CardContent>

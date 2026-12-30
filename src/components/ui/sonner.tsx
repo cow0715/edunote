@@ -21,7 +21,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       duration={3000}
       visibleToasts={2}
       offset={{ bottom:'calc(var(--toast-clearance, 28px) + env(safe-area-inset-bottom))' }}
-      mobileOffset={{ bottom:'calc(84px + env(safe-area-inset-bottom))', left:16, right:16 }}
+      mobileOffset={{ bottom:'calc(var(--toast-clearance, 24px) + env(safe-area-inset-bottom))', left:16, right:16 }}
       toastOptions={{classNames:{toast:'app-toast',title:'app-toast-title'}}}
       icons={{
         success: <CircleCheckIcon className="size-5 text-[var(--notice-success)]" />,

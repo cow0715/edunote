@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
@@ -80,20 +81,20 @@ export default function DevPage() {
             <p className="text-xs text-muted-foreground">환경 확인 · 모델 비교 · OCR 테스트</p>
           </div>
           <div className="flex items-center gap-2">
-            <button
+            <ActionControl
               aria-pressed={isDark}
               onClick={() => setIsDark(!isDark)}
               className="min-h-11 rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-muted"
             >
               {isDark ? '라이트' : '다크'}
-            </button>
+            </ActionControl>
           </div>
         </div>
 
         {/* 탭 */}
         <div className="mb-6 flex w-fit max-w-full flex-wrap gap-1 rounded-xl border border-border bg-muted/40 p-1">
           {TABS.map((t) => (
-            <button
+            <ActionControl
               key={t}
               aria-pressed={tab === t}
               onClick={() => setTab(t)}
@@ -104,7 +105,7 @@ export default function DevPage() {
               }`}
             >
               {t}
-            </button>
+            </ActionControl>
           ))}
         </div>
 
@@ -116,13 +117,13 @@ export default function DevPage() {
           {/* DB 상태 */}
           <Section title="DB · 세션 상태">
             {db && !db.ok ? (
-              <div role="alert" className="space-y-3 text-sm">
+              <AlertMessage as="div" className="space-y-3 text-sm">
                 <p>DB 상태를 확인하지 못했습니다. 로그인과 연결 상태를 확인해 주세요.</p>
-                <button className="min-h-11 rounded-xl border px-4" onClick={() => {
+                <ActionControl className="min-h-11 rounded-xl border px-4" onClick={() => {
                   setDb(null)
                   setAttempt(value => value + 1)
-                }}>다시 확인</button>
-              </div>
+                }}>다시 확인</ActionControl>
+              </AlertMessage>
             ) : db ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-3 [&>:first-child]:shrink-0">

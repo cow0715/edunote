@@ -64,9 +64,9 @@ export function ScoreTab({
     <>
       {(showHistory || hasOtherPeriods) && <div className="flex flex-wrap items-end justify-between gap-3 px-1.5 pt-1">
         {showHistory && <div className="min-w-0">
-          <h1 className="text-[22px] font-extrabold tracking-[-0.02em]">회차별 기록</h1>
+          <h2 className="text-[19px] font-bold tracking-[-0.02em]">회차별 기록</h2>
           <p className="mt-0.5 text-[13px] text-[var(--share-muted)]">
-            {scope === 'all' ? '전체 기간' : periodLabel}{!waitingForAll && ` ${weekCount}회차`}
+            {weekCount>0&&!waitingForAll && (scope==='all'?'전체 기간':periodLabel)+' '+weekCount+'회차'}
           </p>
         </div>}
         {hasOtherPeriods && (

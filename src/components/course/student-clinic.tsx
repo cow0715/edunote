@@ -92,24 +92,23 @@ export function StudentClinic() {
     setDraft(enrolled.map(slot=>slot.id))
   }}>
     <div className="rounded-panel bg-[var(--share-card)]">
-      <SheetTrigger disabled={busy} className="flex min-h-20 w-full items-center gap-2 rounded-2xl px-3 py-3 text-left text-sm min-[360px]:gap-3 min-[360px]:px-4">
-        <CalendarDays size={21} className="hidden shrink-0 text-[var(--share-blue-deep)] min-[360px]:block" aria-hidden/>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[17px] font-bold">클리닉</span>
-          {enrolled.map(slot=><span key={slot.id} className="block text-[13px] text-[var(--share-body2)] tabular-nums">
-            {slot.className} 매주 {days[slot.weekday]}요일 · <span className="whitespace-nowrap">{slot.start}–{slot.end}</span>
-          </span>)}
+      <SheetTrigger disabled={busy} className="grid min-h-20 w-full grid-cols-[1fr_auto_auto] items-center gap-x-2 gap-y-1 rounded-2xl px-4 py-4 text-left text-sm">
+        <span className="inline-flex items-center gap-2 text-[17px] font-bold">
+          <CalendarDays size={20} aria-hidden className="text-[var(--share-blue-deep)]"/>클리닉
         </span>
-        <span className="max-w-[55%] rounded-xl bg-[var(--share-blue-bg)] px-3 py-2 text-right text-[13px] font-bold text-[var(--share-blue-deep)]">{enrolled.length?'요일 변경':'요일 신청'}
-        </span>
+        <span className="text-sm font-semibold text-[var(--share-blue-deep)]">{preview?'일정 보기':enrolled.length?'요일 변경':'요일 신청'}</span>
         <ChevronRight size={16} aria-hidden/>
+        {enrolled.map(slot=><span key={slot.id} className="col-span-full flex flex-wrap justify-between gap-x-2 text-sm text-[var(--share-body2)]">
+          <span className="min-w-0 wrap-anywhere">{slot.className} 매주 {days[slot.weekday]}요일</span>
+          <span className="whitespace-nowrap tabular-nums">{slot.start}–{slot.end}</span>
+        </span>)}
       </SheetTrigger>
       {!draft && message && <p role="status" className="px-4 pb-3 text-sm">{message}</p>}
     </div>
     <SheetContent side="bottom" showCloseButton={false}
       className="mx-auto max-h-[90dvh] max-w-[480px] gap-3 overflow-y-auto rounded-t-[28px] border-0 bg-[var(--share-card)] px-5 pt-5 pb-[max(20px,env(safe-area-inset-bottom))] text-[var(--share-ink)] motion-reduce:animate-none">
-      <SheetTitle className="text-[24px] font-bold text-[var(--share-ink)]">클리닉 요일 {enrolled.length?'변경':'신청'}</SheetTitle>
-      <SheetDescription className="text-sm text-[var(--share-muted)]">매주 참석할 요일을 모두 선택하세요. 오늘부터 적용돼요.</SheetDescription>
+      <SheetTitle className="text-[24px] font-bold text-[var(--share-ink)]">클리닉 요일 {preview?'확인':enrolled.length?'변경':'신청'}</SheetTitle>
+      <SheetDescription className="text-sm text-[var(--share-muted)]">{preview?'신청한 요일을 확인할 수 있어요.':'매주 참석할 요일을 모두 선택하세요. 오늘부터 적용돼요.'}</SheetDescription>
       <p className="text-sm">현재 신청 · {summary(enrolled)}</p>
       <div className="grid gap-2">
         {slots.map(slot=>{

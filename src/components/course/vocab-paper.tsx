@@ -1,5 +1,6 @@
 'use client'
 
+import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 import { useLayoutEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Camera, ChevronDown } from 'lucide-react'
 import { FileUpload } from '@/components/ui/file-upload'
@@ -148,12 +149,12 @@ function Editor({fields,items,storageKey}:Props & {storageKey:string}){
   while(photoEndMissing && tailStart>0 && !answers?.[items[tailStart-1].id]?.trim())tailStart--
   const firstMissing=items[tailStart]
   const endWarning=photoEndMissing && firstMissing && !reading && !replacement && (
-    <button type="button" onClick={()=>jump(firstMissing)}
+    <ActionControl type="button" onClick={()=>jump(firstMissing)}
       className="grid min-h-12 gap-1 rounded-xl bg-secondary p-3 text-left text-sm">
       <strong>{firstMissing===last?'마지막 '+last.test_number:firstMissing.test_number+'–'+last.test_number}번 답이 비어 있어요</strong>
       <span>사진 아래쪽이 잘렸을 수 있어요. 종이 시험지와 비교해 주세요.</span>
       <span className="font-semibold text-primary">{firstMissing.test_number}번으로 이동</span>
-    </button>
+    </ActionControl>
   )
   function nextBlank(){
     const item=blank.find(i=>i.test_number>lastBlank.current) ?? blank[0]
@@ -168,12 +169,12 @@ function Editor({fields,items,storageKey}:Props & {storageKey:string}){
     <h2 className="text-xl font-bold">이 답안으로 채점할까요?</h2>
     <p>총 {items.length}문항 중 {items.length-blank.length}개 입력</p>
     {endWarning}
-    {!!blank.length && <button type="button" className="min-h-12 rounded-xl bg-secondary p-3 text-left text-destructive"
+    {!!blank.length && <ActionControl type="button" className="min-h-12 rounded-xl bg-secondary p-3 text-left text-destructive"
       onClick={()=>jump(blank[0])}>
       미응답 {blank.length}개 · {blank.slice(0,6).map(i=>i.test_number).join(', ')}번{blank.length>6?' 외':''}은 오답으로 처리돼요. 빈칸으로 이동
-    </button>}
+    </ActionControl>}
     <p className="rounded-xl bg-secondary p-4 font-semibold">채점은 한 번만 가능해요. 제출 후에는 답안과 결과를 바꿀 수 없어요.</p>
-    <button type="button" className="min-h-12 font-semibold" onClick={()=>setConfirm(false)}>답안 다시 확인</button>
+    <ActionControl type="button" className="min-h-12 font-semibold" onClick={()=>setConfirm(false)}>답안 다시 확인</ActionControl>
   </ActionForm>
 
   const busy=reading || !!replacement
@@ -188,45 +189,45 @@ function Editor({fields,items,storageKey}:Props & {storageKey:string}){
           accept="image/*" capture="environment" disabled={busy} onChange={readPhoto}/>
       </div>
       {reading && <p role="status">답안을 읽고 있어요…</p>}
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <AlertMessage>{error}</AlertMessage>}
       {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
       {endWarning}
-      {storageFailed && <p role="alert">임시 저장이 안 돼요. 제출 전까지 이 화면을 유지해 주세요.</p>}
+      {storageFailed && <AlertMessage>임시 저장이 안 돼요. 제출 전까지 이 화면을 유지해 주세요.</AlertMessage>}
       {replacement && answers && <div className="grid gap-2 rounded-xl bg-secondary p-3" role="group" aria-label="재촬영 답안 확인">
         <b>기존 답과 다른 답이 있어요.</b>
         <p className="text-sm">새 사진에서 읽지 못한 답은 그대로 유지해요.</p>
-        <button type="button" className="min-h-12 rounded-xl bg-primary font-semibold text-primary-foreground"
+        <ActionControl type="button" className="min-h-12 rounded-xl bg-primary font-semibold text-primary-foreground"
           onClick={()=>{
             const merged={...replacement}
             for(const [id,value] of Object.entries(answers))if(value.trim())merged[id]=value
             update(merged,true);setReplacement(null);setNotice('기존 답안을 유지했어요.')
-          }}>기존 답 유지하고 빈칸만 채우기</button>
-        <button type="button" className="min-h-11" onClick={()=>{
+          }}>기존 답 유지하고 빈칸만 채우기</ActionControl>
+        <ActionControl type="button" className="min-h-11" onClick={()=>{
           update({...answers,...replacement},true);setReplacement(null)
           setNotice('새 사진에서 읽은 답안으로 변경했어요.')
-        }}>새 사진에서 읽은 답으로 변경</button>
-        <button type="button" className="min-h-11" onClick={()=>setReplacement(null)}>취소</button>
+        }}>새 사진에서 읽은 답으로 변경</ActionControl>
+        <ActionControl type="button" className="min-h-11" onClick={()=>setReplacement(null)}>취소</ActionControl>
       </div>}
     </div>
-    {!answers ? <button type="button" className="min-h-12 w-full font-semibold text-muted-foreground" disabled={reading}
-      onClick={()=>{setAnswers({});setError('')}}>답안 직접 입력하기</button>
+    {!answers ? <ActionControl type="button" className="min-h-12 w-full font-semibold text-muted-foreground" disabled={reading}
+      onClick={()=>{setAnswers({});setError('')}}>답안 직접 입력하기</ActionControl>
     : <>
       <div ref={navigation} />
       <div className="sticky top-0 z-10 mt-2 border-b bg-card pb-2 text-sm font-semibold">
         <div className="flex items-center justify-between gap-2">
           <span>입력 {items.length-blank.length} / {items.length}개</span>
-          <button type="button" className="flex min-h-11 items-center gap-1 rounded-xl px-2 text-primary disabled:text-muted-foreground"
+          <ActionControl type="button" className="flex min-h-11 items-center gap-1 rounded-xl px-2 text-primary disabled:text-muted-foreground"
             disabled={busy || !blank.length} onClick={nextBlank}>
             {blank.length ? <>미응답 {blank.length}개 이동 <ChevronDown aria-hidden className="size-4"/></> : '모두 입력했어요'}
-          </button>
+          </ActionControl>
         </div>
         {pages>1 && <nav aria-label="답안 구간" className="flex gap-0.5 overflow-x-auto rounded-xl bg-secondary p-1">
           {Array.from({length:pages},(_,index)=>{
             const first=items[index*PAGE_SIZE].test_number
             const last=items[Math.min((index+1)*PAGE_SIZE,items.length)-1].test_number
-            return <button type="button" key={index} disabled={busy} aria-current={page===index?'page':undefined}
+            return <ActionControl type="button" key={index} disabled={busy} aria-current={page===index?'page':undefined}
               className="min-h-11 min-w-11 flex-1 whitespace-nowrap rounded-[10px] px-0.5 text-[13px] tracking-tight text-muted-foreground aria-[current=page]:bg-card aria-[current=page]:text-primary aria-[current=page]:shadow-sm"
-              onClick={()=>go(index)}>{first===last?first:first+'–'+last}</button>
+              onClick={()=>go(index)}>{first===last?first:first+'–'+last}</ActionControl>
           })}
         </nav>}
       </div>
@@ -240,13 +241,13 @@ function Editor({fields,items,storageKey}:Props & {storageKey:string}){
         </div>)}
       </fieldset>
       <div className="sticky bottom-0 z-10 flex gap-2 bg-card pt-2 pb-[max(8px,env(safe-area-inset-bottom))]">
-        {pages>1 && <button type="button" className="min-h-[52px] rounded-[15px] bg-secondary px-4 font-semibold disabled:opacity-50"
-          disabled={busy || page===0} onClick={()=>go(page-1)}>이전</button>}
-        <button ref={review} type="button" className="min-h-[52px] flex-1 rounded-[15px] bg-primary font-bold text-primary-foreground disabled:opacity-50"
+        {pages>1 && <ActionControl type="button" className="min-h-[52px] rounded-[15px] bg-secondary px-4 font-semibold disabled:opacity-50"
+          disabled={busy || page===0} onClick={()=>go(page-1)}>이전</ActionControl>}
+        <ActionControl ref={review} type="button" className="min-h-[52px] flex-1 rounded-[15px] bg-primary font-bold text-primary-foreground disabled:opacity-50"
           disabled={busy || (lastPage && blank.length===items.length)}
           onClick={()=>lastPage?setConfirm(true):go(page+1)}>
           {lastPage?'제출 전 확인':'다음 '+Math.min(PAGE_SIZE,items.length-start-PAGE_SIZE)+'문항'}
-        </button>
+        </ActionControl>
       </div>
     </>}
   </section>

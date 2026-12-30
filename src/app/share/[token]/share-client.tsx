@@ -633,7 +633,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
         }} className={`${PRESS} -my-1 inline-flex min-h-11 items-center gap-1 self-start rounded-xl px-1 text-sm font-bold text-[var(--share-body2)]`}>
           <ChevronLeft size={18} aria-hidden="true"/>{noteToVocab ? '오답노트로' : origin === 'home' ? '홈으로' : origin === 'menu' ? '전체로' : (origin ? originName : activeTab === 'wrongnote' ? '기록' : '학습')+'으로'} 돌아가기
         </ActionControl>}
-        {activeTab==='attendance'&&<PortalAttendance key={selectedPeriodId??"current"} data={data} parent={parent}/>}
+        {activeTab==='attendance'&&<PortalAttendance onPeriod={canSwitchPeriod?()=>setPeriodSheetOpen(true):undefined} key={selectedPeriodId??"current"} data={data} parent={parent}/>}
         {studentMode&&activeTab==='score'&&portalHome?.pendingExams}
         {weekly&&!studentSection&&<WeeklyNavigation metrics={portalHome?.metrics?.find(row=>row.weekId===week.value)} weeks={weeks} week={week} parent={parent}
           exam={studentMode&&activeTab==='score'} pick={id=>{setWeek(id);setRecordTarget(null)}}

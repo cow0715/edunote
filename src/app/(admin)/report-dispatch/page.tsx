@@ -1,5 +1,5 @@
 'use client'
-import { ActionControl, ChoiceInput } from '@/components/ui/interaction'
+import { FilterChoice, ActionControl, ChoiceInput } from '@/components/ui/interaction'
 
 import { schoolLabel, schoolSearchText } from '@/lib/school-directory'
 import hoverStyles from '@/components/ui/backoffice-interactions.module.css'
@@ -450,18 +450,13 @@ export default function ReportDispatchPage() {
                 <span id="dispatch-recipients" className="text-sm font-medium">수신자</span>
                 <div role="group" aria-labelledby="dispatch-recipients" className="flex flex-wrap gap-2">
                   {(Object.keys(recipientLabels) as RecipientKey[]).map((recipient) => (
-                    <ActionControl
+                    <FilterChoice
                       key={recipient}
-                      type="button"
-                      aria-pressed={recipients[recipient]}
+                      selected={recipients[recipient]}
                       onClick={() => setRecipients((prev) => ({ ...prev, [recipient]: !prev[recipient] }))}
-                      className={cn(
-                        'min-h-11 rounded-xl px-3 py-2 text-sm font-semibold transition', hoverStyles.choice, hoverStyles.compactChoice,
-                        recipients[recipient] ? 'bg-background text-foreground ring-2 ring-inset ring-foreground dark:bg-accent' : 'bg-slate-100 text-slate-500 hover:bg-blue-50',
-                      )}
                     >
                       {recipientLabels[recipient]}
-                    </ActionControl>
+                    </FilterChoice>
                   ))}
                 </div>
               </div>

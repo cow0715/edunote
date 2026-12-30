@@ -136,9 +136,13 @@ export function NoticeFeed({history,classId,classes,until,incomplete,smsError,sh
   const refresh=<Button variant="ghost" disabled={pending} onClick={()=>start(()=>{setNow(Date.now());router.refresh()})}><RefreshCw className={pending?'animate-spin':''} size={16}/>{pending?'조회 중…':'새로고침'}</Button>
   return <div className="grid min-w-0 gap-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="flex gap-1 rounded-[18px] bg-muted p-1">
-        {['요약','발송 이력'].map((label,i)=><Button key={label} variant="ghost" aria-pressed={full===!!i} className="min-h-11 rounded-[14px] aria-pressed:bg-card aria-pressed:font-bold" onClick={()=>{reset();setFull(!!i);setPeriod(i?0:1);if(!i&&until)router.push('/notifications')}}>{label}</Button>)}
-      </div>{refresh}
+      <Button variant="ghost" onClick={()=>{
+        reset()
+        setFull(!full)
+        setPeriod(full?1:0)
+        if(full&&until)router.push('/notifications')
+      }}>{full?'← 요약':'발송 이력'}{!full&&<ChevronRight size={16}/>}</Button>
+      {refresh}
     </div>
     {(incomplete||smsError)&&<AlertMessage className="text-sm text-destructive">{incomplete?'출결·온라인 시험 ':''}{smsError?'문자 ':''}이력을 일부 불러오지 못했어요. 새로고침해 주세요.</AlertMessage>}
     {!full&&<div className="grid gap-4 lg:grid-cols-[1.8fr_1fr]">

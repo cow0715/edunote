@@ -216,15 +216,15 @@ export default function MessagesPage() {
     <div>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-page font-bold text-foreground">메시지</h1><p className="mt-1 text-sm text-muted-foreground">일반·클리닉 문자 내역 · <a className="font-semibold text-foreground underline underline-offset-4" href="/notifications?view=history">가입 초대 및 수업 알림 이력 보기</a></p>
+          <h1 className="text-page font-bold text-foreground">메시지</h1><p className="mt-1 text-sm text-muted-foreground">일반·클리닉 문자 내역</p><p><a className="inline-flex min-h-11 items-center text-sm font-semibold text-primary" href="/notifications?view=history">가입 초대 및 수업 알림 이력 보기 →</a></p>
 
         </div>
         <BroadcastDialog />
       </div>
 
       {/* 발송 바로가기 */}
-      <div className="mb-8">
-        <p className="mb-2 text-sm font-semibold text-[var(--share-body2)]">발송 바로가기</p>
+      <div className="mb-4 rounded-panel bg-card p-4">
+        <p className="mb-2 text-sm font-semibold text-foreground">발송 바로가기</p>
         <div className="flex flex-wrap gap-2">
           <ClinicShortcuts />
           <TodayClasses />

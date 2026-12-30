@@ -1,4 +1,5 @@
 'use client'
+import { ActionControl, DataTable, AlertMessage } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 import { Textarea as FieldTextarea } from '@/components/ui/textarea'
 import { confirmAction } from '@/components/ui/confirm-action'
@@ -241,27 +242,27 @@ function HistoryRow({
               autoFocus
             />
             {saving && <span role="status">저장 중…</span>}
-            {failed && <span role="alert">저장 실패 · 메모를 다시 편집해 주세요.</span>}
+            {failed && <AlertMessage as="span">저장 실패 · 메모를 다시 편집해 주세요.</AlertMessage>}
             </>
           ) : (
-            <button
+            <ActionControl
               onClick={() => { setEditingNote(true); setTimeout(() => noteRef.current?.focus(), 0) }}
               className="flex min-h-11 min-w-11 items-center gap-1 text-sm text-muted-foreground hover:text-gray-700 dark:hover:text-gray-200"
             >
               {entry.note || <span className="text-gray-300 dark:text-slate-600">메모 추가</span>}
               <Pencil className="h-2.5 w-2.5 opacity-0 group-hover:opacity-100" />
-            </button>
+            </ActionControl>
           )}
         </td>
         {/* 액션 */}
         <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
           <div className="flex items-center gap-1">
-            <button aria-label="결과 상세" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)} className="grid size-11 place-items-center rounded text-muted-foreground hover:text-gray-700 dark:hover:text-gray-200">
+            <ActionControl aria-label="결과 상세" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)} className="grid size-11 place-items-center rounded text-muted-foreground hover:text-gray-700 dark:hover:text-gray-200">
               {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-            </button>
-            <button disabled={deleting || saving} aria-label="실행 기록 삭제" onClick={onDelete} className="grid size-11 place-items-center rounded text-muted-foreground hover:text-red-500">
+            </ActionControl>
+            <ActionControl disabled={deleting || saving} aria-label="실행 기록 삭제" onClick={onDelete} className="grid size-11 place-items-center rounded text-muted-foreground hover:text-red-500">
               <Trash2 className="h-3 w-3" />
-            </button>
+            </ActionControl>
           </div>
         </td>
       </tr>
@@ -459,7 +460,7 @@ export default function ModelCompare() {
           <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">API 함수</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {FUNCTIONS.map((fn) => (
-              <button
+              <ActionControl
                 key={fn.id} disabled={isRunning} aria-pressed={selectedFn === fn.id}
                 onClick={() => { setSelectedFn(fn.id as FnId); setResults({}) }}
                 className={cn(
@@ -473,7 +474,7 @@ export default function ModelCompare() {
                 <p className={cn('mt-0.5 text-[13px] leading-tight', selectedFn === fn.id ? 'text-primary-foreground' : 'text-muted-foreground')}>
                   {fn.desc}
                 </p>
-              </button>
+              </ActionControl>
             ))}
           </div>
         </div>
@@ -503,7 +504,7 @@ export default function ModelCompare() {
               {MODELS.map((model) => {
                 const selected = selectedModels.has(model.id)
                 return (
-                  <button
+                  <ActionControl
                     key={model.id} disabled={isRunning} aria-pressed={selected}
                     onClick={() => toggleModel(model.id)}
                     className={cn(
@@ -525,7 +526,7 @@ export default function ModelCompare() {
                         </svg>
                       )}
                     </div>
-                  </button>
+                  </ActionControl>
                 )
               })}
             </div>
@@ -567,23 +568,23 @@ export default function ModelCompare() {
         )}
 
         {(reading || deleting) && <p role="status">{reading ? '실행 기록 불러오는 중…' : '기록 삭제 중…'}</p>}
-        {notice && <div role="alert">{notice} <button className="min-h-11 px-3 underline" disabled={isRunning || reading || deleting}
-          onClick={() => {setReading(true); setNotice(''); setAttempt(n => n + 1)}}>기록 다시 불러오기</button></div>}
+        {notice && <AlertMessage as="div">{notice} <ActionControl className="min-h-11 px-3 underline" disabled={isRunning || reading || deleting}
+          onClick={() => {setReading(true); setNotice(''); setAttempt(n => n + 1)}}>기록 다시 불러오기</ActionControl></AlertMessage>}
         {history.length > 0 && (
           <div className="rounded-2xl bg-card">
             <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4 dark:border-white/5">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 실행 히스토리 ({history.length})
               </p>
-              <button
+              <ActionControl
                 disabled={deleting || isRunning || reading} onClick={() => deleteEntry()}
                 className="min-h-11 text-sm text-muted-foreground hover:text-destructive"
               >
                 전체 삭제
-              </button>
+              </ActionControl>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <DataTable className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-gray-50 dark:border-white/5">
                     <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">시간</th>
@@ -611,7 +612,7 @@ export default function ModelCompare() {
                     />
                   ))}
                 </tbody>
-              </table>
+              </DataTable>
             </div>
           </div>
         )}

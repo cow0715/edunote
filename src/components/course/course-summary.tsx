@@ -268,7 +268,7 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
       <span>{started.find(w=>w.id===t.week_id)?.week_number}주차 · {t.title}</span><span className="shrink-0 font-semibold text-[var(--share-blue-deep)]">결과 보기</span>
     </Link>)}
   </details>:null
-  if (!thisWeek.length && !past.length) {
+  if (!guardianHome && !thisWeek.length && !past.length) {
     if(history)return history
     const currentTasks=tasks.filter(t=>current.has(t.week))
     return all&&own&&currentTasks.length>0&&currentTasks.every(t=>t.status==='done')

@@ -323,7 +323,7 @@ export const QuestionCard = memo(function QuestionCard({
           {hasExplanation && (
             <ActionControl
               onClick={() => setShowExplanation(!showExplanation)}
-              className="flex items-center gap-1.5 text-xs font-medium text-amber-600 hover:text-amber-700 transition-colors"
+              className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm font-semibold text-primary"
             >
               <BookOpen className="h-3.5 w-3.5" />
               {showExplanation ? '해설 접기' : '해설 보기'}
@@ -332,7 +332,7 @@ export const QuestionCard = memo(function QuestionCard({
           {!editingExplanation && (
             <ActionControl
               onClick={startEditExplanation}
-              className="flex items-center gap-1 text-xs text-gray-400 hover:text-amber-600 transition-colors"
+              className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm font-medium text-muted-foreground hover:text-foreground"
             >
               <Pencil className="h-3 w-3" />
               해설 수정

@@ -59,6 +59,11 @@ export function WrongNoteTab({
     ? allReviewQuestions
     : reviewScope ? reviewByWeek.get(reviewScope) ?? [] : []
 
+  if (!courseReading && !courseVocab && !scoredWeeks.length &&
+      !wrongNoteGroups.length && !vocabWrongGroups.length) {
+    return <EmptyNote title="이 기간엔 오답 기록이 없어요" hint="시험이나 단어 학습에서 틀린 문제가 여기에 모여요." />
+  }
+
   const segments = [
     { id: 'reading' as const, label: courseReading ? '모의고사' : '진단평가', count: courseReading?.count ?? readingCount },
     { id: 'vocab' as const, label: '단어', count: vocabCount + (courseVocab?.count ?? 0) },

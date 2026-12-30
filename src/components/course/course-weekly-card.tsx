@@ -186,7 +186,7 @@ function StudentWeek({rows,weeks,attendance}:{rows:WorkRow[];weeks:Week[];attend
   </section>
 }
 
-function FamilyWeek({rows,weeks,attendance}:{rows:WorkRow[];weeks:Week[];attendance?:Attendance}){
+function FamilyWeek({rows,weeks,attendance,recent=false}:{recent?:boolean;rows:WorkRow[];weeks:Week[];attendance?:Attendance}){
   const week=weeks.length===1?weeks[0]:null
   const homework=rows.filter(row=>row.name==='숙제'||row.name==='과제')
   const exams=rows.filter(row=>!homework.includes(row))
@@ -195,7 +195,7 @@ function FamilyWeek({rows,weeks,attendance}:{rows:WorkRow[];weeks:Week[];attenda
     :tasks.length?'미완료':homework.length===1?homework[0].homeworkProgress??'완료':'완료'
   const examStatus=!exams.length?'기록 없음':exams.some(t=>t.status==='review')?'확인 중'
     :exams.some(t=>t.status==='unpublished')?'공개 대기':exams.filter(t=>t.status==='done').length+' / '+exams.length+' 완료'
-  const headline=attendance==='absent'?'이번 주 수업에 결석했어요.':week?familyHeadline(rows):'이번 주 학습 현황'
+  const headline=recent?'최근 수업 기록':attendance==='absent'?'이번 주 수업에 결석했어요.':week?familyHeadline(rows):'이번 주 학습 현황'
   const stats=[
     ['출결',attendance?ATT_LABEL_KO[attendance]:week?'기록 없음':'주차별 확인'],
     ['숙제',homeworkStatus],
@@ -206,7 +206,7 @@ function FamilyWeek({rows,weeks,attendance}:{rows:WorkRow[];weeks:Week[];attenda
     <div className="flex items-center justify-between gap-2"><div>
       {week&&<p className="mb-2 text-sm font-bold text-[var(--share-blue-deep)]">{week.week_number}주차 · {fmtShortDate(week.start_date)}</p>}
       <h2 className="learner-summary">{headline}</h2>
-    </div><LearningSymbol family done={!!week&&attendance==='present'&&!tasks.length&&exams.every(t=>t.status==='done')}/></div>
+    </div><LearningSymbol family done={rows.length>0&&!!week&&attendance==='present'&&!tasks.length&&exams.every(t=>t.status==='done')}/></div>
     <dl className="mt-5 grid gap-1 border-t border-[var(--share-line)] pt-3">
       {stats.map(([key,value],i)=><div key={key} className="flex min-h-12 items-center justify-between gap-3">
         <dt className="flex items-center gap-3 text-[16px] font-medium text-[var(--share-body2)]"><span aria-hidden className="size-2 rounded-full" style={{background: ['var(--share-blue)','#00b493','#9672ed'][i]}}/>{key}</dt>
@@ -214,12 +214,12 @@ function FamilyWeek({rows,weeks,attendance}:{rows:WorkRow[];weeks:Week[];attenda
       </div>)}
     </dl>
     </div>
-    <div className="learner-surface grid gap-5 empty:hidden">
+    {!recent&&<div className="learner-surface grid gap-5 empty:hidden">
       {tasks.length>0&&<WeekRows rows={tasks} weeks={weeks}/>}
       {exams.length>0&&<h3 className="border-b border-[var(--share-line-strong)] pb-2 text-[15px] font-extrabold">시험 기록</h3>}
       <WeekRows rows={exams} weeks={weeks}/>
       {homework.length>1&&<WeekRows rows={homework.filter(row=>row.status==='done')} weeks={weeks}/>}
-    </div>
+    </div>}
   </section>
 }
 
@@ -242,7 +242,11 @@ export function WeeklyCard({thisWeek,past,started,own,all,overview,studentHome,g
   </>
   if(overview && (guardianHome||studentHome)){
     const Dashboard=guardianHome?FamilyWeek:StudentWeek
+    const recent=guardianHome&&!thisWeek.length
+      ? [...started].sort((a,b)=>b.start_date.localeCompare(a.start_date))[0] : undefined
     return <div className="grid min-w-0 gap-3 [&>details]:rounded-[20px] [&>details]:border-none [&>details]:bg-[var(--share-card)] [&>details]:px-5 [&>details]:py-1 [&>details>summary]:text-[15px]">
+      {recent&&<FamilyWeek recent weeks={[recent]} rows={past.filter(row=>row.week===recent.id)}
+        attendance={overview.attendance.find(a=>a.class_id===recent.class_id&&a.date===recent.start_date)?.status}/>}
       {thisWeek.length>0&&<Dashboard rows={thisWeek} weeks={weeks} attendance={attendance}/>}
       {details}
     </div>

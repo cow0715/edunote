@@ -1,5 +1,5 @@
 'use client'
-import { ActionControl, AlertMessage } from '@/components/ui/interaction'
+import { ActionControl, AlertMessage, FilterChoice } from '@/components/ui/interaction'
 import { NativeSelect } from '@/components/ui/native-select'
 
 import { fetchAllBankCopyRows } from '@/lib/bank-copy-pagination'
@@ -109,6 +109,7 @@ export function QuestionSearch() {
   const searchParams = useSearchParams()
 
   // 초기 필터: URL 쿼리에서 복원
+  const [expanded,setExpanded]=useState(false)
   const [filters, setFilters] = useState(() => filtersFromParams(new URLSearchParams(searchParams?.toString() ?? '')))
   const [appliedFilters, setAppliedFilters] = useState(filters)
   const [copyingAll, setCopyingAll] = useState(false)
@@ -316,13 +317,15 @@ export function QuestionSearch() {
       html: buildAllQHtml(list) + buildAllExHtml(list),
     }))
 
-  const hasFilter = filters.type || filters.grade || filters.year_from || filters.year_to
+  const customYears = (filters.year_from && filters.year_from!==String(yearOptions.at(-1)))
+    || (filters.year_to && filters.year_to!==String(yearOptions[0]))
+  const hasFilter = filters.type || filters.grade || customYears
     || filters.kind || filters.book_code || filters.chapter || filters.months.length || filters.points || filters.difficulties.length || filters.max_correct_rate
 
   return (
     <div className="space-y-4">
       {/* ── 상단 필터 패널 ── */}
-      <div className="rounded-panel bg-card border border-border p-4 space-y-3">
+      <div className="rounded-panel bg-card p-4 space-y-3">
 
         {/* 키워드 검색 */}
         <div className="relative">
@@ -338,7 +341,7 @@ export function QuestionSearch() {
             }}
             aria-label="지문 또는 발문 검색"
             placeholder="지문·발문 검색"
-            className="pl-9 pr-12 h-9"
+            className="pl-9 pr-12 min-h-12"
           />
           <div className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center gap-1">
             {isFetching && !isFetchingNextPage && (
@@ -356,13 +359,23 @@ export function QuestionSearch() {
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-x-6 gap-y-3 items-end">
+        <div className="flex flex-wrap items-center gap-2">
+          <ActionControl treatment="surface" type="button" aria-expanded={expanded} aria-controls="bank-options"
+            className="inline-flex min-h-11 items-center gap-2 bg-muted px-3 text-sm font-semibold md:hidden" onClick={()=>setExpanded(!expanded)}>
+            상세 조건{hasFilter?' · 설정됨':''}<ChevronDown size={16} aria-hidden className={expanded?'rotate-180':''}/>
+          </ActionControl>
+          {hasFilter||filters.q?<Button type="button" variant="ghost" onClick={handleReset}>초기화</Button>:null}
+          <Button type="button" onClick={runSearch} className={expanded?"ml-auto hidden min-h-11 md:inline-flex":"ml-auto min-h-11"}>
+            <Search aria-hidden/>검색
+          </Button>
+        </div>
+        <div id="bank-options" className={(expanded?'flex':'hidden md:flex')+' flex-wrap gap-x-4 gap-y-3 items-end border-t pt-3'}>
 
           {/* 유형 */}
           <div className="min-w-[120px]">
-            <p className="mb-1 text-[11px] font-medium text-muted-foreground">유형</p>
+            <p className="mb-1 text-xs font-medium text-muted-foreground">유형</p>
             <Select value={filters.type || 'all'} onValueChange={set('type')}>
-              <SelectTrigger aria-label="문항 유형" className="h-8 text-xs w-full"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="문항 유형" className="h-11 text-sm w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">전체 유형</SelectItem>
                 {Object.entries(QUESTION_TYPE_LABELS).map(([k, v]) => (
@@ -385,9 +398,9 @@ export function QuestionSearch() {
           {filters.kind !== '교재' && <>
           {/* 학년 */}
           <div className="min-w-[72px]">
-            <p className="mb-1 text-[11px] font-medium text-muted-foreground">학년</p>
+            <p className="mb-1 text-xs font-medium text-muted-foreground">학년</p>
             <Select value={filters.grade || 'all'} onValueChange={set('grade')}>
-              <SelectTrigger aria-label="학년" className="h-8 text-xs w-full"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="학년" className="h-11 text-sm w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {[['all','전체'],['1','고1'],['2','고2'],['3','고3']].map(([v,l]) => (
                   <SelectItem key={v} value={v}>{l}</SelectItem>
@@ -399,9 +412,9 @@ export function QuestionSearch() {
           </>}
           {/* 구분 */}
           <div className="min-w-[88px]">
-            <p className="mb-1 text-[11px] font-medium text-muted-foreground">구분</p>
+            <p className="mb-1 text-xs font-medium text-muted-foreground">구분</p>
             <Select value={filters.kind || 'all'} onValueChange={set('kind')}>
-              <SelectTrigger aria-label="자료 구분" className="h-8 text-xs w-full"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="자료 구분" className="h-11 text-sm w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {[['all','전체'],['수능','수능'],['모의고사','모의고사'],['교재','교재']].map(([v,l]) => (
                   <SelectItem key={v} value={v}>{l}</SelectItem>
@@ -413,20 +426,20 @@ export function QuestionSearch() {
           {filters.kind !== '교재' && <>
           {/* 월 */}
           <div className="min-w-[132px]">
-            <p className="mb-1 text-[11px] font-medium text-muted-foreground">월</p>
+            <p className="mb-1 text-xs font-medium text-muted-foreground">월</p>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   type="button"
                   variant="outline"
                   aria-label={"시행 월 "+monthFilterLabel}
-                  className="h-8 w-full justify-between rounded-xl border-gray-200 bg-white px-3 text-xs font-normal text-gray-700 hover:bg-[var(--control-bg)]"
+                  className="min-h-11 w-full justify-between rounded-xl border-transparent bg-[var(--control-bg)] px-3 text-sm font-medium text-foreground"
                 >
                   <span className="truncate">{monthFilterLabel}</span>
-                  <ChevronDown className="ml-2 h-3.5 w-3.5 shrink-0 text-gray-400" />
+                  <ChevronDown className="ml-2 size-4 shrink-0 text-muted-foreground" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-40 rounded-xl border-gray-100 bg-white p-1.5">
+              <DropdownMenuContent align="start" className="w-40 p-1.5">
                 <DropdownMenuCheckboxItem
                   checked={filters.months.length === 0}
                   onCheckedChange={() => setFilters((f) => ({ ...f, months: [] }))}
@@ -453,10 +466,10 @@ export function QuestionSearch() {
           </>}
           {/* 시행년 */}
           <div>
-            <p className="mb-1 text-[11px] font-medium text-muted-foreground">{filters.kind === '교재' ? '학년도' : '시행년'}</p>
+            <p className="mb-1 text-xs font-medium text-muted-foreground">{filters.kind === '교재' ? '학년도' : '시행년'}</p>
             <div className="flex items-center gap-1">
               <Select value={filters.year_from || 'all'} onValueChange={set('year_from')}>
-                <SelectTrigger aria-label="시행 시작년" className="h-8 text-xs w-[88px]"><SelectValue placeholder="시작" /></SelectTrigger>
+                <SelectTrigger aria-label="시행 시작년" className="h-11 text-sm w-[88px]"><SelectValue placeholder="시작" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">전체</SelectItem>
                   {yearOptions.map((y) => <SelectItem key={y} value={String(y)}>{y}년</SelectItem>)}
@@ -464,7 +477,7 @@ export function QuestionSearch() {
               </Select>
               <span className="text-xs text-gray-300">~</span>
               <Select value={filters.year_to || 'all'} onValueChange={set('year_to')}>
-                <SelectTrigger aria-label="시행 종료년" className="h-8 text-xs w-[88px]"><SelectValue placeholder="종료" /></SelectTrigger>
+                <SelectTrigger aria-label="시행 종료년" className="h-11 text-sm w-[88px]"><SelectValue placeholder="종료" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">전체</SelectItem>
                   {yearOptions.map((y) => <SelectItem key={y} value={String(y)}>{y}년</SelectItem>)}
@@ -479,21 +492,16 @@ export function QuestionSearch() {
           {filters.kind !== '교재' && <>
           {/* 배점 */}
           <div>
-            <p className="mb-1 text-[11px] font-medium text-muted-foreground">배점</p>
+            <p className="mb-1 text-xs font-medium text-muted-foreground">배점</p>
             <div className="flex flex-wrap gap-1">
               {[['', '전체'], ['2', '2점'], ['3', '3점']].map(([v, l]) => (
-                <ActionControl
+                <FilterChoice
                   key={v}
-                  aria-pressed={filters.points === v}
+                  selected={filters.points === v}
                   onClick={() => setFilters((f) => ({ ...f, points: f.points === v ? '' : v }))}
-                  className={`h-11 sm:h-8 px-3 rounded-xl text-xs font-medium transition-colors ${
-                    filters.points === v
-                      ? 'bg-background text-foreground ring-1 ring-inset ring-foreground dark:bg-accent'
-                      : 'bg-muted text-muted-foreground hover:bg-accent'
-                  }`}
                 >
                   {l}
-                </ActionControl>
+                </FilterChoice>
               ))}
             </div>
           </div>
@@ -501,7 +509,7 @@ export function QuestionSearch() {
           {/* 난이도 */}
           <div>
             <div className="mb-1 flex items-center gap-1">
-              <p className="text-[11px] font-medium text-muted-foreground">난이도</p>
+              <p className="text-xs font-medium text-muted-foreground">난이도</p>
               <div className="group relative inline-flex">
                 <ActionControl treatment="icon"
                   type="button"
@@ -511,7 +519,7 @@ export function QuestionSearch() {
                   <Info className="h-3.5 w-3.5" />
                 </ActionControl>
                 <div className="pointer-events-none absolute -left-8 top-7 z-20 hidden w-[min(280px,calc(100vw-6rem))] sm:left-1/2 sm:-translate-x-1/2 rounded-xl border border-gray-100 bg-white p-3 text-left group-hover:block group-focus-within:block">
-                  <p className="mb-2 text-[11px] font-semibold text-gray-500">메가스터디 정답률 기준</p>
+                  <p className="mb-2 text-xs font-semibold text-gray-500">메가스터디 정답률 기준</p>
                   <div className="grid grid-cols-2 gap-1.5">
                     {DIFFICULTY_CRITERIA.map(([level, range]) => {
                       const s = DIFFICULTY_STYLE[level]
@@ -531,19 +539,15 @@ export function QuestionSearch() {
             </div>
             <div className="flex flex-wrap gap-1">
               {DIFFICULTY_OPTIONS.map((d) => {
-                const s = DIFFICULTY_STYLE[d]
                 const active = filters.difficulties.includes(d)
                 return (
-                  <ActionControl
+                  <FilterChoice
                     key={d}
-                    aria-pressed={active}
+                    selected={active}
                     onClick={() => toggleDifficulty(d)}
-                    className={`h-11 sm:h-8 px-2.5 rounded-xl text-xs font-medium transition-colors ${
-                      active ? `${s.bg} ${s.text} ring-1 ring-current` : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
-                    }`}
                   >
                     {d}
-                  </ActionControl>
+                  </FilterChoice>
                 )
               })}
             </div>
@@ -551,9 +555,9 @@ export function QuestionSearch() {
 
           {/* 정답률 */}
           <div className="min-w-[96px]">
-            <p className="mb-1 text-[11px] font-medium text-muted-foreground">정답률 이하</p>
+            <p className="mb-1 text-xs font-medium text-muted-foreground">정답률 이하</p>
             <Select value={filters.max_correct_rate || 'all'} onValueChange={set('max_correct_rate')}>
-              <SelectTrigger aria-label="정답률 이하" className="h-8 text-xs w-full"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="정답률 이하" className="h-11 text-sm w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">전체</SelectItem>
                 <SelectItem value="30">~30%</SelectItem>
@@ -566,30 +570,9 @@ export function QuestionSearch() {
           </div>
 
           </>}
-          {/* 리셋 */}
-          {hasFilter && (
-            <ActionControl treatment="surface"
-              onClick={handleReset}
-              className="h-11 sm:h-8 px-3 rounded-xl text-xs text-muted-foreground hover:text-gray-600 hover:bg-gray-100 transition-colors self-end"
-            >
-              초기화
-            </ActionControl>
-          )}
-
-          {/* 검색 버튼 */}
-          <ActionControl treatment="surface"
-            onClick={runSearch}
-            className={`h-11 sm:h-8 px-4 rounded-xl text-xs font-medium transition-colors self-end inline-flex items-center gap-1.5 ${
-              hasPendingChanges
-                ? 'bg-[var(--share-blue-solid)] text-white hover:opacity-90 ring-2 ring-blue-200'
-                : 'bg-[var(--share-blue-solid)] text-white hover:opacity-90'
-            }`}
-          >
-            <Search className="h-3.5 w-3.5" />
-            검색
-            {hasPendingChanges && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
-          </ActionControl>
         </div>
+        {hasPendingChanges&&<p role="status" className="text-sm font-medium text-primary">검색을 누르면 바꾼 조건이 적용돼요.</p>}
+        {expanded&&<Button className="w-full md:hidden" onClick={()=>{runSearch();setExpanded(false)}}>조건 적용하고 결과 보기</Button>}
       </div>
 
       {/* ── 결과 ── */}

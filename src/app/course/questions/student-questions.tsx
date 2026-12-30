@@ -44,7 +44,15 @@ export async function StudentQuestions({student,query}:{student:string;query:Que
   const {data,error}=await request.order('updated_at',{ascending:false}).order('id').range(offset,offset+10)
   if(error)throw error
   const questions=(data??[]).slice(0,10)
+  // The list contains only weeks with questions. Check eligibility separately on empty pages.
+  let canAsk=questions.length>0
+  if(!canAsk){
+    const eligible=await db.from('week').select('id').in('class_id',ids).lte('start_date',today)
+      .or(ids.map(id=>'and(class_id.eq.'+id+',start_date.gte.'+starts.get(id)+')').join(',')).range(0,0)
+    if(eligible.error)throw eligible.error
+    canAsk=!!eligible.data?.length
+  }
   const weeks=questions.map(q=>({id:q.week_id,...(q.week as unknown as {class_id:string;week_number:number;start_date:string;class:{name:string}})}))
   const classes=weeks.map(w=>({id:w.class_id,name:w.class.name}))
-  return <CourseQuestions query={query} today={today} classes={classes} weeks={weeks} questions={questions} page={page} more={data.length>10}/>
+  return <CourseQuestions canAsk={canAsk} query={query} today={today} classes={classes} weeks={weeks} questions={questions} page={page} more={data.length>10}/>
 }

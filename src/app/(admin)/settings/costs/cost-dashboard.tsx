@@ -93,9 +93,9 @@ export function CostDashboard() {
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div><p className="mb-2 text-xs font-semibold text-[var(--share-muted)]">운영 현황 / 비용</p><h1 className="text-page font-bold tracking-tight">비용 대시보드</h1><p className="mt-1 text-sm text-[var(--share-muted)]">서비스별 사용량과 비용을 한곳에서 확인하세요.</p></div>
       <div className="cost-filters grid w-full grid-cols-[minmax(0,1fr)_auto] gap-2 sm:flex sm:w-auto sm:flex-wrap">
-        <Input className="h-11 min-w-0 w-full sm:h-9 sm:w-40" type="month" aria-label="조회 월" value={month} onChange={e => setMonth(e.target.value)} />
-        <NativeSelect aria-label="환경" className={`${selectStyle} h-11 sm:h-9`} value={environment} onChange={e => setEnvironment(e.target.value)}>{Object.entries(environmentLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</NativeSelect>
-        <Button className="col-span-2 h-11 w-full sm:h-9 sm:w-auto" variant="outline" onClick={() => { void query.refetch(); void sync() }}>새로고침</Button>
+        <Input className="h-11 min-w-0 w-full min-h-11 sm:w-40" type="month" aria-label="조회 월" value={month} onChange={e => setMonth(e.target.value)} />
+        <NativeSelect aria-label="환경" className={`${selectStyle} h-11 min-h-11`} value={environment} onChange={e => setEnvironment(e.target.value)}>{Object.entries(environmentLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</NativeSelect>
+        <Button className="col-span-2 h-11 w-full min-h-11 sm:w-auto" variant="outline" onClick={() => { void query.refetch(); void sync() }}>새로고침</Button>
       </div>
     </div>
     <p className="text-xs text-[var(--share-muted)]">{month === koreanMonth() ? '앱 최근 기록은 15초, 업체 보고서는 5분마다 자동 갱신합니다.' : '과거 월은 새로고침으로 갱신할 수 있습니다.'} Claude 조직 보고서 UTC · 앱 기능 기록 한국 시간{query.dataUpdatedAt > 0 && <> · 조회 {new Date(query.dataUpdatedAt).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul' })}</>}</p>
@@ -104,7 +104,7 @@ export function CostDashboard() {
     {query.error && <AlertMessage className="rounded-xl bg-[var(--share-red-bg)] p-4 text-sm text-[var(--share-red)]">{query.error.message}</AlertMessage>}
     {connections.error && <AlertMessage className="text-sm text-[var(--share-red)]">{connections.error.message}</AlertMessage>}
     {providerRefresh.error && <AlertMessage className="text-sm text-[var(--share-red)]">{providerRefresh.error.message}</AlertMessage>}
-    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--share-muted)]"><span>{providerRefresh.isFetching ? '업체 비용 갱신 중…' : providerRefresh.data?.message ?? '업체 데이터는 5분마다 갱신됩니다.'}</span><Button disabled={providerRefresh.isFetching} variant="outline" size="sm" onClick={() => void sync()}>{providerRefresh.isFetching ? '조회 중…' : '업체 데이터 동기화'}</Button></div>
+    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--share-muted)]"><span>{providerRefresh.isFetching ? '업체 비용 갱신 중…' : providerRefresh.data?.message ?? '업체 데이터는 5분마다 갱신됩니다.'}</span><Button disabled={providerRefresh.isFetching} variant="outline" className="min-h-11" onClick={() => void sync()}>{providerRefresh.isFetching ? '조회 중…' : '업체 데이터 동기화'}</Button></div>
     <details className={surface}><summary className="cursor-pointer text-[15px] font-extrabold">확정 청구액·예산 관리 <span className="ml-2 text-xs font-normal text-[var(--share-muted)]">청구서와 수동 등록 내역</span></summary><div className="mt-5 space-y-4">
     {query.data && <>
       <div className="grid gap-3 md:grid-cols-2">{summarize(entries).map(total => <section key={total.currency} className={surface}>
@@ -126,7 +126,7 @@ export function CostDashboard() {
         <Button type="submit" disabled={saving || !query.data}>{saving ? '저장 중…' : '저장'}</Button>
       </form>
       {notice && <p role="status" className="mt-3 text-sm">{notice}</p>}
-      <div className="mt-4 space-y-2">{entries.map(entry => <div key={entry.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--share-line)] pt-2 text-sm"><div>{services.find(s => s.id === entry.provider)?.name} · {kindLabels[entry.kind]} · {money(entry.amount, entry.currency)}<span className="ml-2 text-xs text-[var(--share-muted)]">{entry.note}</span></div><Button variant="ghost" size="sm" disabled={saving} onClick={() => void remove(entry.id)} aria-label={`${entry.provider} ${kindLabels[entry.kind]} 삭제`}>삭제</Button></div>)}</div>
+      <div className="mt-4 space-y-2">{entries.map(entry => <div key={entry.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--share-line)] pt-2 text-sm"><div>{services.find(s => s.id === entry.provider)?.name} · {kindLabels[entry.kind]} · {money(entry.amount, entry.currency)}<span className="ml-2 text-xs text-[var(--share-muted)]">{entry.note}</span></div><Button variant="ghost" className="min-h-11" disabled={saving} onClick={() => void remove(entry.id)} aria-label={`${entry.provider} ${kindLabels[entry.kind]} 삭제`}>삭제</Button></div>)}</div>
     </section>
     </div></details>
     <details className={surface}><summary className="cursor-pointer text-[15px] font-extrabold">전체 기록 사용량 <span className="ml-2 text-xs font-normal text-[var(--share-muted)]">기능·모델별 원본 수치</span></summary>

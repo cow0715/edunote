@@ -18,7 +18,7 @@ type QuestionProps = {
   weeks: { id: string; class_id: string; week_number: number; start_date: string }[]
   questions: CourseQuestion[]
   query: QuestionQuery
-  writing?:boolean; problem?:{exam:string;seat:string;label:string}; page?:number; more?:boolean
+  canAsk?:boolean; writing?:boolean; problem?:{exam:string;seat:string;label:string}; page?:number; more?:boolean
   today: string
   guide?: {
     submitAction: NonNullable<ComponentProps<typeof ActionForm>['submitAction']>
@@ -28,7 +28,7 @@ type QuestionProps = {
 }
 
 // Live data is scoped by the server before rendering. The guide supplies only local actions.
-export function CourseQuestions({ classes, weeks, questions, query, today, guide, writing, problem, page=1, more }: QuestionProps) {
+export function CourseQuestions({ canAsk=true, classes, weeks, questions, query, today, guide, writing, problem, page=1, more }: QuestionProps) {
   const clean = query.tab === 'home'
   const path=clean?'/questions':'/course/questions'
   const pageLink=(n:number)=>path+'?'+new URLSearchParams({page:String(n),...(query.weekId?{weekId:query.weekId}:{}),...(query.filter?{filter:query.filter}:{})})
@@ -54,7 +54,7 @@ export function CourseQuestions({ classes, weeks, questions, query, today, guide
     </nav>
     <div className="flex items-center justify-between gap-2">
       <h1 className="text-[23px] font-bold leading-[1.32] tracking-[-0.025em]">{writing?'질문 작성':'수업 질문'}</h1>
-      {!guide&&<Link prefetch={false} href={writing?path:path+'?write=1'+(focus?'&weekId='+focus.id:'')}
+      {!guide&&(writing||canAsk)&&<Link prefetch={false} href={writing?path:path+'?write=1'+(focus?'&weekId='+focus.id:'')}
         className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-[var(--share-blue-solid)] px-4 text-sm font-bold text-[var(--share-on-solid)] active:scale-[.98]">
         {!writing&&<SquarePen size={16} aria-hidden/>}{writing?'내 질문':'질문 작성'}</Link>}
     </div>
@@ -92,7 +92,8 @@ export function CourseQuestions({ classes, weeks, questions, query, today, guide
         ? <ActionControl type="button" key={value} aria-current={active} className={className} onClick={() => guide.onFilter(value)}>{name}</ActionControl>
         : <Link key={value} prefetch={false} href={path+'?filter='+value} aria-current={active} className={className}>{name}</Link>
     })}</nav>}
-    {!visible.length && <p className="py-10 text-center text-sm text-[var(--share-muted)]">{scoped.length||filter||page>1?'해당 상태의 질문이 없어요.':'오답노트에서 해설을 열면 문제 번호를 붙여 질문할 수 있어요.'}</p>}
+    {!canAsk&&<ViewStatus className="rounded-panel bg-[var(--share-card)]">아직 질문할 수 있는 수업이 없어요. 수강 시작 후 수업일에 질문을 작성할 수 있어요.</ViewStatus>}
+    {canAsk&&!visible.length && <p className="py-10 text-center text-sm text-[var(--share-muted)]">{scoped.length||filter||page>1?'해당 상태의 질문이 없어요.':'오답노트에서 해설을 열면 문제 번호를 붙여 질문할 수 있어요.'}</p>}
     {visible.map(q=><article key={q.id} className="grid min-w-0 gap-3 py-2">
       <p className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--share-muted)]">{classes.find(c=>c.id===weekById.get(q.week_id)?.class_id)?.name} · {weekById.get(q.week_id)?.week_number}주차 <span className={'rounded-full px-2.5 py-1 font-bold '+(q.state==='confirmed'?'bg-[var(--share-blue-bg)] text-[var(--share-blue-deep)]':'bg-[var(--share-card)]')}>{q.state==='confirmed'?'답변 완료':'답변 대기'}</span></p>
       <h2 className="max-w-[92%] justify-self-end whitespace-pre-wrap rounded-[20px] rounded-tr-md bg-[var(--share-blue-solid)] px-4 py-3 text-[16px] text-[var(--share-on-solid)] font-medium leading-relaxed [overflow-wrap:anywhere]">{q.title}</h2>

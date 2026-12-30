@@ -288,21 +288,6 @@ function StudentList() {
       {accountError&&<Button variant="outline" onClick={()=>refetch()}>가입 상태 다시 불러오기</Button>}
       {accounts?roster?<InviteManager key={classId+':'+(params.get('studentId')??'roster')} {...roster} classId={classId}
         focusId={params.get('studentId')??undefined} refreshAccounts={()=>void refetch()} editMember={id=>{const s=students?.find(row=>row.id===id);if(s)handleEdit(s)}}/>:!accountError&&<p>가입 상태 확인 중…</p>:<>
-      {roster&&!!students?.length&&<div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1">
-        <div role="group" aria-label="수강 중인 학생 가입 상태" className="grid flex-1 basis-80 grid-cols-3 gap-1 rounded-[18px] bg-muted p-1 sm:max-w-lg">
-        {([['attention','연락처 확인'],['student','학생 미가입'],['guardian','보호자 미가입']] as const).map(([key,label])=>{
-          const active=connection===key
-          return <ActionControl key={key} type="button" aria-pressed={active}
-            className={'flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-xs font-medium sm:flex-row sm:gap-2 sm:text-sm '+(active?'bg-[var(--control-selected)] font-bold text-[var(--control-on-selected)]':'text-muted-foreground hover:text-foreground')}
-            onClick={()=>setConnection(active?'all':key)}>
-            <span>{label}</span><b className="text-sm tabular-nums text-foreground">{segments[key].length}명</b>
-          </ActionControl>
-        })}
-        </div>
-        <GuardianBatch targets={guardianTargets(filtered,byId)} classId={classId}/>
-        <Button asChild variant="ghost" className="min-h-11 px-2"><Link href="/students?view=accounts"><Send/>카카오 가입 현황</Link></Button>
-      </div>}
-      {roster&&connection==='attention'&&<p className="mt-2 text-sm text-muted-foreground">학생 번호·동의 상태 또는 보호자 번호를 확인해 주세요. 이름을 누르면 수정할 수 있어요.</p>}
       {/* 검색 필터 */}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <div className="relative min-w-0 flex-1 basis-44">
@@ -345,6 +330,21 @@ function StudentList() {
         <Button className="min-h-11 px-2" variant="ghost" onClick={handleExportExcel} disabled={!students?.length}><Download/>엑셀 내보내기</Button>
         </div>
       </div>
+      {roster&&!!students?.length&&<div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel bg-card p-3">
+        <div role="group" aria-label="수강 중인 학생 가입 상태" className="grid flex-1 basis-80 grid-cols-3 gap-1 rounded-[18px] bg-muted p-1 sm:max-w-lg">
+        {([['attention','연락처 확인'],['student','학생 미가입'],['guardian','보호자 미가입']] as const).map(([key,label])=>{
+          const active=connection===key
+          return <ActionControl key={key} type="button" aria-pressed={active}
+            className={'flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-xs font-medium sm:flex-row sm:gap-2 sm:text-sm '+(active?'bg-[var(--control-selected)] font-bold text-[var(--control-on-selected)]':'text-muted-foreground hover:text-foreground')}
+            onClick={()=>setConnection(active?'all':key)}>
+            <span>{label}</span><b className="text-sm tabular-nums text-foreground">{segments[key].length}명</b>
+          </ActionControl>
+        })}
+        </div>
+        <GuardianBatch targets={guardianTargets(filtered,byId)} classId={classId}/>
+        <Button asChild variant="ghost" className="min-h-11 px-2"><Link href="/students?view=accounts"><Send/>카카오 가입 현황</Link></Button>
+      </div>}
+      {roster&&connection==='attention'&&<p className="mt-2 text-sm text-muted-foreground">학생 번호·동의 상태 또는 보호자 번호를 확인해 주세요. 이름을 누르면 수정할 수 있어요.</p>}
       {!showFilters&&filtersUsed>0&&<p className="mt-2 break-words text-xs text-muted-foreground">{[searchStatus==='active'?'재원·미배정':searchStatus==='withdrawn'?'퇴원':'전체 재원 상태',searchGrade,classes.find(c=>c.id===searchClass)?.name].filter(Boolean).join(' · ')}</p>}
 
       <div className="mt-4">

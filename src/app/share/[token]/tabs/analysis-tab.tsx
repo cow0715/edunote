@@ -1,4 +1,5 @@
 'use client'
+import { ViewStatus } from '@/components/ui/view-status'
 import { ActionControl } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
@@ -25,6 +26,10 @@ type AnalysisProps = {
 }
 
 export function AnalysisTab(props: AnalysisProps) {
+  if(!props.model.analysisSummary.weekCount)return <section className="learner-surface">
+    <h2 className="text-lg font-bold">아직 시험 기록이 없어요.</h2>
+    <ViewStatus className="px-0 py-2 text-left">{props.periodLabel?props.periodLabel+' · ':''}시험 결과가 공개되면 성적 변화와 복습할 내용을 알려드려요.</ViewStatus>
+  </section>
   return <div className="space-y-3">
     <ParentAnalysis summary={props.model.analysisSummary} weeks={props.model.weeks} answers={props.model.studentAnswers} onTagClick={props.onTagClick} onOpenWrongNote={props.onOpenWrongNote} />
     <details className="px-1.5"><summary className={`${PRESS} min-h-11 cursor-pointer py-3 text-[13px] font-semibold`} style={{ color: T.muted }}>유형별 수치와 상세 분석</summary><DetailedAnalysisTab {...props} /></details>

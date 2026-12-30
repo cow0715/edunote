@@ -10,7 +10,7 @@ import type {ShareData} from './share-types'
 const status={present:'출석',late:'지각',absent:'결석'}
 const monthName=(m:string)=>m.slice(0,4)+'년 '+Number(m.slice(5))+'월'
 
-export function PortalAttendance({data,parent}:{data:ShareData;parent?:boolean}){
+export function PortalAttendance({data,parent,onPeriod}:{onPeriod?:()=>void;data:ShareData;parent?:boolean}){
   const [scope,setScope]=useState('전체')
   const [selected,setSelected]=useState('')
   const [dayFilter,setDayFilter]=useState('')
@@ -31,7 +31,8 @@ export function PortalAttendance({data,parent}:{data:ShareData;parent?:boolean})
   const length=new Date(year,num,0).getDate()
   const title=scope==='전체'?(data.attendance.length?'수업 출결':'클리닉 출결'):scope+' 출결'
   const combined=scope==='전체'&&!!data.attendance.length&&!!data.clinicAttendance?.length
-  if(!all.length)return <Card title="수업 출결"><p className="text-sm text-[var(--share-muted)]">이 기간에 출결 기록이 없어요.</p></Card>
+  if(!all.length)return <Card title="수업 출결"><p className="text-sm text-[var(--share-muted)]">이 기간에 출결 기록이 없어요.</p>
+    {onPeriod&&<ActionControl treatment="row" className="mt-2 text-sm font-semibold text-primary" onClick={onPeriod}>다른 기간 확인하기</ActionControl>}</Card>
   return <section className="grid min-w-0 gap-4">
     {data.attendance.length>0&&!!data.clinicAttendance?.length&&<div className="flex gap-2">
       {['전체','수업','클리닉'].map(k=><ActionControl key={k} type="button" aria-pressed={scope===k}

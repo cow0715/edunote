@@ -114,3 +114,13 @@ it('opens a locked problem composer only for an attempted exam',async()=>{
   expect(screen.getByRole('textbox').textContent).toBe('')
   await expect(open('2')).rejects.toThrow('/course/questions')
 })
+
+it.each([true,false])('checks eligibility independently of an empty question list (%s)',async eligible=>{
+  access.from.mockImplementation((table:string)=>({
+    select(){return this},eq(){return this},in(){return this},lte(){return this},or(){return this},order(){return this},
+    range:async()=>({data:table==='week'&&eligible?[{id:'w'}]:[],error:null}),
+  }))
+  render(await Questions({searchParams:Promise.resolve({})}))
+  expect(!!screen.queryByRole('link',{name:'질문 작성'})).toBe(eligible)
+  expect(!!screen.queryByText(/아직 질문할 수 있는 수업/)).toBe(!eligible)
+})

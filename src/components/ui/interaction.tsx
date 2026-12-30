@@ -1,12 +1,20 @@
+import { Check } from 'lucide-react'
 import type { ComponentProps } from 'react'
 
-type Treatment = 'primary' | 'row' | 'icon' | 'choice' | 'disclosure' | 'text' | 'surface'
+type Treatment = 'filter' | 'primary' | 'row' | 'icon' | 'choice' | 'disclosure' | 'text' | 'surface'
 
 /** Preserve native submit, ref, focus and formAction behaviour in composite controls. */
 export function ActionControl({ treatment, ...props }: ComponentProps<'button'> & { treatment?: Treatment }) {
   const kind = treatment ?? (props['aria-pressed'] != null ? 'choice'
     : props['aria-expanded'] != null ? 'disclosure' : 'text')
   return <button data-action-style={kind} {...props} />
+}
+
+/** Multi-select filters show selection by shape as well as color. */
+export function FilterChoice({selected,children,...props}:Omit<ComponentProps<'button'>,'aria-pressed'|'type'> & {selected:boolean}) {
+  return <ActionControl {...props} type="button" treatment="filter" aria-pressed={selected}>
+    {selected&&<Check size={16} aria-hidden/>}{children}
+  </ActionControl>
 }
 
 export function ChoiceInput(props: ComponentProps<'input'> & {type:'checkbox'|'radio'|'range'}) {

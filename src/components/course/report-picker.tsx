@@ -16,11 +16,12 @@ export function QuestionWeekPicker({options,initial}:{options:Choice[];initial?:
   </div>
 }
 
-export function ReportPicker({ title, options, value, onPick, compact, className = 'w-full' }: {
+export function ReportPicker({ title, options, value, onPick, compact, displayLabel, className = 'w-full' }: {
   title: string
   options: Choice[]
   value: string
   onPick: (value: string) => void
+  displayLabel?: string
   compact?: boolean
   className?: string
 }) {
@@ -35,7 +36,7 @@ export function ReportPicker({ title, options, value, onPick, compact, className
   return <>
     <ActionControl treatment="row" type="button" aria-haspopup="dialog" aria-label={title + ' · ' + current} onClick={open}
       className={className + ' flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-[14px] bg-[var(--share-box-on-card)] px-3 text-left text-[14px] font-semibold text-[var(--share-ink)] active:opacity-70'}>
-      <span className="min-w-0 truncate">{compact ? current.split(' · ')[0] : current}</span>
+      <span className="min-w-0 truncate">{displayLabel ?? (compact ? current.split(' · ')[0] : current)}</span>
       <ChevronDown aria-hidden size={16} className="shrink-0 text-[var(--share-body2)]" />
     </ActionControl>
     <NativePanel ref={dialog} aria-label={title} onClick={event => {

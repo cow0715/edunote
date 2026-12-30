@@ -291,6 +291,12 @@ function makeModel(over: Partial<ShareModel> = {}): ShareModel {
   } as unknown as ShareModel
 }
 
+it('시험과 단어 기록이 모두 없으면 빈 탭 대신 안내 하나만 표시한다', () => {
+  renderTab({ model: makeModel({ scoredWeeks: [], wrongNoteGroups: [], vocabWrongGroups: [] }) })
+  expect(screen.getByText('이 기간엔 오답 기록이 없어요')).toBeTruthy()
+  expect(screen.queryByRole('button')).toBeNull()
+})
+
 function renderTab(props: Partial<React.ComponentProps<typeof WrongNoteTab>> = {}) {
   const handlers = {
     onSubTabChange: vi.fn(),
