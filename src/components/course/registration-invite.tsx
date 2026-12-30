@@ -1,22 +1,19 @@
 'use client'
-import { ActionControl, AlertMessage, ChoiceInput } from '@/components/ui/interaction'
+import { AlertMessage, ChoiceInput } from '@/components/ui/interaction'
 import { confirmAction } from '@/components/ui/confirm-action'
 import { NativeSelect } from '@/components/ui/native-select'
 
-import {directPortalEnabled} from '@/lib/direct-portal'
 
 import {courseSmsEnabled} from '@/lib/course-channel-policy'
 import {simulateInvites,type Scenario} from '@/lib/invite-simulation'
-import {registrationUrl} from '@/lib/portal-urls'
 import {useState,useTransition} from 'react'
 import {useQuery} from '@tanstack/react-query'
-import {toast} from '@/components/ui/feedback'
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog'
 import {Button} from '@/components/ui/button'
-import {Input} from '@/components/ui/input'
-import {inviteContacts,type InviteContact,type Member} from '@/lib/notice-center'
+import {inviteContacts,type Member} from '@/lib/notice-center'
+import {SignupStatus,useSignupHistory} from './signup-status'
 import {InvitePreview,type Invitation} from './invite-preview'
-import {testSignupText,studentAccounts,issueStudentLink,guardianInvitePath} from './notice-actions'
+import {testSignupText,studentAccounts} from './notice-actions'
 
 export function familyContacts(m:Member){
   return [...inviteContacts([m],'student'),...inviteContacts([m],'parent')]
@@ -39,29 +36,31 @@ type Props={
 
 export function InviteDrawer({members,classId,assistant=false,invitation,close,fresh,loading,retry}:Props){
   const [selection,updateSelection]=useState<string[] | null>(null)
-  const [manual,updateManual]=useState(false)
   const [busy,start]=useTransition()
-  const [copy,setCopy]=useState<{key:string;url:string}>()
   const rows=members.flatMap(m=>familyContacts(m).filter(r=>!assistant || r.role==='student').map(r=>({r,key:recipientKey(classId,m,r.role)})))
   const single=members.length===1
   const [previewKey,setPreviewKey]=useState('')
   const excluded=selection??(fresh?rows.filter(({r})=>r.role!=='student').map(row=>row.key):[])
-  const recipients=rows.filter(row=>!excluded.includes(row.key))
+  const history=useSignupHistory(!assistant&&!!members.length)
+  const checking=!assistant&&(history.isLoading||history.isError)
+  const available=rows.filter(({r})=>assistant||(!checking&&!history.data?.[r.id+':'+r.role]?.blocked))
+  const recipients=available.filter(row=>!excluded.includes(row.key))
+  const blocked=!assistant&&!checking&&available.length<rows.length
   const demo=process.env.NODE_ENV==='development'&&!assistant&&process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/,'')==='https://otlyfjciikngdoazjusq.supabase.co'
   const [simulation,setSimulation]=useState<ReturnType<typeof simulateInvites>>([])
   const [testReady,setTestReady]=useState(false)
   const [issue,setIssue]=useState('')
   const id=members[0]?.id
   const roles=recipients.map(({r})=>r.role)
-  const canSend=process.env.NODE_ENV==='production'&&single&&!manual&&!!roles.length
+  const canSend=process.env.NODE_ENV==='production'&&single&&!!roles.length
   const readiness=useQuery({
     queryKey:['signup-readiness',classId,id,roles],enabled:canSend,retry:false,gcTime:0,refetchInterval:60000,
     queryFn:async()=> (await import('./signup-alimtalk-actions')).courseSignupReadiness(classId,id,roles)
   })
   const eligibleRoles=readiness.data&&'eligibleRoles' in readiness.data ? readiness.data.eligibleRoles : null
   const sendRoles=Array.isArray(eligibleRoles) ? roles.filter(role=>eligibleRoles.includes(role)) : roles
+  const retrying=!assistant&&recipients.some(({r})=>sendRoles.includes(r.role)&&history.data?.[r.id+':'+r.role]?.blocked===false)
   const [confirming,setConfirming]=useState("")
-  function setManual(value:boolean){setConfirming("");updateManual(value)}
   function setExcluded(value:string[]){setConfirming("");updateSelection(value)}
   const signature=JSON.stringify([id,sendRoles,recipients.map(({r})=>r.phone),readiness.data?.invitation])
   function sendSelected(){
@@ -74,6 +73,7 @@ export function InviteDrawer({members,classId,assistant=false,invitation,close,f
         const result=await (await import('./signup-alimtalk-actions')).sendCourseSignup(classId,id,sendRoles)
         setIssue(result?.note ?? '발송 설정과 명부를 확인하세요.')
       }catch{setIssue('발송 이력과 SOLAPI 접수 내역을 확인하세요. 자동으로 다시 보내지 않아요.')}
+      if(!assistant)await history.refetch()
       await readiness.refetch()
     })
   }
@@ -92,27 +92,16 @@ export function InviteDrawer({members,classId,assistant=false,invitation,close,f
   }
   const studentCount=recipients.filter(({r})=>r.role==='student').length
   const example=recipients.find(row=>row.key===previewKey)??recipients[0]
-  function copyLink(r:InviteContact,key:string){
-    start(async()=>{
-      let url=copy?.key===key?copy.url:''
-      try{
-        if(!url){
-          const path=directPortalEnabled?'/login':r.role==='student'?'/api/auth/course/login?invite='+await issueStudentLink(classId,r.id):await guardianInvitePath(classId,r.id,r.role)
-          url=registrationUrl(location.origin,path,r.role!=='student')
-          setCopy({key,url})
-        }
-      }catch{toast.error('링크를 만들지 못했어요. 가입 상태를 확인하세요.');return}
-      try{await navigator.clipboard.writeText(url);toast.success('링크를 복사했어요.')}
-      catch{toast.error('주소를 직접 선택해 복사하세요.')}
-    })
-  }
   const families=members.map(m=><fieldset key={m.id} className="min-w-0 space-y-2">
             <legend className="mb-2 font-semibold">{m.name}</legend>
             {rows.filter(row=>row.r.id===m.id).map(({key,r})=>{
+              const record=assistant?undefined:history.data?.[r.id+':'+r.role]
+              const disabled=checking||record?.blocked
               return <label key={key} className="flex min-h-12 cursor-pointer flex-wrap items-center gap-2 rounded-xl border px-3 py-2 has-checked:border-primary/50 has-checked:bg-primary/5 has-disabled:cursor-default">
-                <ChoiceInput type="checkbox" className="size-5 accent-primary" disabled={busy} checked={!excluded.includes(key)}
+                <ChoiceInput type="checkbox" className="size-5 accent-primary" disabled={busy||disabled} checked={!disabled&&!excluded.includes(key)}
                   onChange={e=>setExcluded(e.target.checked?excluded.filter(v=>v!==key):[...excluded,key])}/>
-                {r.label}<span className="ml-auto tabular-nums text-muted-foreground">{r.phone}</span>
+                {r.label} · 미가입<span className="ml-auto tabular-nums text-muted-foreground">{r.phone}</span>
+                {!assistant&&!checking&&<span className="w-full text-[13px]"><SignupStatus record={record}/></span>}
               </label>
             })}
             {!m.classIds.length?<p>수강 반 배정과 수강 시작일을 확인하세요.</p>:single&&<>
@@ -129,23 +118,12 @@ export function InviteDrawer({members,classId,assistant=false,invitation,close,f
       </header>
       <div className="min-w-0 space-y-4 overflow-y-auto overscroll-contain p-5 text-sm">
         {retry?<Button onClick={retry}>연락처 다시 확인</Button>:loading?<p role="status">가입 상태 확인 중…</p>:<>
-          {!assistant&&single&&!!rows.length&&<div role="group" aria-label="가입 안내 방법" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
-            {['알림톡 미리보기','가입 링크 복사'].map((label,i)=><ActionControl key={label} type="button" disabled={busy} aria-pressed={manual===(i===1)}
-              className={'rounded-lg text-sm font-medium '+(manual===(i===1)?'bg-background text-foreground':'text-muted-foreground')} onClick={()=>setManual(i===1)}>{label}</ActionControl>)}
-          </div>}
-          {manual&&single?<div className="space-y-3">
-            <p className="font-semibold">{members[0].name} · 가입 링크</p>
-            <p className="leading-6 text-muted-foreground">복사한 링크는 해당 학생이나 보호자에게 직접 전달하세요. 문자는 발송되지 않아요.</p>
-            {rows.map(({r,key})=><div key={key} className="grid gap-2 rounded-xl border p-3">
-              <p className="flex flex-wrap justify-between gap-1"><b>{r.label}</b><span className="tabular-nums text-muted-foreground">{r.phone}</span></p>
-              {!directPortalEnabled&&r.role==='student'&&<p className="text-xs leading-5 text-muted-foreground">새 링크를 만들면 이전 링크는 만료돼요. 새 링크는 24시간 동안 사용할 수 있어요.</p>}
-              <Button variant="secondary" disabled={busy} onClick={()=>copyLink(r,key)}>{r.role==='student'&&copy?.key!==key?'학생 링크 발급·복사':r.label+' 링크 복사'}</Button>
-              {copy?.key===key&&<Input aria-label={r.label+' 가입 주소'} readOnly value={copy.url} onFocus={e=>e.target.select()}/>}
-            </div>)}
-          </div>:<>
+          {!assistant&&history.isError&&<Button variant="outline" onClick={()=>void history.refetch()}>발송 이력 다시 불러오기</Button>}
+          {!assistant&&history.isLoading&&<p role="status">발송 이력 확인 중…</p>}
+          {blocked&&<p className="break-keep leading-6 text-muted-foreground">기존 발송 이력이 있는 대상은 제외했어요. {!assistant&&'카카오 가입 현황 상단에서 공통 로그인 주소를 복사할 수 있어요.'}</p>}
           <p className="font-semibold">{rows.length?'받는 사람':'가입 안내가 필요한 사람이 없어요.'}</p>
           {!single&&rows.length>1&&<div className="flex flex-wrap gap-2">
-            {(['전체','학생만','보호자만'] as const).map(label=><Button key={label} aria-pressed={label==='전체'?recipients.length===rows.length:recipients.length>0&&recipients.length===rows.filter(({r})=>(r.role==='student')===(label==='학생만')).length&&(label==='학생만'?studentCount===recipients.length:studentCount===0)} className="flex-1 aria-pressed:bg-foreground aria-pressed:text-background" variant="secondary" size="sm" disabled={busy||!rows.some(({r})=>label==='전체'||(r.role==='student')===(label==='학생만'))}
+            {(['전체','학생만','보호자만'] as const).map(label=><Button key={label} aria-pressed={label==='전체'?recipients.length===available.length:recipients.length>0&&recipients.length===available.filter(({r})=>(r.role==='student')===(label==='학생만')).length&&(label==='학생만'?studentCount===recipients.length:studentCount===0)} className="flex-1 aria-pressed:bg-foreground aria-pressed:text-background" variant="secondary" size="sm" disabled={busy||!available.some(({r})=>label==='전체'||(r.role==='student')===(label==='학생만'))}
               onClick={()=>setExcluded(rows.filter(({r})=>label==='학생만'?r.role!=='student':label==='보호자만'?r.role==='student':false).map(r=>r.key))}>{label}</Button>)}
           </div>}
           {members.length>2?<details><summary className="cursor-pointer py-3 font-medium">개별 선택 변경 · {members.length}명</summary>{families}</details>:families}
@@ -157,13 +135,12 @@ export function InviteDrawer({members,classId,assistant=false,invitation,close,f
               </NativeSelect>:<span>{example.r.name} · {example.r.label}</span>}
             </div>
             <InvitePreview name={example.r.name} parent={example.r.role!=='student'} invitation={readiness.data?.invitation??invitation} button={canSend&&readiness.data?(example.r.role==='student'?'내 수업 로그인':'학부모 리포트 로그인'):undefined}/>
-          </div>:!!rows.length&&<p>받는 사람을 선택하면 알림톡 예시가 보여요.</p>}
+          </div>:!!available.length&&<p>받는 사람을 선택하면 알림톡 예시가 보여요.</p>}
           {!members.length&&<p>학생 정보를 찾을 수 없어요.</p>}
-          </>}
         </>}
       </div>
       <footer className="flex flex-wrap gap-2 border-t p-4">
-        {demo&&!manual&&!!rows.length&&<>
+        {demo&&!!rows.length&&<>
           <p className="w-full text-sm font-semibold">개발용 모의 발송 · 실제 전송 없음</p>
           <div className="flex w-full gap-2">
             <Button variant="secondary" className="flex-1" disabled={busy||!recipients.length} onClick={()=>simulate('success')}>성공 테스트</Button>
@@ -186,13 +163,13 @@ export function InviteDrawer({members,classId,assistant=false,invitation,close,f
           </div>
         </>}
 
-        {(!manual||!single)&&!!rows.length&&<p role="status" className="w-full text-xs leading-5 text-muted-foreground">{canSend&&readiness.isLoading?"발송 가능 여부 확인 중…":canSend&&readiness.isError?"발송 상태를 확인하지 못했어요.":canSend&&readiness.data?readiness.data.note:'가입 알림톡 발송 보류 중 · 문자로 대체하지 않아요.'}</p>}
+        {!!available.length&&<p role="status" className="w-full text-xs leading-5 text-muted-foreground">{canSend&&readiness.isLoading?"발송 가능 여부 확인 중…":canSend&&readiness.isError?"발송 상태를 확인하지 못했어요.":canSend&&readiness.data?readiness.data.note:'가입 알림톡 발송 보류 중 · 문자로 대체하지 않아요.'}</p>}
         {confirming===signature&&<AlertMessage className="w-full text-sm font-semibold" >{recipients.filter(({r})=>sendRoles.includes(r.role)).map(({r})=>r.label+" "+r.phone).join(" · ")}에게 보낼까요?</AlertMessage>}
         {confirming===signature&&<Button className="w-full" disabled={busy||!readiness.data?.ready||readiness.isError} onClick={sendSelected}>확인 후 발송</Button>}
-        {canSend&&issue&&<p role="status" className="w-full text-sm">{issue}</p>}
+        {!demo&&issue&&<p role="status" className="w-full text-sm">{issue}</p>}
         {!single&&!!members.length&&<p role="status"  className="w-full text-center text-sm tabular-nums">학생 {studentCount}건 · 보호자 {recipients.length-studentCount}건</p>}
         <Button className="flex-1 px-2" variant="secondary" disabled={busy} onClick={()=>confirming===signature?setConfirming(''):close()}>{confirming===signature?'다시 선택':fresh?'나중에':'닫기'}</Button>
-        {(!manual||!single)&&!!rows.length&&!demo&&confirming!==signature&&<Button className="flex-[2] px-2" disabled={!canSend||busy||!readiness.data?.ready||readiness.isError} onClick={sendSelected}>{busy?'발송 중…':sendRoles.length?sendRoles.length+'건 알림톡 보내기':'발송할 대상이 없어요'}</Button>}
+        {!!available.length&&!demo&&confirming!==signature&&<Button className="flex-[2] px-2" disabled={!canSend||busy||!readiness.data?.ready||readiness.isError} onClick={sendSelected}>{busy?'발송 중…':sendRoles.length?(retrying?'다시 보내기 · '+sendRoles.length+'건':sendRoles.length+'건 알림톡 보내기'):'발송할 대상이 없어요'}</Button>}
       </footer>
     </DialogContent>
   </Dialog>

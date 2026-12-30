@@ -203,7 +203,7 @@ export function StudentFormDialog({ onSaved,actions,removeAction,description,ros
                 <Input id={field} type="tel" inputMode="tel" placeholder="010-0000-0000" {...register(field)}/>
                 {field==='phone'&&errors.phone&&<AlertMessage className="text-sm text-destructive">{errors.phone.message}</AlertMessage>}
                 {field==='phone'&&status==='동의 필요'&&<p className="text-xs text-muted-foreground">카카오 로그인에서 전화번호 제공 동의를 확인하세요.</p>}
-                {field==='phone'&&status==='번호 불일치'&&<p className="text-xs text-muted-foreground">카카오 번호 {account?.verified} · 본인과 연락처를 확인한 뒤 가입 링크를 다시 안내하세요.</p>}
+                {field==='phone'&&status==='번호 불일치'&&<p className="text-xs text-muted-foreground">카카오 번호 {account?.verified} · 본인과 연락처를 확인한 뒤 학생용 로그인 주소를 안내하세요.</p>}
               </div>
             })}
           </div>

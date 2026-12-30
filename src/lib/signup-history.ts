@@ -77,3 +77,23 @@ export async function signupReceipts(rows:Signup[],teacher:string){
   }))
   return results
 }
+
+export type SignupHistory = Record<string, {label:string; blocked:boolean; requestedAt:string}>
+
+export function currentSignupKey(row:Signup, person:Omit<Person,'id'>) {
+  const [,role,suffix]=row.event_key.split(':')
+  if(role!=='student' && role!=='mother' && role!=='father')return
+  const phone=koreanKakaoMobile(role==='student'?person.phone:role==='mother'?person.mother_phone:person.father_phone)
+  if(!phone)return
+  const prefix='signup-v1:'+role
+  const digest=createHash('sha256').update(row.student_id+':'+phone).digest('hex').slice(0,16)
+  // QR completion has a separate claim and is not a manual invitation.
+  if(row.event_key!==prefix && row.event_key!==prefix+':'+digest)return
+  return {key:row.student_id+':'+role, retryable:!!suffix && row.detail.startsWith('failed|')}
+}
+
+export function signupRecord(requestedAt:string,status:string|undefined,retryable:boolean) {
+  const label=status==='delivered'?'수신 완료':status==='accepted'?'결과 대기':
+    status==='failed'?'발송 실패':'결과 확인 필요'
+  return {requestedAt,label,blocked:!retryable}
+}
