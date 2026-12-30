@@ -59,6 +59,7 @@ export async function verifyVersion(key:Channel,v:Version,channel:string,remote?
 }
 
 function legacyId(key:OperationalKey){
+  if(key==='answer')return
   return key==='attendance'?process.env.SOLAPI_ATTENDANCE_TEMPLATE_ID:
     process.env.SOLAPI_ATTENDANCE_CORRECTION_TEMPLATE_ID
 }
@@ -103,14 +104,14 @@ async function listForImport(channelId:string){
 }
 
 // Manual first registration only. Never accept arbitrary copy or a channel from the caller.
-export async function submitAttendanceReviews(){
+export async function submitInitialReviews(answerOnly:boolean){
   const {COURSE_REVIEW_TEACHER_ID:teacher,SOLAPI_KAKAO_PF_ID:channel}=process.env
   if(process.env.VERCEL_ENV!=='production'||!teacher||!channel||!process.env.SOLAPI_API_KEY||
     !process.env.SOLAPI_API_SECRET||process.env.COURSE_ALIMTALK_REVIEW_RELEASE!=='approved')throw Error('configuration')
   const db=createServiceClient()
   const table=()=>db.from('course_notice_settings')
   const [list,categories]=await Promise.all([listForImport(channel),templateApi<{code:string;name:string}[]>('GET','/categories')])
-  const category=(categories.find(c=>/출결|등하원|출석/.test(c.name))??categories.find(c=>c.code==='004001'))?.code
+  const category=(categories.find(c=>answerOnly?/질문.*답변/.test(c.name):/출결|등하원|출석/.test(c.name))??categories.find(c=>c.code==='004001'))?.code
   if(!category)throw Error('category')
   const submit=async(key:OperationalKey)=>{
     const match={teacher_id:teacher,scope:'review:'+key}
@@ -161,7 +162,7 @@ export async function submitAttendanceReviews(){
     return state.latest.status
   }
   const report:Partial<Record<OperationalKey,string>>={}
-  for(const key of ['attendance','correction'] as const){
+  for(const key of answerOnly?['answer'] as const:['attendance','correction'] as const){
     try{report[key]=await submit(key)}
     catch(error){report[key]=error instanceof Error&&/^SOLAPI [0-9]{3}$/.test(error.message)?error.message:'failed'}
   }
@@ -177,7 +178,7 @@ export async function syncTalkReviews(discover=false){
   if(rows.error)throw rows.error
   // Import only untouched scopes. A concurrent editor always wins on the composite primary key.
   const existing=new Set(rows.data.map(row=>row.scope))
-  const missing=channelKeys.filter(isOperational).filter(key=>!existing.has('review:'+key))
+  const missing=channelKeys.filter(isOperational).filter(key=>key!=='answer'&&!existing.has('review:'+key))
   const report:Partial<Record<OperationalKey,string>>={}
   const list=discover&&missing.some(key=>!legacyId(key))?await listForImport(channel):[]
   const imports=missing.map(async key=>{

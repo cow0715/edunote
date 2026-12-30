@@ -74,6 +74,7 @@ export function portalRoute(site:Site,path:string){
 export function allowedReturn(site:Site|null,value:unknown):string|undefined{
   if(!site||typeof value!=='string')return
   if(site==='student'&&/^\/join\/class\?qr=[A-Za-z0-9_-]{32}$/.test(value))return value
+  if(site==='student'&&/^\/questions\?question=[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(value))return value
   if(pathTab(site,value)||(site==='student'&&['/questions','/account'].includes(value)))return value
 }
 export function acceptsRole(site:Site|null,role:string){

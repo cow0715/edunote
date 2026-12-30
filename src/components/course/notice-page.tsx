@@ -16,7 +16,7 @@ export async function NoticePage({requested,showHistory,until}:{requested?:strin
   const classId=classes.find(c=>c.id===requested)?.id??'all'
   const ids=classes.filter(c=>classId==='all'||classId===c.id).map(c=>c.id)
   const cutoff=until&&/^\d{4}-\d{2}-\d{2}$/.test(until)&&Number.isFinite(Date.parse(until))?until+'T23:59:59.999999+09:00':null
-  const holds=db.from('course_notice_hold').select('id,class_id,student_id,kind,event_key,detail,created_at,blocked_reason').in('class_id',ids).order('created_at',{ascending:false}).limit(300)
+  const holds=db.from('course_notice_hold').select('id,class_id,student_id,kind,event_key,detail,created_at,blocked_reason,answer_status').in('class_id',ids).order('created_at',{ascending:false}).limit(300)
   const arrivals=db.from('attendance_delivery').select('attendance_id,revision,recipient,state,created_at,attendance!inner(class_id,student_id)').in('attendance.class_id',ids).order('created_at',{ascending:false}).limit(300)
   const sms=db.from('message_log')
     .select('id,student_id,week_id,sent_at,status,message_type,student!inner(teacher_id),'+(classId==='all'?'week(class_id)':'week!inner(class_id)'))
@@ -67,6 +67,7 @@ export async function NoticePage({requested,showHistory,until}:{requested?:strin
   ])
   const history:Held[]=logs.data.map(r=>{
     const entry:Held={classId:r.class_id,id:r.id,name:name(r.student_id),kind:r.kind,detail:r.detail,date:r.created_at,status:'승인 대기'}
+    if(r.kind==='answer'&&r.answer_status)entry.status=r.answer_status
     if(r.kind==='invite'&&r.event_key.startsWith('signup-v1:')){
       const result=receipts.get(r)
       entry.status=result?.status??'unknown'
@@ -147,9 +148,9 @@ export async function NoticePage({requested,showHistory,until}:{requested?:strin
     let unavailable:string|undefined
     if(!canRead||!connected)unavailable='채널 연결 필요'
     else if(env.VERCEL_ENV!=='production')unavailable='운영 전용'
-    else if(key==='attendance'||key==='correction'){
+    else if(isOperational(key)){
       if(!external)unavailable='템플릿 연결 필요'
-      else if(env.COURSE_ATTENDANCE_RELEASE!=='approved'||!lessonDispatchEnabled())unavailable='운영 승인 필요'
+      else if((key!=='answer'&&env.COURSE_ATTENDANCE_RELEASE!=='approved')||!lessonDispatchEnabled())unavailable='운영 승인 필요'
     }else{
       const signup=key==='invite'||key==='guardian'
       const v=liveVersion(key,reviews[key])

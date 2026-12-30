@@ -1,6 +1,11 @@
 import type {Review,Version,Remote} from './talk-review'
 
 export const operational = {
+  answer:{
+    body:'[추지혜 영어] 질문 답변 안내\n\n남겨주신 질문에 선생님이 답변을 달았어요.\n\n아래 버튼을 눌러 답변을 확인해 주세요.',
+    fields:[] as string[],
+    reason:'수업 질문에 강사가 답변을 등록하면 해당 질문을 작성한 학생에게만 안내합니다.',
+  },
   attendance:{
     body:'[추지혜 영어] 등원 안내\n수능 대박 날 #{학생명} 학생이 #{등원시각}에 등원했습니다.\n수업: #{수업명}',
     fields:['학생명','등원시각','수업명'],
@@ -19,7 +24,7 @@ export const isOperational=(key:string):key is OperationalKey=>Object.hasOwn(ope
 export const sampleValues:Record<string,string>={학생명:'김민수',등원시각:'오후 4:10',수업명:'고2 영어',수업일:'2026-12-12',기존출결:'지각',변경출결:'출석'}
 export const studentOrigin='https://student.chujihye.com'
 export function messageCopy(key:OperationalKey,content=operational[key].body):Version['copy']{
-  return {format:'plain',title:'',content,button:'',url:''}
+  return {format:'plain',title:'',content,button:key==='answer'?'답변 확인하기':'',url:key==='answer'?'#{이동경로}':''}
 }
 export function messageIssues(key:OperationalKey,copy:Version['copy'],category:string){
   const issues:string[]=[]
@@ -30,15 +35,21 @@ export function messageIssues(key:OperationalKey,copy:Version['copy'],category:s
   if(missing.length)issues.push('필수 변수를 넣어 주세요. '+missing.join(', '))
   if(/[{}]/.test(fields.reduce((s,f)=>s.replaceAll('#{'+f+'}',''),content)))issues.push('목록에 있는 변수만 사용할 수 있어요.')
   if(copy.format!=='plain'||copy.title||copy.listLabels)issues.push('기본형만 사용할 수 있어요.')
-  if(button||url)issues.push('버튼 이름과 연결 주소를 확인해 주세요.')
+  const expected=messageCopy(key)
+  if(button!==expected.button||url!==expected.url)issues.push('버튼 이름과 연결 주소를 확인해 주세요.')
   if(!/^\d{6}$/.test(category))issues.push('카테고리를 선택해 주세요.')
   return issues
 }
 export function remoteMessage(key:OperationalKey,r:Remote,channel:string){
   const buttons=r.buttons??[]
-  if(!r.content||r.channelId!==channel||r.isDeleted||r.messageType!=='BA'||r.emphasizeType!=='NONE'||
-    buttons.length>0)return
+  if(!r.content||r.channelId!==channel||r.isDeleted||r.messageType!=='BA'||r.emphasizeType!=='NONE')return
   const copy=messageCopy(key,r.content)
+  if(copy.button){
+    const [button]=buttons
+    const link=studentOrigin+'/'+copy.url
+    if(buttons.length!==1||button.buttonType!=='WL'||button.buttonName!==copy.button||
+      button.linkMo!==link||button.linkPc!==link)return
+  }else if(buttons.length)return
   if(!messageIssues(key,copy,r.categoryCode??'').length)return copy
 }
 export function appliedTemplate(key:OperationalKey,review:Review|undefined,channel?:string,legacy?:string){
