@@ -19,14 +19,20 @@ const entry = rich.extend({ no:z.string().optional(), question:z.number().option
   box:box.optional(),key:z.string().optional(),correct:z.boolean().optional(),en:rich.optional(),ko:rich.optional(),why:rich.optional(),
 }).catchall(z.json())
 const base = rich.extend({id:z.string(),type:z.enum(['heading','stem','paragraph','section','box','footnote','choices','answer','table','chips','fx_table','judge','solution']),
-  page:z.number().int().positive(),questions:z.array(z.number().int()),role:z.string().optional(),title:z.string().optional(),
+  page:z.number().int().positive().optional(),questions:z.array(z.number().int()),role:z.string().optional(),title:z.string().optional(),
   layout:z.string().optional(),marker:z.string().optional(),box:box.optional(),items:z.array(entry).optional(),
-  columns:z.array(z.string()).optional(),rows:z.array(z.union([z.array(rich),entry])).optional(),
+  columns:z.array(z.string()).optional(),rows:z.array(z.union([z.array(rich),z.preprocess(value => {
+    if (value && typeof value==='object' && 'role' in value && value.role==='step' && 'no' in value && value.no===null)
+      return {...value,no:undefined}
+    return value
+  },entry)])).optional(),
   fx_line:z.object({formula:rich,arrow:z.string(),answer:z.string()}).optional(),
-  head:rich.optional(),reasons:z.array(rich).optional(),
+  head:z.union([rich,z.array(z.string()).transform(labels=>({text:labels.join(' · ')}))]).optional(),reasons:z.array(rich).optional(),
 }).catchall(z.json())
 export type ReadingBlock = z.infer<typeof base> & { children?: ReadingBlock[] }
-export const readingBlockSchema: z.ZodType<ReadingBlock> = z.lazy(()=>base.extend({children:z.array(readingBlockSchema).optional()}) as z.ZodType<ReadingBlock>)
+export const readingBlockSchema: z.ZodType<ReadingBlock> = z.lazy(()=>base.extend({children:z.array(readingBlockSchema).optional()})
+  .refine(b=>b.page!==undefined || (b.type==='stem' && !!b.extensions && typeof b.extensions==='object' &&
+    'origin' in b.extensions && b.extensions.origin==='exam_layout'), {message:'해설 쪽수 확인 필요'}) as z.ZodType<ReadingBlock>)
 export type TextStyles = z.infer<typeof textStylesSchema>
 export type RichText = z.infer<typeof rich>
 export type BlockBox = z.infer<typeof box>

@@ -18,6 +18,7 @@ import {
   FileSearch,
   Search,
   X,
+  FolderOpen,
   LibraryBig,
   ScanText,
   Send,
@@ -52,6 +53,7 @@ const navSections = [
   {
     title: '문항 / 자료',
     items: [
+      { href: '/materials', label: '통합자료실', icon: FolderOpen },
       { href: '/exam-bank', label: '문제은행', icon: LibraryBig },
       { href: '/concept-tags', label: '문제 유형', icon: Tag },
       { href: '/text-compare', label: '시험 변형 분석', icon: FileSearch },

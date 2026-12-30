@@ -11,6 +11,11 @@ const reject = (error:string,status:number) => NextResponse.json({error},{status
 
 export async function POST(request: Request, {params}: {params:Promise<{classId:string;weekId:string}>}) {
   const {classId,weekId} = await params
+  if (request.headers.get('content-type')?.split(';')[0].trim() === 'application/json') {
+    const input = await request.json().catch(() => null)
+    const { submitGrading } = await import('@/lib/materials/grading.server')
+    return submitGrading({ op: 'assign', materialId: input?.materialId, targets: [{ classId, weekId }] })
+  }
   const staff = await staffClasses()
   if (!staff.teacher || !staff.classes.some(c => c.id === classId)) return reject('담당 강사만 등록할 수 있습니다.',403)
   const db = createServiceClient()

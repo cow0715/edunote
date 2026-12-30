@@ -58,7 +58,10 @@ async function handleGET(_: Request, { params }: { params: Promise<{ id: string 
   if (!teacherId) return err('강사 정보 없음', 404)
   if (!await assertWeekOwner(supabase, weekId, teacherId)) return err('접근 권한 없음', 403)
 
-  const initialVersion = await captureWeekVersion(user.id, weekId)
+  // Local REST credentials allow RLS-scoped reads, but cannot issue edit tokens.
+  // Never downgrade a configured connection failure or a version conflict.
+  const readOnly = process.env.NODE_ENV === 'development' && !process.env.DATABASE_URL
+  const initialVersion = readOnly ? null : await captureWeekVersion(user.id, weekId)
   const { data: week, error: weekError } = await supabase
     .from('week')
     .select('class_id, start_date')
@@ -70,7 +73,7 @@ async function handleGET(_: Request, { params }: { params: Promise<{ id: string 
 
   // 해당 주차 수업일 기준으로 재원 중이었던 학생만 조회
   const csQuery = supabase.from('class_student').select('*, student(*)').eq('class_id', week.class_id)
-  void warmDatabaseConnection()
+  if (!readOnly) void warmDatabaseConnection()
 
   const reads = await Promise.all([
     csQuery,
@@ -145,8 +148,10 @@ async function handleGET(_: Request, { params }: { params: Promise<{ id: string 
     )
   )
 
+  const result = { classStudents: sortedClassStudents, weekScores: displayWeekScores, questions, attendance, vocabWords }
+  if (initialVersion === null) return ok({ ...result, readOnly: true, grade_versions: [] })
   const grade_versions = await captureGradeVersions(user.id,weekId,sortedClassStudents.map(cs=>cs.student_id),initialVersion)
-  return ok({ grade_versions, classStudents: sortedClassStudents, weekScores: displayWeekScores, questions, attendance, vocabWords })
+  return ok({ grade_versions, ...result })
 }
 
 // 일괄 저장 + 서술형 AI 배치 채점

@@ -119,3 +119,28 @@ it('does not AI-grade retained answers when exam participation is explicitly fal
  const statements=m.save.mock.calls[0][3] as {query:Parameters<PgDialect['sqlToQuery']>[0]}[]
  expect(statements.map(statement=>dialect.sqlToQuery(statement.query).sql).some(query=>query.includes('student_answer'))).toBe(false)
 })
+
+it('reads real rows without issuing edit tokens only on an unconfigured development server', async () => {
+  try {
+    vi.stubEnv('NODE_ENV','development')
+    vi.stubEnv('DATABASE_URL','')
+    const get = () => GET(new Request('http://localhost'),args)
+    const result = await get()
+    expect(result.status).toBe(200)
+    expect(await result.json()).toMatchObject({readOnly:true,grade_versions:[],weekScores:[{id:score,student_id:student}]})
+    expect(m.capture).not.toHaveBeenCalled()
+    expect(m.versions).not.toHaveBeenCalled()
+    m.readError='week_score'
+    expect((await get()).status).toBe(503)
+    m.readError=''
+    vi.stubEnv('DATABASE_URL','configured')
+    m.capture.mockRejectedValueOnce(new SaveError('offline',503))
+    expect((await get()).status).toBe(503)
+    vi.stubEnv('NODE_ENV','production')
+    vi.stubEnv('DATABASE_URL','')
+    m.capture.mockRejectedValueOnce(new SaveError('offline',503))
+    expect((await get()).status).toBe(503)
+  } finally {
+    vi.unstubAllEnvs()
+  }
+})

@@ -84,7 +84,7 @@ export function OrderedCommentary({blocks, styles, question, mine, showOwnAnswer
           <tr key={i}>{row.map((cell,j)=><td key={j}>{rich(cell)}</td>)}</tr>)}</tbody></table>
         break
       case 'chips': case 'choices': case 'footnote':
-        content=<div className={css.items} data-layout={b.layout}>{b.items?.map((item,i)=><div key={i} style={borders(item.box)}>
+        content=<div className={css.items} data-layout={b.layout}>{b.type==='choices' && b.head && <strong>{rich(b.head)}</strong>}{b.items?.map((item,i)=><div key={i} style={borders(item.box)}>
           {item.no && <span>{item.no} </span>}<span>{rich(item)}</span></div>)}</div>
         break
       case 'fx_table':

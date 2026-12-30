@@ -28,6 +28,10 @@
     {
       "path": "/api/homepage/maintenance",
       "schedule": "30 18 * * *"
+    },
+    {
+      "path": "/api/cron/weekly-mock-cleanup",
+      "schedule": "0 18 * * *"
     }
   ]
 }

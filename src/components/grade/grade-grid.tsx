@@ -54,7 +54,9 @@ interface Props {
 }
 
 export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, readingTotal, homeworkTotal, onSaved, answerRequest, active = true, onOpenAttendance }: Props) {
-  const { data, isLoading, isError, refetch } = useGradeData(weekId)
+  const { data: snapshot, isLoading, isError, refetch } = useGradeData(weekId)
+  // Keep unversioned results out of the editor and its draft cache.
+  const data = snapshot?.readOnly ? undefined : snapshot
   const attendanceQuery = useAttendance(classId ?? '', attendanceDate ?? '')
   const [invalidHomework,setInvalidHomework]=useState<Set<string>>(new Set())
   const [savingEntries,setSavingEntries]=useState(false)
@@ -475,6 +477,26 @@ export function GradeGrid({ classId, attendanceDate, weekId, vocabTotal, reading
   }, [sheetView, navigateSheet])
 
   if (isLoading) return <div role="status" aria-label="성적표 조회 중" className="h-40 motion-safe:animate-pulse rounded-[20px] bg-muted" />
+
+  if (snapshot?.readOnly) {
+    type Score = { student_id: string; vocab_correct: number | null; reading_correct: number | null; homework_done: number | null }
+    const scores = new Map<string, Score>(snapshot.weekScores.map((s: Score) => [s.student_id, s]))
+    return <section className="grid gap-3 rounded-panel bg-card p-4 text-sm">
+      <AlertMessage>저장 서버 연결 설정이 없어 성적을 조회만 할 수 있습니다.</AlertMessage>
+      <DataTable>
+        <caption className="sr-only">저장된 주차 성적</caption>
+        <thead><tr><th scope="col">학생</th><th scope="col">단어 정답</th><th scope="col">독해 정답</th><th scope="col">과제 완료</th></tr></thead>
+        <tbody>{snapshot.classStudents.map(({student_id, student}: {student_id: string; student: {name: string} | null}) => {
+          const score = scores.get(student_id)
+          return <tr key={student_id} className="border-t text-center">
+            <th scope="row" className="py-3">{student?.name}</th>
+            <td>{score?.vocab_correct ?? '—'}</td><td>{score?.reading_correct ?? '—'}</td><td>{score?.homework_done ?? '—'}</td>
+          </tr>
+        })}</tbody>
+      </DataTable>
+      <Button variant="outline" onClick={() => void refetch()}>다시 조회</Button>
+    </section>
+  }
 
   if (isError && !data) return <AlertMessage as="div" className="rounded-panel bg-card p-6 text-sm"><p>채점 데이터를 불러오지 못했습니다.</p><Button variant="outline" className="mt-3" onClick={() => void refetch()}>다시 시도</Button></AlertMessage>
 

@@ -1,0 +1,482 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "EduNote weekly mock EX2 • data.json • 1.0.0-rc.1",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "generated_at",
+    "material",
+    "style",
+    "exams",
+    "items",
+    "warnings"
+  ],
+  "properties": {
+    "format": {
+      "const": "chu-typeset-export"
+    },
+    "version": {
+      "const": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "material": {
+      "$ref": "#/definitions/material"
+    },
+    "style": {
+      "type": "object",
+      "required": [
+        "text_styles"
+      ],
+      "properties": {
+        "text_styles": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "exams": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "source_exam_key"
+        ],
+        "properties": {
+          "source_exam_key": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "identity": {
+            "$ref": "#/definitions/officialIdentity"
+          }
+        }
+      }
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/item"
+      }
+    },
+    "warnings": {
+      "type": "array"
+    }
+  },
+  "definitions": {
+    "material": {
+      "type": "object",
+      "required": [
+        "kind",
+        "name",
+        "title",
+        "set",
+        "pdf",
+        "commentary"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "half_mock",
+            "full_mock"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "title": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "set": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "form": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "\\S"
+        },
+        "pdf": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "commentary": {
+          "type": "object",
+          "required": [
+            "pdf",
+            "answer_table"
+          ],
+          "properties": {
+            "pdf": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "answer_table": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "columns",
+                  "rows"
+                ],
+                "properties": {
+                  "columns": {
+                    "type": "array",
+                    "minItems": 3,
+                    "items": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  },
+                  "rows": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "array",
+                      "minItems": 3,
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "required": [
+        "seat",
+        "source_key",
+        "source_exam_key",
+        "source_group_key",
+        "question_number",
+        "question_type",
+        "question_text",
+        "passage",
+        "choices",
+        "answer",
+        "points",
+        "layout",
+        "render",
+        "explanation"
+      ],
+      "properties": {
+        "seat": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "source_key": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "source_exam_key": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "source_group_key": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "\\S"
+        },
+        "question_number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "question_type": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "question_text": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "passage": {
+          "type": "string"
+        },
+        "choices": {
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 5,
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "answer": {
+          "type": "string",
+          "pattern": "^[1-5]$"
+        },
+        "points": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "layout": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "t"
+            ],
+            "properties": {
+              "t": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            }
+          }
+        },
+        "render": {
+          "type": "object"
+        },
+        "explanation": {
+          "$ref": "#/definitions/explanation"
+        },
+        "source_label": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "\\S"
+        },
+        "correct_rate": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "choice_rates": {
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      }
+    },
+    "explanation": {
+      "type": "object",
+      "required": [
+        "unit",
+        "answer",
+        "text",
+        "reading_order",
+        "translation",
+        "vocabulary",
+        "eye",
+        "solution"
+      ],
+      "properties": {
+        "unit": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(-[1-9][0-9]*)?$"
+        },
+        "answer": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[①②③④⑤]$"
+          }
+        },
+        "text": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "reading_order": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/block"
+          }
+        },
+        "translation": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "vocabulary": {
+          "type": "array"
+        },
+        "eye": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "solution": {
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "pdf_pages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "html": {
+          "type": "string"
+        },
+        "images": {
+          "type": "array"
+        },
+        "svgs": {
+          "type": "array"
+        }
+      }
+    },
+    "block": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "questions"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "type": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "questions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "children": {
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "$ref": "#/definitions/block"
+          }
+        },
+        "text": {
+          "type": "string"
+        },
+        "segments": {
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "type": "object",
+            "required": [
+              "text",
+              "style"
+            ],
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "style": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            }
+          }
+        }
+      }
+    },
+    "officialIdentity": {
+      "title": "Verified original exam only",
+      "type": "object",
+      "required": [
+        "institution",
+        "examYear",
+        "examMonth",
+        "academicYear",
+        "examType",
+        "grade",
+        "subject",
+        "form"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "institution": {
+          "type": "string",
+          "enum": [
+            "평가원",
+            "교육청"
+          ]
+        },
+        "examYear": {
+          "type": "integer",
+          "minimum": 1990,
+          "maximum": 2100
+        },
+        "examMonth": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        },
+        "academicYear": {
+          "type": "integer",
+          "minimum": 1990,
+          "maximum": 2101
+        },
+        "examType": {
+          "type": "string",
+          "enum": [
+            "수능",
+            "모의평가",
+            "학력평가"
+          ]
+        },
+        "grade": {
+          "type": "integer",
+          "enum": [
+            1,
+            2,
+            3
+          ]
+        },
+        "subject": {
+          "type": "string",
+          "const": "영어"
+        },
+        "form": {
+          "type": "string",
+          "enum": [
+            "단일형",
+            "홀수형",
+            "짝수형"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -58,3 +58,14 @@ it('keeps a local memo when a vocab completion refetch arrives before its metada
   await waitFor(() => expect((screen.getByPlaceholderText('메모') as HTMLInputElement).value).toBe('not acknowledged yet'))
   client.clear()
 })
+
+it('shows saved zeroes without enabling edits for a read-only snapshot', () => {
+  m.data = { readOnly:true, grade_versions:[], classStudents:[{student_id:'student',student:{name:'가상 학생'}}],
+    weekScores:[{student_id:'student',vocab_correct:0,reading_correct:4}], questions:[], attendance:[] }
+  const client = new QueryClient()
+  render(<QueryClientProvider client={client}><GradeGrid weekId="read-only" vocabTotal={2} readingTotal={5} homeworkTotal={0} /></QueryClientProvider>)
+  expect(screen.getByText('0')).toBeTruthy()
+  expect(screen.getByText('4')).toBeTruthy()
+  expect(screen.queryByRole('button',{name:'저장'})).toBeNull()
+  client.clear()
+})
