@@ -1,3 +1,5 @@
+import {awaitingApplication,compatibleVersion,liveVersion} from '@/lib/talk-application'
+import {appliedTemplate,isOperational,type DraftMap} from '@/lib/operational-talk'
 import {createHash} from 'node:crypto'
 import {channelKeys,dispatchKey,type DispatchMap} from '@/lib/notice-dashboard'
 import {directPortalEnabled} from '@/lib/direct-portal'
@@ -142,6 +144,7 @@ export async function NoticePage({requested,showHistory,until}:{requested?:strin
   }
   history.sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))
   const reviews:Reviews=Object.fromEntries(settings.data.filter(r=>r.scope.startsWith('review:')).map(r=>[r.scope.slice(7),r.config]))
+  const drafts:DraftMap=Object.fromEntries(settings.data.filter(r=>r.scope.startsWith('draft:')).map(r=>[r.scope.slice(6),r.config]))
   const canRead=teacher===process.env.COURSE_REVIEW_TEACHER_ID
   const reviewEnabled=process.env.COURSE_ALIMTALK_REVIEW_RELEASE==='approved'&&canRead
   const env=process.env
@@ -149,7 +152,8 @@ export async function NoticePage({requested,showHistory,until}:{requested?:strin
   const dispatch:DispatchMap={}
   for(const key of channelKeys){
     const paused=settings.data.find(r=>r.scope===dispatchKey(key))?.config?.paused===true
-    const external=key==='online'?env.SOLAPI_ONLINE_VOCAB_TEMPLATE_ID:key==='attendance'?env.SOLAPI_ATTENDANCE_TEMPLATE_ID:key==='correction'?env.SOLAPI_ATTENDANCE_CORRECTION_TEMPLATE_ID:undefined
+    const legacy=key==='online'?env.SOLAPI_ONLINE_VOCAB_TEMPLATE_ID:key==='attendance'?env.SOLAPI_ATTENDANCE_TEMPLATE_ID:key==='correction'?env.SOLAPI_ATTENDANCE_CORRECTION_TEMPLATE_ID:undefined
+    const external=isOperational(key)?appliedTemplate(key,reviews[key],env.SOLAPI_KAKAO_PF_ID,legacy):undefined
     let unavailable:string|undefined
     if(!canRead||!connected)unavailable='채널 연결 필요'
     else if(env.VERCEL_ENV!=='production')unavailable='운영 전용'
@@ -159,17 +163,14 @@ export async function NoticePage({requested,showHistory,until}:{requested?:strin
         env.COURSE_ATTENDANCE_RELEASE!=='approved'||!lessonDispatchEnabled())unavailable='운영 승인 필요'
     }else{
       const signup=key==='invite'||key==='guardian'
-      const v=reviews[key]?.latest
-      const origin=key==='guardian'?'https://parent.chujihye.com':'https://student.chujihye.com'
-      if(!v?.id||v.status!=='APPROVED'||reviews[key]?.approved?.id!==v.id)unavailable='검수 확인 필요'
-      else if(v.channel!==env.SOLAPI_KAKAO_PF_ID||v.origin!==origin||(signup?
-        v.copy.url!==origin+'/login'||v.copy.format!=='plain'||v.copy.content.includes('#{'):
-        v.n<2||v.copy.url!=='#{이동경로}'))unavailable='템플릿 확인 필요'
+      const v=liveVersion(key,reviews[key])
+      if(!v)unavailable=awaitingApplication(key,reviews[key])?'승인본 확인 중':'검수 확인 필요'
+      else if(!compatibleVersion(key,v,env.SOLAPI_KAKAO_PF_ID))unavailable='템플릿 확인 필요'
       else if(signup?!directPortalEnabled||env.COURSE_SIGNUP_ALIMTALK_RELEASE!=='approved':!lessonDispatchEnabled())unavailable='운영 승인 필요'
     }
-    dispatch[key]={paused,unavailable,configured:!!external}
+    dispatch[key]={paused,unavailable,configured:isOperational(key)?!!external:!!liveVersion(key,reviews[key])}
   }
-  return <NoticeCenter dispatch={dispatch} until={cutoff?until:undefined} fallback={env.COURSE_ATTENDANCE_SMS_RELEASE==='approved'&&!!env.SOLAPI_SENDER}
+  return <NoticeCenter drafts={drafts} dispatch={dispatch} until={cutoff?until:undefined} fallback={env.COURSE_ATTENDANCE_SMS_RELEASE==='approved'&&!!env.SOLAPI_SENDER}
     incomplete={!!arrivalRows.error||!!onlineRows.error} lessonsEnabled={canRead&&lessonDispatchEnabled()} showHistory={showHistory} reviews={reviews} canRead={canRead} reviewEnabled={reviewEnabled} smsError={!!texts.error} classId={classId} classes={classes} overrides={overrides}
     reportStudents={students.data.map(s=>({id:s.id,name:s.name})).sort((a,b)=>a.name.localeCompare(b.name,'ko'))} base={base} history={history.slice(0,300)}
     connected={connected}/>

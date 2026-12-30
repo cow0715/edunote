@@ -6,8 +6,8 @@ export type TalkKey=Kind|'guardian'
 type Preset={format:TalkFormat;title:string;body:string;button:string;items?:[string,string][]}
 export const formats:Record<TalkFormat,string>={plain:'기본형',image:'이미지형',title:'강조표기형',list:'아이템리스트형'}
 export const presets:Record<TalkKey,Preset>={
-  invite:{format:'plain',title:'학생 수업 연결 안내',body:directPortalEnabled?'[추지혜영어] 수강 등록 안내\n\n#{학생명} 학생, 수강 등록이 완료됐어요. 카카오로 로그인하면 수업 자료를 보고 시험에 응시할 수 있어요.':'[추지혜영어] 수강 등록 안내\n\n#{학생명} 학생의 수강 등록이 완료되었습니다. 수업 자료 확인과 시험 답안 입력을 위해 카카오계정을 연결해 주세요.\n\n이 링크는 발급 후 24시간 동안 유효합니다.',button:'내 수업 연결하기'},
-  guardian:{format:'plain',title:'보호자 리포트 연결 안내',body:directPortalEnabled?'[추지혜영어] 학부모 리포트 안내\n\n#{학생명} 학생의 학부모 리포트가 준비됐어요. 보호자 본인의 카카오계정으로 로그인하면 출결, 숙제, 공개된 성적을 확인할 수 있어요.':'[추지혜영어] 보호자 리포트 안내\n\n#{학생명} 학생의 보호자 연락처로 등록되어 안내드립니다. 자녀의 출결, 숙제와 공개된 성적은 보호자 계정을 연결한 후 확인할 수 있습니다.',button:'보호자 계정 연결'},
+  invite:{format:'plain',title:'학생 수업 연결 안내',body:directPortalEnabled?'[추지혜영어] 수강 등록 안내\n\n수강 등록이 완료되었습니다. 카카오로 로그인하면 수업 자료를 보고 시험에 응시할 수 있어요.':'[추지혜영어] 수강 등록 안내\n\n#{학생명} 학생의 수강 등록이 완료되었습니다. 수업 자료 확인과 시험 답안 입력을 위해 카카오계정을 연결해 주세요.\n\n이 링크는 발급 후 24시간 동안 유효합니다.',button:'내 수업 연결하기'},
+  guardian:{format:'plain',title:'보호자 리포트 연결 안내',body:directPortalEnabled?'[추지혜영어] 학부모 리포트 안내\n\n자녀의 학습 리포트가 준비됐어요. 보호자 본인의 카카오계정으로 로그인하면 출결, 숙제, 공개된 성적을 확인할 수 있어요.':'[추지혜영어] 보호자 리포트 안내\n\n#{학생명} 학생의 보호자 연락처로 등록되어 안내드립니다. 자녀의 출결, 숙제와 공개된 성적은 보호자 계정을 연결한 후 확인할 수 있습니다.',button:'보호자 계정 연결'},
   homework:{format:'title',title:'숙제 확인 결과',body:'제출 기록을 확인한 결과 완료되지 않은 숙제가 있습니다.\n\n확인 단계: #{확인단계}\n미완료 항목: #{미완료항목}\n\n자세한 내용은 해당 주차의 숙제 기록에서 확인해 주세요.',button:'숙제 기록 보기',items:[['확인 단계','#{확인단계}'],['미완료 항목','#{미완료항목}']]},
   check:{format:'title',title:'숙제 재확인',body:'숙제 #{확인단계} 결과, 아직 완료되지 않은 항목은 #{미완료항목}입니다. 수업 기록을 확인해 주세요.',button:'숙제 기록 보기'},
   again:{format:'title',title:'숙제 2차 재확인',body:'숙제 #{확인단계} 결과, 아직 완료되지 않은 항목은 #{미완료항목}입니다. 수업 기록을 확인해 주세요.',button:'숙제 기록 보기'},

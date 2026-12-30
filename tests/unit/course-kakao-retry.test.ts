@@ -60,6 +60,13 @@ describe('course retry Alimtalk', () => {
     expect(await choose()).toBeUndefined()
     latest.status='REJECTED'
     expect(await choose()).toBeUndefined()
+    if(kind!=='mock'){
+      Object.assign(config,{live:{...latest,n:2,id:'applied',status:'APPROVED'}})
+      expect(await choose()).toBe('applied')
+      latest.status='APPROVED'
+      expect(await choose()).toBe('applied')
+      expect(await choose('student','other')).toBeUndefined()
+    }
     expect(mocks.fetch).not.toHaveBeenCalled()
   })
   it('never triggers real notices in a preview deployment',async()=>{

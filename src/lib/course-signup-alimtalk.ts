@@ -7,6 +7,7 @@ import { koreanKakaoMobile } from './course-kakao-phone'
 import { submitCourseAlimtalk, solapiDeliveryStatus } from './course-retry-delivery'
 import { deliverOnce } from './signup-dispatch'
 import type { InviteRole } from './notice-center'
+import {deliveryVersion} from './talk-application'
 import type { Review } from './talk-review'
 
 const labels = { student: '학생', mother: '어머니', father: '아버지' }
@@ -42,22 +43,19 @@ async function dispatchSignup(student: string, classId: string, roles: InviteRol
   if ([roster, enrollment, studentLink, guardians, settings].some(result => result.error)) throw new Error('가입 안내 정보를 확인하지 못했어요.')
   if (!roster.data || !enrollment.data) return null
   const reviews = new Map(settings.data?.map(row => [row.scope, row.config as Review]))
+  const studentVersion=deliveryVersion('invite',reviews.get('review:invite'),config.pfId)
+  const guardianVersion=deliveryVersion('guardian',reviews.get('review:guardian'),config.pfId)
   const invitation = {
-    student: reviews.get('review:invite')?.latest?.copy.content ?? '',
-    parent: reviews.get('review:guardian')?.latest?.copy.content ?? '',
+    student: studentVersion?.copy.content ?? '',
+    parent: guardianVersion?.copy.content ?? '',
   }
   const choices = roles.map(role => {
     const phone = koreanKakaoMobile(role === 'student' ? roster.data!.phone : roster.data![role === 'mother' ? 'mother_phone' : 'father_phone'])
     const connected = role === 'student' ? Boolean(studentLink.data?.kakao_id) :
       Boolean(phone && guardians.data?.some(link => link.roster_phone === phone))
-    const review = reviews.get(role === 'student' ? 'review:invite' : 'review:guardian')
-    const version = review?.latest
-    const origin = role === 'student' ? 'https://student.chujihye.com' : 'https://parent.chujihye.com'
+    const version = role==='student'?studentVersion:guardianVersion
     const paused=settings.data?.some(row=>row.scope===(role==='student'?'dispatch:invite':'dispatch:guardian')&&row.config?.paused===true)
-    const approved = !paused && version?.status === 'APPROVED' && review?.approved?.id === version.id &&
-      version.channel === config.pfId && version.origin === origin && version.copy.url === origin + '/login' &&
-      version.copy.format === 'plain' && !version.copy.content.includes('#{')
-    return { role, phone, connected, paused, waitingForStudent: role !== 'student' && !studentLink.data?.kakao_id, templateId: approved ? version?.id : undefined }
+    return { role, phone, connected, paused, waitingForStudent: role !== 'student' && !studentLink.data?.kakao_id, templateId: paused ? undefined : version?.id }
   })
   const eligible = choices.filter(item => item.phone && (!options.expectedPhone || options.expectedPhone===item.phone) && !item.waitingForStudent && item.templateId && (
     qr ? item.role === 'student' && item.connected && item.phone === qr.phone &&

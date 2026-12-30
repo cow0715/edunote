@@ -10,7 +10,7 @@ import {channels,channelKeys,type DispatchMap,type Channel} from '@/lib/notice-d
 import {setNoticePaused} from './notice-actions'
 
 const box='min-w-0 rounded-panel bg-card p-4 sm:p-6'
-export function NoticeControls({dispatch,connected,fallback,navigate}:{dispatch:DispatchMap;connected:boolean;fallback:boolean;navigate:(n:number)=>void}){
+export function NoticeControls({dispatch,connected,fallback,navigate,manage}:{manage:(key:Channel)=>void;dispatch:DispatchMap;connected:boolean;fallback:boolean;navigate:(n:number)=>void}){
   const [pending,start]=useTransition()
   const router=useRouter()
   async function change(key:Channel,paused:boolean){
@@ -31,11 +31,13 @@ export function NoticeControls({dispatch,connected,fallback,navigate}:{dispatch:
         const info=dispatch[key]
         const reason=info?info.unavailable:'설정 확인 필요'
         return <li key={key} className="flex items-center justify-between gap-2 py-4">
-          <div><h3 className="font-semibold">{channels[key][0]}</h3>
+          <div className="min-w-0"><h3 className="font-semibold">{channels[key][0]}</h3>
           <p className="mt-1 text-sm text-muted-foreground">{channels[key][1]}</p>
           <p className="mt-1 text-sm font-medium">{info?.paused?'중지됨':reason?'발송 불가':'발송 가능'}{reason&&' · '+reason}</p></div>
+          <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+          <Button variant="secondary" aria-label={channels[key][0]+' 문구 관리'} onClick={()=>manage(key)}>문구 관리</Button>
           {info&&!reason&&<Button variant="outline" className="min-h-11 shrink-0" disabled={pending} aria-label={channels[key][0]+(info.paused?' 재개':' 중지')} onClick={()=>change(key,!info.paused)}>{info.paused?'재개':'중지'}</Button>}
-        </li>
+        </div></li>
       })}</ul>
     </section>
     <aside className="grid gap-4">
@@ -51,16 +53,4 @@ export function NoticeControls({dispatch,connected,fallback,navigate}:{dispatch:
       </section>
     </aside>
   </div>
-}
-
-const fields={attendance:'#{학생명} · #{등원시각} · #{수업명}',correction:'#{학생명} · #{수업일} · #{수업명} · #{기존출결} · #{변경출결}',online:'#{시험명} · #{문항수} · #{이동경로}'}
-export type ExternalKey=keyof typeof fields
-export function ExternalMessage({id,dispatch}:{id:ExternalKey;dispatch:DispatchMap}){
-  return <section className={box+' grid gap-4'}>
-    <h2 className="text-lg font-bold">{channels[id][0]}</h2>
-    <p>{channels[id][1]}</p>
-    <p>템플릿 ID · {dispatch[id]?.configured?'등록됨':'미등록'}</p>
-    <p className="text-sm text-muted-foreground">솔라피에서 원문을 확인하고 검수를 요청하세요. 승인 후 운영 담당자가 템플릿 ID를 연결해야 해요.</p>
-    <div className="rounded-xl bg-muted p-4 text-sm leading-7"><b>연결 변수</b><p>{fields[id]}</p></div>
-  </section>
 }

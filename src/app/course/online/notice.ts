@@ -1,3 +1,4 @@
+import {operationalTemplate} from '@/lib/operational-delivery'
 import 'server-only'
 import { noticeRecipients,studentNoticeAllowed } from '@/lib/notice-recipients'
 import { SolapiMessageService } from 'solapi'
@@ -8,9 +9,10 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { recordUsage } from '@/lib/costs/record'
 import { now,isOpen,type Exam } from './service'
 
-export function delivery(){
-  const {SOLAPI_API_KEY:key,SOLAPI_API_SECRET:secret,SOLAPI_KAKAO_PF_ID:pfId,SOLAPI_ONLINE_VOCAB_TEMPLATE_ID:templateId}=process.env
+export async function delivery(){
+  const {SOLAPI_API_KEY:key,SOLAPI_API_SECRET:secret,SOLAPI_KAKAO_PF_ID:pfId,SOLAPI_ONLINE_VOCAB_TEMPLATE_ID:legacy}=process.env
   if(process.env.NODE_ENV!=='production'||process.env.VERCEL_ENV!=='production'||process.env.COURSE_ALIMTALK_RELEASE!=='approved'||process.env.ONLINE_VOCAB_RELEASE!=='approved')return null
+  const templateId=await operationalTemplate('online',legacy)
   return key&&secret&&pfId&&templateId?{key,secret,pfId,templateId}:null
 }
 type Member={student_id:string;joined_at:string;student:{phone:string|null;name:string}}
@@ -42,7 +44,7 @@ export async function roster(test:Exam,requested:string[]=[]){
   }).sort((a,b)=>a.name.localeCompare(b.name,'ko'))
 }
 export async function send(test:Exam,targets:string[]){
-  const config=delivery()
+  const config=await delivery()
   if(!config||!isOpen(test)||!targets.length||targets.length>100)throw Error('발송 조건을 확인하세요.')
   const db=createServiceClient()
   const members=(await roster(test,targets)).filter(m=>m.canSend&&targets.includes(m.id))
@@ -78,7 +80,7 @@ export async function send(test:Exam,targets:string[]){
   }
 }
 export async function syncDelivery(){
-  const config=delivery()
+  const config=await delivery()
   if(!config)return
   const db=createServiceClient()
   const table=()=>db.from('course_online_notice')

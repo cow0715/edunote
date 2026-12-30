@@ -7,7 +7,7 @@ import { createHmac, randomBytes } from 'node:crypto'
 import { SolapiMessageService } from 'solapi'
 import { createServiceClient } from '@/lib/supabase/service'
 import { recordUsage } from '@/lib/costs/record'
-import type {Review} from './talk-review'
+import {deliveryVersion} from './talk-application'
 
 export const retryDeliveryLabels = {
   preview: '미리보기 · 도입 전 기록', no_phone: '발송 실패 · 명부 번호 누락 또는 오류',
@@ -66,11 +66,8 @@ export async function courseTemplate(kind:'vocab'|'mock'|'homework',student:stri
     db.from('course_notice_settings').select('config').match({teacher_id:teacher,scope:'review:'+kind}).maybeSingle()
   ])
   if(owner.error||row.error)throw Error('알림톡 승인 정보 조회 실패')
-  const review:Review|undefined=row.data?.config
-  const v=review?.latest
-  if(!owner.data||!v?.id||v.n<2||v.status!=='APPROVED'||review?.approved?.id!==v.id||
-    v.channel!==channel||v.origin!=='https://student.chujihye.com'||v.copy.url!=='#{이동경로}')return
-  return v.id
+  if(!owner.data)return
+  return deliveryVersion(kind,row.data?.config,channel)?.id
 }
 
 export function pendingNoticeLabel(kind: 'vocab' | 'homework') {

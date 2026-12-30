@@ -14,7 +14,7 @@ export async function viewExam(testId:string){
   const test=await exam(testId)
   const saved=await paper(testId)
   const members=saved?.published_at?await roster(test):[]
-  return {paper:saved,open:isOpen(test),title:test.title,ai:aiReady(),delivery:!!delivery(),
+  return {paper:saved,open:isOpen(test),title:test.title,ai:aiReady(),delivery:!!(await delivery()),
     members:members.map(m=>({id:m.id,name:m.name,canSend:m.canSend,status:String(m.status),state:m.state,score:m.score}))}
 }
 
@@ -28,7 +28,7 @@ export async function manageExam(testId:string,revision:string|null,cmd:Command)
   if(saved?.published_at){
     if(cmd.op==='send'){
       const ids=z.array(z.string().uuid()).min(1).max(100).parse(cmd.targets)
-      if(!delivery()||!isOpen(test))return '알림톡 설정과 시험 공개 기간을 확인하세요.'
+      if(!(await delivery())||!isOpen(test))return '알림톡 설정과 시험 공개 기간을 확인하세요.'
       await send(test,ids)
       return '발송 처리를 마쳤어요. 아래 학생별 접수 상태를 확인하세요.'
     }

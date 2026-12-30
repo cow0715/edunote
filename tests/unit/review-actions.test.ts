@@ -5,6 +5,7 @@ import {defaults} from '@/lib/notice-center'
 import {copyFor,type Review} from '@/lib/talk-review'
 
 const owner=vi.hoisted(()=>vi.fn())
+vi.mock('server-only',()=>({}))
 vi.mock('@/components/course/notice-data',()=>({noticeOwner:owner}))
 vi.mock('next/cache',()=>({revalidatePath:vi.fn()}))
 afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs()})
@@ -61,4 +62,67 @@ it('validates ATA images locally and uploads only on explicit request',async()=>
   data.set('remove','yes')
   expect((await attachBanner('answer',data,defaults()))?.src).toBe('')
   expect(api).toHaveBeenCalledTimes(1)
+})
+
+it('applies an approved attendance template on import',async()=>{
+  const {existingTemplates}=await import('@/components/course/review-actions')
+  const {messageCopy}=await import('@/lib/operational-talk')
+  const attendance=messageCopy('attendance')
+  for(const [k,v] of Object.entries({COURSE_ALIMTALK_REVIEW_RELEASE:'approved',COURSE_REVIEW_TEACHER_ID:'t',SOLAPI_API_KEY:'dummy',SOLAPI_API_SECRET:'dummy',SOLAPI_KAKAO_PF_ID:'CH1'}))vi.stubEnv(k,v)
+  const approved={templateId:'TP1',channelId:'CH1',status:'APPROVED',messageType:'BA',emphasizeType:'NONE',categoryCode:'003001',content:attendance.content}
+  const api=vi.fn(async(url:string)=>Response.json(url.endsWith('/TP1')?approved:{templateList:[approved,{...approved,channelId:'CH2'},{...approved,content:'지원하지 않는 문구'}]}))
+  vi.stubGlobal('fetch',api)
+  const rows:{config:Review,updated_at:string}[]=[]
+  function save(row:typeof rows[number]){rows.push(row);return table}
+  const table={select:()=>table,match:()=>table,eq:()=>table,insert:save,update:save,
+    maybeSingle:()=>({data:rows.at(-1)}),single:()=>({data:rows.at(-1)})}
+  owner.mockResolvedValue({teacher:'t',db:{from:()=>table}})
+  expect(await existingTemplates('attendance')).toEqual([{id:'TP1',status:'APPROVED',copy:attendance}])
+  expect(await reviewTalk('attendance','import',0,attendance,'','','TP1')).toBe('')
+  expect(rows.at(-1)?.config.live?.id).toBe('TP1')
+  expect(api.mock.calls.map(([url])=>url)).toEqual([
+    'https://api.solapi.com/kakao/v2/templates?channelId=CH1&limit=100',
+    'https://api.solapi.com/kakao/v2/templates/TP1',
+  ])
+})
+
+it.each(['invite','guardian','homework','vocab'] as const)('auto-applies validated approvals and verifies rollback for %s',async key=>{
+  const {registration}=await import('@/lib/talk-review')
+  const student='https://student.chujihye.com',parent='https://parent.chujihye.com'
+  const origin=key==='guardian'?parent:student
+  for(const [k,value] of Object.entries({COURSE_REVIEW_STUDENT_ORIGIN:student,COURSE_REVIEW_PARENT_ORIGIN:parent,COURSE_ALIMTALK_REVIEW_RELEASE:'approved',COURSE_REVIEW_TEACHER_ID:'t',SOLAPI_API_KEY:'dummy',SOLAPI_API_SECRET:'dummy',SOLAPI_KAKAO_PF_ID:'CH'}))vi.stubEnv(k,value)
+  const copy=copyFor(defaults(),key)
+  if(key==='invite'||key==='guardian'){
+    copy.content='수강 등록이 완료되었습니다.'
+    copy.url=origin+'/login'
+  }
+  const latest={copy,n:2,category:'003001',id:'T2',status:'INSPECTING' as const,origin,channel:'CH',image:''}
+  const live={...latest,status:'APPROVED' as const,id:'T1',n:1,copy:{...copy,content:copy.content+' 이전'}}
+  const rows:{config:Review,updated_at:string}[]=[{config:{latest,live},updated_at:new Date().toISOString()}]
+  function save(row:typeof rows[number]){rows.push(row);return table}
+  const table={select:()=>table,match:()=>table,eq:()=>table,update:save,
+    maybeSingle:()=>({data:rows.at(-1)}),single:()=>({data:rows.at(-1)})}
+  owner.mockResolvedValue({teacher:'t',db:{from:()=>table}})
+  const remote={...registration(key,latest,'CH',origin),templateId:'T2',status:'APPROVED'}
+  const api=vi.fn(async()=>Response.json(remote))
+  vi.stubGlobal('fetch',api)
+  const restore=()=>reviewTalk(key,'restore',2,live.copy,live.category,'','T1')
+  expect(await restore()).toBeTruthy()
+  expect(api).not.toHaveBeenCalled()
+  const button=remote.buttons[0]
+  const link=button.linkMo
+  button.linkMo='https://other.example.org'
+  expect(await reviewTalk(key,'refresh',2,copy,latest.category,'')).toBe('')
+  expect(rows.at(-1)?.config.live?.id).toBe('T1')
+  button.linkMo=link
+  expect(await reviewTalk(key,'refresh',2,copy,latest.category,'')).toBe('')
+  expect(rows.at(-1)?.config.live?.id).toBe('T2')
+  expect(await restore()).toBeTruthy()
+  expect(rows.at(-1)?.config.live?.id).toBe('T2')
+  remote.templateId='T1'
+  remote.content=live.copy.content
+  expect(await restore()).toBe('')
+  expect(rows.at(-1)?.config.live?.id).toBe('T1')
+  expect(await reviewTalk(key,'refresh',2,copy,latest.category,'')).toBeTruthy()
+  expect(rows.at(-1)?.config.live?.id).toBe('T1')
 })
