@@ -1,7 +1,5 @@
-import { ChoiceInput } from '@/components/ui/interaction'
 import { after } from 'next/server'
 import { refreshAttendanceReceipts } from '@/lib/attendance-receipts'
-import {ActionForm} from './action-form'
 import {summary} from '@/lib/homework-sheet'
 import { createServiceClient } from '@/lib/supabase/service'
 import { rosterAtDate } from '@/lib/week-roster'
@@ -80,15 +78,5 @@ export async function WeekStudentTable({classId,weekId,date,exams,recipients,att
     const token=(member?.student as unknown as {share_token?:string})?.share_token
     return {id,name,historical,token:historical?undefined:token,homework:sheet?summary(sheet).status:'미접수',arrival:record,attendance:record?.status??'',note:record?.note??null,mock,vocab}
   })
-  const late=members.data.filter(m=>!m.left_at&&date&&new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date(m.joined_at))>date)
-  const grants=late.length?await db.from('course_week_extra').select('*').eq('week_id',weekId):{data:[],error:null}
-  if(grants.error)throw grants.error
-  return <><WeekOverview unmatchedAttendance={unmatchedAttendance} questions={questions.error?null:questions.count} legacyMock={exams.map(e=>!!e.results_public)} policy={policy.data.course_policy} titles={[exams[0]?.title,words[0]?.title]} rows={rows} date={date} classId={classId} weekId={weekId}/>
-  {!!late.length&&<details className="rounded-xl border p-4"><summary className="cursor-pointer">수강 시작 전 주차 열어주기 · {late.length}명</summary>
-  <p className="my-2 text-muted-foreground">기존 기록은 유지되며 입력 기간은 이 주차 설정을 따릅니다.</p>
-  {late.map(m=>{const saved=grants.data.find(g=>g.student_id===m.student_id)
-  return <ActionForm key={m.student_id} fields={{classId,weekId,op:'extraWeek',studentId:m.student_id}} label="접근 설정 저장">
-    <b>{(m.student as unknown as {name:string}).name}</b>
-    {['material','mock','vocab'].map((name,i)=><label key={name}><ChoiceInput type="checkbox" defaultChecked={!!saved?.[name]} name={name}/> {['수업 자료','모의고사','단어시험'][i]}</label>)}
-  </ActionForm>})}</details>}</>
+  return <WeekOverview unmatchedAttendance={unmatchedAttendance} questions={questions.error?null:questions.count} legacyMock={exams.map(e=>!!e.results_public)} policy={policy.data.course_policy} titles={[exams[0]?.title,words[0]?.title]} rows={rows} date={date} classId={classId} weekId={weekId}/>
 }

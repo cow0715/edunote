@@ -100,7 +100,7 @@ async function mutate(f:FormData) {
       const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
       if(!weekResult.data.start_date || weekResult.data.start_date>today)
         throw new Error('해당 주차가 시작된 후에 제출할 수 있어요.')
-      if(!await canStartExam(ownStudent,classId,weekResult.data.start_date,weekId,op==='attempt'||op==='mockRetry'?'mock':'vocab'))
+      if(!await canStartExam(ownStudent,classId,weekResult.data.start_date))
         throw new Error('수강 시작일 이전 시험은 제출할 수 없어요.')
     }
     if((op==='attempt'||op==='vocabCheck')&&!allowed(weekResult.data.course_policy,op==='attempt'?'mock':'vocab'))throw new Error('지금은 입력 기간이 아닙니다.')
@@ -253,18 +253,6 @@ async function mutate(f:FormData) {
     if(sheets.data?.length)throw new Error('이미 접수된 숙제지가 있어 변경할 수 없습니다.')
     checked((await db.from('week').update({course_tasks:tasks.length?tasks:null,homework_total:tasks.length||5}).eq('class_id',classId).eq('id',weekId).select('id').single()).error)
     return '체크리스트를 저장했습니다.'
-  }
-  if(op==='extraWeek'){
-    if(!teacher||!target)throw new Error('담당 강사와 학생을 확인하세요.')
-    const mock=f.has('mock'),vocab=f.has('vocab'),material=f.has('material')
-    if(mock){
-      const papers=await db.from('course_exam').select('id').eq('week_id',weekId)
-      checked(papers.error)
-      if(!papers.data?.length)throw new Error('모의고사 등록 후 다시 선택하세요.')
-      checked((await db.from('course_exam_recipient').upsert(papers.data.map(p=>({exam_id:p.id,student_id:target})),{onConflict:'exam_id,student_id',ignoreDuplicates:true})).error)
-    }
-    checked((await db.from('course_week_extra').upsert({week_id:weekId,student_id:target,mock,vocab,material})).error)
-    return '지난 주차 접근을 저장했습니다. 기존 제출 기록은 유지됩니다.'
   }
   if(op==='weekPolicy'||op==='correctKey'){
     if(!teacher)throw new Error('강사 권한이 필요합니다.')

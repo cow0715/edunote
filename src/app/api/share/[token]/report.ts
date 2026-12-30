@@ -1,5 +1,5 @@
 import { enrollmentDay } from '@/lib/week-roster'
-import { enrolledForLesson, hasWeekGrant } from '@/lib/course-week-access'
+import { enrolledForLesson } from '@/lib/course-week-access'
 import { cache } from 'react'
 import type { QuestionPresentation } from '@/lib/question-presentation'
 import { createServiceClient } from '@/lib/supabase/server'
@@ -124,17 +124,17 @@ export const reportAccess = cache(async (token:string,parentOnly=false) => {
   return {status:'ok',student:{id,teacher_id,name,school,grade},access} as const
 })
 
-export async function loadReport(token:string,periodId:string|null,allScope=false,studentView=false) {
+export async function loadReport(token:string,periodId:string|null,allScope=false) {
   const found=await reportAccess(token)
   if(found.status==='auth')return NextResponse.json({error:'인증이 필요합니다.'},{status:401})
   if (found.status==='expired') return NextResponse.json({error:SHARE_EXPIRED_ERROR},{status:410})
   if (found.status==='closed') return NextResponse.json({error:SHARE_CLOSED_ERROR},{status:403})
   if (found.status!=='ok') return NextResponse.json({error:SHARE_NOT_FOUND_ERROR},{status:404})
-  return buildReport(found.student,found.access,periodId,allScope,studentView)
+  return buildReport(found.student,found.access,periodId,allScope)
 }
 
 // Server-only. The caller must authorize the student before building the report.
-export async function buildReport(student:StudentRow,access:Awaited<ReturnType<typeof loadShareAccess>>,periodId:string|null,allScope=false,studentView=false) {
+export async function buildReport(student:StudentRow,access:Awaited<ReturnType<typeof loadShareAccess>>,periodId:string|null,allScope=false) {
   const supabase=createServiceClient()
   const enrollments = access.enrollments as EnrollmentRow[]
   const allClassIds = [...new Set(enrollments.map((cs) => cs.class_id).filter(Boolean))]
@@ -174,15 +174,9 @@ export async function buildReport(student:StudentRow,access:Awaited<ReturnType<t
   const inEnrollment=(w:Pick<WeekForPeriod,'class_id'|'start_date'>)=>classById.has(w.class_id) &&
     (classById.get(w.class_id)?.learning_mode!=='csat'||enrolledForLesson(w,starts))
   const periodWeeks=(periodWeekRows??[]) as WeekForPeriod[]
-  const prior=studentView?periodWeeks.filter(w=>w.start_date&&!inEnrollment(w)).map(w=>w.id):[]
-  const grants=prior.length?await supabase.from('course_week_extra').select('week_id,mock,vocab,material')
-    .eq('student_id',student.id).in('week_id',prior):{data:[],error:null}
-  if(grants.error)throw grants.error
-  // Allow selecting a previous period with an explicit assignment, without exposing its other scores.
-  const assigned=new Set(grants.data.filter(hasWeekGrant).map(g=>g.week_id))
   const weekCountByPeriod = new Map<string, number>()
   for (const row of periodWeeks) {
-    if(!inEnrollment(row)&&!assigned.has(row.id))continue
+    if(!inEnrollment(row))continue
     const period = getPeriodForWeek(row, allPeriods)
     if (!period) continue
     weekCountByPeriod.set(period.id, (weekCountByPeriod.get(period.id) ?? 0) + 1)

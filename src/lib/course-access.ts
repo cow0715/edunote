@@ -36,14 +36,9 @@ export const enrollmentStarts = cache(async (studentId: string) => {
 
 export const activeClasses = cache(async (studentId:string)=>[...(await enrollmentStarts(studentId)).keys()])
 
-export const canStartExam = cache(async (studentId:string,classId:string,day:string,weekId?:string,kind?:'mock'|'vocab'|'material')=>{
+export const canStartExam = cache(async (studentId:string,classId:string,day:string)=>{
   const start=(await enrollmentStarts(studentId)).get(classId)
-  if(!start||!day)return false
-  if(day>=start)return true
-  if(!weekId||!kind)return false
-  const extra=await createServiceClient().from('course_week_extra').select('mock,vocab,material').eq('student_id',studentId).eq('week_id',weekId).maybeSingle()
-  if(extra.error)throw extra.error
-  return !!extra.data?.[kind]
+  return !!start && !!day && day>=start
 })
 
 export async function staffClasses(assistantOnly = false) {

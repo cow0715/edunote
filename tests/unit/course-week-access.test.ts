@@ -10,26 +10,19 @@ const lessons=[
   {id:'other',class_id:'b',start_date:'2026-12-28'},
   {id:'undated',class_id:'a',start_date:null},
 ]
-const grant={week_id:'old',material:false,mock:false,vocab:false}
 it('scopes dates per class in Korea and includes the first future lesson without materials',()=>{
-  const scope=courseWeekScope(lessons,starts,[grant])
+  const scope=courseWeekScope(lessons,starts)
   expect(scope.weekIds).toEqual(['later','next','other'])
-  expect([...firstUpcomingLessons(scope.weeks,scope.examWeeks,'2026-12-29')]).toEqual(['next'])
-  expect(firstUpcomingLessons(scope.weeks,scope.examWeeks,'2027-01-02').size).toBe(0)
+  expect([...firstUpcomingLessons(scope.weeks,'2026-12-29')]).toEqual(['next'])
+  expect(firstUpcomingLessons(scope.weeks,'2027-01-02').size).toBe(0)
 })
-it('prior assignments never replace the first scheduled class or grant general access',()=>{
-  for(const kind of ['material','mock','vocab']){
-    const scope=courseWeekScope(lessons,starts,[{...grant,[kind]:true}])
-    expect(scope.weekIds).toContain('old')
-    expect(scope.examWeeks.has('old')).toBe(false)
-    expect(scope.vocabWeeks.has('old')).toBe(kind==='vocab')
-    expect([...firstUpcomingLessons(scope.weeks,scope.examWeeks,'2026-12-29')]).toEqual(['next'])
-  }
+it('requires a matching enrollment for each class',()=>{
+  expect(courseWeekScope(lessons,new Map()).weeks).toEqual([])
 })
-it('includes the enrollment day and hides revoked and unscheduled weeks',()=>{
+it('includes the enrollment day and hides earlier and unscheduled weeks',()=>{
   const today={id:'today',class_id:'a',start_date:'2026-12-29'}
-  const scope=courseWeekScope([today,...lessons],starts,[grant,{...grant,week_id:'undated',mock:true}])
+  const scope=courseWeekScope([today,...lessons],starts)
   expect(scope.weekIds).toEqual(['today','later','next','other'])
-  expect(scope.examWeeks.has('today')).toBe(true)
-  expect(firstUpcomingLessons(scope.weeks,scope.examWeeks,'2026-12-29').size).toBe(0)
+  expect(scope.weekIds).toContain('today')
+  expect(firstUpcomingLessons(scope.weeks,'2026-12-29').size).toBe(0)
 })

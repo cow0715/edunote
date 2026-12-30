@@ -5,7 +5,7 @@ import {CalendarDays,ChevronRight} from 'lucide-react'
 import type {CourseReportWeek} from './course-report-metrics'
 import {ReportPicker} from './report-picker'
 
-type Week = {extra?:boolean;value:string;label:string;status?:string;resources:boolean;date?:string;upcoming?:boolean}
+type Week = {value:string;label:string;status?:string;resources:boolean;date?:string;upcoming?:boolean}
 
 export function WeeklyNavigation({weeks,week,pick,attendance,parent,exam,metrics}:{
   weeks:Week[];week:Week;pick:(id:string)=>void;attendance:()=>void;parent:boolean;exam:boolean;metrics?:CourseReportWeek
@@ -47,8 +47,7 @@ export function WeeklyNavigation({weeks,week,pick,attendance,parent,exam,metrics
         })}
       </ol>
     </div>}
-    {week.extra&&<p className="mt-3 text-sm text-muted-foreground">선생님이 추가로 허용한 주차예요.</p>}
-    {!exam&&!week.extra&&<ActionControl treatment="row" type="button" onClick={attendance} className="mt-4 flex min-h-12 w-full items-center justify-between gap-2 border-t border-[var(--share-line-strong)] px-1 pt-2 text-[15px] font-semibold">
+    {!exam&&<ActionControl treatment="row" type="button" onClick={attendance} className="mt-4 flex min-h-12 w-full items-center justify-between gap-2 border-t border-[var(--share-line-strong)] px-1 pt-2 text-[15px] font-semibold">
       수업 출결<span className="flex items-center gap-1 text-[var(--share-blue-deep)]">{week.upcoming?'수업 예정':status}<ChevronRight size={16} aria-hidden/></span>
     </ActionControl>}
   </section>

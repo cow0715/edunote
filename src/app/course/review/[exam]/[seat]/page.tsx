@@ -30,7 +30,7 @@ export default async function ReviewPage({params,searchParams}:{params:Promise<{
   if (!data || !item || item.seat !== number || !data.items[number-1] ||
       data.items[number-1].answer === attempt.data.answers[number-1]) notFound()
   const week = data.week as unknown as {class_id:string;start_date:string}
-  if(!week || !await canStartExam(student,week.class_id,week.start_date,data.week_id,'mock'))notFound()
+  if(!week || !await canStartExam(student,week.class_id,week.start_date))notFound()
   const tags = week?.class_id ? await loadClassTags(week.class_id) : []
   const items = classifyCourseItems(data.items as CourseItem[], tags)
   const misses = gradeCourseAttempt(items,attempt.data.answers).wrong

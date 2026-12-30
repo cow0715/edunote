@@ -16,24 +16,22 @@ export function delivery(){
 type Member={student_id:string;joined_at:string;student:{phone:string|null;name:string}}
 export async function roster(test:Exam,requested:string[]=[]){
   const db=createServiceClient()
-  const [members,extras,attempts,notices]=await Promise.all([
+  const [members,attempts,notices]=await Promise.all([
     db.from('class_student').select('student_id,joined_at,student!inner(phone,name)').eq('class_id',test.week.class_id).is('left_at',null).lte('joined_at',now()),
-    db.from('course_week_extra').select('student_id').eq('week_id',test.week.id).eq('vocab',true),
     db.from('course_online_attempt').select('student_id,status,verdicts').eq('test_id',test.id),
     db.from('course_online_notice').select('student_id,status').eq('test_id',test.id),
   ])
-  if(!members.data||!extras.data||!attempts.data||!notices.data)throw Error('대상 확인 실패')
+  if(!members.data||!attempts.data||!notices.data)throw Error('대상 확인 실패')
   const ids=members.data.map(m=>m.student_id).filter(id=>!requested.length||requested.includes(id))
   const permissions=await noticeRecipients('online',test.id,ids,requested.length>0)
   const recipients=new Map(permissions.filter(r=>r.recipient_role==='student').map(r=>[r.sid,r]))
-  const allowedExtra=new Set(extras.data.map(x=>x.student_id))
   const submissions=new Map(attempts.data.map(x=>[x.student_id,x] as const))
   const receipts=new Map(notices.data.map(x=>[x.student_id,x.status] as const))
   const kst=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'})
   return (members.data as unknown as Member[]).flatMap(m=>{
     const id=m.student_id
     const a=submissions.get(id)
-    const eligible=kst.format(new Date(m.joined_at))<=test.week.start_date||allowedExtra.has(id)
+    const eligible=kst.format(new Date(m.joined_at))<=test.week.start_date
     if(!eligible&&!a)return []
     const phone=koreanKakaoMobile(m.student.phone)
     const status=receipts.get(id)??'none'

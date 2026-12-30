@@ -15,7 +15,7 @@ export type PortalHomeData = {
   startTab?:string
   readerKey: string
   allowAuto: boolean
-  weeks?:{extra?:boolean;value:string;label:string;status?:string;resources:boolean;date?:string;upcoming?:boolean}[]
+  weeks?:{value:string;label:string;status?:string;resources:boolean;date?:string;upcoming?:boolean}[]
   pendingExams?:ReactNode
   focusWeek?:string
   metrics?: CourseReportWeek[]

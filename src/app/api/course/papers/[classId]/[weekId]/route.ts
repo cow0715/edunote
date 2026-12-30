@@ -39,7 +39,7 @@ export async function GET(req:Request,ctx:Context){
  if(!/^(paper|guide|material)-[a-f0-9-]{36}\.pdf$/.test(file))return fail('파일을 확인하세요.')
  if(!a.teacher){
    const student=await studentAccount()
-   if(!student||!(await activeClasses(student)).includes(a.classId)||!await canStartExam(student,a.classId,a.week.start_date,a.week.id,'material'))return fail('수강 권한이 필요합니다.',403)
+   if(!student||!(await activeClasses(student)).includes(a.classId)||!await canStartExam(student,a.classId,a.week.start_date))return fail('수강 권한이 필요합니다.',403)
    const task=await a.db.from('course_activity').select('id').eq('week_id',a.week.id).eq('kind','material').eq('url',new URL(req.url).pathname+'?file='+file).is('student_id',null).limit(1)
    if(!task.data?.length)return fail('공개된 자료가 아닙니다.',403)
  }

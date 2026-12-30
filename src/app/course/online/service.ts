@@ -43,7 +43,7 @@ export async function studentExam(id:string){
   if(!p?.published_at)throw Error('공개된 시험이 아닙니다.')
   const attempt=await myAttempt(id,sid)
   const w=test.week
-  if(!await canStartExam(sid,w.class_id,w.start_date,w.id,'vocab'))throw Error('시험 접근 권한을 확인하세요.')
+  if(!await canStartExam(sid,w.class_id,w.start_date))throw Error('시험 접근 권한을 확인하세요.')
   const writable=isOpen(test)
   if(!writable&&(!attempt||attempt.status==='draft'))throw Error('응시 기간을 확인하세요.')
   return {sid,p,attempt,writable}

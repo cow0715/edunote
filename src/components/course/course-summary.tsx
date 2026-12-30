@@ -1,4 +1,4 @@
-import { courseWeekScope, enrolledForLesson } from '@/lib/course-week-access'
+import { courseWeekScope } from '@/lib/course-week-access'
 import { ViewStatus } from '@/components/ui/view-status'
 import {allowed} from '@/lib/week-policy'
 import {onlineList} from '@/app/course/online/service'
@@ -45,11 +45,7 @@ const loadWeeks = cache(async (studentId: string, periodId?: string, parent=fals
   const lessons = weekRows.data.filter(week => selectedPeriods.some(period => isWeekInPeriod(week,period)) ||
     (!periodId && selectedClasses.includes(week.class_id) && !periods.data.some(period => period.class_id === week.class_id)))
   const starts=await enrollmentStarts(studentId)
-  const prior=own?lessons.filter(w=>w.start_date&&!enrolledForLesson(w,starts)).map(w=>w.id):[]
-  const permissions=prior.length?await db.from('course_week_extra').select('week_id,mock,vocab,material')
-    .eq('student_id',studentId).in('week_id',prior):{data:[],error:null}
-  if(permissions.error)throw permissions.error
-  const scope=courseWeekScope(lessons,starts,permissions.data)
+  const scope=courseWeekScope(lessons,starts)
   if(!scope.weekIds.length)return null
   const teachers = new Map<string,string>(classRows.data.map(row=>[row.id,row.teacher_id]))
   const studentHomeworkClasses=new Set(classRows.data.filter(row=>row.learning_mode==='csat').map(row=>row.id))
@@ -59,7 +55,7 @@ const loadWeeks = cache(async (studentId: string, periodId?: string, parent=fals
 export const loadCourse = cache(async (studentId:string,periodId?:string,parent=false,preview=false)=>{
   const scope=await loadWeeks(studentId,periodId,parent,preview)
   if (!scope) return null
-  const {weeks,weekIds,examWeeks,extra}=scope
+  const {weeks,weekIds}=scope
   const db=createServiceClient()
   const [exams,activities]=await Promise.all([
     db.from('course_exam').select('id,week_id,title,items,results_public,package_name').in('week_id',weekIds).order('created_at',{ascending:false}),
@@ -85,23 +81,22 @@ export const loadCourse = cache(async (studentId:string,periodId?:string,parent=
 
   const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
   const tags = new Map(catalogs)
-  const papers = exams.data.filter(exam => eligible.has(exam.id) && (examWeeks.has(exam.week_id)||extra.get(exam.week_id)?.mock)).map(exam => {
+  const papers = exams.data.filter(exam => eligible.has(exam.id)).map(exam => {
     const teacher = teacherByWeek.get(exam.week_id)
     const items = classifyCourseItems(exam.items as CourseItem[], (teacher && tags.get(teacher)) || [])
     return {...exam, items,results_public:allowed(weeks.find(w=>w.id===exam.week_id)?.course_policy,'parent',exam.results_public)}
   })
   const courseWeeks = weeks.filter(w => papers.some(e => e.week_id === w.id)).map(w => w.id)
-  const visibleActivities=activities.data.filter(a=>a.kind!=='homework' && (examWeeks.has(a.week_id) ||
-    ((a.kind==='material'||a.kind==='makeup') && extra.get(a.week_id)?.material)))
+  const visibleActivities=activities.data.filter(a=>a.kind!=='homework')
   return {...scope,today,courseWeeks,exams:papers,activities:visibleActivities,attempts:attempts.data}
 
 })
 
 export async function courseVocabHistory(studentId:string, periodId?:string, parent=false,preview=false) {
   const course = await loadWeeks(studentId,periodId,parent,preview)
-  if (!course?.vocabWeeks.size) return []
+  if (!course?.weekIds.length) return []
   const db = createServiceClient()
-  const tests = await db.from('vocab_test').select('id,title,week_id').in('week_id',[...course.vocabWeeks]).order('created_at')
+  const tests = await db.from('vocab_test').select('id,title,week_id').in('week_id',course.weekIds).order('created_at')
   if (tests.error) throw tests.error
   if (!tests.data.length) return []
   const checks = await db.from('course_vocab_check').select('test_id,marked_items,online_rounds,updated_at')
@@ -168,7 +163,7 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
   if (!started.length) return null
   const current = new Set(started.filter(w=>Date.parse(today)-Date.parse(w.start_date)<7*86400000).map(w=>w.id))
   const db = createServiceClient()
-  const vocabIds=started.filter(w=>course.vocabWeeks.has(w.id)).map(w=>w.id)
+  const vocabIds=started.map(w=>w.id)
   const tests = vocabIds.length ? await db.from('vocab_test').select('id,title,week_id,vocab_test_item(id,test_number)')
     .in('week_id',vocabIds).eq('is_active',true).order('created_at',{ascending:false}) : {data:[],error:null}
   if (tests.error) throw tests.error
@@ -182,7 +177,7 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
   const studentHome = own && !all && !!sheets
   const guardianHome = !own && !!overview?.familySheets
   const activeSheets = studentHome ? sheets : guardianHome ? overview?.familySheets : undefined
-  if (!availableTests.length && !course.courseWeeks.length && !activeSheets?.length && !(studentHome&&started.some(week=>course.studentHomeworkClasses.has(week.class_id)&&course.examWeeks.has(week.id)&&week.course_tasks?.length))) return null
+  if (!availableTests.length && !course.courseWeeks.length && !activeSheets?.length && !(studentHome&&started.some(week=>course.studentHomeworkClasses.has(week.class_id)&&week.course_tasks?.length))) return null
   const tasks = started.flatMap(week => {
     const mocks = exams.filter(e=>e.week_id===week.id&&(!own||allowed(week.course_policy,'mock')||attempts.some(a=>a.exam_id===e.id))).slice(0,all?undefined:1).map((exam):WorkRow => {
       const attempt=attempts.find(a=>a.exam_id===exam.id)
@@ -229,7 +224,7 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
     })
     const sheet=activeSheets?.find(s=>s.week_id===week.id)
     const rows=[...mocks,...vocab]
-    if(studentHome&&course.studentHomeworkClasses.has(week.class_id)&&course.examWeeks.has(week.id)&&week.course_tasks?.length){
+    if(studentHome&&course.studentHomeworkClasses.has(week.class_id)&&week.course_tasks?.length){
       const submitted=!!sheet?.submitted
       const remaining=submitted?sheet.remaining.length:0
       rows.push({id:'sheet-'+week.id,week:week.id,name:'과제',remaining,pending:!submitted||remaining>0,status:remaining?'homework':submitted?'done':'input',body:
