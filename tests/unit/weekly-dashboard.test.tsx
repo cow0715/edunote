@@ -14,6 +14,18 @@ const mock = (own:boolean,attempted:boolean,visible=true)=>mockWorkRow({
   href:'#review',roundCount:0,
 })
 describe('역할별 홈',()=>{
+  it('같은 날 수업은 반별로 출결을 구분하고 결석 처리한 등원 시각은 숨긴다',()=>{
+    const html=renderToStaticMarkup(<WeeklyCard thisWeek={[]} past={[]}
+      started={[week,{...week,id:'other',class_id:'other',week_number:3}]}
+      own studentHome guardianHome={false} all={false} extra={false}
+      homeDate={week.start_date} today={week.start_date}
+      overview={{attendance:[
+        {class_id:'other',date:week.start_date,status:'absent',scanned_at:'2026-12-21T03:00:00Z'},
+        {class_id:'class',date:week.start_date,status:'late',scanned_at:'2026-12-21T04:00:00Z'},
+      ]}}/>)
+    expect(html).toMatch(/오늘 수업 · 2주차.*지각.*등원 13:00.*오늘 수업 · 3주차.*결석/)
+    expect(html).not.toContain('12:00')
+  })
   it('완료된 결과는 접고 남은 복습 동작만 한 번 표시한다',()=>{
     const html=home([mock(true,true)])
     expect(html).toContain('이번 주 학습 완료')

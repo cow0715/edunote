@@ -15,7 +15,7 @@ export function TaskFace({task,label,busy=false}:{task:TaskInfo;label:string;bus
       <span className="block text-xs font-medium text-[var(--share-body2)]">{task.note}</span>
     </span>
     <span className="flex min-h-13 w-full items-center justify-center gap-2 rounded-[15px] bg-[var(--share-blue-solid)] px-3 py-2 text-center text-[16px] font-bold text-[var(--share-on-solid)]" aria-live="polite">
-    {label}
+    <span>{label}</span>
     {busy?<LoaderCircle aria-hidden className="size-5 shrink-0 motion-safe:animate-spin"/>:<ChevronRight aria-hidden className="size-5 shrink-0"/>}
     </span>
   </>

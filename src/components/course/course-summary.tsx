@@ -161,7 +161,13 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
   const {weeks, own, exams, attempts, today} = course
   const started = weeks.filter(w=>w.start_date<=today)
   if (!started.length) return null
-  const current = new Set(started.filter(w=>Date.parse(today)-Date.parse(w.start_date)<7*86400000).map(w=>w.id))
+  const studentHome = own && !all && !!sheets
+  // The student home follows the latest lesson even when it has no assignments.
+  const homeDate = studentHome && overview
+    ? started.reduce((latest,w)=>w.start_date>latest?w.start_date:latest, '')
+    : undefined
+  const current = new Set(started.filter(w=>homeDate ? w.start_date===homeDate
+    : Date.parse(today)-Date.parse(w.start_date)<7*86400000).map(w=>w.id))
   const db = createServiceClient()
   const vocabIds=started.map(w=>w.id)
   const tests = vocabIds.length ? await db.from('vocab_test').select('id,title,week_id,vocab_test_item(id,test_number)')
@@ -174,10 +180,9 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
   const online=await onlineList(tests.data.map(t=>t.id),studentId)
   const submitted=(id:string)=>['grading','submitted','failed','graded'].includes(online.get(id)??'')
   const availableTests=tests.data.filter(test=>online.get(test.id)!=='preparing')
-  const studentHome = own && !all && !!sheets
   const guardianHome = !own && !!overview?.familySheets
   const activeSheets = studentHome ? sheets : guardianHome ? overview?.familySheets : undefined
-  if (!availableTests.length && !course.courseWeeks.length && !activeSheets?.length && !(studentHome&&started.some(week=>course.studentHomeworkClasses.has(week.class_id)&&week.course_tasks?.length))) return null
+  if (!homeDate && !availableTests.length && !course.courseWeeks.length && !activeSheets?.length && !(studentHome&&started.some(week=>course.studentHomeworkClasses.has(week.class_id)&&week.course_tasks?.length))) return null
   const tasks = started.flatMap(week => {
     const mocks = exams.filter(e=>e.week_id===week.id&&(!own||allowed(week.course_policy,'mock')||attempts.some(a=>a.exam_id===e.id))).slice(0,all?undefined:1).map((exam):WorkRow => {
       const attempt=attempts.find(a=>a.exam_id===exam.id)
@@ -258,7 +263,7 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
   const past = tasks.filter(row => {
     if (current.has(row.week)) return false
     if (guardianHome && thisWeek.length) return row.status === 'homework' && !!row.remaining
-    return !own || row.pending
+    return !own || row.pending || (homeDate && row.review)
   })
   const extra=!all&&started.some(w=>exams.filter(e=>e.week_id===w.id).length>1||availableTests.filter(t=>t.week_id===w.id&&t.vocab_test_item.length).length>1)
   const results=own&&all?availableTests.filter(t=>online.get(t.id)==='graded'):[]
@@ -268,13 +273,13 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
       <span>{started.find(w=>w.id===t.week_id)?.week_number}주차 · {t.title}</span><span className="shrink-0 font-semibold text-[var(--share-blue-deep)]">결과 보기</span>
     </Link>)}
   </details>:null
-  if (!guardianHome && !thisWeek.length && !past.length) {
+  if (!homeDate && !guardianHome && !thisWeek.length && !past.length) {
     if(history)return history
     const currentTasks=tasks.filter(t=>current.has(t.week))
     return all&&own&&currentTasks.length>0&&currentTasks.every(t=>t.status==='done')
       ? <CompletedExams/>:null
   }
-  return <><WeeklyCard {...{thisWeek,past,started,own,all,overview,studentHome,guardianHome,extra}}/>{history}</>
+  return <><WeeklyCard {...{thisWeek,past,started,own,all,overview,studentHome,guardianHome,extra,homeDate,today}}/>{history}</>
 })
 
 type View = 'allTasks' | 'lessons' | 'tasks' | 'home' | 'score' | 'analysis' | 'wrongnote'

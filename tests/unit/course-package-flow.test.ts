@@ -281,6 +281,27 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
     expect(html).toMatch(/완료 내역.*과제.*제출 완료/)
     expect(html).not.toContain('/course/task/homework/')
   })
+  it('학생 홈은 과제가 없는 오늘 수업도 보여주고 6일 전 과제는 지난 수업으로 분리한다',async()=>{
+    const date=(days:number)=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(Date.now()+days*86400000)
+    tables.set('class',[{id:'class',class_type:'regular',learning_mode:'csat'}])
+    for(const key of ['class_period','course_activity','course_exam','vocab_test']) tables.set(key,[])
+    const lesson={id:'today',class_id:'class',week_number:3,start_date:date(0)}
+    const past={...lesson,id:'past',week_number:2,start_date:date(-6),course_tasks:['복습']}
+    const future={...lesson,id:'future',week_number:4,start_date:date(1)}
+    tables.set('week',[future,past,lesson])
+    const view=async()=>renderToStaticMarkup(await CourseSummary({
+      studentId:'student',view:'tasks',sheets:[],overview:{attendance:[
+        {class_id:'class',date:date(0),status:'present',scanned_at:date(0)+'T04:40:45Z'},
+      ]},
+    }))
+    const html=await view()
+    expect(html).toMatch(/오늘 수업 · 3주차.*출석 완료.*등원 13:40.*아직 등록된 학습이 없어요.*지난 수업 남은 할 일 1개.*2주차.*homework\/past/)
+    expect(html).not.toContain('4주차')
+    tables.set('week',[lesson])
+    expect(await view()).toContain('오늘 수업 · 3주차')
+    tables.set('week',[future,past])
+    expect(await view()).toMatch(/최근 수업 · 2주차.*출결 미기록.*homework\/past/)
+  })
   it('학생 홈은 이번 주 시험 두 건과 조교가 기록한 숙제만 집계하고 지난 미완료는 따로 표시한다',async()=>{
     const date=(days:number)=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(Date.now()+days*86400000)
     tables.set('class',[{id:'class',class_type:'regular'}])
