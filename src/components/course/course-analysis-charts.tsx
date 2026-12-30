@@ -195,21 +195,24 @@ export function CourseAnalysisCharts({series, examCount, parent,trend=[]}: {tren
   const correctAreas = early ? courseDomainScores(series).filter(d=>d.total && d.correct===d.total)
     .sort((a,b)=>b.total-a.total).slice(0,3) : []
   const perfect = !series.some(r => r.misses > 0)
+  const reviewOnRight=!parent && !strengths.length && (!correctAreas.length || perfect)
+  const reviewCard=review.length > 0 && <div className={`${SURFACE_CLASS} px-5 pb-2 pt-5`} style={riseStyle(1)}>
+    <div className="mb-1 flex items-center gap-2 max-[359px]:[&>svg]:hidden">
+      {early ? <BookOpen size={18} color={T.body2} aria-hidden="true"/> : <Target size={18} color={T.redDeep} aria-hidden="true"/>}
+      <h3 className="text-[15px] font-extrabold">{!priorities.length ? '오답이 있는 유형' : '먼저 복습할 유형'}</h3>
+      <span className={`ml-auto text-xs font-medium text-[var(--share-muted)] ${note && !parent ? 'mr-[84px] max-[359px]:mr-[69px]' : ''}`}>정답률</span>
+    </div>
+    <ul className="divide-y divide-[var(--share-line)]">
+      {review.map(r => <li key={r.id}><TypeRow row={r} counts={!priorities.length}/></li>)}
+    </ul>
+  </div>
   return <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 md:items-start md:gap-5">
     <div className="grid min-w-0 grid-cols-1 gap-3">
       <ReportLead trend={trend} parent={parent} focus={early ? review[0] : priorities[0]} examCount={examCount} perfect={perfect} early={early} total={total} missed={missed} recovered={recovered}/>
-      {review.length > 0 && <div className={`${SURFACE_CLASS} px-5 pb-2 pt-5`} style={riseStyle(1)}>
-        <div className="mb-1 flex items-center gap-2 max-[359px]:[&>svg]:hidden">
-          {early ? <BookOpen size={18} color={T.body2} aria-hidden="true"/> : <Target size={18} color={T.redDeep} aria-hidden="true"/>}
-          <h3 className="text-[15px] font-extrabold">{!priorities.length ? '오답이 있는 유형' : '먼저 복습할 유형'}</h3>
-          <span className={`ml-auto text-xs font-medium text-[var(--share-muted)] ${note && !parent ? 'mr-[84px] max-[359px]:mr-[69px]' : ''}`}>정답률</span>
-        </div>
-        <ul className="divide-y divide-[var(--share-line)]">
-          {review.map(r => <li key={r.id}><TypeRow row={r} counts={!priorities.length}/></li>)}
-        </ul>
-      </div>}
+      {!reviewOnRight && reviewCard}
     </div>
     <div className="grid min-w-0 grid-cols-1 gap-3">
+      {reviewOnRight && reviewCard}
       {correctAreas.length > 0 && !perfect && <div className={`${SURFACE_CLASS} px-5 py-4`} style={riseStyle(2)}>
         <h3 className="flex items-center gap-2 text-[15px] font-extrabold"><CircleCheck size={18} color={T.blueDeep} aria-hidden="true"/>모두 맞힌 영역</h3>
         <ul className="mt-3 grid gap-2">

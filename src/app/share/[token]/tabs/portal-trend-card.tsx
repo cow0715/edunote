@@ -8,11 +8,13 @@ import { deltaColor, PRESS, rateColor } from '../share-tokens'
 import { Segmented } from '../share-ui'
 import { fmtClassDiff, fmtDelta, type ScoreField } from '../share-utils'
 import { SummaryChart } from '../summary-chart'
+import type { CourseReportWeek } from '@/components/course/course-report-metrics'
 import type { ShareModel } from '../use-share-model'
 
 const labels = {reading: '모의고사', vocab: '단어', homework: '숙제'}
 
-export function PortalTrendCard({summary, onSelect}: {
+export function PortalTrendCard({summary, metrics, onSelect}: {
+  metrics?: CourseReportWeek[]
   summary: ShareModel['periodSummary']
   onSelect: (weekId: string, field: ScoreField) => void
 }) {
@@ -22,6 +24,7 @@ export function PortalTrendCard({summary, onSelect}: {
   if (!field) return null
 
   const {points, latest, delta, mean, classDiff} = summary[field]!
+  const result=field==='vocab'?metrics?.find(row=>row.weekId===points.at(-1)?.weekId)?.vocabResult:undefined
   const single = points.length === 1
   const homework = field === 'homework'
   const hasLine = points.some((p, i) => i > 0 && p.classAvg !== null && points[i - 1].classAvg !== null)
@@ -37,7 +40,7 @@ export function PortalTrendCard({summary, onSelect}: {
     )}
     <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 tabular-nums">
       <p className="flex items-baseline gap-2 text-[13px] font-semibold text-[var(--share-body2)]">
-        {available.length === 1 && labels[field] + ' · '}최근 {homework ? '완료율' : '정답률'}
+        {available.length === 1 && labels[field] + ' · '}{result?'첫 시험':'최근'} {homework ? '완료율' : '정답률'}
         <span className="text-[30px] font-bold tracking-tight" style={{color: rateColor(latest)}}>
           {latest}%
         </span>
@@ -46,6 +49,9 @@ export function PortalTrendCard({summary, onSelect}: {
         직전 대비 {fmtDelta(delta)}
       </span>}
     </div>
+    {result && <p className="mt-1 text-sm font-semibold tabular-nums text-[var(--share-blue-deep)]">
+      {points.at(-1)?.label} · {result}
+    </p>}
     {single ? (
       <div className="flex flex-wrap items-center justify-between gap-x-2 text-[12px] text-[var(--share-muted)]">
         <span>{homework ? '숙제 항목 기준' : '최초 응시 기준'}</span>

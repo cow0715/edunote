@@ -247,6 +247,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
   const preview=usePortalPreview()
   const guide=useStudentTour(!preview&&audience==='student'?portalHome?.readerKey:undefined,!loading && activeTab==='home' && !!portalHome?.allowAuto && !periodSheetOpen)
   const [selectedWeek,setWeek]=useState(portalHome?.focusWeek)
+  const [examSelection,setExamSelection]=useState(portalHome?.focusWeek)
   const [recordTarget, setRecordTarget] = useState<string | null>(null)
 
   // A server-rendered record can arrive after its tab has mounted.
@@ -546,18 +547,23 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
   const courseAnalysis = activeTab === 'analysis' && !!courseExam
   // Keep the source report mounted while a student checks a mistake, including its selected exam.
   const weeks=portalHome?.weeks??[]
-  const week=weeks.find(w=>w.value===selectedWeek)??weeks[0]
+  const sourceTab = studentSection ? origin : activeTab
+  const examView=studentMode && sourceTab==='score'
+  // Portal weeks list started lessons newest first. Homework alone is not an exam result.
+  const resultWeeks=new Set(portalHome?.metrics?.filter(row=>row.mock || row.vocab).map(row=>row.weekId))
+  const week=weeks.find(w=>w.value===(examView?examSelection:selectedWeek))
+    ?? (examView?weeks.find(w=>resultWeeks.has(w.value)):undefined) ?? weeks[0]
   const period=selectedPeriod??currentPeriod
   const dates=[...weeks.map(w=>w.date),...(data.weeks??[]).map(w=>w.start_date)].filter((d):d is string=>!!d).sort()
   const range=period?.start_date
     ? period.start_date+' ~ '+(period.end_date??'현재')
     : dates.length?'수업일 '+dates[0]+(dates.at(-1)!==dates[0]?' ~ '+dates.at(-1):''):'전체 수강 기간'
-  const sourceTab = studentSection ? origin : activeTab
   const weekly=!!week && ((parent&&activeTab==='score')||(studentMode&&(activeTab==='lessons'||sourceTab==='score')))
   function selectRecord(id:string){
     setRecordTarget(id)
     const row=portalHome?.metrics?.find(r=>id==='mock-'+r.mock?.recordId||id==='vocab-'+r.vocab?.recordId)
-    if(row)setWeek(row.weekId)
+    if(row && studentMode)setExamSelection(row.weekId)
+    else if(row)setWeek(row.weekId)
     else if(id.startsWith('homework-'))setWeek(id.slice(9))
   }
   const reportTab = studentMode && (sourceTab === 'score' || (sourceTab === 'analysis' && courseExam)) ? sourceTab : null
@@ -595,6 +601,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
   const selectPeriod = (id: string | null) => {
     setRecordTarget(null)
     setWeek(undefined)
+    setExamSelection(undefined)
     returnPoint.current = null
     onSelectPeriod(id)
     setPeriodSheetOpen(false)
@@ -650,7 +657,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
         {activeTab==='attendance'&&<PortalAttendance onPeriod={canSwitchPeriod?()=>setPeriodSheetOpen(true):undefined} key={selectedPeriodId??"current"} data={data} parent={parent}/>}
         {studentMode&&activeTab==='score'&&portalHome?.pendingExams}
         {weekly&&!studentSection&&<WeeklyNavigation metrics={portalHome?.metrics?.find(row=>row.weekId===week.value)} weeks={weeks} week={week} parent={parent}
-          exam={studentMode&&activeTab==='score'} pick={id=>{setWeek(id);setRecordTarget(null)}}
+          exam={studentMode&&activeTab==='score'} pick={id=>{if(examView)setExamSelection(id);else setWeek(id);setRecordTarget(null)}}
           attendance={()=>{if(studentMode)openStudy('attendance');else {setActiveTab('attendance');window.scrollTo(0,0)}}}/>}
 
         {studentMode && (activeTab==='menu'||activeTab==='lessons'||activeTab==='analysis') && studentMenu(activeTab)}
@@ -680,12 +687,13 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
           {activeTab !== reportTab && (!audience||activeTab!=='home') && (activeTab!=='home' || !courseExam) && !(courseExam && activeTab==='wrongnote') && coursePanels?.[activeTab]}
         </CourseRecordTarget.Provider>
         {studentMode&&activeTab==='score'&&<ActionControl treatment="surface" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--share-card)] text-sm font-bold text-[var(--share-blue-deep)]" onClick={()=>openStudy('wrongnote')}><BookOpenCheck size={17}/>오답노트</ActionControl>}
-        {studentMode&&activeTab==='analysis'&&!!weeks.length&&!!portalHome?.metrics?.length&&<PortalTrendCard summary={portalReport(model,portalHome.metrics).summary} onSelect={(weekId,field)=>{
+        {studentMode&&activeTab==='analysis'&&!!weeks.length&&!!portalHome?.metrics?.length&&<PortalTrendCard metrics={portalHome.metrics} summary={portalReport(model,portalHome.metrics).summary} onSelect={(weekId,field)=>{
           const row=portalHome.metrics?.find(r=>r.weekId===weekId)
           const id=reportDestination(row,field,weekId)
           pendingRecord.current=id
           selectRecord(id)
-          setWeek(weekId)
+          if(field==='homework'&&row?.homework)setWeek(weekId)
+          else setExamSelection(weekId)
           setExamOrigin('analysis')
           setActiveTab(field==='homework'&&row?.homework?'lessons':'score')
         }}/>}

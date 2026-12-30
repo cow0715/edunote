@@ -46,6 +46,26 @@ function selectTab(name: string) {
 }
 
 describe('학생과 학부모 메뉴',()=>{
+  it('숙제만 있는 최신 주차를 건너뛰고 단어 0점도 성적으로 선택하며 직접 선택을 유지한다',()=>{
+    const weeks=[3,2,1].map(n=>({value:String(n),label:n+'주차 · 2026-10-0'+n,resources:false}))
+    const metric={correct:0,total:5,classRate:null}
+    setup({audience:'student',initialTab:'score',courseExam:{weekIds:[],wrong:0},portalHome:{
+      weeks,readerKey:'test',allowAuto:false,secondary:null,footer:null,
+      metrics:[{weekId:'1',mock:metric},{weekId:'2',vocab:metric},{weekId:'3',homework:metric}]}})
+    const week=(n:number)=>screen.getByRole('button',{name:n+'주차 · 2026-10-0'+n})
+    expect(week(2).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(week(3))
+    expect(week(3).getAttribute('aria-pressed')).toBe('true')
+  })
+  it('단어 추이에 최초 성적과 해당 주차의 마지막 통과 결과를 함께 표시한다',()=>{
+    const data=getShareDesignSample('october')
+    const weekId=data.weeks[0].id
+    const metrics=[{weekId,vocab:{correct:0,total:5,classRate:null},vocabResult:'온라인 확인시험 통과 · 5 / 5'}]
+    setup({data,audience:'student',initialTab:'analysis',courseExam:{weekIds:[weekId],wrong:0},portalHome:{
+      weeks:[{value:weekId,label:'1주차',resources:false}],metrics,readerKey:'test',allowAuto:false,secondary:null,footer:null}})
+    screen.getByText(/온라인 확인시험 통과 · 5 \/ 5/)
+    screen.getByText('0%')
+  })
   it('성적이 없는 학생은 기록에서 최근 출결을 먼저 확인하고 출결 전체를 연다',()=>{
     const data=getShareDesignSample('october')
     data.attendance=[{id:'a',class_id:'c',date:'2026-12-30',scanned_at:'2026-12-30T04:40:00Z',status:'present'}]

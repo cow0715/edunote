@@ -22,7 +22,19 @@ export type VocabHistoryEntry = {
 }
 
 const statusLabels = {open:'응시 중', review:'조교 확인 중', passed:'통과', retry:'재시험 대상'}
-const stageName = (index:number) => index === 0 ? '확인시험' : index+'차 재시험'
+const stageName = (index:number) => index === 0 ? '온라인 확인시험' : index+'차 재시험'
+
+export function vocabProgress({marks,rounds}:Pick<VocabHistoryEntry,'marks'|'rounds'>) {
+  const last=rounds.at(-1)
+  const index=rounds.length-1
+  const status=last?roundStatus(last,index):marks.some(m=>m.missed)?'retry':'passed'
+  const name=!last||last[0]?.paper?'첫 시험':stageName(index)
+  const label=status==='retry'?Math.max(1,rounds.length)+'차 재시험 대기'
+    :status==='review'?statusLabels.review:name+' '+statusLabels[status]
+  const score=last && !last[0]?.paper && status==='passed'
+    ? last.filter(item=>item.verdict==='correct').length+' / '+last.length : null
+  return {status,label,score}
+}
 
 function ScoreTimeline({marks, rounds, showWords}:Pick<VocabHistoryEntry,'marks'|'rounds'|'showWords'>) {
   const errors = new Map<string, {word:string;done:boolean}>()
@@ -39,21 +51,18 @@ function ScoreTimeline({marks, rounds, showWords}:Pick<VocabHistoryEntry,'marks'
     }),
   ]
   const latest = steps[steps.length-1]
-  const passed = latest.status === '통과'
+  const {status,label,score}=vocabProgress({marks,rounds})
+  const passed=status==='passed'
   const original=steps[0]
-  const retries=Math.max(0,rounds.length-1)
   const left=latest.correct===null?latest.total:latest.total-latest.correct
-  const label=passed?(retries?retries+'차 재시험 통과':'첫 시험 통과')
-    :latest.status==='조교 확인 중'?latest.status
-    :latest.correct===null?latest.name+' 응시 중'
-    :(retries+1)+'차 재시험 대기'
   return <>
-    <div className="mt-4 grid grid-cols-2 items-center gap-3 rounded-[18px] bg-[var(--share-box-on-card)] p-4">
+    <div className="mt-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)] items-center gap-2 rounded-[18px] bg-[var(--share-box-on-card)] p-3 sm:grid-cols-2 sm:gap-3 sm:p-4">
       <div><p className="text-xs text-[var(--share-muted)]">첫 시험</p>
         <p className="mt-1 text-[24px] font-bold tabular-nums">{original.correct} / {original.total}</p></div>
-      <div><p className="text-xs text-[var(--share-muted)]">{passed?'결과':label}</p>
+      <div><p className="text-xs text-[var(--share-muted)]">{passed?'최종 결과':label}</p>
         <p className="mt-1 flex items-center gap-1 text-sm font-bold text-[var(--share-blue-deep)]">
-          {passed?<><Check size={16} className="shrink-0" aria-hidden="true"/>{label}</>:latest.status==='조교 확인 중'?'판정 대기':latest.correct===null?left+'문항':('남은 오답 '+left+'개')}</p></div>
+          {passed?<><Check size={16} className="shrink-0" aria-hidden="true"/>{label}</>:latest.status==='조교 확인 중'?'판정 대기':latest.correct===null?left+'문항':('남은 오답 '+left+'개')}</p>
+        {score&&<p className="mt-1 text-base font-bold tabular-nums">{score}개 정답</p>}</div>
     </div>
     {errors.size>0&&<div className="mt-3 grid gap-2">
       <span className="text-xs font-semibold">단어 복습 · {Array.from(errors.values()).filter(item=>item.done).length}/{errors.size}개 완료</span>
