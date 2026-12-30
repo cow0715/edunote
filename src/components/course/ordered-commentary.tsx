@@ -100,7 +100,9 @@ export function OrderedCommentary({blocks, styles, question, mine, showOwnAnswer
           return <div className={css.verdict} key={i} data-correct={row.correct || undefined} data-picked={pickedWrong || undefined}>
             {row.no && <b>{row.no}</b>}
             <div>{(row.correct || pickedWrong)&&<span className={css.verdictLabel}>{row.correct?'정답':'시험에서 고른 오답'}</span>}
-              {[row.en,row.ko,row.why].map((v,j)=>v && <p key={j}>{rich(v)}</p>)}</div>
+              {row.en && <p>{rich(row.en)}</p>}
+              {row.ko && (row.role==='step' && !row.no ? <h4>{rich(row.ko)}</h4> : <p>{rich(row.ko)}</p>)}
+              {row.why && <p>{rich(row.why)}</p>}</div>
           </div>
         })
         break

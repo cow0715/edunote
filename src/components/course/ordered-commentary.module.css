@@ -12,6 +12,8 @@
 .sheet td { vertical-align:baseline; padding:0 .35em .15em 0 }
 .sheet .fx,.sheet .verdict { display:grid; grid-template-columns:auto minmax(0,1fr); gap:.45em; padding:.2em 0 }
 .sheet .verdict>div:only-child { grid-column:1/-1 }
+.sheet .verdict h4 { margin-bottom:.3rem }
+.sheet .verdict h4 [data-style] { font-weight:inherit !important }
 .sheet .verdict[data-correct]>b { color:#9e4410 }
 .sheet [data-type=chips] .items,.items[data-layout=inline] { display:flex; flex-wrap:wrap; gap:.3em }
 .sheet [data-type=chips] .items>div { padding:.12em .42em }
