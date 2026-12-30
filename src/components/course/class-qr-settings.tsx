@@ -30,7 +30,7 @@ export function ClassQrSettings({ classId, name }: { classId: string; name: stri
       window.history.replaceState(window.history.state,'',url)
     }
   }}>
-    <DialogTrigger asChild><Button data-admin-tour="qr" size="sm" className="min-h-12 sm:min-h-10"><QrCode aria-hidden/>출석·등록 QR</Button></DialogTrigger>
+    <DialogTrigger asChild><Button data-admin-tour="qr" variant="secondary" className="min-h-13 gap-1 bg-[var(--share-blue-bg)] text-[15px] text-[var(--share-blue-deep)] hover:bg-[var(--share-blue-bg)]/80 has-[>svg]:px-2 sm:min-h-12 sm:has-[>svg]:px-4"><QrCode aria-hidden/>출석·등록 QR</Button></DialogTrigger>
     <DialogContent aria-describedby={undefined} showCloseButton={false}
       className="grid max-h-[94dvh] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden border-0 p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-[24px] sm:max-w-[460px]">
       <div className="flex items-start justify-between gap-2 px-5 pt-5">

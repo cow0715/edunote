@@ -19,13 +19,15 @@ type Props = {
   onEdit: (period: ClassPeriod) => void
   onSetDefault: (period: ClassPeriod) => void
   onDelete: (period: ClassPeriod) => void
+  tools?: React.ReactNode
   loading?: boolean
   error?: boolean
   onRetry: () => void
 }
 
-export function ClassPeriodControls({ className, periods, weeks, value, onValueChange, onCreate, onEdit, onSetDefault, onDelete, loading, error, onRetry }: Props) {
+export function ClassPeriodControls({ className, periods, weeks, value, onValueChange, onCreate, onEdit, onSetDefault, onDelete, loading, error, onRetry, tools }: Props) {
   const [open, setOpen] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const selected = periods.find(period => period.id === value)
   const shared = periods.find(period => period.is_current)
   const count = selected ? weeks.filter(week => isWeekInPeriod(week, selected)).length : weeks.length
@@ -45,11 +47,11 @@ export function ClassPeriodControls({ className, periods, weeks, value, onValueC
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-    <section className="mb-6 border-b pb-5" aria-label="학습기간">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="mr-1 hidden text-sm text-gray-500 sm:inline">학습기간</span>
+    <section aria-label="학습기간">
+      <div className="flex items-center gap-1">
+        <h2 data-admin-tour="calendar" className="mr-auto shrink-0 text-lg font-bold">수업 일정</h2>
         <Select value={value} onValueChange={onValueChange} disabled={loading}>
-          <SelectTrigger aria-label="조회할 학습기간" className="h-11 w-0 min-w-0 flex-1 rounded-xl border-0 bg-gray-100 font-semibold shadow-none sm:w-auto sm:min-w-36 sm:max-w-sm sm:flex-none">
+          <SelectTrigger aria-label="조회할 학습기간" className="h-11 min-w-0 max-w-[48%] border-0 bg-transparent px-2 font-semibold shadow-none">
             <SelectValue placeholder="불러오는 중…" />
           </SelectTrigger>
           <SelectContent className="shadow-none">
@@ -57,12 +59,21 @@ export function ClassPeriodControls({ className, periods, weeks, value, onValueC
             <SelectItem value="all">전체 기간</SelectItem>
           </SelectContent>
         </Select>
-        <SheetTrigger asChild><Button variant="ghost" className="ml-auto h-11 shrink-0 rounded-xl" disabled={loading}>기간 관리</Button></SheetTrigger>
+        {tools && <Button variant="ghost" size="icon" className="size-11" aria-label="일정 관리"
+          aria-expanded={expanded} aria-controls="schedule-tools" onClick={() => setExpanded(!expanded)}>
+          <MoreHorizontal aria-hidden />
+        </Button>}
       </div>
-      {!loading && <p className="mt-2 text-xs leading-5 text-gray-500" aria-live="polite">
+      <div id="schedule-tools" hidden={!!tools && !expanded}>
+        <div className="flex flex-wrap items-center gap-2 py-2">
+          <SheetTrigger asChild><Button variant="outline" size="sm" className="min-h-11" disabled={loading}>기간 관리</Button></SheetTrigger>
+          {tools}
+        </div>
+      </div>
+      {!loading && <p className="mb-2 text-xs leading-5 text-muted-foreground wrap-anywhere" aria-live="polite">
         {selected ? `${selected.start_date.replaceAll('-', '.')} ~ ${selected.end_date?.replaceAll('-', '.') ?? '종료일 미정'} · ` : ''}수업 {count}회
         {shared && selected?.id !== shared.id && <span className="block sm:ml-3 sm:inline">학부모 공유 기본은 {shared.label}</span>}
-        {!shared && <span className="block">공유 기본 기간이 없어요. 기간 관리에서 지정해 주세요.</span>}
+        {!shared && (expanded || !tools) && <span className="block">공유 기본 기간이 없어요. 기간 관리에서 지정해 주세요.</span>}
       </p>}
 
         <SheetContent className="w-full overflow-y-auto shadow-none sm:max-w-md" showCloseButton={false}>

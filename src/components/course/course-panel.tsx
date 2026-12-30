@@ -5,7 +5,6 @@ import { createContext, useContext, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 
 type Loader = typeof import('@/app/course/load-panel').loadCoursePanel
 const CourseLoader = createContext<Loader | null>(null)
@@ -22,7 +21,7 @@ export function AssistantSheetPanel({children}: {children: React.ReactNode}) {
 const RefreshPanel = createContext<(() => void) | null>(null)
 export const usePanelRefresh = () => useContext(RefreshPanel)
 
-type Props = { classId: string; weekId?: string; tab: 'prep' | 'work' | 'account' | 'vocab' | 'mock' | 'results' }
+type Props = { classId: string; weekId?: string; tab: 'prep' | 'work' | 'vocab' | 'mock' | 'results' }
 
 export function CoursePanel({ classId, weekId, tab }: Props) {
   const loadCoursePanel = useContext(CourseLoader)
@@ -39,7 +38,7 @@ export function CoursePanel({ classId, weekId, tab }: Props) {
     refetchOnWindowFocus: false,
   })
   if (panel.isPending) return <div role="status" className="grid gap-3 p-4 text-sm text-muted-foreground">
-    {({prep:'시험 준비 상태',work:'숙제·질문',results:'학생별 현황',mock:'모의고사',account:'계정',vocab:'단어 시험'})[tab]} 불러오는 중…
+    {({prep:'시험 준비 상태',work:'숙제·질문',results:'학생별 현황',mock:'모의고사',vocab:'단어 시험'})[tab]} 불러오는 중…
     {(tab==='prep'?[1]:[1,2,3]).map(i=><div key={i} className="h-14 rounded-xl bg-muted motion-safe:animate-pulse"/>)}
   </div>
   if (panel.isError&&!panel.data) return <AlertMessage as="div">수업 정보를 불러오지 못했습니다. <Button variant="outline" onClick={() => panel.refetch()}>다시 시도</Button></AlertMessage>
@@ -50,19 +49,6 @@ export function CoursePanel({ classId, weekId, tab }: Props) {
       {panel.data}
     </div>
   </RefreshPanel.Provider>
-}
-
-export function CourseDialog({ classId }: { classId: string }) {
-  const open = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('panel') === 'account'
-  return <Dialog defaultOpen={open}>
-    <DialogTrigger asChild><Button data-admin-tour="accounts" variant="outline" size="sm">계정 관리</Button></DialogTrigger>
-    <DialogContent aria-describedby={undefined} className="flex max-h-[90dvh] flex-col overflow-hidden sm:max-w-3xl">
-      <DialogHeader><DialogTitle>학생 · 조교 계정 관리</DialogTitle></DialogHeader>
-      <div className="min-h-0 overflow-y-auto overscroll-contain">
-        <CoursePanel classId={classId} tab="account"/>
-      </div>
-    </DialogContent>
-  </Dialog>
 }
 
 export function VocabControls({classId, weekId, visible, reload}: {

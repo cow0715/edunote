@@ -2,26 +2,22 @@
 import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 import { ViewStatus } from '@/components/ui/view-status'
-import { toast } from '@/components/ui/feedback'
 import { NativeSelect } from '@/components/ui/native-select'
 
 import {AdminTour} from '@/components/course/admin-tour'
 import {directPortalEnabled} from '@/lib/direct-portal'
 
 import { ClassAssistants } from '@/app/(admin)/assistants/assistant-manager'
-import { CourseDialog } from '@/components/course/course-panel'
 import { ClassQrSettings } from '@/components/course/class-qr-settings'
 import { use, useRef, useState } from 'react'
-import { errorMessage, runOrReport } from '@/lib/async-ui'
 import Link from 'next/link'
 import {
   ChevronLeft,
   ChevronRight,
-  Download,
+  Users,
   Link as LinkIcon,
   MoreHorizontal,
   Plus,
-  Printer,
   RefreshCw,
   UserMinus,
   UserPlus,
@@ -69,9 +65,10 @@ function buildDateWeekMap(weeks: Week[]): Map<string, string> {
   return map
 }
 
-function todayLocalStr() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const koreanDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' })
+
+function todayKorea() {
+  return koreanDate.format(new Date())
 }
 
 function dateKeyToDay(date: string) {
@@ -110,48 +107,6 @@ type PeriodDraft = {
   isCurrent: boolean
 }
 
-type ClassVocabExportWord = {
-  id: string
-  week_id: string
-  number: number
-  passage_label: string | null
-  english_word: string
-  part_of_speech: string | null
-  correct_answer: string | null
-  synonyms: string[] | null
-  antonyms: string[] | null
-  derivatives: string | null
-  example_sentence: string | null
-  example_translation: string | null
-}
-
-type ClassVocabExportData = {
-  weeks: Pick<Week, 'id' | 'class_id' | 'week_number' | 'start_date'>[]
-  words: ClassVocabExportWord[]
-}
-
-function csvEscape(value: unknown) {
-  const text = Array.isArray(value) ? value.join(', ') : String(value ?? '')
-  return `"${text.replace(/"/g, '""')}"`
-}
-
-function sanitizeFileName(value: string) {
-  return value.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'vocab'
-}
-
-function formatVocabList(values: string[] | null | undefined) {
-  return (values ?? []).filter(Boolean).join(', ')
-}
-
-function escapeHtml(value: unknown) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-}
-
 // ── 달력 컴포넌트 (pointer events 드래그) ─────────────────────────────────────
 function ClassCalendar({
   classStartDate,
@@ -170,18 +125,17 @@ function ClassCalendar({
   classId: string
   onDrop: (weekId: string, newDate: string) => void
 }) {
+  const today = todayKorea()
   const [year, setYear] = useState(() => {
-    const today = todayLocalStr()
     const s = classStartDate.slice(0, 10)
     const e = classEndDate.slice(0, 10)
-    if (today >= s && today <= e) return new Date().getFullYear()
+    if (today >= s && today <= e) return Number(today.slice(0, 4))
     return parseInt((initialDate ?? classStartDate).slice(0, 4), 10)
   })
   const [month, setMonth] = useState(() => {
-    const today = todayLocalStr()
     const s = classStartDate.slice(0, 10)
     const e = classEndDate.slice(0, 10)
-    if (today >= s && today <= e) return new Date().getMonth() + 1
+    if (today >= s && today <= e) return Number(today.slice(5, 7))
     return parseInt((initialDate ?? classStartDate).slice(5, 7), 10)
   })
 
@@ -217,7 +171,6 @@ function ClassCalendar({
   const toDateStr = (d: number) =>
     `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`
 
-  const today = todayLocalStr()
   const rangeStart = classStartDate.slice(0, 10)
   const rangeEnd = classEndDate.slice(0, 10)
 
@@ -254,8 +207,8 @@ function ClassCalendar({
   const hasLessons = cells.some(day => day && dateWeekMap.has(toDateStr(day)))
 
   return (
-    <div className="@container">
-      <div className="mb-3 flex items-center justify-between">
+    <div>
+      <div className="mb-3 flex items-center justify-center gap-4">
         <Button size="icon" variant="ghost" className="size-11" aria-label="이전 달" onClick={prev} disabled={!canPrev}>
           <ChevronLeft aria-hidden="true" />
         </Button>
@@ -265,13 +218,12 @@ function ClassCalendar({
         </Button>
       </div>
 
-      {/* 7열에 44px씩 확보할 수 없는 폭에서는 수업일만 목록으로 표시한다. */}
-      <div className="flex flex-col gap-y-1 @min-[19.25rem]:grid @min-[19.25rem]:grid-cols-7">
+      <div className="grid grid-cols-7 gap-y-1">
         {DOW.map(day => (
-          <div key={day} aria-hidden="true" className="hidden pb-1 text-center text-xs font-medium text-muted-foreground @min-[19.25rem]:block">{day}</div>
+          <div key={day} aria-hidden="true" className="pb-1 text-center text-xs font-medium text-muted-foreground">{day}</div>
         ))}
         {cells.map((day, i) => {
-          if (!day) return <div key={`empty-${i}`} className="hidden @min-[19.25rem]:block" />
+          if (!day) return <div key={`empty-${i}`} />
           const date = toDateStr(day)
           const weekId = dateWeekMap.get(date)
           const isToday = date === today
@@ -302,13 +254,12 @@ function ClassCalendar({
                   // 드롭 직후 합성된 클릭만 막고 Enter로 여는 링크는 유지한다.
                   if (suppressClick.current && e.detail > 0) e.preventDefault()
                 }}
-                className="flex min-h-11 min-w-11 items-center gap-2 rounded-xl px-2 text-sm font-medium select-none hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring @min-[19.25rem]:touch-none @min-[19.25rem]:justify-center @min-[19.25rem]:px-0"
-              >
-                <span className={`flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground
+                className={`mx-0.5 flex min-h-12 flex-col items-center justify-center rounded-xl text-sm font-semibold select-none touch-none focus-visible:outline-2 focus-visible:outline-ring hover:brightness-95
                   ${draggingWeekId === weekId ? 'opacity-50' : ''}
-                  ${isToday ? 'ring-2 ring-primary ring-offset-2 ring-offset-card' : ''}`}>{day}</span>
-                <span className="min-w-0 break-words @min-[19.25rem]:hidden">{DOW[i % 7]}요일 · {label}</span>
-                <ChevronRight className="ml-auto size-4 shrink-0 text-muted-foreground @min-[19.25rem]:hidden" aria-hidden="true" />
+                  ${isToday ? 'bg-[var(--share-blue-solid)] text-white' : 'bg-[var(--share-blue-bg)] text-[var(--share-blue-deep)]'}`}
+              >
+                {day}
+                <span className="text-xs">{label?.split(' ').at(-1)}</span>
               </Link>
             )
           }
@@ -317,7 +268,7 @@ function ClassCalendar({
               key={date}
               data-date={inRange ? date : undefined}
               aria-hidden="true"
-              className="hidden min-h-11 items-center justify-center @min-[19.25rem]:flex"
+              className="flex min-h-12 items-center justify-center"
             >
               <span className={`flex size-7 items-center justify-center rounded-full text-xs select-none
                 ${dropTarget === date ? 'bg-primary text-primary-foreground' :
@@ -331,7 +282,7 @@ function ClassCalendar({
       {!hasLessons && <p className="py-3 text-center text-sm text-muted-foreground">이달에는 수업이 없어요.</p>}
       <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
         {draggingWeekId ? `${weekLabelMap.get(draggingWeekId)} 수업을 옮길 날짜에서 놓으세요.` : (
-          <>수업일을 누르면 해당 수업이 열려요.<span className="hidden @min-[19.25rem]:inline"> 빈 날짜로 끌어서 수업일을 바꿀 수 있어요.</span></>
+          <>수업일을 누르면 해당 수업이 열려요. 빈 날짜로 끌어서 수업일을 바꿀 수 있어요.</>
         )}
       </p>
     </div>
@@ -356,7 +307,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
     semester: '1',
     examType: 'other' as 'midterm' | 'final' | 'other',
     label: '수능 과정',
-    startDate: todayLocalStr(),
+    startDate: todayKorea(),
   })
 
   const { data: cls, isLoading: classLoading } = useQuery({
@@ -364,14 +315,15 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
     queryFn: () => fetchClass(classId),
   })
   const { data: classStudents = [],isError:studentsError,isLoading:studentsLoading,refetch:reloadStudents } = useClassStudents(classId)
-  const [rosterOpen,setRosterOpen]=useState(false)
+  const [rosterOpen, setRosterOpen] = useState(false)
+  const [classTools, setClassTools] = useState(false)
   const [rosterName,setRosterName]=useState('')
   const largeRoster=classStudents.length>12
   const rosterTerm=largeRoster?rosterName.replace(/\s/g,'').toLowerCase():''
   const visibleRoster=(classStudents as ClassStudent[]).filter(row=>!rosterTerm||row.student?.name?.replace(/\s/g,'').toLowerCase().includes(rosterTerm))
 
   const { data: allStudents = [] } = useStudents()
-  const { data: weeks = [] } = useWeeks(classId)
+  const { data: weeks = [], isLoading: weeksLoading, isError: weeksError, refetch: reloadWeeks } = useWeeks(classId)
   const { data: periods = [], isLoading: periodsLoading, isError: periodsError, refetch: refetchPeriods } = useClassPeriods(classId)
   const addStudent = useAddClassStudent(classId)
   const removeStudent = useRemoveClassStudent(classId)
@@ -387,7 +339,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
   const unenrolled = (allStudents as Student[]).filter((s) => !enrolledIds.has(s.id))
 
   function handleRemoveClick(studentId: string, name: string) {
-    setRemoveTarget({ studentId, name, leftAt: todayLocalStr() })
+    setRemoveTarget({ studentId, name, leftAt: todayKorea() })
   }
 
   function confirmRemove() {
@@ -411,11 +363,9 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
   if (classLoading) return <div role="status" aria-label="수업 불러오는 중" className="h-8 w-48 rounded bg-[var(--share-box)] motion-safe:animate-pulse" />
   if (!cls) return <p className="text-sm text-muted-foreground">수업을 찾을 수 없습니다</p>
 
-  const className = cls.name
+  const today = todayKorea()
   const scheduleDays = cls.schedule_days ?? []
-  const scheduleLabel = scheduleDays.length > 0
-    ? `주 ${scheduleDays.length}회 (${scheduleDays.map((d) => DAY_LABEL[d] ?? d).join('·')})`
-    : '요일 미설정'
+  const scheduleLabel = `주 ${scheduleDays.length}회 (${scheduleDays.map((d) => DAY_LABEL[d] ?? d).join('·')})`
 
   const dateWeekMap = buildDateWeekMap(weeks as Week[])
   const weekDisplayMap = buildWeekDisplayMap(weeks as Week[], periods)
@@ -425,7 +375,6 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
   ]))
   const currentPeriod = periods.find((p) => p.is_current)
   const selectedPeriod = viewPeriodId === 'all' ? undefined : periods.find(p => p.id === viewPeriodId) ?? currentPeriod
-  const visibleWeeks = selectedPeriod ? weeks.filter(week => isWeekInPeriod(week, selectedPeriod)) : weeks
   const latestPeriod = [...periods].sort((a, b) => b.start_date.localeCompare(a.start_date))[0]
   const orderedPeriods = [...periods].sort((a, b) => {
     const byDate = a.start_date.localeCompare(b.start_date)
@@ -467,13 +416,12 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
   }
 
   function suggestedStartDate() {
-    const today = todayLocalStr()
     return sortedClassWeeks.find((week) => (week.start_date ?? '') >= today)?.start_date ?? today
   }
 
   const periodImpact = getPeriodImpact(periodForm.startDate)
   const periodStartNotAfterLatest = !!latestPeriod && periodForm.startDate <= latestPeriod.start_date
-  const quickStartWeeks = sortedClassWeeks.filter((week) => (week.start_date ?? '') >= todayLocalStr()).slice(0, 6)
+  const quickStartWeeks = sortedClassWeeks.filter((week) => (week.start_date ?? '') >= today).slice(0, 6)
 
   function openCreatePeriod() {
     setPeriodForm({
@@ -538,358 +486,174 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
     })
   }
 
-  async function loadClassVocabExport() {
-    const res = await fetch(`/api/classes/${classId}/vocab-words`)
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? '단어장을 불러올 수 없습니다')
-    return res.json() as Promise<ClassVocabExportData>
-  }
-
-  function getExportVocabRows(data: ClassVocabExportData) {
-    const exportWeekIds = new Set(visibleWeeks.map(week => week.id))
-    const weekById = new Map(data.weeks.map((week) => [week.id, week]))
-    return data.words
-      .filter((word) => exportWeekIds.has(word.week_id))
-      .map((word) => {
-        const week = weekById.get(word.week_id)
-        const display = week ? (weekDisplayMap.get(week.id)?.displayLabel ?? `${week.week_number}주차`) : ''
-        return { word, week, display }
-      })
-      .sort((a, b) => {
-        const byDate = (a.week?.start_date ?? '').localeCompare(b.week?.start_date ?? '')
-        if (byDate !== 0) return byDate
-        const byWeek = (a.week?.week_number ?? 0) - (b.week?.week_number ?? 0)
-        return byWeek !== 0 ? byWeek : a.word.number - b.word.number
-      })
-  }
-
-  async function downloadClassVocabCsv() {
-    await runOrReport(async () => {
-      const data = await loadClassVocabExport()
-      const rows = getExportVocabRows(data)
-      if (rows.length === 0) {
-        toast.error('다운로드할 단어장이 없습니다.')
-        return
-      }
-      const header = ['주차', '수업일', '지문', '번호', '본문 단어', '품사', '본문 의미', '문맥 동의어', '반의어', '파생어/변형 주의', '예문', '예문 해석']
-      const csvRows = rows.map(({ word, week, display }) => [
-        display,
-        week?.start_date ?? '',
-        word.passage_label ?? '',
-        word.number,
-        word.english_word,
-        word.part_of_speech ?? '',
-        word.correct_answer ?? '',
-        formatVocabList(word.synonyms),
-        formatVocabList(word.antonyms),
-        word.derivatives ?? '',
-        word.example_sentence ?? '',
-        word.example_translation ?? '',
-      ].map(csvEscape).join(','))
-      const csv = ['\uFEFF' + header.map(csvEscape).join(','), ...csvRows].join('\r\n')
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = sanitizeFileName(`${className}_${selectedPeriod?.label ?? '전체'}_단어장`) + '.csv'
-      a.click()
-      URL.revokeObjectURL(url)
-    }, (error) => toast.error(errorMessage(error, '단어장 다운로드에 실패했습니다.')))
-  }
-
-  async function printClassVocab() {
-    await runOrReport(async () => {
-      const data = await loadClassVocabExport()
-      const rows = getExportVocabRows(data)
-      if (rows.length === 0) {
-        toast.error('인쇄할 단어장이 없습니다.')
-        return
-      }
-      const title = `${className} ${selectedPeriod?.label ?? '전체'} 단어장`
-      const htmlRows = rows.map(({ word, week, display }) => `
-        <tr>
-          <td>${escapeHtml(display)}</td>
-          <td>${escapeHtml(week?.start_date ?? '')}</td>
-          <td>${escapeHtml(word.passage_label ?? '')}</td>
-          <td>${escapeHtml(word.number)}</td>
-          <td class="word">${escapeHtml(word.english_word)}</td>
-          <td>${escapeHtml(word.part_of_speech ?? '')}</td>
-          <td>${escapeHtml(word.correct_answer ?? '')}</td>
-          <td>${escapeHtml(formatVocabList(word.synonyms))}</td>
-          <td>${escapeHtml(formatVocabList(word.antonyms))}</td>
-          <td>${escapeHtml(word.derivatives ?? '')}</td>
-        </tr>
-      `).join('')
-      const printWindow = window.open('', '_blank')
-      if (!printWindow) {
-        toast.error('팝업을 허용한 뒤 다시 시도해 주세요.')
-        return
-      }
-      printWindow.document.write(`
-        <!doctype html>
-        <html lang="ko">
-          <head>
-            <meta charset="utf-8" />
-            <title>${escapeHtml(title)}</title>
-            <style>
-              body { font-family: Arial, "Noto Sans KR", sans-serif; margin: 24px; color: #111827; }
-              h1 { margin: 0 0 6px; font-size: 22px; }
-              p { margin: 0 0 18px; color: #6b7280; font-size: 12px; }
-              table { width: 100%; border-collapse: collapse; font-size: 11px; }
-              th, td { border: 1px solid #e5e7eb; padding: 6px 7px; vertical-align: top; }
-              th { background: #eff6ff; color: #1d4ed8; text-align: left; }
-              .word { font-weight: 700; color: #111827; }
-              @media print { body { margin: 12mm; } }
-            </style>
-          </head>
-          <body>
-            <h1>${escapeHtml(title)}</h1>
-            <p>${rows.length}개 단어</p>
-            <table>
-              <thead>
-                <tr>
-                  <th>주차</th><th>수업일</th><th>지문</th><th>번호</th><th>본문 단어</th><th>품사</th><th>본문 의미</th><th>문맥 동의어</th><th>반의어</th><th>파생어/변형 주의</th>
-                </tr>
-              </thead>
-              <tbody>${htmlRows}</tbody>
-            </table>
-          </body>
-        </html>
-      `)
-      printWindow.document.close()
-      printWindow.focus()
-      printWindow.print()
-    }, (error) => toast.error(errorMessage(error, '단어장 인쇄에 실패했습니다.')))
-  }
+  // 기간 선택은 일정 조회에만 적용한다. 이전 기간을 보는 중에도 오늘 수업은 바로 열 수 있다.
+  const upcoming = sortedClassWeeks.find(week => (week.start_date ?? '') >= today)
+  const focusWeek = upcoming ?? sortedClassWeeks.at(-1)
+  const focusBadge = !upcoming ? '최근' : upcoming.start_date === today ? '오늘' : '다음'
+  const focusLabel = upcoming ? `${focusBadge} 수업` : '지난 수업'
+  const hasQr = directPortalEnabled && !cls.archived_at && cls.learning_mode === 'csat'
 
   return (
-    <div className="course-workspace [&_[data-slot=select-trigger]]:min-h-11">
-      {/* 헤더 */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <div className="course-workspace mx-auto max-w-4xl [&_[data-slot=select-trigger]]:min-h-11">
+      <div className="mb-2 flex items-center justify-between">
         <Button variant="ghost" size="sm" className="min-h-11" asChild>
-          <Link href="/dashboard">
-            <ChevronLeft className="h-4 w-4" />
-            수업 목록
-          </Link>
+          <Link href="/dashboard"><ChevronLeft aria-hidden />수업 목록</Link>
         </Button>
-        {!cls.archived_at&&<ClassAssistants classId={classId} name={cls.name}/>}
+        <Button variant="ghost" size="icon" className="size-11" aria-label="반 관리" aria-expanded={classTools}
+          aria-controls="class-tools" onClick={() => setClassTools(!classTools)}>
+          <MoreHorizontal aria-hidden />
+        </Button>
       </div>
-
-      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <div className="min-w-0 wrap-anywhere">
-          <div className="flex flex-wrap items-center gap-2"><h1 className="text-page font-bold text-foreground">{cls.name}</h1><AdminTour page="classroom"/></div>
-          {cls.description && <p className="mt-1 text-sm text-muted-foreground">{cls.description}</p>}
-          <p className="mt-1 text-xs text-muted-foreground">
-            {new Date(cls.start_date).toLocaleDateString('ko-KR')} ~{' '}
-            {new Date(cls.end_date).toLocaleDateString('ko-KR')}
-            <span className="ml-2">{scheduleLabel}</span>
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2 [&_button]:min-h-11">
-          <Button variant="outline" size="sm" disabled={periodsLoading || periodsError} onClick={downloadClassVocabCsv}>
-            <Download className="h-4 w-4" />
-            {selectedPeriod ? '선택 기간 단어 CSV' : '전체 단어 CSV'}
-          </Button>
-          <Button variant="outline" size="sm" disabled={periodsLoading || periodsError} onClick={printClassVocab}>
-            <Printer className="h-4 w-4" />
-            {selectedPeriod ? '선택 기간 단어 인쇄' : '전체 단어 인쇄'}
-          </Button>
+      <div id="class-tools" hidden={!classTools}>
+        <div className="mb-3 flex flex-wrap justify-end gap-2">
+          {!cls.archived_at && <ClassAssistants classId={classId} name={cls.name} />}
+          <AdminTour page="classroom" />
         </div>
       </div>
+      <h1 className="text-page font-bold wrap-anywhere">{cls.name}</h1>
+      {cls.description && <p className="mt-1 text-sm text-muted-foreground wrap-anywhere">{cls.description}</p>}
+      <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+        <span>{new Date(cls.start_date).toLocaleDateString('ko-KR')} ~ {new Date(cls.end_date).toLocaleDateString('ko-KR')}</span>
+        {scheduleDays.length > 0 && <span>{scheduleLabel}</span>}
+      </p>
 
-      <ClassPeriodControls
-        className={className}
-        periods={periods}
-        weeks={weeks}
-        value={selectedPeriod?.id ?? 'all'}
-        onValueChange={setViewPeriodId}
-        onCreate={openCreatePeriod}
-        onEdit={openEditPeriod}
-        onSetDefault={setActivatePeriodTarget}
-        onDelete={setDeletePeriodTarget}
-        loading={periodsLoading}
-        error={periodsError}
-        onRetry={() => void refetchPeriods()}
-      />
-
-      {/* 학생 섹션 */}
-      <div className="mb-4 rounded-panel bg-card p-4 sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-bold">
-            학생 {!studentsLoading&&!studentsError&&<span className="text-sm font-medium text-muted-foreground">{classStudents.length}명</span>}
-          </h2>
-          <div className="flex flex-wrap gap-2 [&_button]:min-h-11">
-            {directPortalEnabled && !cls.archived_at && cls.learning_mode === 'csat' &&
-              <ClassQrSettings key={classId} classId={classId} name={cls.name} />}
-            {!cls.archived_at && <CourseDialog classId={classId} />}
-            <Button data-admin-tour="add" size="sm" variant="outline" onClick={() => setAddOpen(true)}>
-              <UserPlus aria-hidden="true" />
-              학생 추가
-            </Button>
-          </div>
-        </div>
-
-        {studentsError?<AlertMessage as="div" className="flex flex-wrap items-center gap-2 text-sm">수강생 명단을 불러오지 못했어요.<Button variant="outline" onClick={()=>void reloadStudents()}>다시 조회</Button></AlertMessage>
-          :studentsLoading?<p role="status" className="py-3 text-sm text-muted-foreground">수강생을 확인하고 있어요…</p>
-          :classStudents.length === 0 ? (
-          <p className="py-3 text-center text-sm text-muted-foreground">수강 학생이 없어요</p>
-        ) : (
-          <>
-          {largeRoster&&<div className="mb-3 flex flex-wrap items-center gap-2">
-            <FieldInput type="search" value={rosterName} onChange={event=>setRosterName(event.target.value)} aria-label="수강생 이름 검색" placeholder="수강생 이름 검색"
-              className="min-h-11 min-w-0 flex-1 basis-36 rounded-xl bg-[var(--share-box-on-card)] px-3 text-base sm:max-w-xs sm:text-sm"/>
-            {rosterTerm?<span role="status" className="text-sm text-muted-foreground">검색 결과 {visibleRoster.length}명</span>:
-              <Button variant="ghost" aria-expanded={rosterOpen} aria-controls="class-members" className="min-h-11 px-3" onClick={()=>setRosterOpen(!rosterOpen)}>
-                {rosterOpen?'명단 접기':'전체 명단 보기'}
-              </Button>}
-          </div>}
-          <div id="class-members" className="flex flex-wrap gap-2">
-            {(largeRoster&&!rosterTerm&&!rosterOpen?visibleRoster.slice(0,6):visibleRoster).map((cs) => (
-              <div key={cs.id} className="flex max-w-full items-center gap-1.5 rounded-xl bg-[var(--share-box-on-card)] pl-2 text-sm">
-                <div aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground">
-                  {cs.student?.name[0]}
-                </div>
-                <span className="min-w-0 font-medium wrap-anywhere">{cs.student?.name || '이름 없음'}</span>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="size-11 rounded-full data-[state=open]:bg-accent"
-                      aria-label={`${cs.student?.name || '이름 없음'} 학생 관리`}
-                    >
-                      <MoreHorizontal aria-hidden="true" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    {!directPortalEnabled && cs.student?.share_token && (
-                      <DropdownMenuItem asChild className="min-h-11 cursor-pointer">
-                        <a href={`/share/${cs.student.share_token}`} target="_blank" rel="noreferrer">
-                          <LinkIcon aria-hidden="true" />
-                          학부모 공유 페이지<span className="sr-only"> (새 창)</span>
-                        </a>
-                      </DropdownMenuItem>
-                    )}
-                    <DropdownMenuItem
-                      variant="destructive"
-                      className="min-h-11 cursor-pointer"
-                      onSelect={() => handleRemoveClick(cs.student_id, cs.student?.name || '이름 없음')}
-                    >
-                      <UserMinus aria-hidden="true" />
-                      퇴원 처리
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            ))}
-          </div>
-          </>
-        )}
-      </div>
-
-      {/* 달력 섹션 */}
-      <div className="rounded-panel bg-card p-4">
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          <h2 data-admin-tour="calendar" className="mr-auto text-base font-bold">수업 일정</h2>
-          {scheduledWeeks.length > 0 && (
-            <Dialog
-              open={!!moveDraft}
-              onOpenChange={open => {
-                if (!moveWeekDate.isPending) setMoveDraft(open ? { weekId: '', date: '' } : null)
-              }}
-            >
-              <DialogTrigger asChild>
-                <Button variant="outline" size="sm" className="min-h-11">수업일 변경</Button>
-              </DialogTrigger>
-              <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-sm" showCloseButton={false}>
-                <DialogHeader>
-                  <DialogTitle>수업일 변경</DialogTitle>
-                  <DialogDescription>수업일을 바꾸면 날짜순으로 주차가 다시 정렬돼요.</DialogDescription>
-                </DialogHeader>
-                {moveDraft && (
-                  <form
-                    className="min-w-0 space-y-4"
-                    onSubmit={event => {
-                      event.preventDefault()
-                      if (!canMove || moveWeekDate.isPending) return
-                      moveWeekDate.mutate(moveDraft, { onSuccess: () => setMoveDraft(null) })
-                    }}
-                  >
-                    <div className="space-y-2">
-                      <Label htmlFor="move-week">변경할 수업</Label>
-                      <NativeSelect
-                        id="move-week"
-                        required
-                        value={moveDraft.weekId}
-                        onChange={event => setMoveDraft({ ...moveDraft, weekId: event.target.value })}
-                        disabled={moveWeekDate.isPending}
-                        className="h-11 w-full rounded-xl border border-input bg-background px-3 text-base focus-visible:outline-2 focus-visible:outline-ring sm:text-sm"
-                      >
-                        <option value="" disabled>수업일 선택</option>
-                        {scheduledWeeks.map(week => (
-                          <option key={week.id} value={week.id}>{formatDateWithDay(week.start_date)} · {weekLabelMap.get(week.id)}</option>
-                        ))}
-                      </NativeSelect>
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="move-date">새 수업일</Label>
-                      <Input
-                        id="move-date"
-                        type="date"
-                        min={calendarStart}
-                        max={calendarEnd}
-                        required
-                        value={moveDraft.date}
-                        onChange={event => setMoveDraft({ ...moveDraft, date: event.target.value })}
-                        disabled={moveWeekDate.isPending}
-                        aria-invalid={!!moveError}
-                        aria-describedby="move-help"
-                        className="min-h-11 min-w-0 text-base sm:text-sm"
-                      />
-                      <p id="move-help" aria-live="polite" className={`text-xs ${moveError ? 'text-destructive' : 'text-muted-foreground'}`}>
-                        {moveError || `${calendarStart} ~ ${calendarEnd} 중 빈 날짜를 선택하세요.`}
-                      </p>
-                    </div>
-                    <div className="flex justify-end gap-2">
-                      <Button type="button" variant="outline" className="min-h-11" disabled={moveWeekDate.isPending} onClick={() => setMoveDraft(null)}>취소</Button>
-                      <Button type="submit" className="min-h-11" disabled={!canMove || moveWeekDate.isPending}>
-                        {moveWeekDate.isPending ? '변경 중…' : '변경하기'}
-                      </Button>
-                    </div>
-                  </form>
-                )}
-              </DialogContent>
-            </Dialog>
-          )}
-          {scheduleDays.length > 0 && weeks.length > 0 && (
-            <div className="flex items-center gap-1.5">
-              <Select value={extendCount} onValueChange={setExtendCount}>
-                <SelectTrigger aria-label="추가할 수업 횟수" size="sm" className="min-h-11 w-[84px]">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {[1, 2, 4, 8, 12, 16].map((n) => (
-                    <SelectItem key={n} className="min-h-11" value={String(n)}>{n}회</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                size="sm"
-                variant="outline"
-                className="min-h-11"
-                aria-label={`수업 ${extendCount}회 추가`}
-                onClick={() => extendWeeks.mutate(parseInt(extendCount, 10))}
-                disabled={extendWeeks.isPending}
-              >
-                {extendWeeks.isPending
-                  ? <RefreshCw className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                  : <Plus className="mr-1.5 h-3.5 w-3.5" />}
-                추가
-              </Button>
+      <section aria-label="수업 바로가기" className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-panel bg-card px-4 py-5 sm:p-6">
+        {weeksLoading ? <p role="status">수업 일정을 확인하고 있어요…</p>
+          : weeksError ? <AlertMessage>수업 일정을 불러오지 못했어요. <Button variant="outline" onClick={() => void reloadWeeks()}>다시 조회</Button></AlertMessage>
+          : focusWeek?.start_date ? (
+            <div className="min-w-0 wrap-anywhere">
+              <h2 className="mb-1 text-sm font-bold text-[var(--share-blue-deep)]">{focusLabel}</h2>
+              <p className="text-xl font-bold tracking-tight sm:text-2xl">
+                {Number(focusWeek.start_date.slice(5, 7))}월 {Number(focusWeek.start_date.slice(8))}일 {dateKeyToDay(focusWeek.start_date)}요일
+                <span className="ml-2 text-base font-medium text-muted-foreground">· {weekLabelMap.get(focusWeek.id)}</span>
+              </p>
             </div>
+          ) : <p className="font-semibold">예정된 수업이 없어요</p>}
+        <div className="flex w-full flex-wrap gap-2 empty:hidden sm:w-auto [&>*]:flex-1 sm:[&>*]:flex-none">
+          {!weeksError && focusWeek && (
+            <Button asChild className="min-h-13 px-2 text-[15px] sm:min-h-12 sm:px-5">
+              <Link href={`/dashboard/${classId}/weeks/${focusWeek.id}`}>{focusLabel} 열기</Link>
+            </Button>
           )}
+          {hasQr && <ClassQrSettings key={classId} classId={classId} name={cls.name} />}
         </div>
+      </section>
 
-        {weeks.length === 0 ? (
+      <section className="mt-4 rounded-panel bg-card px-4 py-3 sm:px-6 sm:py-4">
+        <ClassPeriodControls
+          className={cls.name}
+          periods={periods}
+          weeks={weeks}
+          value={selectedPeriod?.id ?? 'all'}
+          onValueChange={setViewPeriodId}
+          onCreate={openCreatePeriod}
+          onEdit={openEditPeriod}
+          onSetDefault={setActivatePeriodTarget}
+          onDelete={setDeletePeriodTarget}
+          loading={periodsLoading}
+          error={periodsError}
+          onRetry={() => void refetchPeriods()}
+          tools={<>
+            {scheduledWeeks.length > 0 && (
+              <Dialog
+                open={!!moveDraft}
+                onOpenChange={open => {
+                  if (!moveWeekDate.isPending) setMoveDraft(open ? { weekId: '', date: '' } : null)
+                }}
+              >
+                <DialogTrigger asChild>
+                  <Button variant="outline" size="sm" className="min-h-11">수업일 변경</Button>
+                </DialogTrigger>
+                <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-sm" showCloseButton={false}>
+                  <DialogHeader>
+                    <DialogTitle>수업일 변경</DialogTitle>
+                    <DialogDescription>수업일을 바꾸면 날짜순으로 주차가 다시 정렬돼요.</DialogDescription>
+                  </DialogHeader>
+                  {moveDraft && (
+                    <form
+                      className="min-w-0 space-y-4"
+                      onSubmit={event => {
+                        event.preventDefault()
+                        if (!canMove || moveWeekDate.isPending) return
+                        moveWeekDate.mutate(moveDraft, { onSuccess: () => setMoveDraft(null) })
+                      }}
+                    >
+                      <div className="space-y-2">
+                        <Label htmlFor="move-week">변경할 수업</Label>
+                        <NativeSelect
+                          id="move-week"
+                          required
+                          value={moveDraft.weekId}
+                          onChange={event => setMoveDraft({ ...moveDraft, weekId: event.target.value })}
+                          disabled={moveWeekDate.isPending}
+                          className="h-11 w-full rounded-xl border border-input bg-background px-3 text-base focus-visible:outline-2 focus-visible:outline-ring sm:text-sm"
+                        >
+                          <option value="" disabled>수업일 선택</option>
+                          {scheduledWeeks.map(week => (
+                            <option key={week.id} value={week.id}>{formatDateWithDay(week.start_date)} · {weekLabelMap.get(week.id)}</option>
+                          ))}
+                        </NativeSelect>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="move-date">새 수업일</Label>
+                        <Input
+                          id="move-date"
+                          type="date"
+                          min={calendarStart}
+                          max={calendarEnd}
+                          required
+                          value={moveDraft.date}
+                          onChange={event => setMoveDraft({ ...moveDraft, date: event.target.value })}
+                          disabled={moveWeekDate.isPending}
+                          aria-invalid={!!moveError}
+                          aria-describedby="move-help"
+                          className="min-h-11 min-w-0 text-base sm:text-sm"
+                        />
+                        <p id="move-help" aria-live="polite" className={`text-xs ${moveError ? 'text-destructive' : 'text-muted-foreground'}`}>
+                          {moveError || `${calendarStart} ~ ${calendarEnd} 중 빈 날짜를 선택하세요.`}
+                        </p>
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <Button type="button" variant="outline" className="min-h-11" disabled={moveWeekDate.isPending} onClick={() => setMoveDraft(null)}>취소</Button>
+                        <Button type="submit" className="min-h-11" disabled={!canMove || moveWeekDate.isPending}>
+                          {moveWeekDate.isPending ? '변경 중…' : '변경하기'}
+                        </Button>
+                      </div>
+                    </form>
+                  )}
+                </DialogContent>
+              </Dialog>
+            )}
+            {scheduleDays.length > 0 && weeks.length > 0 && (
+              <div className="flex items-center gap-1.5">
+                <Select value={extendCount} onValueChange={setExtendCount}>
+                  <SelectTrigger aria-label="추가할 수업 횟수" size="sm" className="min-h-11 w-[84px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[1, 2, 4, 8, 12, 16].map((n) => (
+                      <SelectItem key={n} className="min-h-11" value={String(n)}>{n}회</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="min-h-11"
+                  aria-label={`수업 ${extendCount}회 추가`}
+                  onClick={() => extendWeeks.mutate(parseInt(extendCount, 10))}
+                  disabled={extendWeeks.isPending}
+                >
+                  {extendWeeks.isPending
+                    ? <RefreshCw className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                    : <Plus className="mr-1.5 h-3.5 w-3.5" />}
+                  추가
+                </Button>
+              </div>
+            )}
+          </>}
+        />
+        {weeksLoading || weeksError ? null : weeks.length === 0 ? (
           <div className="py-8 text-center">
             <ViewStatus className="text-sm text-muted-foreground">아직 주차가 없어요</ViewStatus>
             {scheduleDays.length === 0 && (
@@ -904,16 +668,34 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
           </div>
         ) : (
           <div className="relative">
-            <ClassCalendar
-              key={`${selectedPeriod?.id ?? 'all'}:${selectedPeriod?.start_date}:${selectedPeriod?.end_date}`}
-              classId={classId}
-              classStartDate={calendarStart}
-              classEndDate={calendarEnd}
-              initialDate={scheduledWeeks[0]?.start_date ?? undefined}
-              dateWeekMap={buildDateWeekMap(scheduledWeeks)}
-              weekLabelMap={weekLabelMap}
-              onDrop={(weekId, date) => setMoveDraft({ weekId, date })}
-            />
+            <div className="divide-y sm:hidden">
+              {scheduledWeeks.length === 0 && <p className="py-4 text-sm text-muted-foreground">이 기간에는 수업이 없어요.</p>}
+              {scheduledWeeks.map(week => (
+                <Link key={week.id} href={`/dashboard/${classId}/weeks/${week.id}`}
+                  aria-label={`${week.start_date} ${weekLabelMap.get(week.id)} 열기`}
+                  aria-current={week.start_date === today ? 'date' : undefined}
+                  className="flex min-h-16 items-center gap-2 py-2 text-[15px] hover:bg-accent">
+                  <span className="mr-auto flex min-w-0 flex-wrap items-center gap-x-3">
+                    <strong className="wrap-anywhere">{weekLabelMap.get(week.id)}</strong>
+                    <span className="text-sm text-muted-foreground">{formatDateWithDay(week.start_date)}</span>
+                  </span>
+                  {week.id === focusWeek?.id && <span className="shrink-0 rounded-lg bg-[var(--share-blue-bg)] px-2 py-1 text-xs font-bold text-[var(--share-blue-deep)]">{focusBadge}</span>}
+                  <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                </Link>
+              ))}
+            </div>
+            <div className="hidden sm:block">
+              <ClassCalendar
+                key={`${selectedPeriod?.id ?? 'all'}:${selectedPeriod?.start_date}:${selectedPeriod?.end_date}`}
+                classId={classId}
+                classStartDate={calendarStart}
+                classEndDate={calendarEnd}
+                initialDate={scheduledWeeks[0]?.start_date ?? undefined}
+                dateWeekMap={buildDateWeekMap(scheduledWeeks)}
+                weekLabelMap={weekLabelMap}
+                onDrop={(weekId, date) => setMoveDraft({ weekId, date })}
+              />
+            </div>
             {moveWeekDate.isPending && (
               <div className="absolute inset-0 flex flex-col items-center justify-center rounded-lg bg-card/80 backdrop-blur-[2px]">
                 <RefreshCw className="h-5 w-5 animate-spin text-primary" />
@@ -922,7 +704,79 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
             )}
           </div>
         )}
-      </div>
+      </section>
+
+      <section className="mt-4 rounded-panel bg-card px-4 sm:px-6">
+        <ActionControl data-admin-tour="members" aria-expanded={rosterOpen} aria-controls="class-roster"
+          onClick={() => setRosterOpen(!rosterOpen)} className="flex min-h-16 w-full items-center gap-2 py-5 text-base font-bold">
+          <Users aria-hidden className="size-5" />학생
+          {!studentsLoading && !studentsError && <span className="text-[var(--share-blue-deep)]">{classStudents.length}명</span>}
+          <span className="ml-auto text-sm font-medium text-muted-foreground">{rosterOpen ? '명단 접기' : '명단 관리'}</span>
+          <ChevronRight aria-hidden className={`size-4 ${rosterOpen ? 'rotate-90' : ''}`} />
+        </ActionControl>
+        <div id="class-roster" hidden={!rosterOpen} className="pb-5">
+          <div className="mb-3 flex flex-wrap justify-end gap-2 [&_button]:min-h-11">
+            <Button data-admin-tour="add" size="sm" variant="outline" onClick={() => setAddOpen(true)}>
+              <UserPlus aria-hidden="true" />
+              학생 추가
+            </Button>
+          </div>
+
+          {studentsError?<AlertMessage as="div" className="flex flex-wrap items-center gap-2 text-sm">수강생 명단을 불러오지 못했어요.<Button variant="outline" onClick={()=>void reloadStudents()}>다시 조회</Button></AlertMessage>
+            :studentsLoading?<p role="status" className="py-3 text-sm text-muted-foreground">수강생을 확인하고 있어요…</p>
+            :classStudents.length === 0 ? (
+            <p className="py-3 text-center text-sm text-muted-foreground">수강 학생이 없어요</p>
+          ) : (
+            <>
+            {largeRoster&&<div className="mb-3 flex flex-wrap items-center gap-2">
+              <FieldInput type="search" value={rosterName} onChange={event=>setRosterName(event.target.value)} aria-label="수강생 이름 검색" placeholder="수강생 이름 검색"
+                className="min-h-11 min-w-0 flex-1 basis-36 rounded-xl bg-[var(--share-box-on-card)] px-3 text-base sm:max-w-xs sm:text-sm" />
+              {rosterTerm && <span role="status" className="text-sm text-muted-foreground">검색 결과 {visibleRoster.length}명</span>}
+            </div>}
+            <div className="flex flex-wrap gap-2">
+              {visibleRoster.map((cs) => (
+                <div key={cs.id} className="flex max-w-full items-center gap-1.5 rounded-xl bg-[var(--share-box-on-card)] pl-2 text-sm">
+                  <div aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground">
+                    {cs.student?.name[0]}
+                  </div>
+                  <span className="min-w-0 font-medium wrap-anywhere">{cs.student?.name || '이름 없음'}</span>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="size-11 rounded-full data-[state=open]:bg-accent"
+                        aria-label={`${cs.student?.name || '이름 없음'} 학생 관리`}
+                      >
+                        <MoreHorizontal aria-hidden="true" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      {!directPortalEnabled && cs.student?.share_token && (
+                        <DropdownMenuItem asChild className="min-h-11 cursor-pointer">
+                          <a href={`/share/${cs.student.share_token}`} target="_blank" rel="noreferrer">
+                            <LinkIcon aria-hidden="true" />
+                            학부모 공유 페이지<span className="sr-only"> (새 창)</span>
+                          </a>
+                        </DropdownMenuItem>
+                      )}
+                      <DropdownMenuItem
+                        variant="destructive"
+                        className="min-h-11 cursor-pointer"
+                        onSelect={() => handleRemoveClick(cs.student_id, cs.student?.name || '이름 없음')}
+                      >
+                        <UserMinus aria-hidden="true" />
+                        퇴원 처리
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              ))}
+            </div>
+            </>
+          )}
+        </div>
+      </section>
 
       {/* 새 기간: 입력 다음에 변경 범위를 확인한다. */}
       <Dialog open={periodWizardOpen} onOpenChange={open => { if (!createPeriod.isPending) setPeriodWizardOpen(open) }}>
@@ -1113,7 +967,7 @@ export default function ClassDetailPage({ params }: { params: Promise<{ classId:
                 <ActionControl treatment="row"
                   key={s.id}
                   className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-[var(--control-bg)] transition-colors"
-                  onClick={() => setAddStep({ studentId: s.id, name: s.name, joinedAt: todayLocalStr() })}
+                  onClick={() => setAddStep({ studentId: s.id, name: s.name, joinedAt: todayKorea() })}
                 >
                   <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
                     {s.name[0]}

@@ -15,7 +15,7 @@ export async function noticeOwner(){
   return {db,teacher,classes:classes.data}
 }
 
-export async function noticeRoster(owner:Awaited<ReturnType<typeof noticeOwner>>,classId:string):Promise<Member[]>{
+export async function noticeRoster(owner:Awaited<ReturnType<typeof noticeOwner>>,classId:string,options?:{includeMembership:boolean}):Promise<Member[]>{
   const {db,teacher,classes}=owner
   if(classId!=='all'&&!classes.some(c=>c.id===classId))throw Error('담당 수업을 확인해 주세요.')
   const [roster,all]=await Promise.all([
@@ -28,7 +28,7 @@ export async function noticeRoster(owner:Awaited<ReturnType<typeof noticeOwner>>
   const studentIds=[...ids]
   async function accounts(batch:string[]){
     const [members,contacts]=await Promise.all([
-      db.from('course_membership').select('student_id,kakao_id,kakao_phone,invite_expires').in('student_id',batch),
+      db.from('course_membership').select('id,student_id,kakao_id,kakao_phone,invite_expires').in('student_id',batch),
       db.from('course_contact_link').select('student_id,relation,roster_phone,kakao_phone,kakao_id').in('student_id',batch),
     ])
     if(members.error||contacts.error)throw members.error||contacts.error
@@ -50,6 +50,7 @@ export async function noticeRoster(owner:Awaited<ReturnType<typeof noticeOwner>>
     const confirmed=records.some(t=>t.relation==='student'&&t.kakao_id===m?.kakao_id&&t.roster_phone===koreanKakaoMobile(r.phone)&&t.kakao_phone===m?.kakao_phone)
     const guardians=guardianContacts(r,records)
     return {classIds:activeClassIds(classes,roster.data,r.id),guardians,confirmed,id:r.id,name:r.name,linked:!!m?.kakao_id,phone:maskPhone(invitationRecipient(r,'student').phone),verified:maskPhone(m?.kakao_phone),parents,
+      membership:options?.includeMembership && m ? {id:m.id,inviteExpires:m.invite_expires} : undefined,
       invited:!!m?.invite_expires&&Date.parse(m.invite_expires)>Date.now(),
       status:confirmed&&!duplicate?'연결 완료':studentStatus(r.phone,!!m?.kakao_id,m?.kakao_phone,duplicate)}
   })

@@ -30,7 +30,7 @@ export async function CourseManagement({params,embedded=false}:{params:CourseMan
     const target=classes.find(c=>c.id===params.classId)
     if(!target) redirect('/dashboard')
     const classPath='/dashboard/'+target.id
-    if (params.tab === 'account') redirect(classPath+'?panel=account')
+    if (params.tab === 'account') redirect('/students?view=accounts&classId='+target.id)
     if(!params.weekId) redirect(classPath)
     const query=new URLSearchParams({tab:params.tab??'vocab'})
     const weekPath=classPath+'/weeks/'+encodeURIComponent(params.weekId)
@@ -52,7 +52,6 @@ export async function CourseManagement({params,embedded=false}:{params:CourseMan
   if(!teacher&&params.tab==='roster')return <AssistantRoster classId={classId} result={params.result} weekId={params.weekId} fromTab={params.fromTab} record={params.record}/>
   const db=createServiceClient()
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
-  const account = embedded && params.tab === 'account'
   if (embedded && params.tab==='prep'){
     const weekId=params.weekId!
     const week=await db.from('week').select('id').eq('id',weekId).eq('class_id',classId).single()
@@ -81,7 +80,7 @@ export async function CourseManagement({params,embedded=false}:{params:CourseMan
   const [weekRows,roster,periods]=await Promise.all([
     db.from('week').select('id,class_id,week_number,start_date,course_tasks').eq('class_id',classId).order('start_date',{ascending:false}),
     db.from('class_student').select('student_id,joined_at,left_at,student!inner(name)').eq('class_id',classId).is('left_at',null).lte('joined_at',new Date().toISOString()),
-    account?Promise.resolve({data:[],error:null}):db.from('class_period').select('*').eq('class_id',classId).order('sort_order').order('start_date'),
+    db.from('class_period').select('*').eq('class_id',classId).order('sort_order').order('start_date'),
   ])
   if(weekRows.error||roster.error)throw weekRows.error||roster.error
   if(periods.error)throw periods.error
@@ -89,37 +88,26 @@ export async function CourseManagement({params,embedded=false}:{params:CourseMan
   const weekLabel=(id:string)=>displayWeeks.get(id)?.displayLabel??'주차 미정'
   const enrolled=roster.data.map(r=>({id:String(r.student_id),name:String((r.student as unknown as {name:string}).name)}))
   const name=(id:string)=>enrolled.find(s=>s.id===id)?.name??'이전 수강생'
-  const members=account && enrolled.length?await db.from('course_membership').select('id,student_id,kakao_id').in('student_id',enrolled.map(s=>s.id)):null
-  if(members?.error)throw members.error
   const week=weekRows.data.find(w=>w.id===params.weekId)??weekRows.data.find(w=>w.start_date&&w.start_date<=today)??weekRows.data[0]
-  if(embedded && !account && (!week || week.id!==params.weekId)) throw new Error('주차를 확인해 주세요.')
+  if(embedded && (!week || week.id!==params.weekId)) throw new Error('주차를 확인해 주세요.')
   if(!embedded&&params.weekId&&params.weekId!==week?.id)return <main className="grid gap-4 p-4">{header()}
     <AlertMessage>선택한 주차가 이 반에 없습니다. 반과 주차를 다시 확인해 주세요.</AlertMessage>
     <Link className="inline-flex min-h-11 items-center font-semibold underline" href={'/course/manage?role=assistant&classId='+classId}>{selected.name} 주차 다시 선택</Link>
   </main>
   const day=week?.start_date
   const [attendance,sheets,scores,recipients,checks]=await Promise.all([
-    week&&!account&&day?db.from('attendance').select('student_id,status,scanned_at,manual_arrival,qr_partial,qr_notice,qr_review').eq('class_id',classId).eq('date',day):{data:[],error:null},
-    week&&!account?db.from('course_homework_sheet').select('student_id').eq('week_id',week.id):{data:[],error:null},
-    week&&!account?db.from('week_score').select('student_id').eq('week_id',week.id):{data:[],error:null},
-    week&&!account?db.from('course_exam_recipient').select('student_id,course_exam!inner(week_id)').eq('course_exam.week_id',week.id):{data:[],error:null},
-    week&&!account?db.from('course_vocab_check').select('student_id,vocab_test!inner(week_id)').eq('vocab_test.week_id',week.id):{data:[],error:null},
+    week&&day?db.from('attendance').select('student_id,status,scanned_at,manual_arrival,qr_partial,qr_notice,qr_review').eq('class_id',classId).eq('date',day):{data:[],error:null},
+    week?db.from('course_homework_sheet').select('student_id').eq('week_id',week.id):{data:[],error:null},
+    week?db.from('week_score').select('student_id').eq('week_id',week.id):{data:[],error:null},
+    week?db.from('course_exam_recipient').select('student_id,course_exam!inner(week_id)').eq('course_exam.week_id',week.id):{data:[],error:null},
+    week?db.from('course_vocab_check').select('student_id,vocab_test!inner(week_id)').eq('vocab_test.week_id',week.id):{data:[],error:null},
   ])
   if(attendance.error||sheets.error||scores.error||recipients.error||checks.error)throw Error('주차별 수강 명단을 확인하지 못했습니다.')
   const recorded=[...attendance.data,...sheets.data,...scores.data,...recipients.data,...checks.data].map(r=>r.student_id)
   const ids=new Set(rosterAtDate(roster.data,week?.start_date??null,recorded).map(r=>r.student_id))
-  const students=account?enrolled:enrolled.filter(s=>ids.has(s.id))
+  const students=enrolled.filter(s=>ids.has(s.id))
   const fields={classId,weekId:week?.id??'',role:!teacher?'assistant':''}
   const selector=<RecordStudentSelect students={students}/>
-  if (account) return (
-    <section className="grid gap-2">
-      <Link className="inline-flex min-h-11 items-center text-sm font-bold text-primary" href={'/students?view=accounts&classId='+classId}>가입 현황 및 초대 관리 →</Link>
-      <Link className="inline-flex min-h-12 items-center justify-between rounded-xl border bg-card px-4 font-semibold hover:bg-muted" href={'/assistants?classId='+classId}>
-        조교 관리 <span aria-hidden>→</span>
-      </Link>
-      {members?.data?.map(m=><ActionForm key={m.id} fields={{op:'revoke',classId,studentId:m.student_id,membership:m.id}} label={name(m.student_id)+' '+(m.kakao_id?'연결':'초대')+' 해제'}/>)}
-    </section>
-  )
   const tasks=week?await db.from('course_activity').select('*').eq('week_id',week.id).order('updated_at',{ascending:false}):{data:[],error:null}
   const pending = await db.from('course_activity').select('id,week_id,student_id,title,updated_at,week!inner(class_id,week_number)')
     .eq('kind','question').eq('week.class_id',classId).neq('state','confirmed').order('updated_at')

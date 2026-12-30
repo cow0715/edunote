@@ -1,4 +1,5 @@
 'use client'
+import { StudentMembership } from '@/components/students/student-membership'
 import { ActionControl, AlertMessage, DataTable } from '@/components/ui/interaction'
 import { ViewStatus } from '@/components/ui/view-status'
 import { confirmAction } from '@/components/ui/confirm-action'
@@ -500,6 +501,7 @@ function StudentList() {
             {!!account.classIds.length&&(account.status==='미가입'||account.guardians.some(g=>!g.linked))&&
               <Button variant="secondary" onClick={()=>{setDetailId(undefined);setInviteId(detail.id)}}><Send/>가입 안내</Button>}
           </div>}
+          {account && <StudentMembership member={account} />}
         </>}
         removeAction={<Button type="button" className="text-destructive" variant="ghost" aria-label={detail.name+' 삭제'} disabled={deleteStudent.isPending} onClick={()=>handleDelete(detail.id)}><Trash2/>학생 삭제</Button>}/>}
       {inviteId&&<RegistrationInvite existing={inviteId!==newId} id={inviteId} close={()=>{setInviteId(undefined);setNewId(undefined);void refetch()}}/>}

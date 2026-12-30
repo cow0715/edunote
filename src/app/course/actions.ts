@@ -236,9 +236,22 @@ async function mutate(f:FormData) {
   if(op==='revoke'){
     if(!target)throw new Error('조교 관리에서 담당 반을 해제해 주세요.')
     if(!teacher) throw new Error('강사 권한이 필요합니다.')
-    const query=db.from('course_membership').delete().eq('id',required(f,'membership',40))
-    checked((await (target?query.eq('student_id',target):query.eq('class_id',classId))).error)
-    return '연결 또는 초대를 해제했습니다.'
+    const kind=required(f,'kind',10)
+    if(kind!=='linked' && kind!=='invite') throw new Error('해제 대상을 확인해 주세요.')
+    // An invitation can be claimed or reissued while the confirmation is open.
+    const query=db.from('course_membership').delete()
+      .eq('id',required(f,'membership',40)).eq('student_id',target)
+    if(kind==='linked') query.not('kakao_id','is',null)
+    else {
+      query.is('kakao_id',null)
+      const expires=field(f,'inviteExpires')
+      if(expires) query.eq('invite_expires',expires)
+      else query.is('invite_expires',null)
+    }
+    const removed=await query.select('id')
+    checked(removed.error)
+    if(removed.data?.length!==1) throw new Error('가입 상태가 변경됐어요. 최신 상태를 확인해 주세요.')
+    return kind==='linked'?'학생 계정 연결을 해제했어요.':'미사용 초대를 해제했어요.'
   }
   const weekId=required(f,'weekId',40)
   const {data:week,error:weekError}=authorizedWeek?{data:{...authorizedWeek,course_tasks:null},error:null}:await db.from('week').select('id,start_date,course_tasks').eq('id',weekId).eq('class_id',classId).maybeSingle()

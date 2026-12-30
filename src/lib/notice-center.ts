@@ -60,7 +60,7 @@ export function maskPhone(raw:string|null){
   const phone=koreanKakaoMobile(raw)
   return phone?phone.slice(0,3)+'-****-'+phone.slice(-4):'미등록'
 }
-export type Member={classIds:string[];guardians:ReturnType<typeof guardianContacts>;confirmed:boolean;linked:boolean;id:string;name:string;status:string;phone:string;verified:string;parents:string[];invited:boolean}
+export type Member={membership?:{id:string;inviteExpires:string|null};classIds:string[];guardians:ReturnType<typeof guardianContacts>;confirmed:boolean;linked:boolean;id:string;name:string;status:string;phone:string;verified:string;parents:string[];invited:boolean}
 export type Held={group?:string;account?:'가입 완료'|'미가입'|'가입 확인 필요'|'번호 변경 · 확인 필요';reason?:string;studentId?:string;classId:string;id:string;name:string;kind:Kind | "sms" | "blocked" | "online" | "arrival" | "correction";detail:string;date:string;status:string}
 export function plannedTime(config:Config,kind:Kind,time:Date){
   const kst=new Date(time.getTime()+9*3600000)

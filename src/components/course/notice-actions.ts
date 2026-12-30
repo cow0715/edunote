@@ -11,7 +11,7 @@ import {courseToken,hashToken} from '@/lib/course-access'
 
 export async function studentAccounts(){
   const owner=await noticeOwner()
-  const [students,settings]=await Promise.all([noticeRoster(owner,'all'),
+  const [students,settings]=await Promise.all([noticeRoster(owner,'all',{includeMembership:true}),
     owner.db.from('course_notice_settings').select('config').eq('teacher_id',owner.teacher).eq('scope','all').maybeSingle()])
   if(settings.error)throw settings.error
   const config=settings.data?.config

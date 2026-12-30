@@ -8,6 +8,8 @@ import {NoticeCenter} from '@/components/course/notice-center'
 import StudentsPage from '@/app/(admin)/students/page'
 vi.mock('@/components/course/signup-alimtalk-actions',()=>({guardianHistory:async()=>({}),courseSignupReadiness:vi.fn(),sendSelectedGuardian:vi.fn()}))
 vi.mock('@/components/course/review-actions',()=>({reviewTalk:vi.fn(),reviewOptions:async()=>({categories:[],asset:null,online:false})}))
+const revoke = vi.hoisted(() => vi.fn())
+vi.mock('@/app/course/actions', () => ({courseAction: revoke}))
 const saveStudent=vi.fn()
 const createStudent=vi.fn().mockResolvedValue({id:'a'})
 const params=new URLSearchParams()
@@ -317,4 +319,27 @@ it('separates recipient counts from student counts and respects individual opt-o
   expect(screen.getByText('학생 0건 · 보호자 2건')).toBeTruthy()
   fireEvent.click(screen.getAllByRole('checkbox',{name:/어머니/})[0])
   expect(screen.getByText('학생 0건 · 보호자 1건')).toBeTruthy()
+})
+
+it.each([true,false])('confirms only the selected student membership and preserves failed actions (linked=%s)',async linked=>{
+  revoke.mockReset().mockResolvedValueOnce({ok:false,message:'가입 상태가 변경됐어요.'}).mockResolvedValueOnce({ok:true,message:'해제했어요.'})
+  const label=linked?'계정 연결 해제':'미사용 초대 해제'
+  const expires='2027-02-01T09:10:11Z'
+  render(<InviteManager classId="all" classes={[{id:'c',name:'테스트반'}]} students={[
+    {id:'a',name:'가상',classIds:['c'],guardians:[],linked,phone:'',verified:'',parents:[],status:linked?'연결 완료':'미가입',
+      invited:!linked,confirmed:linked,membership:{id:'m',inviteExpires:linked?null:expires}}
+  ]} editMember={vi.fn()} refreshAccounts={vi.fn()}/>)
+  const trigger=screen.getByRole('button',{name:'가상 '+label})
+  fireEvent.click(trigger)
+  expect(screen.getByText(linked?/모든 반에서/:/기존 학생 초대 링크/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button',{name:'취소'}))
+  expect(revoke).not.toHaveBeenCalled()
+  fireEvent.click(trigger)
+  fireEvent.click(screen.getByRole('button',{name:label}))
+  expect(await screen.findByText('가입 상태가 변경됐어요.')).toBeTruthy()
+  const form=revoke.mock.calls[0][1] as FormData
+  expect(Object.fromEntries(form)).toEqual({classId:'c',studentId:'a',membership:'m',op:'revoke',
+    kind:linked?'linked':'invite',...(!linked?{inviteExpires:expires}:{})})
+  fireEvent.click(screen.getByRole('button',{name:label}))
+  await vi.waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull())
 })

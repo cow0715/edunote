@@ -8,6 +8,14 @@ const nextConfig: NextConfig = {
   // 프로젝트 전반에 수동 memo 가 거의 없어(React.memo 4개) 효과가 크다. 단 계산량 자체를 줄이진 않으므로
   // 무거운 파생 계산은 여전히 useMemo 로 묶어야 한다. 린트의 react-compiler 경고가 뜬 컴포넌트는 최적화에서 제외된다.
   reactCompiler: true,
+  async redirects() {
+    return [{
+      source: '/dashboard/:classId',
+      has: [{ type: 'query', key: 'panel', value: 'account' }],
+      destination: '/students?view=accounts&classId=:classId',
+      permanent: false,
+    }]
+  },
   serverExternalPackages: [
     '@napi-rs/canvas',
     '@napi-rs/canvas-win32-x64-msvc',

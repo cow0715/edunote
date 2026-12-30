@@ -16,8 +16,6 @@ const { move, remove, course } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/components/classes/class-form-dialog', () => ({ ClassFormDialog: () => null }))
-vi.mock('@/components/classes/class-period-controls', () => ({ ClassPeriodControls: () => null }))
-vi.mock('@/components/course/course-panel', () => ({ CourseDialog: () => null }))
 // Next replaces these server actions with RPC references in the browser.
 vi.mock('@/components/course/class-qr-actions', () => ({ manageClassQr: vi.fn(async()=>({ready:true})) }))
 vi.mock('@/lib/direct-portal', () => ({ get directPortalEnabled() { return portal.enabled } }))
@@ -57,6 +55,7 @@ vi.mock('@/hooks/use-students', () => ({
 }))
 
 afterEach(() => {
+  vi.useRealTimers()
   portal.enabled = false
   cleanup()
   vi.unstubAllGlobals()
@@ -66,13 +65,14 @@ afterEach(() => {
 })
 
 async function showDetail(openQr=false) {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('ResizeObserver',class {observe(){} disconnect(){} unobserve(){}})
   const params = Promise.resolve({ classId: course.id })
   await act(async () => {
     render(<Suspense><ClassDetailPage params={params} /></Suspense>)
   })
   if(openQr)return screen.getByRole("dialog")
-  return screen.getByRole('link', { name: /2024년 6월 2일 .*수업 열기/ })
+  return screen.getByRole('region', { name: '수업 바로가기' })
 }
 
 it('반 화면에서 바로 출석·등록 QR을 열고 주차 선택 없이 가입을 허용한다', async () => {
@@ -125,7 +125,8 @@ it('검색을 지우면 현재 상태 필터를 유지하고 검색 입력에 �
 })
 
 it('날짜가 실제 수업 링크이며 이전 달과 다음 달 버튼으로 기간 안에서만 이동한다', async () => {
-  const first = await showDetail()
+  await showDetail()
+  const first = screen.getByRole('link', { name: /2024년 6월 2일 .*수업 열기/ })
   expect(first.tabIndex).toBe(0)
   expect(first.getAttribute('href')).toBe('/dashboard/class-1/weeks/first')
   const prev = screen.getByRole('button', { name: '이전 달' }) as HTMLButtonElement
@@ -140,6 +141,8 @@ it('날짜가 실제 수업 링크이며 이전 달과 다음 달 버튼으로 �
 
 it('드래그 없이도 날짜를 바꾸고 기간 밖이거나 겹치는 날짜로는 저장하지 않는다', async () => {
   await showDetail()
+  expect(screen.queryByRole('button', { name: '수업일 변경' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: '일정 관리' }))
   fireEvent.click(screen.getByRole('button', { name: '수업일 변경' }))
   fireEvent.change(screen.getByLabelText('변경할 수업'), { target: { value: 'first' } })
   const date = screen.getByLabelText('새 수업일')
@@ -156,7 +159,8 @@ it('드래그 없이도 날짜를 바꾸고 기간 밖이거나 겹치는 날짜
 })
 
 it('날짜를 끌어 놓으면 수업으로 이동하지 않고 변경 날짜 확인 후 취소할 수 있다', async () => {
-  const link = await showDetail()
+  await showDetail()
+  const link = screen.getByRole('link', { name: /2024년 6월 2일 .*수업 열기/ })
   const target = document.querySelector('[data-date="2024-06-03"]')
   Object.defineProperty(link, 'setPointerCapture', { value: vi.fn(), configurable: true })
   Object.defineProperty(document, 'elementFromPoint', { value: () => target, configurable: true })
@@ -180,6 +184,9 @@ it('날짜를 끌어 놓으면 수업으로 이동하지 않고 변경 날짜 �
 
 it('각 학생 메뉴는 키보드로 열리며 공유 링크와 확인이 필요한 퇴원 처리를 구분한다', async () => {
   await showDetail()
+  expect(screen.queryByRole('button', { name: '학생 추가' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /명단 관리/ }))
+  expect(screen.queryByRole('button', {name:'계정 관리'})).toBeNull()
   fireEvent.keyDown(screen.getByRole('button', { name: '김하늘 학생 관리' }), { key: 'Enter' })
   const share = await screen.findByRole('menuitem', { name: /학부모 공유 페이지/ })
   expect(share.getAttribute('href')).toBe('/share/first-token')
@@ -193,4 +200,16 @@ it('각 학생 메뉴는 키보드로 열리며 공유 링크와 확인이 필�
   fireEvent.change(screen.getByLabelText('퇴원일'), { target: { value: '2024-06-30' } })
   fireEvent.click(screen.getByRole('button', { name: '퇴원' }))
   expect(remove).toHaveBeenCalledExactlyOnceWith({ studentId: 's2', left_at: '2024-06-30' }, expect.any(Object))
+})
+
+it.each([
+  ['2024-06-01T15:00:00Z', '오늘', 'first'],
+  ['2024-06-02T15:00:00Z', '다음', 'second'],
+  ['2024-07-07T15:00:00Z', '지난', 'second'],
+])('한국 시간으로 %s에 %s 수업을 바로 연다', async (time, label, id) => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(time))
+  await showDetail()
+  expect(screen.getByRole('link', { name: label + ' 수업 열기' }).getAttribute('href')).toBe('/dashboard/class-1/weeks/' + id)
+  expect(screen.queryByText(/단어 (CSV|인쇄)/)).toBeNull()
 })

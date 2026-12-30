@@ -1,4 +1,5 @@
 'use client'
+import { StudentMembership } from '@/components/students/student-membership'
 import { ActionControl, ChoiceInput } from '@/components/ui/interaction'
 import { NativeSelect } from '@/components/ui/native-select'
 
@@ -93,6 +94,7 @@ export function InviteManager({students,classes,classId,invitation,focusId,editM
             {m.guardians.map(g=>state(g.role,g.label,g.linked?'연결 완료':'미가입'))}
             {!m.guardians.length&&<span>보호자 · 번호 없음</span>}
           </div>}
+          {!multi && <StudentMembership member={m} />}
         </div>
         {!multi&&<div className="flex shrink-0 flex-col gap-1 sm:flex-row">
           {(!pending.length||attention&&filter==='번호 확인')?
