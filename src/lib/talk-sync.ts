@@ -3,7 +3,7 @@ import {createHmac,randomBytes} from 'node:crypto'
 import {isDeepStrictEqual} from 'node:util'
 import {inspectionIssues,templateOrigin} from './talk-inspection'
 import {preflight} from './notice-planning'
-import {isOperational,operational,remoteMessage,studentOrigin,type OperationalKey} from './operational-talk'
+import {isOperational,operational,messageCopy,messageIssues,remoteMessage,studentOrigin,type OperationalKey} from './operational-talk'
 import {compatibleVersion,deliveryVersion,isCourseMessage,awaitingApplication,needsReviewSync,switchVersion,type CourseMessage} from './talk-application'
 import {type ReviewKey,registration,reconcile,type Review,type Remote,type Version} from './talk-review'
 import {channelKeys,type Channel} from './notice-dashboard'
@@ -100,6 +100,72 @@ async function listForImport(channelId:string){
     params.set('startKey',result.nextKey)
   }
   throw Error('전체 목록을 확인하지 못했어요.')
+}
+
+// Manual first registration only. Never accept arbitrary copy or a channel from the caller.
+export async function submitAttendanceReviews(){
+  const {COURSE_REVIEW_TEACHER_ID:teacher,SOLAPI_KAKAO_PF_ID:channel}=process.env
+  if(process.env.VERCEL_ENV!=='production'||!teacher||!channel||!process.env.SOLAPI_API_KEY||
+    !process.env.SOLAPI_API_SECRET||process.env.COURSE_ALIMTALK_REVIEW_RELEASE!=='approved')throw Error('configuration')
+  const db=createServiceClient()
+  const table=()=>db.from('course_notice_settings')
+  const [list,categories]=await Promise.all([listForImport(channel),templateApi<{code:string;name:string}[]>('GET','/categories')])
+  const category=(categories.find(c=>/출결|등하원|출석/.test(c.name))??categories.find(c=>c.code==='004001'))?.code
+  if(!category)throw Error('category')
+  const submit=async(key:OperationalKey)=>{
+    const match={teacher_id:teacher,scope:'review:'+key}
+    const current=await table().select('config,updated_at').match(match).maybeSingle()
+    if(current.error)throw current.error
+    const copy=messageCopy(key)
+    const existing:Review|undefined=current.data?.config
+    if(existing&&(existing.latest.n!==1||existing.latest.channel!==channel||
+      !isDeepStrictEqual(existing.latest.copy,copy)||existing.live))return 'existing'
+    if(existing&&['REJECTED','APPROVED','INSPECTING'].includes(existing.latest.status))return existing.latest.status
+    const matches=list.filter(t=>t.content===copy.content)
+    if(matches.length>1)return 'duplicate'
+    const found=matches[0]
+    if(found&&!isDeepStrictEqual(remoteMessage(key,found,channel),copy))return 'incompatible'
+    if(existing&&!existing.latest.id&&!found)return 'registration-unknown'
+    let state:Review=existing??{latest:{n:1,channel,origin:studentOrigin,category:found?.categoryCode??category,
+      image:'',copy,status:'creating'}}
+    if(messageIssues(key,copy,state.latest.category).length)return 'invalid'
+    let stamp=current.data?.updated_at
+    async function save(next:Review){
+      const updated_at=new Date(Math.max(Date.now(),stamp?Date.parse(stamp)+1:0)).toISOString()
+      const write=stamp?table().update({config:next,updated_at}).match(match).eq('updated_at',stamp)
+        :table().insert({...match,config:next,updated_at})
+      const saved=await write.select('updated_at').single()
+      if(saved.error)throw saved.error
+      stamp=saved.data.updated_at
+      state=next
+    }
+    if(!existing)await save(state)
+    if(!state.latest.id&&!found){
+      const created=await templateApi('POST','',registration(key,state.latest,channel,studentOrigin))
+      await save(reconcile(state,created,channel))
+    }
+    const id=state.latest.id??found?.templateId
+    if(!id)return 'registration-unknown'
+    const path='/'+encodeURIComponent(id)
+    async function refresh(){
+      const remote=await templateApi('GET',path)
+      if(remote.templateId!==id||remote.categoryCode!==state.latest.category||
+        !isDeepStrictEqual(remoteMessage(key,remote,channel!),copy))throw Error('mismatch')
+      await save(await autoApply(key,reconcile(state,remote,channel!),channel!,remote))
+    }
+    await refresh()
+    if(state.latest.status==='PENDING'){
+      await templateApi('PUT',path+'/inspection',{comment:operational[key].reason})
+      await refresh()
+    }
+    return state.latest.status
+  }
+  const report:Partial<Record<OperationalKey,string>>={}
+  for(const key of ['attendance','correction'] as const){
+    try{report[key]=await submit(key)}
+    catch(error){report[key]=error instanceof Error&&/^SOLAPI [0-9]{3}$/.test(error.message)?error.message:'failed'}
+  }
+  return report
 }
 
 export async function syncTalkReviews(discover=false){

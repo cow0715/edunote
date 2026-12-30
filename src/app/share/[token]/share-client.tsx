@@ -21,7 +21,7 @@ import { LearnerBack } from '@/components/course/learner-back'
 import { CourseNoteContext } from '@/components/course/course-wrong-note'
 import {usePortalPreview} from '@/components/course/portal-preview'
 import { CourseBoard } from '@/components/course/course-board'
-import { ParentMetrics, PortalAttendance } from './portal-cards'
+import { ParentMetrics, PortalAttendance, RecentAttendance } from './portal-cards'
 import { PortalHomeTab, type PortalHomeData } from './tabs/portal-home-tab'
 import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -100,7 +100,7 @@ type PortalProps={
   portalHome?:PortalHomeData
   onResources?:()=>void
   audience?:'student'|'parent';rates?:{homework:number|null;vocab:number|null}}
-export default function ShareClient({ report,audience,rates,portalHome,params, coursePanels, courseVocab, courseExam, canSubmit = false }: PortalProps & { report?:ShareData; params: Promise<{ token: string }>; courseVocab?:{count:number;panel:ReactNode;reviewByWord?:Record<string,boolean>}; coursePanels?:Partial<Record<TabId, ReactNode>>; courseExam?:{wrong:number;weekIds:string[]}; canSubmit?:boolean }) {
+export default function ShareClient({ report,audience,rates,portalHome,params, coursePanels, courseVocab, courseExam, canSubmit = false }: PortalProps & { report?:ShareData; params: Promise<{ token: string }>; courseVocab?:{count:number;panel:ReactNode;reviewByWord?:Record<string,boolean>}; coursePanels?:Partial<Record<TabId, ReactNode>>; courseExam?:{wrong:number;weekIds:string[];hasResults?:boolean}; canSubmit?:boolean }) {
   const { token } = use(params)
   const preview=usePortalPreview()
   const router = useRouter()
@@ -225,7 +225,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
   selectedPeriodId: string | null
   onSelectPeriod: (id: string | null) => void
   onStartRetake?: (weekId: string) => void
-  courseExam?: {wrong:number;weekIds:string[]}
+  courseExam?: {wrong:number;weekIds:string[];hasResults?:boolean}
   courseVocab?: {count:number;panel:ReactNode;reviewByWord?:Record<string,boolean>}
   coursePanels?: Partial<Record<TabId, ReactNode>>
   initialTab?: TabId
@@ -649,6 +649,8 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
           attendance={()=>{if(studentMode)openStudy('attendance');else {setActiveTab('attendance');window.scrollTo(0,0)}}}/>}
 
         {studentMode && (activeTab==='menu'||activeTab==='lessons'||activeTab==='analysis') && studentMenu(activeTab)}
+        {studentMode && activeTab==='analysis' && (courseExam ? courseExam.hasResults===false : !model.analysisSummary.weekCount) &&
+          <RecentAttendance data={data} onOpen={()=>openStudy('attendance')}/>}
         {studentMode && activeTab==='menu' && portalHome?.readerKey &&
           <CourseBoard readerKey={portalHome.readerKey} allowAuto={false}/>}
         {audience && !loading && activeTab === 'home' && <PortalHomeTab

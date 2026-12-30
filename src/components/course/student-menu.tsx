@@ -71,7 +71,7 @@ export function StudentMenu({view,open,questions,clinic,resources}:{
     </>
   }
   const links:Destination[]=view==='lessons'?['score','vocab','questions']:['score','wrongnote','attendance']
-  return <div role="group" aria-label="학습 바로가기" className="grid grid-flow-col auto-cols-fr gap-2 [&>*]:min-h-24 [&>*]:flex-col [&>*]:justify-center [&>*]:gap-2 [&>*]:rounded-[20px] [&>*]:bg-[var(--share-card)] [&>*]:text-[14px]">
+  return <div role="group" aria-label="학습 바로가기" className="grid grid-flow-col auto-cols-fr auto-rows-[minmax(6rem,auto)] gap-2 [&>*]:flex-col [&>*]:justify-center [&>*]:gap-2 [&>*]:rounded-[20px] [&>*]:bg-[var(--share-card)] [&>*]:text-[14px]">
     {links.map(item)}
   </div>
 }

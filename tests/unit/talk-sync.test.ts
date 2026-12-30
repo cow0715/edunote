@@ -160,3 +160,40 @@ it('limits discovery to explicit manual imports and checks the unique candidate 
   expect(rows[0].config.live?.id).toBe('correction')
   expect(api).toHaveBeenCalledTimes(3)
 })
+
+it('requires a manual dispatch and verifies the two first submissions without duplicate registration',async()=>{
+  const req=new Request('https://admin.chujihye.com/api/cron/talk-reviews?submit=attendance-v1',{method:'POST',headers:{authorization:'Bearer token'}})
+  const payload={repository:'cow0715/edunote',ref:'refs/heads/main',workflow_ref:'cow0715/edunote/.github/workflows/talk-reviews.yml@refs/heads/main'}
+  mocks.verify.mockResolvedValueOnce({payload:{...payload,event_name:'schedule'}})
+    .mockResolvedValue({payload:{...payload,event_name:'workflow_dispatch'}})
+  expect((await POST(req)).status).toBe(401)
+  const saved=new Map<string,{config:Review;updated_at:string}>()
+  mocks.from.mockImplementation(()=>{
+    let scope=''
+    const write=(row:{config:Review;updated_at:string;scope?:string})=>{
+      const q={match:(match:{scope:string})=>{scope=match.scope;return q},eq:()=>q,select:()=>q,
+        single:()=>{saved.set(row.scope??scope,row);return {data:row}}}
+      return q
+    }
+    return {insert:write,update:write,select:()=>({match:(match:{scope:string})=>({maybeSingle:()=>({data:saved.get(match.scope)})})})}
+  })
+  const approvedCopy=messageCopy('attendance')
+  const templates=[{...registration('attendance',{...pending('attendance').latest,copy:approvedCopy},'CH',studentOrigin),status:'PENDING',templateId:'A'}]
+  const api=vi.fn(async(url:string,options:RequestInit)=>{
+    if(url.endsWith('/categories'))return Response.json([{code:'003001',name:'출결'}])
+    if(url.includes('?'))return Response.json({templateList:templates})
+    if(options.method==='POST'){
+      const item={...JSON.parse(String(options.body)),status:'PENDING',templateId:'B'}
+      templates.push(item)
+      return Response.json(item)
+    }
+    const t=templates.find(item=>url.includes('/'+item.templateId))!
+    if(options.method==='PUT')t.status='INSPECTING'
+    return Response.json(t)
+  })
+  vi.stubGlobal('fetch',api)
+  for(let i=0;i<2;i++)expect(await (await POST(req)).json()).toEqual({report:{attendance:'INSPECTING',correction:'INSPECTING'}})
+  expect(api.mock.calls.filter(([,o])=>o.method==='POST')).toHaveLength(1)
+  expect(api.mock.calls.filter(([,o])=>o.method==='PUT')).toHaveLength(2)
+  expect(saved.get('review:correction')?.config.latest.copy).toEqual(messageCopy('correction'))
+})

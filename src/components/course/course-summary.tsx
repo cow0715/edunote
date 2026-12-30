@@ -133,8 +133,9 @@ export async function courseVocabHistory(studentId:string, periodId?:string, par
 export async function courseExamOverview(studentId:string, periodId?:string, parent=false,preview=false) {
   const course = await loadCourse(studentId,periodId,parent,preview)
   if (!course?.courseWeeks.length) return undefined
-  const wrong = visibleResults(course).reduce((sum, row) => sum + row.result.wrong.length, 0)
-  return {wrong,weekIds:course.courseWeeks}
+  const results = visibleResults(course)
+  const wrong = results.reduce((sum, row) => sum + row.result.wrong.length, 0)
+  return {wrong,weekIds:course.courseWeeks,hasResults:results.length>0}
 }
 
 type Course = NonNullable<Awaited<ReturnType<typeof loadCourse>>>
@@ -181,6 +182,7 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
   const guardianHome = !own && !!overview?.familySheets
   const activeSheets = studentHome ? sheets : guardianHome ? overview?.familySheets : undefined
   if (!homeDate && !guardianHome && !availableTests.length && !course.courseWeeks.length && !activeSheets?.length && !(studentHome&&started.some(week=>course.studentHomeworkClasses.has(week.class_id)&&week.course_tasks?.length))) return null
+  const studentExamCards = studentHome || (own && all)
   const tasks = started.flatMap(week => {
     const mocks = exams.filter(e=>e.week_id===week.id&&(!own||allowed(week.course_policy,'mock')||attempts.some(a=>a.exam_id===e.id))).slice(0,all?undefined:1).map((exam):WorkRow => {
       const attempt=attempts.find(a=>a.exam_id===exam.id)
@@ -189,7 +191,7 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
       return mockWorkRow({
         exam, weekId:week.id, attempted:!!attempt, left, roundCount:rounds?.length ?? 0,
         grade:attempt && (own || exam.results_public) ? gradeCourseAttempt(exam.items,attempt.answers) : null,
-        own, studentHome, overview:!!overview, href:'/course/task/omr/'+exam.id,
+        own, studentHome:studentExamCards, overview:!!overview||all, href:'/course/task/omr/'+exam.id,
       })
     })
     const vocab = availableTests.filter(t=>t.week_id===week.id && (own?(allowed(week.course_policy,'vocab')||recorded.has(t.id)):allowed(week.course_policy,'parent')) && t.vocab_test_item.length).slice(0,all?undefined:1).map((test):WorkRow => {
@@ -199,19 +201,19 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
       const marks=check?.marked_items as SelfMark[]|undefined
       const status = last ? roundStatus(last,rounds.length-1) : marks ? (marks.some(m=>m.missed)?'retry':'passed') : 'input'
       const pending = status!=='passed' && status!=='review'
-      const label = status==='open' ? (rounds.length>1?(rounds.length-1)+'차 재시험 이어 풀기':'단어시험 이어 풀기') : studentHome ? '단어시험 결과 입력' : '첫 시험 오답 체크'
+      const label = status==='open' ? (rounds.length>1?(rounds.length-1)+'차 재시험 이어 풀기':'단어시험 이어 풀기') : studentExamCards ? '단어시험 결과 입력' : '첫 시험 오답 체크'
       const start = check && !last ? 'vocabStart' : status==='retry' ? 'vocabRetry' : null
       const wrong=last?last.filter(i=>i.verdict==='wrong').length:marks?.filter(m=>m.missed).length
       const note = status==='passed' ? (rounds.length>1?(rounds.length-1)+'차 재시험 통과':'통과') : status==='review' ? '조교 확인 중'
         : status==='retry' ? (own?'오답 '+wrong+'개':'재시험 대기') : status==='open' ? '응시 중' : '결과 입력 전'
-      const task=studentHome&&pending?{name:'단어시험',detail:test.title,note:marks?marks.filter(m=>!m.missed).length+' / '+marks.length+'개 · '+note:note}:undefined
+      const task=studentExamCards&&pending?{name:'단어시험',detail:test.title,note:marks?marks.filter(m=>!m.missed).length+' / '+marks.length+'개 · '+note:note}:undefined
       return {id:test.id,week:week.id,pending,name:'단어시험',completedLabel:test.title,resultHref:check&&own?'/course/task/vocab/'+test.id:undefined,status:status==='passed'?'done':status,body:<>
         {!task&&<TaskLine name="단어시험" detail={test.title} indicator={studentHome ? !pending : undefined}
           value={marks ? marks.filter(m=>!m.missed).length+' / '+marks.length+'개' : undefined} note={note} warn={status==='retry'}/>}
         {own&&check&&!pending&&<Link prefetch={false} className="inline-flex min-h-12 items-center text-sm font-semibold text-[var(--share-blue-deep)]" href={'/course/task/vocab/'+test.id}>단어시험 결과 보기</Link>}
         {own && pending ? (start
           ? <ActionForm task={task} fields={{op:start,classId:week.class_id,weekId:week.id,testId:test.id,revision:String(check?.revision)}} submitAction={startWordTask}
-              label={start==='vocabRetry'?(studentHome ? '단어 '+rounds.length+'차 재시험 시작' : rounds.length+'차 재시험 · 오답 '+wrong+'개 다시 풀기'):'첫 시험 결과 확인'}/>
+              label={start==='vocabRetry'?(studentExamCards ? '단어 '+rounds.length+'차 재시험 시작' : rounds.length+'차 재시험 · 오답 '+wrong+'개 다시 풀기'):'첫 시험 결과 확인'}/>
           : <TaskLink task={task} href={'/course/task/vocab/'+test.id}>{label}</TaskLink>)
           : null}
       </>}

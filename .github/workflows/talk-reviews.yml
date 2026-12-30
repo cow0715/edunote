@@ -7,6 +7,10 @@ on:
     - cron: '12,42 * * * *'
   workflow_dispatch:
     inputs:
+      submit_attendance:
+        description: Request Kakao inspection for the two initial attendance templates
+        type: boolean
+        default: false
       import_approved:
         description: Link unique compatible approved templates for missing operational senders
         type: boolean
@@ -27,6 +31,7 @@ jobs:
       - name: Check pending templates
         shell: bash
         env:
+          SUBMIT_ATTENDANCE: ${{ inputs.submit_attendance }}
           IMPORT_APPROVED: ${{ inputs.import_approved }}
         run: |
           set -euo pipefail
@@ -50,6 +55,12 @@ jobs:
               *) exit 1 ;;
             esac
             if [[ "$GITHUB_EVENT_NAME" == push ]]; then exit 0; fi
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$SUBMIT_ATTENDANCE" == true ]]; then
+            curl -fsS --max-time 65 -X POST -H "Authorization: Bearer $token" "$url?submit=attendance-v1" |
+              jq -ec '.report | select(type=="object") | {attendance,correction}' |
+              tee /dev/stderr | jq -e 'all(.[]; .=="INSPECTING" or .=="APPROVED")'
+            exit 0
           fi
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$IMPORT_APPROVED" == true ]]; then
             curl -fsS --max-time 65 -X POST -H "Authorization: Bearer $token" "$url?import=1" |

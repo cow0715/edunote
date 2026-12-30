@@ -1,5 +1,5 @@
 import {createRemoteJWKSet,jwtVerify} from 'jose'
-import {checkTalkConnection,syncTalkReviews} from '@/lib/talk-sync'
+import {checkTalkConnection,submitAttendanceReviews,syncTalkReviews} from '@/lib/talk-sync'
 
 export const maxDuration=60
 
@@ -26,12 +26,14 @@ export async function POST(request:Request){
   if(process.env.VERCEL_ENV!=='production')return new Response(null,{status:404})
   const verify=new URL(request.url).searchParams.get('verify')==='1'
   const discover=new URL(request.url).searchParams.get('import')==='1'
-  if(!await authorized(request,verify,discover))return new Response(null,{status:401})
+  const submit=new URL(request.url).searchParams.get('submit')==='attendance-v1'
+  if(!await authorized(request,verify,discover||submit))return new Response(null,{status:401})
   try{
     if(verify){
       const status=await checkTalkConnection()
       return Response.json({status},{status:status==='ready'?200:503})
     }
+    if(submit)return Response.json({report:await submitAttendanceReviews()})
     const report=await syncTalkReviews(discover)
     if(discover)return report?Response.json({report}):new Response(null,{status:503})
     return new Response(null,{status:204})
