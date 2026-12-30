@@ -146,7 +146,7 @@ export function NoticeFeed({history,classId,classes,until,incomplete,smsError,sh
       }}>{full?'← 요약':'발송 이력'}{!full&&<ChevronRight size={16}/>}</Button>
       {refresh}
     </div>
-    {(incomplete||smsError)&&<AlertMessage className="text-sm text-destructive">{incomplete?'출결·온라인 시험 ':''}{smsError?'문자 ':''}이력을 일부 불러오지 못했어요. 새로고침해 주세요.</AlertMessage>}
+    {(incomplete||smsError)&&<AlertMessage className="text-sm text-destructive">{incomplete?'출결 ':''}{smsError?'문자 ':''}이력을 일부 불러오지 못했어요. 새로고침해 주세요.</AlertMessage>}
     {!full&&<div className="grid gap-4 lg:grid-cols-[1.8fr_1fr]">
       <section className={surface}>
         <div className="flex flex-wrap items-center justify-between gap-2">

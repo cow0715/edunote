@@ -137,8 +137,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const gradedCount = await countGradedVocabAnswers(supabase, weekId)
 
   const activeTest=data.find((test)=>test.is_active)??data[0]??null
-  const online=activeTest?await supabase.from('course_online_vocab').select('published_at').eq('test_id',activeTest.id).maybeSingle():null
-  return ok({ tests:data,activeTest,gradedCount,onlinePublished:!!online?.data?.published_at })
+  return ok({ tests:data,activeTest,gradedCount })
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {

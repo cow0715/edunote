@@ -6,7 +6,7 @@ import {reconcile,type Version} from '@/lib/talk-review'
 it.each(['invite','guardian','homework','vocab'] as const)('retains only an active legacy %s sender and never auto-applies a new approval',key=>{
   const signup=key==='invite'||key==='guardian'
   const origin=key==='guardian'?'https://parent.chujihye.com':studentOrigin
-  const copy={...messageCopy('online'),content:'이전 문구',url:signup?origin+'/login':'#{이동경로}'}
+  const copy={...messageCopy('attendance'),button:'확인',content:'이전 문구',url:signup?origin+'/login':'#{이동경로}'}
   const old:Version={channel:'CH',origin,category:'003001',image:'',n:2,id:'old',status:'APPROVED',copy}
   const latest:Version={...old,id:'new',n:3,status:'INSPECTING',copy:{...copy,content:'새 문구'}}
   expect(deliveryVersion(key,{latest:old,approved:old},'CH')).toBe(old)

@@ -53,7 +53,7 @@ jobs:
           fi
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$IMPORT_APPROVED" == true ]]; then
             curl -fsS --max-time 65 -X POST -H "Authorization: Bearer $token" "$url?import=1" |
-              jq -ec '.report | select(type=="object") | {attendance,correction,online}'
+              jq -ec '.report | select(type=="object") | {attendance,correction}'
             exit 0
           fi
           status=$(curl -sS --max-time 65 -o /dev/null -w '%{http_code}' -X POST \

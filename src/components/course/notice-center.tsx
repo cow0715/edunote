@@ -264,7 +264,7 @@ export function NoticeCenter({drafts={},dispatch={},fallback=false,incomplete,un
       <Link href="/students?view=accounts" className="flex min-h-11 items-center justify-self-start text-sm font-semibold text-primary">학생 관리에서 가입 안내 열기 →</Link>
     </section>}
     {tab===1&&!selected&&<div className="grid items-start gap-4 sm:grid-cols-2">
-      {([['가입 안내',['invite','guardian']],['출결',['attendance','correction']],['학습',['vocab','homework','online']],['추가 시안 · 자동 발송 없음',['mock','check','again','overdue','absent','makeup','answer','weekly']]] as const).map(([title,items])=>
+      {([['가입 안내',['invite','guardian']],['출결',['attendance','correction']],['학습',['vocab','homework']],['추가 시안 · 자동 발송 없음',['mock','check','again','overdue','absent','makeup','answer','weekly']]] as const).map(([title,items])=>
         <section key={title} className={panel}><h2 className="mb-2 font-bold">{title}</h2>
           <div className="divide-y">{items.map(key=>{
             const external=isOperational(key)

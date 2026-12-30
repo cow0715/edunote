@@ -69,7 +69,7 @@ export async function reviewTalk(key:ReviewKey,action:'submit'|'refresh'|'retry'
     const base=await db.from('course_notice_settings').select('config').match({...match,scope:isOperational(key)?'draft:'+key:'all'}).maybeSingle()
     if(base.error)throw base.error
     const draft=base.data?.config
-    const copy=isOperational(key)?messageCopy(key,draft?.content,draft?.button):copyFor(draft??defaults(),key)
+    const copy=isOperational(key)?messageCopy(key,draft?.content):copyFor(draft??defaults(),key)
     const problems=isOperational(key)?messageIssues(key,copy,category):preflight(key,copy,category,!!ready.asset?.id,!!origin)
     if(!isOperational(key))problems.push(...inspectionIssues(key,copy,origin))
     if(problems.length)return problems.join(' ')

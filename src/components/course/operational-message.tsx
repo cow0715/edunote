@@ -4,7 +4,6 @@ import {useRef,useState,useTransition} from 'react'
 import {TalkApplication} from './talk-application'
 import {Button} from '@/components/ui/button'
 import {Textarea} from '@/components/ui/textarea'
-import {Input} from '@/components/ui/input'
 import {AlertMessage} from '@/components/ui/interaction'
 import {confirmAction} from '@/components/ui/confirm-action'
 import {toast} from '@/components/ui/feedback'
@@ -28,7 +27,7 @@ export function OperationalMessage({id,info,draft,review,readable,enabled,onDirt
   const [saved,setSaved]=useState(draft??{content:initial.content,button:initial.button,category:latest?.category??''})
   const [form,setForm]=useState(saved)
   const dirty=form.content!==saved.content||form.button!==saved.button
-  const copy=messageCopy(id,form.content,form.button)
+  const copy=messageCopy(id,form.content)
   function change(delta:Partial<MessageDraft>){
     const next={...form,...delta}
     setForm(next)
@@ -70,8 +69,6 @@ export function OperationalMessage({id,info,draft,review,readable,enabled,onDirt
         </label>
         <div className="flex justify-between text-sm text-muted-foreground"><span>눌러서 변수 넣기</span><span>{form.content.length} / 1,000</span></div>
         <div className="flex flex-wrap gap-2">{operational[id].fields.map(f=><Button key={f} className="min-h-11" variant="secondary" onClick={()=>insert(f)}>{f}</Button>)}</div>
-        {id==='online'&&<label className="grid gap-2 text-sm">학생 시험 화면으로 연결되는 버튼
-          <Input value={form.button} maxLength={14} onChange={e=>change({button:e.target.value})}/></label>}
         <div className="flex flex-wrap justify-end gap-2">
           {latest&&<Button variant="ghost" onClick={async()=>{
             if(!dirty||await confirmAction('수정 중인 초안을 등록 문구로 바꿀까요?'))change({content:latest.copy.content,button:latest.copy.button,category:latest.category})
@@ -82,13 +79,12 @@ export function OperationalMessage({id,info,draft,review,readable,enabled,onDirt
     </section>
     <section className="grid min-w-0 gap-3 rounded-panel bg-card p-5 sm:p-6 lg:col-start-1 lg:row-start-2">
       <ReviewPanel id={id} readable={readable} enabled={enabled&&!busy} review={review} selected={form.category}
-        onSelect={category=>setForm(prev=>({...prev,category}))} copy={copy} saved={messageCopy(id,saved.content,saved.button)} legacy=""/>
+        onSelect={category=>setForm(prev=>({...prev,category}))} copy={copy} saved={messageCopy(id,saved.content)} legacy=""/>
     </section>
     <aside className="grid min-w-0 gap-4 rounded-panel bg-card p-5 max-lg:row-start-2 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-4">
       <h3 className="text-lg font-bold">미리보기</h3>
       <div className="grid gap-4 rounded-control bg-muted p-4 text-[15px] leading-6">
         <p className="whitespace-pre-wrap">{talkSample(copy.content,sampleValues)||'본문을 입력해 주세요.'}</p>
-        {copy.button&&<div className="rounded-control bg-card p-3 text-center font-medium">{copy.button}</div>}
       </div>
       <p className="text-sm text-muted-foreground">예시 정보로 채운 초안이에요. 실제 발송되지 않아요.</p>
     </aside>

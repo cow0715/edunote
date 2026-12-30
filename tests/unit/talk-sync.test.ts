@@ -56,18 +56,18 @@ function setup(){
   vi.stubGlobal('fetch',api)
   return {rows,writes,api,upsert}
 }
-it('switches seven senders once and never overwrites a restoration or paused settings',async()=>{
+it('switches six senders once and never overwrites a restoration or paused settings',async()=>{
   const {rows,writes,api}=setup()
   await syncTalkReviews()
-  expect(writes).toHaveBeenCalledTimes(7)
+  expect(writes).toHaveBeenCalledTimes(6)
   for(const {scope,config} of rows){
     expect(config.live?.id).toBe(scope.slice(7))
     expect(config.history?.[0].id).toBe(scope.slice(7)+'-old')
   }
   for(const row of rows)row.config=switchVersion(row.config,row.config.history![0],false)
   await syncTalkReviews()
-  expect(api).toHaveBeenCalledTimes(7)
-  expect(writes).toHaveBeenCalledTimes(7)
+  expect(api).toHaveBeenCalledTimes(6)
+  expect(writes).toHaveBeenCalledTimes(6)
   expect(mocks.from.mock.calls.every(([table])=>table==='course_notice_settings')).toBe(true)
 })
 it('isolates a failed request, retains the old sender and retries only the failed template',async()=>{
@@ -77,7 +77,7 @@ it('isolates a failed request, retains the old sender and retries only the faile
   expect(rows[0].config.live?.n).toBe(1)
   expect(rows[1].config.live?.n).toBe(2)
   await syncTalkReviews()
-  expect(api).toHaveBeenCalledTimes(8)
+  expect(api).toHaveBeenCalledTimes(7)
   expect(rows[0].config.live?.n).toBe(2)
 })
 it('checks workflow identity and ignores previews',async()=>{
@@ -106,15 +106,14 @@ it('checks the production channel and templates read-only even with no pending r
   expect(await (await POST(request('?verify=1'))).json()).toEqual({status:'review-locked'})
 })
 
-it('imports the three exact legacy senders once without overwriting concurrent edits',async()=>{
+it('imports both exact legacy senders once without overwriting concurrent edits',async()=>{
   const {rows,api,upsert}=setup()
   rows.length=0
   vi.stubEnv('SOLAPI_ATTENDANCE_TEMPLATE_ID','attendance')
   vi.stubEnv('SOLAPI_ATTENDANCE_CORRECTION_TEMPLATE_ID','correction')
-  vi.stubEnv('SOLAPI_ONLINE_VOCAB_TEMPLATE_ID','online')
   await syncTalkReviews()
-  expect(rows).toHaveLength(3)
-  for(const key of ['attendance','correction','online'] as const){
+  expect(rows).toHaveLength(2)
+  for(const key of ['attendance','correction' ] as const){
     const config=rows.find(row=>row.scope==='review:'+key)!.config
     expect(config.live).toMatchObject({n:1,id:key,copy:messageCopy(key),status:'APPROVED'})
     expect(config.latest).toEqual(config.live)
@@ -123,8 +122,8 @@ it('imports the three exact legacy senders once without overwriting concurrent e
       {onConflict:'teacher_id,scope',ignoreDuplicates:true})
   }
   await syncTalkReviews()
-  expect(api).toHaveBeenCalledTimes(3)
-  expect(upsert).toHaveBeenCalledTimes(3)
+  expect(api).toHaveBeenCalledTimes(2)
+  expect(upsert).toHaveBeenCalledTimes(2)
 })
 
 it.each([{status:'INSPECTING'},{channelId:'other'},{templateId:'other'},{isDeleted:true},{content:'invalid'}])(
@@ -143,7 +142,7 @@ it.each([{status:'INSPECTING'},{channelId:'other'},{templateId:'other'},{isDelet
 it('limits discovery to explicit manual imports and checks the unique candidate again',async()=>{
   const {rows,api,upsert}=setup()
   rows.length=0
-  const template=(key:'attendance'|'correction'|'online')=>({
+  const template=(key:'attendance'|'correction')=>({
     ...registration(key,pending(key).latest,'CH',studentOrigin),templateId:key,status:'APPROVED',
   })
   const payload={repository:'cow0715/edunote',ref:'refs/heads/main',workflow_ref:'cow0715/edunote/.github/workflows/talk-reviews.yml@refs/heads/main'}
@@ -153,11 +152,11 @@ it('limits discovery to explicit manual imports and checks the unique candidate 
   expect((await POST(req)).status).toBe(401)
   await syncTalkReviews()
   expect(api).not.toHaveBeenCalled()
-  api.mockResolvedValueOnce(Response.json({templateList:[template('attendance'),template('online')],nextKey:'next'}))
+  api.mockResolvedValueOnce(Response.json({templateList:[template('attendance'),template('correction')],nextKey:'next'}))
     .mockResolvedValueOnce(Response.json({templateList:[{...template('attendance'),templateId:'duplicate'},
-      {...template('correction'),status:'INSPECTING'},{...template('online'),channelId:'other'}]}))
-  expect(await (await POST(req)).json()).toEqual({report:{attendance:'ambiguous',online:'processed',correction:'unapproved'}})
+      {...template('correction'),channelId:'other'}]}))
+  expect(await (await POST(req)).json()).toEqual({report:{attendance:'ambiguous',correction:'processed'}})
   expect(upsert).toHaveBeenCalledTimes(1)
-  expect(rows[0].config.live?.id).toBe('online')
+  expect(rows[0].config.live?.id).toBe('correction')
   expect(api).toHaveBeenCalledTimes(3)
 })

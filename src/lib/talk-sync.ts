@@ -60,7 +60,7 @@ export async function verifyVersion(key:Channel,v:Version,channel:string,remote?
 
 function legacyId(key:OperationalKey){
   return key==='attendance'?process.env.SOLAPI_ATTENDANCE_TEMPLATE_ID:
-    key==='correction'?process.env.SOLAPI_ATTENDANCE_CORRECTION_TEMPLATE_ID:process.env.SOLAPI_ONLINE_VOCAB_TEMPLATE_ID
+    process.env.SOLAPI_ATTENDANCE_CORRECTION_TEMPLATE_ID
 }
 
 async function formerTemplate(key:OperationalKey,channel:string,nextId:string,id=legacyId(key)){

@@ -31,7 +31,7 @@ vi.mock('next/server',async (load) => ({
 }))
 vi.mock('@/lib/course-retry-delivery',()=>({dispatchCourseRetryNotice:notifyRetry,dispatchMockNotice:notifyMock}))
 vi.mock('@/lib/supabase/service',()=>({createServiceClient:()=>db}))
-const tables = new Map<string, Array<Record<string,unknown>>>([['course_online_vocab',[]],['prompts',[]]])
+const tables = new Map<string, Array<Record<string,unknown>>>([['prompts',[]]])
 const db = createClient('http://localhost:54321','test-key',{global:{fetch: async (input,options)=>{
   const url = new URL(String(input))
   const table = url.pathname.split('/').at(-1)!
@@ -453,7 +453,7 @@ it('단어시험을 고정하고 종이시험 오답만 재응시한다', async 
   expect((await act('vocabRetry')).ok).toBe(false)
 })
 
-it('자가채점 후 오답과 정답 표본을 한 번만 출제하고 확인시험 전에는 알림을 보내지 않는다',async()=>{
+it('종이시험 채점 결과를 한 번만 저장하고 오답이 있으면 재시험 알림을 요청한다',async()=>{
   Object.assign(auth,{teacher:false,student:'student',classes:['class']})
   tables.set('week',[startedWeek])
   const words=['read','buy'].map((word,i)=>({id:String(i),test_number:i+1,vocab_word:{english_word:word,correct_answer:['읽다','사다'][i]},vocab_word_variant:null}))
@@ -472,9 +472,9 @@ it('자가채점 후 오답과 정답 표본을 한 번만 출제하고 확인�
     expect((await courseAction({ok:false,message:''},form)).ok).toBe(true)
     const rounds=tables.get('course_vocab_check')![0].online_rounds as QuizRound[]
     expect(rounds).toHaveLength(1)
-    expect(rounds[0]).toHaveLength(missed?2:1)
-    expect(rounds[0].every(item=>!item.verdict&&!item.paper)).toBe(true)
-    if(missed)expect(rounds[0].map(item=>item.id).sort()).toEqual(['0','1'])
+    expect(rounds[0]).toHaveLength(2)
+    expect(rounds[0].every(item=>item.paper)).toBe(true)
+    expect(rounds[0].filter(i=>i.verdict==='wrong').map(i=>i.id)).toEqual(missed?['1']:[])
     // A second tab may load the same questions in a different database order.
     const original=structuredClone(tables.get('course_vocab_check'))
     words.reverse()
@@ -484,7 +484,7 @@ it('자가채점 후 오답과 정답 표본을 한 번만 출제하고 확인�
     expect(gradePaperAnswers).toHaveBeenCalledOnce()
     words.reverse()
     expect(tables.get('course_vocab_check')).toEqual(original)
-    expect(notifyRetry).not.toHaveBeenCalled()
+    expect(notifyRetry).toHaveBeenCalledTimes(missed?1:0)
   }
 })
 
@@ -513,7 +513,7 @@ vi.mock('@/lib/api',()=>({
   getAuth:async()=>({user:{id:'teacher'},supabase:{}}),getTeacherId:async()=> 'teacher',assertWeekOwner:async()=>true,
   ok:(data:unknown)=>Response.json(data),err:(error:string)=>Response.json({error},{status:400}),
 }))
-it('단어장 엑셀에서 선택한 문항으로 학생 자가채점과 확인시험을 완료한다',async()=>{
+it('단어장 엑셀에서 선택한 문항으로 종이시험 채점 후 오답만 재시험을 본다',async()=>{
   const {POST:parse}=await import('@/app/api/weeks/[id]/parse-vocab-xlsx/route')
   const {PGlite}=await import('@electric-sql/pglite')
   const {drizzle}=await import('drizzle-orm/pglite')
@@ -546,7 +546,6 @@ it('단어장 엑셀에서 선택한 문항으로 학생 자가채점과 확인�
   })()
   expect(items).toHaveLength(10)
   tables.set('week',[startedWeek])
-  tables.set('course_online_vocab',[])
   tables.set('vocab_test',[{id:'vocab',week_id:'week',is_active:true,item_count:items.length,vocab_test_item:items}])
   tables.set('course_vocab_check',[])
   Object.assign(auth,{teacher:false,student:'student',classes:['class']})
@@ -557,10 +556,14 @@ it('단어장 엑셀에서 선택한 문항으로 학생 자가채점과 확인�
   const record=tables.get('course_vocab_check')![0]
   record.revision=0
   const round=(record.online_rounds as QuizRound[])[0]
-  expect(round).toHaveLength(3)
-  expect(round.map(i=>i.id)).toContain(items[2].id)
-  form.set('op','vocabSubmit')
+  expect(round).toHaveLength(10)
+  form.set('op','vocabRetry')
   form.set('revision','0')
-  for(const item of round)form.set('choice-'+item.id,String(retryChoices(item,round,0).indexOf(item.meaning.trim())+1))
-  expect(await courseAction({ok:false,message:''},form)).toMatchObject({ok:true,quiz:{correct:3,status:'passed'}})
+  expect(await courseAction({ok:false,message:''},form)).toMatchObject({ok:true})
+  const retry=(record.online_rounds as QuizRound[])[1]
+  expect(retry.map(i=>i.id)).toEqual([items[2].id])
+  form.set('op','vocabSubmit')
+  form.set('revision','1')
+  for(const item of retry)form.set('choice-'+item.id,String(retryChoices(item,round,1).indexOf(item.meaning.trim())+1))
+  expect(await courseAction({ok:false,message:''},form)).toMatchObject({ok:true,quiz:{correct:1,status:'passed'}})
 },30000)

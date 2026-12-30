@@ -22,7 +22,7 @@ export type VocabHistoryEntry = {
 }
 
 const statusLabels = {open:'응시 중', review:'조교 확인 중', passed:'통과', retry:'재시험 대상'}
-const stageName = (index:number) => index === 0 ? '온라인시험' : index+'차 재시험'
+const stageName = (index:number) => index === 0 ? '확인시험' : index+'차 재시험'
 
 function ScoreTimeline({marks, rounds, showWords}:Pick<VocabHistoryEntry,'marks'|'rounds'|'showWords'>) {
   const errors = new Map<string, {word:string;done:boolean}>()

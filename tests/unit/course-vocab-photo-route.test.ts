@@ -2,11 +2,11 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { POST } from '@/app/course/vocab-photo/[id]/route'
 
 const mocks = vi.hoisted(() => ({
-  student: vi.fn(), allowed: vi.fn(), exam: vi.fn(), paper: vi.fn(),
+  student: vi.fn(), allowed: vi.fn(), exam: vi.fn(),
   check: vi.fn(), grade: vi.fn(), filter: vi.fn(),
 }))
 vi.mock('@/lib/course-access', () => ({ studentAccount: mocks.student, canStartExam: mocks.allowed }))
-vi.mock('@/app/course/online/service', () => ({ exam: mocks.exam, isOpen: () => true, paper: mocks.paper }))
+vi.mock('@/app/course/vocab-photo/access', () => ({ exam: mocks.exam, isOpen: () => true }))
 vi.mock('@/lib/llm/vocab', () => ({ readVocabPhoto: mocks.grade }))
 vi.mock('@/lib/supabase/service', () => ({
   createServiceClient: () => ({
@@ -30,7 +30,6 @@ beforeEach(() => {
   mocks.student.mockResolvedValue('me')
   mocks.exam.mockResolvedValue({ item_count: 1, week: { id: 'week', class_id: 'class', start_date: '2026-01-01' } })
   mocks.allowed.mockResolvedValue(true)
-  mocks.paper.mockResolvedValue(null)
   mocks.check.mockResolvedValue({ data: null })
 })
 
@@ -43,12 +42,10 @@ it('다른 학생의 제출과 무관하게 본인 시험만 조회하고 정답
   expect(await result.json()).toEqual({ answers: { q: '산' }, itemIds: 'q' })
 })
 
-it('미로그인, 응시 불가, 온라인 시험, 제출 완료 시 사진 인식을 요청하지 않는다', async () => {
+it('미로그인, 응시 불가, 제출 완료 시 사진 인식을 요청하지 않는다', async () => {
   mocks.student.mockResolvedValueOnce(null)
   expect((await preview()).status).toBe(401)
   mocks.allowed.mockResolvedValueOnce(false)
-  expect((await preview()).status).toBe(403)
-  mocks.paper.mockResolvedValueOnce({})
   expect((await preview()).status).toBe(403)
   mocks.check.mockResolvedValueOnce({ data: { test_id: 't' } })
   expect((await preview()).status).toBe(409)

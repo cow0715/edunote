@@ -2,7 +2,6 @@ import { RecordEmpty } from '@/components/course/record-empty'
 import { courseWeekScope } from '@/lib/course-week-access'
 import { ViewStatus } from '@/components/ui/view-status'
 import {allowed} from '@/lib/week-policy'
-import {onlineList} from '@/app/course/online/service'
 import { classifyCourseItems } from '@/lib/course-taxonomy'
 import { loadCourseTags } from '@/lib/course-taxonomy-server'
 import { CourseExamRecords } from './course-exam-records'
@@ -178,9 +177,7 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
     .eq('student_id',studentId).in('test_id',tests.data.map(t=>t.id)) : {data:[],error:null}
   if (checks.error) throw checks.error
   const recorded=new Set(checks.data.map(row=>row.test_id))
-  const online=await onlineList(tests.data.map(t=>t.id),studentId)
-  const submitted=(id:string)=>['grading','submitted','failed','graded'].includes(online.get(id)??'')
-  const availableTests=tests.data.filter(test=>online.get(test.id)!=='preparing')
+  const availableTests=tests.data
   const guardianHome = !own && !!overview?.familySheets
   const activeSheets = studentHome ? sheets : guardianHome ? overview?.familySheets : undefined
   if (!homeDate && !guardianHome && !availableTests.length && !course.courseWeeks.length && !activeSheets?.length && !(studentHome&&started.some(week=>course.studentHomeworkClasses.has(week.class_id)&&week.course_tasks?.length))) return null
@@ -195,16 +192,7 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
         own, studentHome, overview:!!overview, href:'/course/task/omr/'+exam.id,
       })
     })
-    const vocab = availableTests.filter(t=>t.week_id===week.id && (own?(allowed(week.course_policy,'vocab')||recorded.has(t.id)||submitted(t.id)):allowed(week.course_policy,'parent')) && t.vocab_test_item.length).slice(0,all?undefined:1).map((test):WorkRow => {
-      const state=online.get(test.id)
-      if(state&&own&&!recorded.has(test.id)){
-        const waiting=submitted(test.id)
-        const action=waiting?'제출 상태 확인':state==='draft'?'단어시험 이어 풀기':'단어시험 응시하기'
-        return {id:test.id,week:week.id,pending:true,name:'단어시험',status:waiting?'review':state==='draft'?'open':'input',body:studentHome?<TaskLink href={'/course/task/vocab/'+test.id} task={{name:'온라인 단어시험',detail:test.title,note:waiting?state==='failed'?'채점 확인 필요':'제출 완료 · 채점 중':test.vocab_test_item.length+'문제'}}>{action}</TaskLink>:<>
-          <TaskLine name="온라인 단어시험" detail={test.title} note={waiting?state==='failed'?'채점 확인 필요':'제출 완료 · 채점 중':test.vocab_test_item.length+'문제'}/>
-          <TaskLink href={'/course/task/vocab/'+test.id}>{action}</TaskLink>
-        </>}
-      }
+    const vocab = availableTests.filter(t=>t.week_id===week.id && (own?(allowed(week.course_policy,'vocab')||recorded.has(t.id)):allowed(week.course_policy,'parent')) && t.vocab_test_item.length).slice(0,all?undefined:1).map((test):WorkRow => {
       const check = checks.data.find(c=>c.test_id===test.id)
       const rounds = (check?.online_rounds ?? []) as QuizRound[]
       const last = rounds.at(-1)
@@ -217,10 +205,10 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
       const note = status==='passed' ? (rounds.length>1?(rounds.length-1)+'차 재시험 통과':'통과') : status==='review' ? '조교 확인 중'
         : status==='retry' ? (own?'오답 '+wrong+'개':'재시험 대기') : status==='open' ? '응시 중' : '결과 입력 전'
       const task=studentHome&&pending?{name:'단어시험',detail:test.title,note:marks?marks.filter(m=>!m.missed).length+' / '+marks.length+'개 · '+note:note}:undefined
-      return {id:test.id,week:week.id,pending,name:'단어시험',completedLabel:test.title,resultHref:state&&own?'/course/task/vocab/'+test.id:undefined,status:status==='passed'?'done':status,body:<>
+      return {id:test.id,week:week.id,pending,name:'단어시험',completedLabel:test.title,resultHref:check&&own?'/course/task/vocab/'+test.id:undefined,status:status==='passed'?'done':status,body:<>
         {!task&&<TaskLine name="단어시험" detail={test.title} indicator={studentHome ? !pending : undefined}
           value={marks ? marks.filter(m=>!m.missed).length+' / '+marks.length+'개' : undefined} note={note} warn={status==='retry'}/>}
-        {state&&own&&check&&<Link prefetch={false} className="inline-flex min-h-12 items-center text-sm font-semibold text-[var(--share-blue-deep)]" href={'/course/task/vocab/'+test.id}>단어시험 결과 보기</Link>}
+        {own&&check&&!pending&&<Link prefetch={false} className="inline-flex min-h-12 items-center text-sm font-semibold text-[var(--share-blue-deep)]" href={'/course/task/vocab/'+test.id}>단어시험 결과 보기</Link>}
         {own && pending ? (start
           ? <ActionForm task={task} fields={{op:start,classId:week.class_id,weekId:week.id,testId:test.id,revision:String(check?.revision)}} submitAction={startWordTask}
               label={start==='vocabRetry'?(studentHome ? '단어 '+rounds.length+'차 재시험 시작' : rounds.length+'차 재시험 · 오답 '+wrong+'개 다시 풀기'):'첫 시험 결과 확인'}/>
@@ -267,20 +255,12 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
     return !own || row.pending || (homeDate && row.review)
   })
   const extra=!all&&started.some(w=>exams.filter(e=>e.week_id===w.id).length>1||availableTests.filter(t=>t.week_id===w.id&&t.vocab_test_item.length).length>1)
-  const results=own&&all?availableTests.filter(t=>online.get(t.id)==='graded'):[]
-  const history=results.length?<details className="rounded-[20px] border px-4">
-    <summary className="min-h-12 cursor-pointer py-3 text-sm font-semibold">온라인 단어시험 결과 · {results.length}회</summary>
-    {results.map(t=><Link className="flex min-h-12 items-center justify-between gap-3 border-t text-sm" key={t.id} href={'/course/task/vocab/'+t.id} prefetch={false}>
-      <span>{started.find(w=>w.id===t.week_id)?.week_number}주차 · {t.title}</span><span className="shrink-0 font-semibold text-[var(--share-blue-deep)]">결과 보기</span>
-    </Link>)}
-  </details>:null
   if (!homeDate && !guardianHome && !thisWeek.length && !past.length) {
-    if(history)return history
     const currentTasks=tasks.filter(t=>current.has(t.week))
     return all&&own&&currentTasks.length>0&&currentTasks.every(t=>t.status==='done')
       ? <CompletedExams/>:null
   }
-  return <><WeeklyCard {...{thisWeek,past,started,own,all,overview,studentHome,guardianHome,extra,homeDate,today}}/>{history}</>
+  return <WeeklyCard {...{thisWeek,past,started,own,all,overview,studentHome,guardianHome,extra,homeDate,today}}/>
 })
 
 type View = 'allTasks' | 'lessons' | 'tasks' | 'home' | 'score' | 'analysis' | 'wrongnote'

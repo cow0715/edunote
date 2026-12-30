@@ -1,7 +1,6 @@
 'use server'
 
 import { allowed,readPolicy } from '@/lib/week-policy'
-import { paper as onlinePaper } from './online/service'
 import { dayLabel, missingPaper, validateSheet } from '@/lib/homework-sheet'
 import { reviseHomework } from '@/lib/homework-progress'
 import { gradePaper } from './grade-paper'
@@ -300,7 +299,6 @@ async function mutate(f:FormData) {
   }
   if (op === 'vocabCheck') {
     const testId = required(f, 'testId', 40)
-    if(await onlinePaper(testId,true))throw Error('온라인 시험은 학생 앱에서 직접 응시해 주세요.')
     if(!ownStudent)throw Error('학생 계정으로 로그인해 주세요.')
     return gradePaper(f,ownStudent,weekId,testId)
   }

@@ -91,7 +91,7 @@ function Scores({row,part}:{row:Student;part:'mock'|'vocab'}){
     <p>{test.score && '자가채점 '+test.score+' · '}{test.state}</p>
     {!!test.missed.length&&<p>틀린 문항 · {test.missed.join(', ')}번</p>}
     {test.rounds.map((round,j)=><div key={j} className="border-t pt-2">
-      <p>{round.paper?'첫 시험':j?'재시험 '+j+'회':'온라인 시험'} · {round.correct} / {round.total}{round.pending>0&&' · 확인 중 '+round.pending+'개'}</p>
+      <p>{round.paper?'첫 시험':j?'재시험 '+j+'회':'확인시험'} · {round.correct} / {round.total}{round.pending>0&&' · 확인 중 '+round.pending+'개'}</p>
       {!!round.wrong.length&&<p className="text-muted-foreground">오답 · {round.wrong.join(', ')}</p>}
     </div>)}
   </article>)}</>
