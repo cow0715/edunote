@@ -610,42 +610,46 @@ export default function MockExamsPage() {
                 </ActionControl>
               ))}
             </div>
-            <Button className="min-h-12" onClick={handleCreate} disabled={createExam.isPending}>
-              <Plus className="mr-2 h-4 w-4" />
-              시험 생성
-            </Button>
+
           </div>
         </section>
 
         <section className="grid gap-4 xl:grid-cols-[300px_minmax(0,1fr)]">
           <Card className="min-w-0 rounded-[20px] border-0 bg-card">
             <CardHeader className="pb-3">
-              <CardTitle className="text-lg">시험</CardTitle>
+              <CardTitle className="text-lg">고{grade} 모의고사</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-2">
+              <details className="rounded-control bg-muted p-3">
+                <summary className="min-h-11 cursor-pointer content-center font-semibold">새 시험 등록</summary>
+                <div className="mb-3 grid grid-cols-2 gap-3 [&>div]:min-w-0">
                 <div>
-                  <Label className="text-xs text-muted-foreground">연도</Label>
-                  <Input value={form.exam_year} onChange={(event) => setForm({ ...form, exam_year: event.target.value })} />
+                  <Label htmlFor="mock-exam_year" className="text-sm">연도</Label>
+                  <Input id="mock-exam_year" value={form.exam_year} onChange={(event) => setForm({ ...form, exam_year: event.target.value })} />
                 </div>
                 <div>
-                  <Label className="text-xs text-muted-foreground">월</Label>
-                  <Input value={form.exam_month} onChange={(event) => setForm({ ...form, exam_month: event.target.value })} />
+                  <Label htmlFor="mock-exam_month" className="text-sm">월</Label>
+                  <Input id="mock-exam_month" value={form.exam_month} onChange={(event) => setForm({ ...form, exam_month: event.target.value })} />
                 </div>
                 <div className="col-span-2">
-                  <Label className="text-xs text-muted-foreground">시험명</Label>
-                  <Input value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
+                  <Label htmlFor="mock-title" className="text-sm">시험명</Label>
+                  <Input id="mock-title" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
                 </div>
                 <div>
-                  <Label className="text-xs text-muted-foreground">출처</Label>
-                  <Input value={form.source} onChange={(event) => setForm({ ...form, source: event.target.value })} />
+                  <Label htmlFor="mock-source" className="text-sm">출처</Label>
+                  <Input id="mock-source" value={form.source} onChange={(event) => setForm({ ...form, source: event.target.value })} />
                 </div>
                 <div>
-                  <Label className="text-xs text-muted-foreground">응시일</Label>
-                  <Input type="date" value={form.exam_date} onChange={(event) => setForm({ ...form, exam_date: event.target.value })} />
+                  <Label htmlFor="mock-exam_date" className="text-sm">응시일</Label>
+                  <Input id="mock-exam_date" type="date" value={form.exam_date} onChange={(event) => setForm({ ...form, exam_date: event.target.value })} />
                 </div>
               </div>
 
+            <Button size="lg" className="w-full" onClick={handleCreate} disabled={createExam.isPending}>
+              <Plus className="mr-2 h-4 w-4" />
+              시험 생성
+            </Button>
+              </details>
               <div className="space-y-2">
                 {examsLoading ? (
                   <div className="h-24 animate-pulse rounded-2xl bg-slate-100" />
@@ -668,7 +672,7 @@ export default function MockExamsPage() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="truncate font-bold">{exam.title}</div>
+                        <div className="font-bold [overflow-wrap:anywhere]">{exam.title}</div>
                         <div className="mt-1 text-[13px] text-muted-foreground">
                           {exam.exam_year}년 {exam.exam_month}월 · 채점 {exam.result_count ?? 0}명
                         </div>
@@ -745,7 +749,7 @@ export default function MockExamsPage() {
             {selectedExam && mode === 'setup' && (
               <Card className="min-w-0 rounded-[20px] border-0 bg-card">
                 <CardHeader className="flex flex-row items-center justify-between">
-                  <CardTitle className="text-lg">시험지 / 메타데이터</CardTitle>
+                  <CardTitle className="text-lg">시험지와 문항 정보</CardTitle>
                   <Button size="sm" variant="outline" className="rounded-full" onClick={openAnswerSheet}>
                     <Printer className="mr-2 h-4 w-4" />
                     답안지 출력

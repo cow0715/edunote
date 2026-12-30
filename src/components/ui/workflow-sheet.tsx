@@ -17,7 +17,7 @@ export function WorkflowSheet({trigger,title,description,children,done='확인',
       </SheetHeader>
       <div className="grid min-h-0 gap-4 overflow-y-auto overscroll-contain px-5 py-3">{children}</div>
       <SheetFooter className="shrink-0 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <SheetClose asChild><Button type="button" className="min-h-[52px] w-full">{done}</Button></SheetClose>
+        <SheetClose asChild><Button type="button" size="lg" className="min-h-[52px] w-full">{done}</Button></SheetClose>
       </SheetFooter>
     </SheetContent>
   </Sheet>

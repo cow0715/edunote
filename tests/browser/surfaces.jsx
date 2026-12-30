@@ -19,7 +19,11 @@ const client = new QueryClient()
 const question = {
   id:'q1', exam_bank_id:'demo', question_number:18, question_type:'purpose',
   question_text:'다음 글의 목적으로 가장 적절한 것은?', passage:'Please check the schedule before your class.',
-  choices:['① 수업 일정 안내','② 신청 취소'], answer:'①', raw_text:'', explanation_solution:'수업 일정을 안내하는 글입니다.',
+  choices:['① 새로 변경된 수업 일정과 준비물을 확인하고 안내된 날짜까지 신청하기',
+    '② an unusually long answer about the detailed schedule for next semester',
+    '③ ThisUnbrokenEnglishAnswerShouldAlwaysWrapInsideTheQuestionCardAtEveryViewport',
+    '④ 사전신청을완료한학생은수업시작전에새로운강의실위치를확인해주세요',
+    '⑤ 방문 신청 취소'], choice_rates:[65,15,12,7,1], answer:'①', raw_text:'', explanation_solution:'수업 일정을 안내하는 글입니다.',
   exam_bank:{title:'시연용 모의고사',exam_year:2026,exam_month:9,grade:3,source:'모의고사'}
 }
 
@@ -30,7 +34,7 @@ function Surfaces(){
     <section className="admin-workspace grid gap-3 p-4">
       <div className="flex flex-wrap gap-3">
         <WorkflowSheet trigger="필터·정렬" title="학생 찾기" description="조건을 선택해 주세요." done="목록 보기">
-          <NativeSelect aria-label="반 필터"><option>전체 반</option><option>긴 수업명이 있는 시연용 수업</option></NativeSelect>
+          <label className="grid min-w-0 gap-2">반<NativeSelect aria-label="반 필터"><option>전체 반</option><option>긴 수업명이 있는 시연용 수업</option></NativeSelect></label>
         </WorkflowSheet>
         <FilterChoice selected={selected} onClick={()=>toggle(!selected)}>학생</FilterChoice>
       </div>
@@ -38,10 +42,14 @@ function Surfaces(){
       <Button className="min-h-11" variant="outline" onClick={async()=>{
         if(await confirmAction('시연용 확인창을 테스트할까요?'))toast.success('확인했어요')
       }}>확인창 테스트</Button>
-      <QuestionCard question={question} showExamInfo selectable onEdit={()=>{}} onDelete={()=>{}} selected={selected} onToggleSelect={()=>toggle(!selected)}/>
+      <div className="min-w-0 max-w-[360px]"><QuestionCard question={question} showExamInfo selectable onEdit={()=>{}} onDelete={()=>{}} selected={selected} onToggleSelect={()=>toggle(!selected)}/></div>
     </section>
-    <section className="learner-app">
-      <div className="report-content grid gap-3">
+    <section className="learner-app" data-screen="home">
+      <div className="report-content grid gap-3 px-4">
+        {[true,false].map(own=><WeeklyCard key={String(own)} own={own} studentHome={own} guardianHome={!own}
+          started={[{id:'w3',class_id:'c',start_date:'2026-12-30',week_number:3}]} homeDate="2026-12-30" today="2026-12-30"
+          thisWeek={[]} past={[]} overview={{attendance:[{class_id:'c',date:'2026-12-30',status:'present',scanned_at:'2026-12-30T04:40:00Z'}]}}/>)}
+        <PortalAttendance parent data={{attendance:[{id:'a',date:'2026-12-30',status:'present'},{id:'b',date:'2026-12-24',status:'late'}]}}/>
         <WeeklyCard started={[{id:'w',class_id:'c',start_date:'2026-12-01',week_number:1}]}
           thisWeek={[]} past={[]} guardianHome overview={{attendance:[],familySheets:[]}}/>
         <WeeklyNavigation weeks={weeks} week={weeks.find(w=>w.value===value)} pick={pick} parent exam={false} attendance={()=>{}}/>

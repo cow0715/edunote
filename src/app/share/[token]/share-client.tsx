@@ -437,6 +437,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
       document.removeEventListener('click',remember,true)
     }
   },[activeTab,audience,selectedPeriodId,noteType,origin,noteLimit])
+  const [examOrigin,setExamOrigin] = useState<TabId>('lessons')
   const originName = origin === 'home' ? '홈' : origin === 'score' ? '시험' : origin === 'lessons' ? '학습' : origin === 'menu' ? '전체' : '기록'
 
   const restore = useCallback(() => {
@@ -584,6 +585,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
         return openStudy(target)
       }
       if (target==='wrongnote'||target==='attendance') return openStudy(target)
+      if(target==='score')setExamOrigin(activeTab)
       resetStudy()
       setRecordTarget(null)
       setActiveTab(target)
@@ -635,6 +637,9 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
         limit:noteLimit, more:setNoteLimit, type: noteType, open: type => openStudy('wrongnote', type), clear: () => setNoteType(null),
       } : null}>
       <main className="report-content flex min-w-0 flex-col gap-3 px-4 pt-2">
+        {studentMode&&activeTab==='score'&&<LearnerBack
+          label={examOrigin==='menu'?'전체로 돌아가기':examOrigin==='home'?'홈으로 돌아가기':examOrigin==='analysis'?'기록으로 돌아가기':'학습으로 돌아가기'}
+          onBack={()=>{resetStudy();setActiveTab(examOrigin);window.scrollTo(0,0)}}/>}
         {studentSection && <LearnerBack
           label={(noteToVocab ? '오답노트로' : origin === 'menu' ? '전체로' : (origin ? originName : activeTab === 'wrongnote' ? '기록' : '학습')+'으로')+' 돌아가기'}
           onBack={() => {
@@ -659,9 +664,10 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
           tasks={coursePanels?.home} guardianToken={parent ? token : undefined} allowAuto={!periodSheetOpen && !guide.busy}
           onResources={onResources}
           shortcuts={studentMode && studentMenu('home')}
-          onWeekly={()=>{setRecordTarget(null);setActiveTab('score');window.scrollTo(0,0)}}
+          onWeekly={()=>{setExamOrigin('home');setRecordTarget(null);setActiveTab('score');window.scrollTo(0,0)}}
           onAttendance={() => { if (studentMode) openStudy('attendance'); else { setActiveTab('attendance'); window.scrollTo(0,0) } }}
           onRecord={(id, lesson) => {
+            setExamOrigin('home')
             pendingRecord.current = id
             selectRecord(id)
             setActiveTab(lesson ? 'lessons' : 'score')
@@ -680,6 +686,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
           pendingRecord.current=id
           selectRecord(id)
           setWeek(weekId)
+          setExamOrigin('analysis')
           setActiveTab(field==='homework'&&row?.homework?'lessons':'score')
         }}/>}
         {parent && !courseExam && activeTab==='analysis' && (data.attendance.length > 0 || rates?.homework != null || rates?.vocab != null) &&
@@ -709,6 +716,9 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
           />
         )}
 
+        {parent&&activeTab==='analysis'&&weeks.length>0&&<ActionControl treatment="surface"
+          className="min-h-12 rounded-xl bg-[var(--share-card)] text-sm font-bold text-[var(--share-blue-deep)]"
+          onClick={()=>{setRecordTarget(null);setActiveTab('score');window.scrollTo(0,0)}}>주간기록 보기</ActionControl>}
         {activeTab === 'analysis' && !courseExam && (
           <AnalysisTab model={model} periodLabel={periodLabel} onTagClick={openDrawerTag} onOpenWrongNote={() => openWrongNote('reading')} />
         )}

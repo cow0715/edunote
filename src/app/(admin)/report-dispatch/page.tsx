@@ -391,7 +391,7 @@ export default function ReportDispatchPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               {kind === 'monthly' ? (
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-[1fr_1fr_2fr] xl:grid-cols-2 [&>div]:min-w-0 [&_button]:w-full">
                   <div className="space-y-2">
                     <Label htmlFor="dispatch-year">연도</Label>
                     <Input id="dispatch-year" value={year} onChange={(event) => setYear(event.target.value)} />
@@ -407,7 +407,7 @@ export default function ReportDispatchPage() {
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="col-span-2 space-y-2">
+                  <div className="col-span-2 space-y-2 sm:col-span-1 xl:col-span-2">
                     <Label htmlFor="dispatch-class">반</Label>
                     <Select value={classId} onValueChange={setClassId}>
                       <SelectTrigger id="dispatch-class"><SelectValue /></SelectTrigger>
