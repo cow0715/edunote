@@ -31,7 +31,7 @@ function Accounts({classId}:{classId:string}){
     return ()=>{active=false}
   },[classId,reload])
   return <section className={surface}>
-    <Link className="flex min-h-11 items-center justify-between gap-2 font-bold" href="/students?view=accounts">가입 현황<span className="flex items-center text-sm font-medium text-primary">학생 관리<ChevronRight size={16}/></span></Link>
+    <Link className="flex min-h-11 items-center justify-between gap-2 font-bold" href={'/students?view=accounts'+(classId!=='all'?'&classId='+encodeURIComponent(classId):'')}>가입 현황<span className="flex items-center text-sm font-medium text-primary">학생 관리<ChevronRight size={16}/></span></Link>
     {totals?<div className="mt-2 grid gap-4">{['학생','보호자'].map((label,i)=>{
       const done=totals[i*2],total=totals[i*2+1]
       return <div key={label}><div className="mb-2 flex justify-between text-sm"><span>{label}</span><span><b>{done}</b> / {total}</span></div>
@@ -86,6 +86,7 @@ function HistoryRow({group,className,onContact}:{group:Held[];className?:string;
         <p className="text-muted-foreground">{[deliveryLabel(r),r.account].filter(Boolean).join(' · ')}</p>
         {r.reason&&r.status!=='blocked'&&<p className="text-destructive">{r.reason}</p>}
       </div>)}
+      {h.kind==='invite'&&h.studentId&&<Link className="inline-flex min-h-11 items-center justify-self-start font-medium text-primary" href={'/students?view=accounts&studentId='+encodeURIComponent(h.studentId)}>가족별 가입 상태<ChevronRight size={16}/></Link>}
       {studentId&&<Button variant="outline" className="min-h-11 justify-self-start" aria-label={h.name+' 연락처 확인'} onClick={()=>onContact(studentId)}>연락처 확인</Button>}
     </div>}
   </article>

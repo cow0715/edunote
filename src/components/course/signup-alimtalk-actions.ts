@@ -1,10 +1,11 @@
 'use server'
 
-import { staffClasses, hashToken } from '@/lib/course-access'
+import { staffClasses } from '@/lib/course-access'
 import { createServiceClient } from '@/lib/supabase/service'
 import { classSignupDelivery } from '@/lib/course-signup-alimtalk'
 import { koreanKakaoMobile } from '@/lib/course-kakao-phone'
-import { signupReceipts } from '@/lib/signup-history'
+import { noticeOwner } from './notice-data'
+import { currentSignupKey, signupRecord, signupReceipts, type SignupHistory } from '@/lib/signup-history'
 import { validSelection } from '@/lib/signup-dispatch'
 import type { InviteRole } from '@/lib/notice-center'
 
@@ -39,28 +40,28 @@ export async function sendSelectedGuardian(classId:string,student:string,role:'m
   return result.note
 }
 
-export async function guardianHistory(classId:string){
-  const staff=await staffClasses()
-  if(!staff.teacher||staff.ownerId!==process.env.COURSE_REVIEW_TEACHER_ID)return {}
-  const classes=staff.classes.map(c=>c.id).filter(id=>classId==='all'||classId===id)
-  if(!classes.length)return {}
-  const {data,error}=await createServiceClient().from('course_notice_hold')
-    .select('student_id,event_key,detail,created_at,student(mother_phone,father_phone)')
-    .eq('kind','invite').in('class_id',classes).order('created_at',{ascending:false})
-  if(error)throw error
-  const receipts=await signupReceipts(data.filter(r=>/^signup-v1:(mother|father)(:|$)/.test(r.event_key)),staff.ownerId)
-  const history:Record<string,string>={}
-  for(const row of data){
-    const student=Array.isArray(row.student)?row.student[0]:row.student
-    if(!student)continue
-    for(const role of ['mother','father'] as const){
-      const phone=koreanKakaoMobile(role==='mother'?student.mother_phone:student.father_phone)
-      const prefix='signup-v1:'+role
-      if(!phone||![prefix,prefix+':'+hashToken(row.student_id+':'+phone).slice(0,16)].includes(row.event_key))continue
-      const state=receipts.get(row)?.status
-      const label=state==='failed'?'발송 실패':state==='accepted'?'접수 · 결과 대기':state==='delivered'?'수신 완료':'이력 확인 필요'
-      history[row.student_id+':'+role]??=new Date(row.created_at).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'})+' '+label
+// Match the dispatch constraint across classes, including archived classes.
+export async function signupHistory():Promise<SignupHistory>{
+  const {db,teacher}=await noticeOwner()
+  const history:SignupHistory={}
+  const size=500
+  for(let offset=0; ; offset+=size){
+    const {data,error}=await db.from('course_notice_hold')
+      .select('student_id,event_key,detail,created_at,student!inner(phone,mother_phone,father_phone)')
+      .eq('student.teacher_id',teacher).eq('kind','invite').like('event_key','signup-v1:%')
+      .order('created_at',{ascending:false}).order('id').range(offset,offset+size-1)
+    if(error)throw error
+    const matches=data.flatMap(row=>{
+      const person=Array.isArray(row.student)?row.student[0]:row.student
+      const match=person && currentSignupKey(row,person)
+      return match?[{row,...match}]:[]
+    })
+    const receipts=await signupReceipts(matches.map(m=>m.row),teacher)
+    for(const {row,key,retryable} of matches){
+      // A legacy role-only claim also prevents retrying a newer failed request.
+      if(!history[key] || (!history[key].blocked && !retryable))
+        history[key]=signupRecord(row.created_at,receipts.get(row)?.status,retryable)
     }
+    if(data.length<size)return history
   }
-  return history
 }
