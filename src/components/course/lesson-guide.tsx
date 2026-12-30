@@ -18,7 +18,7 @@ type Props={
 const steps=['시험 등록','학생·출결','입력 시작','제출 확인','마무리']
 
 export function LessonGuide({base,classId,weekId,date,policy,titles,rows,legacyMock,now,parent,qr,paused,refresh}:Props){
-  const [expanded,setExpanded]=useState(true)
+  const [expanded,setExpanded]=useState(false)
   const [clock,setClock]=useState(()=>Date.now())
   const time=Math.max(clock,now)
   const started=!!date&&Date.parse(date+'T00:00:00+09:00')<=time
@@ -74,31 +74,33 @@ export function LessonGuide({base,classId,weekId,date,policy,titles,rows,legacyM
   }
   const guide=next()
   return <section aria-label="수업 진행 가이드" className="grid min-w-0 gap-3 rounded-panel bg-card p-4">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <ActionControl data-admin-tour="progress" type="button" className="min-h-11 text-sm font-semibold" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
-        수업 진행 가이드 · {steps[guide.step]} {expanded?'접기':'펼치기'}
-      </ActionControl>
+    <div data-admin-tour="progress" className="flex items-center justify-between gap-2">
+      <span className="text-sm font-bold text-primary">{guide.step+1} / {steps.length} · {steps[guide.step]}</span>
       <AdminTour page="week"/>
-      <nav aria-label="수업 바로가기" className="flex flex-wrap gap-x-4 text-sm font-medium">
-        {qr&&<Link className="inline-flex min-h-11 items-center" href={join}>반 QR 보기</Link>}
-        <Link className="inline-flex min-h-11 items-center" data-admin-tour="attendance" href={attendance}>출석 체크</Link>
-        <Link className="inline-flex min-h-11 items-center" href="/notifications">알림 관리</Link>
-      </nav>
     </div>
-    {expanded&&<>
-      <ol className="grid grid-cols-5 gap-1 text-center text-xs">
-        {steps.map((step,i)=><li key={step} aria-current={i===guide.step?'step':undefined}
-          className={'border-t-4 pt-2 '+(i===guide.step?'border-primary font-bold text-foreground':'border-muted text-muted-foreground')}>{step}</li>)}
-      </ol>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/50 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-2">
         <div className="min-w-0 flex-auto sm:basis-64">
-          <h2 aria-live="polite" className="text-base font-bold">{guide.title}</h2>
+          <h2 aria-live="polite" className="text-xl font-bold">{guide.title}</h2>
           <p className="mt-1 break-keep text-sm leading-6 text-muted-foreground">{guide.hint}</p>
           {guide.names&&<details><summary className="min-h-11 cursor-pointer content-center text-sm">미입력 명단 보기</summary><p className="break-all">{guide.names}</p></details>}
         </div>
         {guide.action}
       </div>
-      <p className="text-xs leading-5 text-muted-foreground">{titles[0]&&'모의고사는 제출 즉시 자동채점 · 학생 본인에게 공개 · '}학부모 성적 {parent}{live&&' · 15초마다 현황 갱신'}</p>
+      <nav aria-label="수업 바로가기" className="flex flex-wrap gap-x-4 border-t pt-1 text-sm font-medium">
+        {qr&&<Link className="inline-flex min-h-11 items-center" href={join}>반 QR 보기</Link>}
+        <Link className="inline-flex min-h-11 items-center" data-admin-tour="attendance" href={attendance}>출석 체크</Link>
+        <Link className="inline-flex min-h-11 items-center" href="/notifications">알림 관리</Link>
+      </nav>
+    <ActionControl type="button" className="min-h-11 rounded-control bg-muted px-3 text-sm font-semibold" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+      전체 진행 단계와 공개 설정 {expanded?'접기':'보기'}
+    </ActionControl>
+    <p className="text-xs leading-5 text-muted-foreground">{titles[0]&&'모의고사는 제출 즉시 자동채점 · 학생 본인에게 공개 · '}학부모 성적 {parent}{live&&' · 15초마다 현황 갱신'}</p>
+    {expanded&&<>
+      <ol className="grid grid-cols-5 gap-1 text-center text-xs">
+        {steps.map((step,i)=><li key={step} aria-current={i===guide.step?'step':undefined}
+          className={'border-t-4 pt-2 '+(i===guide.step?'border-primary font-bold text-foreground':'border-muted text-muted-foreground')}>{step}</li>)}
+      </ol>
+
       {exams.length>0&&<details className="text-sm"><summary className="min-h-11 cursor-pointer content-center font-medium">복습과 알림 안내</summary>
         <p className="break-keep leading-6">모의고사는 다시 풀어 맞힌 문항을 복습률에 반영해요. 단어시험만 재시험 대상과 기한을 관리합니다. 알림톡은 발송 설정과 수신 조건에 따라 처리되며 알림 관리에서 발송 이력을 확인할 수 있어요.</p>
         {policy?.parent==='after'&&exams.length===1&&<p>‘두 시험 마감 시’는 두 시험을 모두 마감해야 공개됩니다. 한 종류만 진행하면 공개 설정에서 직접 선택하세요.</p>}

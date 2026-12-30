@@ -136,7 +136,8 @@ export function NoticeFeed({history,classId,classes,until,incomplete,smsError,sh
   const refresh=<Button variant="ghost" disabled={pending} onClick={()=>start(()=>{setNow(Date.now());router.refresh()})}><RefreshCw className={pending?'animate-spin':''} size={16}/>{pending?'조회 중…':'새로고침'}</Button>
   return <div className="grid min-w-0 gap-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <Button variant="ghost" onClick={()=>{
+      <h2 className="mr-auto text-xl font-bold">{full?'발송 내역 검색':'알림 요약'}</h2>
+      <Button className="min-h-11" variant="secondary" onClick={()=>{
         reset()
         setFull(!full)
         setPeriod(full?1:0)

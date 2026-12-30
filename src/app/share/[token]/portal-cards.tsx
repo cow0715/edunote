@@ -1,4 +1,5 @@
 'use client'
+import { RecordEmpty } from '@/components/course/record-empty'
 import { ActionControl } from '@/components/ui/interaction'
 
 import {useState} from 'react'
@@ -31,8 +32,10 @@ export function PortalAttendance({data,parent,onPeriod}:{onPeriod?:()=>void;data
   const length=new Date(year,num,0).getDate()
   const title=scope==='전체'?(data.attendance.length?'수업 출결':'클리닉 출결'):scope+' 출결'
   const combined=scope==='전체'&&!!data.attendance.length&&!!data.clinicAttendance?.length
-  if(!all.length)return <Card title="수업 출결"><p className="text-sm text-[var(--share-muted)]">이 기간에 출결 기록이 없어요.</p>
-    {onPeriod&&<ActionControl treatment="row" className="mt-2 text-sm font-semibold text-primary" onClick={onPeriod}>다른 기간 확인하기</ActionControl>}</Card>
+  if(!all.length)return <RecordEmpty title="아직 출결 기록이 없어요" action={onPeriod&&
+    <ActionControl treatment="row" className="mt-2 min-h-11 text-sm font-semibold text-primary" onClick={onPeriod}>다른 기간 확인하기</ActionControl>}>
+    선생님이 출결을 기록하면 수업 날짜별로 출석, 지각, 결석을 확인할 수 있어요.
+  </RecordEmpty>
   return <section className="grid min-w-0 gap-4">
     {data.attendance.length>0&&!!data.clinicAttendance?.length&&<div className="flex gap-2">
       {['전체','수업','클리닉'].map(k=><ActionControl key={k} type="button" aria-pressed={scope===k}

@@ -622,7 +622,7 @@ export function QuestionSearch() {
                 )}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button size="sm" variant="outline" disabled={copyingAll}>
+                    <Button className="min-h-11" variant="outline" disabled={copyingAll}>
                       {copyingAll ? (
                         <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
                       ) : (

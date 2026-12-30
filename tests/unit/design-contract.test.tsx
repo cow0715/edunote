@@ -42,7 +42,7 @@ it('marks a selected recipient with both a check and an accessible pressed state
 
 it('shows a short date in the trigger while retaining the full accessible week',()=>{
   const week={value:'a',label:'27주차 · 2026-09-11',resources:false}
-  render(<WeeklyNavigation weeks={[week]} week={week} pick={vi.fn()} attendance={vi.fn()} parent exam={false}/>)
+  render(<WeeklyNavigation weeks={[week,...[1,2,3,4].map(n=>({value:String(n),label:n+'주차 · 2026-08-0'+n,resources:false}))]} week={week} pick={vi.fn()} attendance={vi.fn()} parent exam={false}/>)
   const picker=screen.getByRole('button',{name:'조회 주차 선택 · 27주차 · 2026-09-11'})
   expect(picker.textContent).toContain('27주차 · 9/11')
 })

@@ -1,3 +1,4 @@
+import { RecordEmpty } from '@/components/course/record-empty'
 import { courseWeekScope } from '@/lib/course-week-access'
 import { ViewStatus } from '@/components/ui/view-status'
 import {allowed} from '@/lib/week-policy'
@@ -182,7 +183,7 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
   const availableTests=tests.data.filter(test=>online.get(test.id)!=='preparing')
   const guardianHome = !own && !!overview?.familySheets
   const activeSheets = studentHome ? sheets : guardianHome ? overview?.familySheets : undefined
-  if (!homeDate && !availableTests.length && !course.courseWeeks.length && !activeSheets?.length && !(studentHome&&started.some(week=>course.studentHomeworkClasses.has(week.class_id)&&week.course_tasks?.length))) return null
+  if (!homeDate && !guardianHome && !availableTests.length && !course.courseWeeks.length && !activeSheets?.length && !(studentHome&&started.some(week=>course.studentHomeworkClasses.has(week.class_id)&&week.course_tasks?.length))) return null
   const tasks = started.flatMap(week => {
     const mocks = exams.filter(e=>e.week_id===week.id&&(!own||allowed(week.course_policy,'mock')||attempts.some(a=>a.exam_id===e.id))).slice(0,all?undefined:1).map((exam):WorkRow => {
       const attempt=attempts.find(a=>a.exam_id===exam.id)
@@ -291,12 +292,12 @@ export async function CourseSummary({ studentId, periodId, parent=false, preview
   if (view==='tasks') return (await WeeklyWork(course,studentId,false,sheets,overview)) ?? <Card title={own?'이번 주 할 일':'이번 주 시험'}><p className="text-sm">{own?'이번 주에 등록된 할 일이 없어요.':'이번 주에 등록된 시험이 없어요.'}</p></Card>
   if (view !== 'home' && view !== 'lessons') {
     const results = visibleResults(course)
-    if (!exams.length) return course.courseWeeks.length ? <p>이 기간에 배정된 모의고사가 없어요.</p> : null
-    if (!results.length && view === 'analysis') return <Card title="모의고사 성적">
-      <p className="text-sm text-[var(--share-body2)]">{own
+    if (!exams.length) return null
+    if (!results.length && view === 'analysis') return <RecordEmpty title="공개된 모의고사 결과가 아직 없어요">
+      {own
         ? '첫 답안을 제출하면 유형별 정답률과 복습할 문제를 볼 수 있어요.'
-        : '이 기간에 공개된 모의고사 결과가 아직 없어요.'}</p>
-    </Card>
+        : '선생님이 채점 결과를 공개하면 시험별 점수와 유형별 정답률이 여기에 표시돼요.'}
+    </RecordEmpty>
     if (!results.length) return <ViewStatus>아직 확인할 수 있는 모의고사 결과가 없어요.</ViewStatus>
     if (view === 'wrongnote' && !own) return null
     const chronological = [...results].reverse().sort((a, b) => a.date.localeCompare(b.date))

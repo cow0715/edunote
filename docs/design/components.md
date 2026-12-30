@@ -39,3 +39,10 @@
 - 폼은 Input, Textarea, ChoiceInput, NativeSelect 또는 Select를 사용한다. 숨김 값과 파일 선택에는 브라우저 기본 입력을 허용한다. 오류는 AlertMessage, 확인은 confirmAction, 일시적 피드백은 feedback을 사용한다.
 - npm run check에서 ESLint가 공통 컴포넌트를 거치지 않는 기본 컨트롤과 직접 알림을 검사한다. 공개 홈페이지의 독립 렌더러와 공통 UI 내부는 별도 관리한다.
 - tests/unit/design-contract.test.tsx에서 두 테마의 주 동작 색상 대비, 필터 선택 표시, 주차 선택의 짧은 날짜와 접근성 이름을 검사한다. 브라우저에서는 320·375·430px에서 실제 조작 영역, 겹침, 포커스 복귀를 추가로 확인한다.
+
+## 실제 브라우저 회귀 검사
+
+- 최초 한 번 프로젝트 루트에서 `npm ci --prefix tests/browser --ignore-scripts`로 브라우저 도구를 설치한다. 로컬 Chrome이 필요하다. Edge를 쓸 때는 DESIGN_BROWSER를 msedge로 설정한다.
+- `npm run test:design`은 앱의 전역 CSS와 실제 React 컴포넌트를 시연 데이터로 조립한다. 외부 통신을 차단하고 320, 375, 430, 1280px에서 라이트·다크 테마를 검사한다.
+- 가로 넘침, 조작 영역 겹침, 모바일 44px 미만 조작 영역, 단어 연습 주 동작의 52px 높이와 4.5대 1 대비, 필터 닫기 후 포커스, 확인창과 토스트, 주차 전환과 빈 화면을 확인한다. 체크박스는 연결된 레이블까지 조작 영역에 포함한다.
+- PR과 main 푸시에서 별도 GitHub Actions 검사를 실행한다. 테스트 이미지가 tests/browser/results에 생성된다. 레이아웃과 동작은 자동 판정하고 이미지의 세부 변화를 검토자가 확인한다.

@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:api": "vitest run --config vitest.api.config.ts",
+    "test:design": "node tests/browser/design.mjs",
     "check": "tsc --noEmit && eslint src scripts tests && vitest run",
     "test:llm:smoke": "node scripts/run-llm-check.mjs smoke",
     "test:llm:vocab": "node scripts/run-llm-check.mjs vocab",

@@ -91,7 +91,7 @@ export function CostDashboard() {
   const entries = query.data?.entries ?? []
   return <div className="cost-dashboard @container mx-auto min-w-0 max-w-6xl space-y-5 rounded-[20px] bg-[var(--share-canvas)] p-0 pb-8 text-[var(--share-ink)] sm:p-6">
     <div className="flex flex-wrap items-end justify-between gap-4">
-      <div><p className="mb-2 text-xs font-semibold text-[var(--share-muted)]">운영 현황 / 비용</p><h1 className="text-page font-bold tracking-tight">비용 대시보드</h1><p className="mt-1 text-sm text-[var(--share-muted)]">서비스별 사용량과 비용을 한곳에서 확인하세요.</p></div>
+      <div><h1 className="text-page font-bold tracking-tight">비용 관리</h1><p className="mt-1 text-sm text-[var(--share-muted)]">서비스별 사용량과 비용을 한곳에서 확인하세요.</p></div>
       <div className="cost-filters grid w-full grid-cols-[minmax(0,1fr)_auto] gap-2 sm:flex sm:w-auto sm:flex-wrap">
         <Input className="h-11 min-w-0 w-full min-h-11 sm:w-40" type="month" aria-label="조회 월" value={month} onChange={e => setMonth(e.target.value)} />
         <NativeSelect aria-label="환경" className={`${selectStyle} h-11 min-h-11`} value={environment} onChange={e => setEnvironment(e.target.value)}>{Object.entries(environmentLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</NativeSelect>

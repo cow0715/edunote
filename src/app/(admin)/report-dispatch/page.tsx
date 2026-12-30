@@ -1,4 +1,6 @@
 'use client'
+import { WorkflowSheet } from '@/components/ui/workflow-sheet'
+import { confirmAction } from '@/components/ui/confirm-action'
 import { FilterChoice, ActionControl, ChoiceInput } from '@/components/ui/interaction'
 
 import { schoolLabel, schoolSearchText } from '@/lib/school-directory'
@@ -310,6 +312,8 @@ export default function ReportDispatchPage() {
   async function sendSelected() {
     if (!preview) return
     if (!validateSend()) return
+    const audience=selectedRecipients.map(key=>recipientLabels[key]).join(', ')
+    if (!await confirmAction(audience+' 대상으로 성적표 문자 '+targetCount+'건을 발송할까요?'+(includeResend?' 이미 보낸 성적표도 포함될 수 있어요.':''))) return
     await runWithLoading(setSending, async () => {
       const body = kind === 'monthly'
         ? {
@@ -352,7 +356,7 @@ export default function ReportDispatchPage() {
             <div>
               <h1 className="text-page font-bold text-foreground">성적표 발송</h1>
               <p className="mt-2 text-sm font-medium text-muted-foreground">
-                월별 성적표와 모의고사 성적표를 같은 흐름으로 검수하고 링크 문자로 일괄 전송합니다.
+                  대상과 수신자를 정한 다음 발송 명단을 확인해 주세요.
               </p>
             </div>
             <div className="grid grid-cols-2 gap-1 rounded-[18px] bg-muted p-1">
@@ -382,7 +386,7 @@ export default function ReportDispatchPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
                 <FileText className="h-5 w-5 text-[var(--share-blue-deep)]" />
-                발송 조건
+                1. 발송 조건
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -469,7 +473,9 @@ export default function ReportDispatchPage() {
                 <Switch aria-label="재전송 포함" checked={includeResend} onCheckedChange={setIncludeResend} />
               </div>
 
-              <div className="space-y-2">
+              <div className="grid gap-2">
+                <WorkflowSheet trigger="문자 문구 확인·수정" title="발송할 문자" description="수정한 문구는 현재 발송에 바로 반영돼요.">
+                <div className="space-y-2">
                 <Label htmlFor="dispatch-message">문자 문구</Label>
                 <Textarea id="dispatch-message"
                   value={messageTemplate}
@@ -480,9 +486,12 @@ export default function ReportDispatchPage() {
                   {'{성적표링크}'}는 발송할 때 학생별 링크로 자동 치환됩니다.
                   {kind === 'monthly' && ' 월간 성적표는 반별로 각각 발송되며 {수업명}이 반 이름으로 치환됩니다.'}
                 </p>
+                </div>
+                </WorkflowSheet>
+                <p className="line-clamp-2 break-all text-sm text-muted-foreground">{messageTemplate||'문구를 입력해 주세요.'}</p>
               </div>
 
-              <Button className="w-full rounded-xl" onClick={loadPreview} disabled={loading}>
+              <Button className="min-h-[52px] w-full rounded-xl" onClick={loadPreview} disabled={loading}>
                 {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
                 대상 불러오기
               </Button>
@@ -490,7 +499,7 @@ export default function ReportDispatchPage() {
           </Card>
 
           <div className="space-y-5">
-            <Card className="min-w-0 rounded-[20px] border-0 bg-card">
+            {preview&&<Card className="min-w-0 rounded-[20px] border-0 bg-card">
               <CardContent className="p-5">
                 <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
                   <div className="rounded-2xl bg-muted p-3">
@@ -511,20 +520,20 @@ export default function ReportDispatchPage() {
                   </div>
                 </div>
               </CardContent>
-            </Card>
+            </Card>}
 
             <Card className="min-w-0 rounded-[20px] border-0 bg-card">
               <CardHeader className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                   <CardTitle className="flex items-center gap-2 text-lg">
                     <Users className="h-5 w-5 text-[var(--share-blue-deep)]" />
-                    발송 대상 검수
+                    2. 대상 검수와 발송
                   </CardTitle>
                   <p className="mt-1 text-sm font-medium text-muted-foreground">
-                    체크된 학생에게만 성적표 링크를 전송합니다. 미체크 학생은 전송 대상에서 제외됩니다.
+                    {preview?"선택한 학생 중 발송 가능한 대상에게만 전송돼요.":"대상을 불러오면 발송 명단과 예상 건수를 확인할 수 있어요."}
                   </p>
                 </div>
-                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-end">
+                {preview&&<div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-end">
                   <div className="relative w-full sm:w-48">
                     <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                     <Input className="w-full pl-9" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="발송 대상 학생 검색" placeholder="학생 검색" />
@@ -538,15 +547,15 @@ export default function ReportDispatchPage() {
                   </Button>
                   <Button variant="action" className="w-full rounded-xl bg-[var(--share-blue-solid)] text-white hover:bg-[var(--share-blue-solid)]/90 sm:w-auto" onClick={sendSelected} disabled={!preview || sendableSelectedItems.length === 0 || sending}>
                     {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-                    체크한 학생에게 바로 보내기
+                    {targetCount}건 발송 확인
                   </Button>
-                </div>
+                </div>}
               </CardHeader>
               <CardContent>
                 {!preview ? (
                   <div className="rounded-2xl bg-slate-50 p-10 text-center">
                     <MessageSquare className="mx-auto h-8 w-8 text-slate-300" />
-                    <p className="mt-3 text-sm font-bold text-slate-500">발송 조건을 선택하고 대상을 불러오세요.</p>
+                    <p className="mt-3 text-sm font-medium text-muted-foreground">아직 발송 대상이 없어요.</p>
                   </div>
                 ) : filteredItems.length === 0 ? (
                   <div className="rounded-2xl bg-slate-50 p-10 text-center text-sm font-bold text-slate-500">대상이 없습니다.</div>

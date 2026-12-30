@@ -56,7 +56,7 @@ export function QuestionList({ examId, bookMode = false }: { examId: string; boo
   return (
     <div className="px-4 py-4">
       <div className="mb-3 flex items-center justify-between">
-        <p className="text-xs text-gray-400">{questions?.length ?? 0}문항</p>
+        <p className="text-xs text-muted-foreground">{questions?.length ?? 0}문항</p>
         <Button size="sm" variant="outline" onClick={() => setEditTarget('new')}>
           <Plus className="mr-1 h-3.5 w-3.5" />
           문항 추가
@@ -64,8 +64,8 @@ export function QuestionList({ examId, bookMode = false }: { examId: string; boo
       </div>
 
       {error && <AlertMessage as="div"><p>{error.message}</p><Button variant="outline" onClick={() => void refetch()}>다시 불러오기</Button></AlertMessage>}
-      {isLoading && <ViewStatus loading className="text-sm text-gray-400">문항 로딩 중...</ViewStatus>}
-      {!isLoading && !questions?.length && <p className="text-sm text-gray-400">문항 없음</p>}
+      {isLoading && <ViewStatus loading className="text-sm text-muted-foreground">문항 로딩 중...</ViewStatus>}
+      {!isLoading && !questions?.length && <p className="text-sm text-muted-foreground">문항 없음</p>}
 
       <div className="space-y-3">
         {questions?.map((q) => (
@@ -201,16 +201,16 @@ export const QuestionCard = memo(function QuestionCard({
   return (
     <div className="rounded-panel bg-card overflow-hidden">
       {/* 헤더 */}
-      <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-2">
-        <div className="flex items-center gap-2 flex-wrap">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 pb-2">
+        <div className="flex min-w-0 flex-1 basis-44 flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
           {/* 선택 체크박스 */}
           {selectable && (
-            <Checkbox
+            <label className="-mx-2 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center"><Checkbox
               checked={!!selected}
               onCheckedChange={() => onToggleSelect?.(q.id)}
               aria-label="선택"
               className="shrink-0"
-            />
+            /></label>
           )}
           {/* 문항번호 */}
           <span className="flex items-center justify-center w-7 h-7 rounded-full bg-blue-600 text-white text-xs font-bold shrink-0">
@@ -230,25 +230,25 @@ export const QuestionCard = memo(function QuestionCard({
           )}
           {/* 배점 */}
           {q.points && (
-            <span className="text-xs text-gray-400 font-medium">{q.points}점</span>
+            <span className="text-xs text-muted-foreground font-medium">{q.points}점</span>
           )}
           {/* 정답률 */}
           {q.correct_rate != null && (
-            <span className="text-xs text-blue-500 font-semibold">{q.correct_rate}%</span>
+            <span className="text-xs text-[var(--share-blue-deep)] font-semibold">{q.correct_rate}%</span>
           )}
           {/* 출처 */}
           {showExamInfo && q.exam_bank && (
-            <span className="text-xs text-gray-400">
+            <span className="text-xs text-muted-foreground">
               {q.source_label || q.exam_bank.material_kind === 'textbook' ? q.exam_bank.title : `${q.exam_bank.exam_year}년 ${q.exam_bank.exam_month}월 고${q.exam_bank.grade} ${q.exam_bank.source}`}
             </span>
           )}
         </div>
-        <div className="flex items-center gap-0.5 shrink-0">
-          {q.source_document_id && <a className="px-2 text-xs text-blue-600 underline" href={`/api/book-pdf/${q.source_document_id}/source?page=${q.source_pages?.[0] ?? 1}`} target="_blank" rel="noreferrer">원본 PDF</a>}
+        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-0.5">
+          {q.source_document_id && <a className="inline-flex min-h-11 items-center px-2 text-sm text-[var(--share-blue-deep)]" href={`/api/book-pdf/${q.source_document_id}/source?page=${q.source_pages?.[0] ?? 1}`} target="_blank" rel="noreferrer">원본 PDF</a>}
           {/* 복사 드롭다운 */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <ActionControl treatment="icon" aria-label="문항 복사" className="flex items-center gap-0.5 p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors">
+              <ActionControl treatment="icon" aria-label="문항 복사" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-0.5 p-1.5 rounded-xl text-muted-foreground hover:text-gray-700 hover:bg-gray-100 transition-colors">
                 <Copy className="h-3.5 w-3.5" />
                 <ChevronRight className="h-2.5 w-2.5 rotate-90" />
               </ActionControl>
@@ -264,12 +264,12 @@ export const QuestionCard = memo(function QuestionCard({
             </DropdownMenuContent>
           </DropdownMenu>
           {onEdit && (
-            <ActionControl treatment="surface" onClick={onEdit} className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors">
+            <ActionControl treatment="icon" aria-label="문항 수정" onClick={onEdit} className="grid size-11 place-items-center rounded-xl text-muted-foreground hover:text-gray-700 hover:bg-gray-100 transition-colors">
               <Pencil className="h-3.5 w-3.5" />
             </ActionControl>
           )}
           {onDelete && (
-            <ActionControl treatment="surface" onClick={onDelete} className="p-1.5 rounded-xl text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors">
+            <ActionControl treatment="icon" aria-label="문항 삭제" onClick={onDelete} className="grid size-11 place-items-center rounded-xl text-muted-foreground hover:text-red-500 hover:bg-red-50 transition-colors">
               <Trash2 className="h-3.5 w-3.5" />
             </ActionControl>
           )}
@@ -308,7 +308,7 @@ export const QuestionCard = memo(function QuestionCard({
                   <span className="shrink-0 break-words">{bankChoiceText(c)}</span>
                   {/* 선지별 선택률 */}
                   {hasChoiceRates && q.choice_rates?.[i] != null && (
-                    <span className={`ml-auto text-[11px] shrink-0 ${isAnswer ? 'text-blue-500 font-semibold' : 'text-gray-400'}`}>
+                    <span className={`ml-auto text-[11px] shrink-0 ${isAnswer ? 'text-[var(--share-blue-deep)] font-semibold' : 'text-muted-foreground'}`}>
                       {q.choice_rates[i]}%
                     </span>
                   )}
@@ -323,7 +323,7 @@ export const QuestionCard = memo(function QuestionCard({
           {hasExplanation && (
             <ActionControl
               onClick={() => setShowExplanation(!showExplanation)}
-              className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm font-semibold text-primary"
+              className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm font-semibold text-[var(--share-blue-deep)]"
             >
               <BookOpen className="h-3.5 w-3.5" />
               {showExplanation ? '해설 접기' : '해설 보기'}

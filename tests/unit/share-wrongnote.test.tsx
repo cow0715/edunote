@@ -297,6 +297,15 @@ it('시험과 단어 기록이 모두 없으면 빈 탭 대신 안내 하나만 
   expect(screen.queryByRole('button')).toBeNull()
 })
 
+it('연결된 시험과 단어 패널이 있어도 오답이 모두 0건이면 탭을 생략한다',()=>{
+  renderTab({
+    model:makeModel({wrongNoteGroups:[],vocabWrongGroups:[],wrongNoteSummary:{readingCount:0,vocabCount:0,retakeRemaining:0}}),
+    courseReading:{count:0,panel:<p>시험 패널</p>}, courseVocab:{count:0,panel:<p>단어 패널</p>},
+  })
+  expect(screen.getByText('이 기간엔 오답 기록이 없어요')).toBeTruthy()
+  expect(screen.queryByRole('button')).toBeNull()
+})
+
 function renderTab(props: Partial<React.ComponentProps<typeof WrongNoteTab>> = {}) {
   const handlers = {
     onSubTabChange: vi.fn(),

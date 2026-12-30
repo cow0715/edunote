@@ -1,3 +1,5 @@
+import { LearnerBack } from './learner-back'
+import { RecordEmpty } from '@/components/course/record-empty'
 import { ActionControl } from '@/components/ui/interaction'
 import { Textarea as FieldTextarea } from '@/components/ui/textarea'
 import { ViewStatus } from '@/components/ui/view-status'
@@ -52,11 +54,12 @@ export function CourseQuestions({ canAsk=true, classes, weeks, questions, query,
           : <Link prefetch={false} key={tab} aria-current={active} className={className} href={clean ? shortPath : path}>{label}</Link>
       })}
     </nav>
+    {!guide&&<LearnerBack href={writing?path:clean?'/menu':'/course?tab=menu'} label={writing?'내 질문으로 돌아가기':'전체로 돌아가기'}/>}
     <div className="flex items-center justify-between gap-2">
-      <h1 className="text-[23px] font-bold leading-[1.32] tracking-[-0.025em]">{writing?'질문 작성':'수업 질문'}</h1>
-      {!guide&&(writing||canAsk)&&<Link prefetch={false} href={writing?path:path+'?write=1'+(focus?'&weekId='+focus.id:'')}
+      <h1 className="text-[27px] font-bold leading-[1.32] tracking-[-0.025em]">{writing?'질문 작성':'수업 질문'}</h1>
+      {!guide&&!writing&&canAsk&&<Link prefetch={false} href={path+'?write=1'+(focus?'&weekId='+focus.id:'')}
         className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-[var(--share-blue-solid)] px-4 text-sm font-bold text-[var(--share-on-solid)] active:scale-[.98]">
-        {!writing&&<SquarePen size={16} aria-hidden/>}{writing?'내 질문':'질문 작성'}</Link>}
+        <SquarePen size={16} aria-hidden/>질문 작성</Link>}
     </div>
     {writing?<section className="rounded-panel bg-[var(--share-card)] p-4">
       <p className="mb-3 text-sm text-[var(--share-body2)]">{problem?"문제 번호가 자동으로 첨부돼요. 풀이에서 막힌 부분을 적어 주세요.":"수업 주차를 선택하고 교재 이름과 문제 번호를 함께 적어 주세요."}</p>
@@ -93,7 +96,9 @@ export function CourseQuestions({ canAsk=true, classes, weeks, questions, query,
         : <Link key={value} prefetch={false} href={path+'?filter='+value} aria-current={active} className={className}>{name}</Link>
     })}</nav>}
     {!canAsk&&<ViewStatus className="rounded-panel bg-[var(--share-card)]">아직 질문할 수 있는 수업이 없어요. 수강 시작 후 수업일에 질문을 작성할 수 있어요.</ViewStatus>}
-    {canAsk&&!visible.length && <p className="py-10 text-center text-sm text-[var(--share-muted)]">{scoped.length||filter||page>1?'해당 상태의 질문이 없어요.':'오답노트에서 해설을 열면 문제 번호를 붙여 질문할 수 있어요.'}</p>}
+    {canAsk&&!writing&&!visible.length && (scoped.length||filter||page>1
+      ? <RecordEmpty title="해당 상태의 질문이 없어요">다른 답변 상태를 선택해 보세요.</RecordEmpty>
+      : <RecordEmpty title="첫 질문을 남겨 보세요">질문 작성에서 수업을 고르고 궁금한 내용을 적어 주세요. 오답노트에서 해설을 열면 문제 번호를 붙여 질문할 수 있어요.</RecordEmpty>)}
     {visible.map(q=><article key={q.id} className="grid min-w-0 gap-3 py-2">
       <p className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--share-muted)]">{classes.find(c=>c.id===weekById.get(q.week_id)?.class_id)?.name} · {weekById.get(q.week_id)?.week_number}주차 <span className={'rounded-full px-2.5 py-1 font-bold '+(q.state==='confirmed'?'bg-[var(--share-blue-bg)] text-[var(--share-blue-deep)]':'bg-[var(--share-card)]')}>{q.state==='confirmed'?'답변 완료':'답변 대기'}</span></p>
       <h2 className="max-w-[92%] justify-self-end whitespace-pre-wrap rounded-[20px] rounded-tr-md bg-[var(--share-blue-solid)] px-4 py-3 text-[16px] text-[var(--share-on-solid)] font-medium leading-relaxed [overflow-wrap:anywhere]">{q.title}</h2>

@@ -16,7 +16,8 @@ import { PortalTrendCard } from './tabs/portal-trend-card'
 import { portalReport, reportDestination } from './portal-report'
 import { pathTab,tabPath } from '@/lib/portal-urls'
 import { CourseRecordTarget } from '@/components/course/course-records'
-import { ChevronLeft, BookOpenCheck, CalendarCheck, Menu } from 'lucide-react'
+import { BookOpenCheck, CalendarCheck, Menu } from 'lucide-react'
+import { LearnerBack } from '@/components/course/learner-back'
 import { CourseNoteContext } from '@/components/course/course-wrong-note'
 import {usePortalPreview} from '@/components/course/portal-preview'
 import { CourseBoard } from '@/components/course/course-board'
@@ -545,6 +546,11 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
   // Keep the source report mounted while a student checks a mistake, including its selected exam.
   const weeks=portalHome?.weeks??[]
   const week=weeks.find(w=>w.value===selectedWeek)??weeks[0]
+  const period=selectedPeriod??currentPeriod
+  const dates=[...weeks.map(w=>w.date),...(data.weeks??[]).map(w=>w.start_date)].filter((d):d is string=>!!d).sort()
+  const range=period?.start_date
+    ? period.start_date+' ~ '+(period.end_date??'현재')
+    : dates.length?'수업일 '+dates[0]+(dates.at(-1)!==dates[0]?' ~ '+dates.at(-1):''):'전체 수강 기간'
   const sourceTab = studentSection ? origin : activeTab
   const weekly=!!week && ((parent&&activeTab==='score')||(studentMode&&(activeTab==='lessons'||sourceTab==='score')))
   function selectRecord(id:string){
@@ -615,6 +621,8 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
             <h1 className="text-[27px] font-bold leading-[1.32] tracking-[-0.025em] [overflow-wrap:anywhere]">{pageTitle??student.name}</h1>
             {audience && !pageTitle && headerLine && <p className="text-[13px] leading-snug text-[var(--share-muted)] [overflow-wrap:anywhere]">{headerLine}</p>}
           </div>
+        {audience&&!loading&&['analysis','attendance','wrongnote'].includes(activeTab)&&
+          <p className="mt-1 break-keep text-[13px] font-medium text-[var(--share-body2)]">{!canSwitchPeriod&&period?.label?period.label+' · ':''}{range}</p>}
         </div>
         {preview?null:audience ? <PortalProfile onTour={guide.replay} parent={parent} name={student.name} clean={portalHome?.cleanUrls}
           signedIn={studentMode || portalHome?.authenticatedParent} switchChild={portalHome?.switchChild}/> : <ThemeToggle compact />}
@@ -627,12 +635,13 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
         limit:noteLimit, more:setNoteLimit, type: noteType, open: type => openStudy('wrongnote', type), clear: () => setNoteType(null),
       } : null}>
       <main className="report-content flex min-w-0 flex-col gap-3 px-4 pt-2">
-        {studentSection && <ActionControl treatment="surface" type="button" onClick={() => {
+        {studentSection && <LearnerBack
+          label={(noteToVocab ? '오답노트로' : origin === 'menu' ? '전체로' : (origin ? originName : activeTab === 'wrongnote' ? '기록' : '학습')+'으로')+' 돌아가기'}
+          onBack={() => {
           if (!noteToVocab && location.hash === '#course-study' && history.state?.studyPanel) history.back()
           else restore()
-        }} className={`${PRESS} -my-1 inline-flex min-h-11 items-center gap-1 self-start rounded-xl px-1 text-sm font-bold text-[var(--share-body2)]`}>
-          <ChevronLeft size={18} aria-hidden="true"/>{noteToVocab ? '오답노트로' : origin === 'home' ? '홈으로' : origin === 'menu' ? '전체로' : (origin ? originName : activeTab === 'wrongnote' ? '기록' : '학습')+'으로'} 돌아가기
-        </ActionControl>}
+        }}/>}
+
         {activeTab==='attendance'&&<PortalAttendance onPeriod={canSwitchPeriod?()=>setPeriodSheetOpen(true):undefined} key={selectedPeriodId??"current"} data={data} parent={parent}/>}
         {studentMode&&activeTab==='score'&&portalHome?.pendingExams}
         {weekly&&!studentSection&&<WeeklyNavigation metrics={portalHome?.metrics?.find(row=>row.weekId===week.value)} weeks={weeks} week={week} parent={parent}
@@ -706,7 +715,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
         {activeTab === 'wrongnote' && studentMode && courseExam && noteType && coursePanels?.wrongnote}
         {activeTab === 'wrongnote' && !(studentMode && courseExam && noteType) && (
           <CourseRecordTarget.Provider value={{id:noteTarget}}>
-          <WrongNoteTab courseVocab={loading ? undefined : courseVocab} courseReading={courseExam && {count:courseExam.wrong,panel:!loading && coursePanels?.wrongnote}}
+          <WrongNoteTab loading={loading} courseVocab={loading ? undefined : courseVocab} courseReading={courseExam && {count:courseExam.wrong,panel:!loading && coursePanels?.wrongnote}}
             token={token}
             model={model}
             subTab={wrongNoteTab}

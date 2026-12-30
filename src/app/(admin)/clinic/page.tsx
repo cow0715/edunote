@@ -227,7 +227,7 @@ export default function ClinicPage() {
           <option value="all">전체 반</option>{options}
         </NativeSelect>
       </div>
-      <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7" aria-label="운영 요일">
+      {days.size>0&&<div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7" aria-label="운영 요일">
         {WEEKDAYS.map(d=>{
           const count=groups.filter(s=>s.weekday===d.key).reduce((n,s)=>n+(roster.get(s.id)?.length??0),0)
           return <ActionControl key={d.key} disabled={!days.has(d.key)} aria-pressed={selected===d.key}
@@ -235,9 +235,9 @@ export default function ClinicPage() {
             {d.label}<span className="text-xs tabular-nums">{days.has(d.key)?count:'–'}</span>
           </ActionControl>
         })}
-      </div>
+      </div>}
       {!selected?<div className="space-y-4 py-10 text-center">
-        <p className="text-sm text-muted-foreground">운영 중인 요일이 없습니다.</p>
+        <h3 className="text-lg font-bold">운영 중인 요일이 없습니다.</h3><p className="text-sm text-muted-foreground">반별로 요일과 시간을 정하면 학생이 신청할 수 있어요.</p>
         <Button onClick={()=>open('settings')}>운영 요일 설정하기</Button>
       </div>:<>
         <div className="flex flex-wrap items-center justify-between gap-3">

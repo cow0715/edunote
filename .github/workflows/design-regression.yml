@@ -1,0 +1,30 @@
+name: Browser design regression
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  design:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm ci --prefix tests/browser --ignore-scripts
+      - run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+      - run: npm run test:design
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: design-screens
+          path: tests/browser/results/*.png
+          retention-days: 7

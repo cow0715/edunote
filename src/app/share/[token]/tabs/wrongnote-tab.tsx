@@ -1,4 +1,5 @@
 'use client'
+import { RecordEmpty } from '@/components/course/record-empty'
 import { ActionControl } from '@/components/ui/interaction'
 
 import { useMemo, useState } from 'react'
@@ -25,8 +26,9 @@ export function WrongNoteTab({
   expandedVocabWeekIds,
   onToggleVocabWeek,
   onOpenVocabList,
-  onStartRetake, courseReading, courseVocab,
+  loading, onStartRetake, courseReading, courseVocab,
 }: {
+  loading?:boolean
   courseVocab?: {count:number;panel:React.ReactNode}
   courseReading?: {count:number;panel:React.ReactNode}
   token: string
@@ -59,9 +61,9 @@ export function WrongNoteTab({
     ? allReviewQuestions
     : reviewScope ? reviewByWeek.get(reviewScope) ?? [] : []
 
-  if (!courseReading && !courseVocab && !scoredWeeks.length &&
+  if (!loading && !courseReading?.count && !courseVocab?.count && (courseReading || !scoredWeeks.length) &&
       !wrongNoteGroups.length && !vocabWrongGroups.length) {
-    return <EmptyNote title="이 기간엔 오답 기록이 없어요" hint="시험이나 단어 학습에서 틀린 문제가 여기에 모여요." />
+    return <RecordEmpty title="이 기간엔 오답 기록이 없어요">시험이나 단어 학습에서 틀린 문제가 생기면 여기에서 다시 풀 수 있어요.</RecordEmpty>
   }
 
   const segments = [

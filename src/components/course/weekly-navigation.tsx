@@ -11,21 +11,20 @@ export function WeeklyNavigation({weeks,week,pick,attendance,parent,exam,metrics
   weeks:Week[];week:Week;pick:(id:string)=>void;attendance:()=>void;parent:boolean;exam:boolean;metrics?:CourseReportWeek
 }){
   const ordered=[...weeks].sort((a,b)=>(a.date??a.label.split(" · ")[1]??"").localeCompare(b.date??b.label.split(" · ")[1]??""))
-  const position=ordered.indexOf(week)
-  const start=Math.max(0,Math.min(position-2,weeks.length-5))
-  const visible=ordered.slice(start,start+5)
+  const usePicker=weeks.length>4||new Set(weeks.map(w=>w.label.split(' · ')[0])).size!==weeks.length
   const status=week.status==='present'?'출석':week.status==='absent'?'결석':week.status==='late'?'지각':'기록 없음'
   return <section aria-label="주차별 탐색" className="learner-surface">
     <div className="flex items-center justify-between gap-2">
       <span className="flex shrink-0 items-center gap-1.5 pl-1 text-xs font-semibold text-[var(--share-body2)]"><CalendarDays size={16} aria-hidden/>{parent?'수업 주차':exam?'시험 주차':'수업 주차'}</span>
-      <ReportPicker title="조회 주차 선택" value={week.value} options={weeks} displayLabel={week.label.replace(/(\d{4})-(\d{2})-(\d{2})$/,(_,year,m,d)=>Number(m)+'/'+Number(d))} className="min-w-0 max-w-[65%]" onPick={pick}/>
+      {weeks.length===1&&<span className="text-sm font-semibold">{week.label.replace(/\d{4}-/,"").replace("-","/")}</span>}
+      {usePicker&&<ReportPicker title="조회 주차 선택" value={week.value} options={weeks} displayLabel={week.label.replace(/(\d{4})-(\d{2})-(\d{2})$/,(_,year,m,d)=>Number(m)+'/'+Number(d))} className="min-w-0 max-w-[65%]" onPick={pick}/>}
     </div>
-    {weeks.length>1 && <div className="mt-4 grid grid-flow-col auto-cols-fr gap-1.5">
-      {visible.map(w=>{
+    {weeks.length>1 && !usePicker && <div className="mt-4 grid grid-flow-col auto-cols-fr gap-1.5">
+      {ordered.map(w=>{
         const date=w.date??w.label.match(/\d{4}-\d{2}-\d{2}/)?.[0]
         return <ActionControl key={w.value} type="button"
           onClick={()=>pick(w.value)}
-          aria-pressed={w===week} aria-label={w.label}
+          aria-pressed={w.value===week.value} aria-label={w.label}
           className="min-h-16 min-w-0 rounded-[15px] bg-[var(--share-box)] px-0.5 text-[15px] font-semibold tabular-nums aria-pressed:bg-[var(--share-blue-solid)] aria-pressed:text-[var(--share-on-solid)]">
           <span className="block truncate">{w.label.split(' · ')[0]}</span>
           {date&&<span className="block text-xs font-medium">{Number(date.slice(5,7))}/{Number(date.slice(8,10))}</span>}

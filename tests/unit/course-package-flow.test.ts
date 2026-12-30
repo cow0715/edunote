@@ -349,7 +349,7 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
       overview:{attendance:[{date:today,class_id:'class',status:'present'}],familySheets:parent?[item]:undefined},
     }))
     const before=await view(true)
-    expect(before).toContain('두 시험 모두 입력 전이에요.')
+    expect(before).toContain('숙제 1개와 시험 2개가 남았어요.')
     expect(before).not.toMatch(/<form|\/course\/task\//)
     tables.set('course_attempt',[{exam_id:'exam',student_id:'student',answers:[2],retry_rounds:[]}])
     const active=await view(false)

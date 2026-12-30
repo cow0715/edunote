@@ -1,4 +1,5 @@
 'use client'
+import { WorkflowSheet } from '@/components/ui/workflow-sheet'
 import { StudentMembership } from '@/components/students/student-membership'
 import { ActionControl, AlertMessage, DataTable } from '@/components/ui/interaction'
 import { ViewStatus } from '@/components/ui/view-status'
@@ -295,9 +296,9 @@ function StudentList() {
           <Input placeholder="이름, 학교, 반, 연락처 검색" aria-label="이름, 학교, 반, 연락처 검색"
             value={searchName} onChange={e=>setSearchName(e.target.value)} className="min-h-12 border-transparent bg-card pl-9 text-base"/>
         </div>
-        <Button className="min-h-11" variant="secondary" aria-expanded={showFilters} aria-controls="student-filters" onClick={()=>setShowFilters(!showFilters)}>필터·정렬{filtersUsed?' '+filtersUsed:''}</Button>
-        {hasFilter&&<Button variant="ghost" className="min-h-11 px-2" onClick={resetFilters}>초기화</Button>}
-        <div id="student-filters" className={'basis-full grid-cols-2 gap-2 max-sm:[&_select]:text-base '+(showFilters?'grid sm:grid-cols-4':'hidden')}>
+        <WorkflowSheet open={showFilters} onOpenChange={setShowFilters} trigger={'필터·정렬'+(filtersUsed?' '+filtersUsed:'')}
+          title="학생 찾기" description="조건을 바꾸면 목록에 바로 반영돼요." done={filtered.length+'명 보기'}>
+        <div className="grid gap-3 [&_select]:w-full [&_select]:bg-muted">
         <NativeSelect
           aria-label="학년 필터" value={searchGrade}
           onChange={(e) => setSearchGrade(e.target.value)}
@@ -327,8 +328,17 @@ function StudentList() {
           <option value="active">재원·미배정</option>
           <option value="withdrawn">퇴원</option>
         </NativeSelect>
-        <Button className="min-h-11 px-2" variant="ghost" onClick={handleExportExcel} disabled={!students?.length}><Download/>엑셀 내보내기</Button>
+        <NativeSelect aria-label="정렬 기준" value={sortKey} onChange={e=>setSortKey(e.target.value as SortKey)}>
+          {Object.entries({name:'이름',school:'학교',grade:'학년',class:'반',joined_at:'등록일',left_at:'퇴원일'}).map(([key,title])=><option key={key} value={key}>{title}순</option>)}
+        </NativeSelect>
+        <NativeSelect aria-label="정렬 방향" value={sortDir} onChange={e=>setSortDir(e.target.value as SortDir)}>
+          <option value="asc">오름차순</option><option value="desc">내림차순</option>
+        </NativeSelect>
+        <Button variant="ghost" className="min-h-11" onClick={()=>{resetFilters();setSortKey('name');setSortDir('asc')}}>검색과 정렬 초기화</Button>
+        <Button className="min-h-11" variant="outline" onClick={handleExportExcel} disabled={!students?.length}><Download/>엑셀 내보내기</Button>
         </div>
+        </WorkflowSheet>
+        {hasFilter&&<Button variant="ghost" className="min-h-11 px-2" onClick={resetFilters}>초기화</Button>}
       </div>
       {roster&&!!students?.length&&<div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel bg-card p-3">
         <div role="group" aria-label="수강 중인 학생 가입 상태" className="grid flex-1 basis-80 grid-cols-3 gap-1 rounded-[18px] bg-muted p-1 sm:max-w-lg">

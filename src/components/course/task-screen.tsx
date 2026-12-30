@@ -1,13 +1,12 @@
 import { ChoiceInput } from '@/components/ui/interaction'
 import type { ReactNode, ComponentProps } from 'react'
-import { ChevronLeft } from 'lucide-react'
-import { LearningLink as Link } from './learning-link'
+import { LearnerBack } from './learner-back'
 import { ActionForm } from './action-form'
 
 export function TaskScreen({title,week,kind,children,omrSize}:{title:string;week:number;kind:string;children:ReactNode;omrSize?:number}) {
   const tabletWidth=omrSize===45?'md:max-w-[1040px]':omrSize===12?'md:max-w-[800px]':'md:max-w-[720px]'
   return <main className={`learner-app mx-auto min-h-dvh w-full max-w-[430px] bg-background px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(8px,env(safe-area-inset-top))] text-foreground md:px-6 ${tabletWidth}`}>
-    <Link prefetch={false} href="/course" className="mb-4 [@media(max-height:680px)]:mb-0 inline-flex min-h-11 items-center gap-1 text-sm font-semibold"><ChevronLeft size={18}/>홈으로</Link>
+    <LearnerBack href="/course" label="홈으로 돌아가기"/>
     <header className="mb-5 flex flex-col-reverse gap-1 px-1 [@media(max-height:680px)]:mb-3"><p className="text-sm font-bold text-muted-foreground [overflow-wrap:anywhere]">{title.startsWith(week+'주차')?title:week+'주차 · '+title}</p>
       <h1 className="mt-1 text-2xl font-extrabold tracking-tight">{kind}</h1></header>
     <div className="learner-task">{children}</div>

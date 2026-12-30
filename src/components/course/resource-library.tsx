@@ -1,11 +1,12 @@
 'use client'
 import { ActionControl, AlertMessage } from '@/components/ui/interaction'
-import { ViewStatus } from '@/components/ui/view-status'
+import { RecordEmpty } from './record-empty'
+import { LearnerBack } from './learner-back'
 import { Input as FieldInput } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight, Search, FileText, ImageIcon, Link2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, Search, FileText, ImageIcon, Link2 } from 'lucide-react'
 import { CARD_CLASS, PRESS_ROW } from '@/app/share/[token]/share-tokens'
 import { resourceWeek, type NoticeInfo } from './board-preferences'
 import { PublicResourcesLink } from './homepage-links'
@@ -57,13 +58,11 @@ export function ResourceLibrary({posts, showPublicResources = false, feedback, m
   const active = visible.find(item => item.post.id === selected)?.post ?? (wide ? visible[0]?.post : undefined)
 
   return <main className="learner-app mx-auto min-h-dvh w-full max-w-[430px] bg-[var(--share-canvas)] px-4 pt-[max(8px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] text-sm text-[var(--share-ink)] [overflow-wrap:anywhere] md:max-w-[980px] md:px-6">
-    <header className="mb-5 flex min-h-14 items-center gap-1">
-      <ActionControl treatment="icon" type="button" aria-label="뒤로가기" className={PRESS_ROW+' -ml-3 grid size-11 place-items-center rounded-full'} onClick={onBack}>
-        <ChevronLeft size={24} aria-hidden/>
-      </ActionControl>
-      <h1 className="text-[22px] font-extrabold tracking-tight">자료실</h1>
+    <header className="mb-5 grid gap-1">
+      <LearnerBack label="뒤로가기" onBack={onBack}/>
+      <h1 className="text-[27px] font-bold tracking-tight">자료실</h1>
     </header>
-    {feedback ?? (!rows.length ? <ViewStatus className="py-6 text-center text-[var(--share-muted)]">등록된 자료가 없어요.</ViewStatus> : <>
+    {feedback ?? (!rows.length ? <RecordEmpty title="등록된 자료가 없어요.">선생님이 자료를 올리면 주차별로 확인할 수 있어요.</RecordEmpty> : <>
       {kinds.length===1&&weeks.length>1&&<div role="group" aria-label="최근 주차 자료" className="mb-4 grid grid-cols-3 gap-2">
         {weeks.filter(w=>w!==null).slice(-3).map(w=><ActionControl type="button" key={w} aria-pressed={week===String(w)}
           onClick={()=>setWeek(week===String(w)?'':String(w))}

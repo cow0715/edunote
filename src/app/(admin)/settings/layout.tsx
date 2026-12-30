@@ -8,8 +8,8 @@ export default async function SettingsLayout({ children }: { children: React.Rea
   if (!data) return children
   return (
     <>
-      <nav aria-label="홈페이지 설정" className="mx-6 mt-4">
-        <Link className="inline-flex min-h-11 items-center rounded-xl border px-4 text-sm font-semibold" href="/homepage">
+      <nav aria-label="홈페이지 설정" className="mx-auto mb-3 flex max-w-6xl justify-end">
+        <Link className="inline-flex min-h-11 items-center rounded-control bg-muted px-4 text-sm font-semibold" href="/homepage">
           홈페이지 관리 →
         </Link>
       </nav>

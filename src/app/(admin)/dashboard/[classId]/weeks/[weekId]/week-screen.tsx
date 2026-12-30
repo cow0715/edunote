@@ -173,16 +173,11 @@ export default function WeekDetailPage({ params, view = 'home' }: { view?: 'home
               <CoursePanel classId={classId} weekId={weekId} tab="work" />
             </div>}
             {!recording && <TabsContent value="basic" forceMount className="data-[state=inactive]:hidden mx-auto max-w-3xl space-y-2">
-              {!legacy&&activeTab==='basic'&&<section className="grid gap-3 rounded-xl bg-muted/50 p-4 text-sm">
+              {!legacy&&activeTab==='basic'&&<section className="grid gap-3 rounded-panel bg-card p-5 text-sm">
                 <h2 className="font-semibold">이번 주 준비 현황</h2>
                 <CoursePanel classId={classId} weekId={weekId} tab="prep"/>
                 <p>숙제 · {editedTasks?'변경사항 미저장':taskList(week)?taskList(week).split('\n').length+'개 항목 설정 완료':'기본 5일 기록지'}</p>
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" onClick={()=>handleTabChange('mock')}>모의고사 준비</Button>
-                  <Button variant="outline" onClick={()=>handleTabChange('vocab-words')}>단어 시험 구성</Button>
-                  <Button variant="outline" onClick={()=>document.getElementById('weekly-tasks')?.focus()}>숙제 설정</Button>
-                  <Button variant="ghost" onClick={()=>handleTabChange('materials')}>수업 자료 (선택)</Button>
-                </div>
+                <Button variant="secondary" className="min-h-11" onClick={()=>document.getElementById("weekly-tasks")?.focus()}>숙제 설정</Button>
               </section>}
               <form onSubmit={handleSubmit(onSubmit)}>
                 <fieldset className="min-w-0 space-y-3" disabled={updateWeek.isPending}>
@@ -317,7 +312,7 @@ export default function WeekDetailPage({ params, view = 'home' }: { view?: 'home
     <div className="mt-2 mb-5 flex flex-wrap items-center justify-between gap-3">
       <h1 className="shrink-0 text-page font-bold">{dialogName}</h1>
       <div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link href={base+(recording?'/settings':'/records')}>{recording?'수업 준비':'수업 기록'}</Link></Button>
-        {!legacy&&<Button asChild variant="action" className="min-h-11"><Link href={base}>수업 가이드에서 다음 단계 보기</Link></Button>}
+        {!legacy&&<Button asChild variant="ghost" className="min-h-11"><Link href={base}>수업 가이드</Link></Button>}
       </div>
     </div>
     <SettingsEditContext.Provider value={reportPanel}>
