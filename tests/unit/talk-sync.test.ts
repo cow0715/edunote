@@ -34,7 +34,12 @@ afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();vi.resetAllMocks()})
 function setup(){
   const rows=channelKeys.map(key=>({scope:'review:'+key,config:pending(key) as Review,updated_at:'2026-10-01T00:00:00Z'}))
   const writes=vi.fn()
+  const upsert=vi.fn(({scope,config}:{scope:string;config:Review})=>{
+    if(!rows.some(row=>row.scope===scope))rows.push({scope,config,updated_at:new Date().toISOString()})
+    return {}
+  })
   mocks.from.mockImplementation(()=>({
+    upsert,
     select:()=>({eq:()=>({in:()=>({data:rows})})}),
     update:({config}:{config:Review})=>({match:(match:{scope:string;updated_at:string})=>{
       writes(match)
@@ -49,7 +54,7 @@ function setup(){
     return Response.json({...registration(key,latest,'CH',latest.origin!),templateId:key,status:'APPROVED'})
   })
   vi.stubGlobal('fetch',api)
-  return {rows,writes,api}
+  return {rows,writes,api,upsert}
 }
 it('switches seven senders once and never overwrites a restoration or paused settings',async()=>{
   const {rows,writes,api}=setup()
@@ -100,3 +105,37 @@ it('checks the production channel and templates read-only even with no pending r
   vi.stubEnv('COURSE_ALIMTALK_REVIEW_RELEASE','')
   expect(await (await POST(request('?verify=1'))).json()).toEqual({status:'review-locked'})
 })
+
+it('imports the three exact legacy senders once without overwriting concurrent edits',async()=>{
+  const {rows,api,upsert}=setup()
+  rows.length=0
+  vi.stubEnv('SOLAPI_ATTENDANCE_TEMPLATE_ID','attendance')
+  vi.stubEnv('SOLAPI_ATTENDANCE_CORRECTION_TEMPLATE_ID','correction')
+  vi.stubEnv('SOLAPI_ONLINE_VOCAB_TEMPLATE_ID','online')
+  await syncTalkReviews()
+  expect(rows).toHaveLength(3)
+  for(const key of ['attendance','correction','online'] as const){
+    const config=rows.find(row=>row.scope==='review:'+key)!.config
+    expect(config.live).toMatchObject({n:1,id:key,copy:messageCopy(key),status:'APPROVED'})
+    expect(config.latest).toEqual(config.live)
+    expect(config.approved).toEqual(config.live)
+    expect(upsert).toHaveBeenCalledWith({teacher_id:'owner',scope:'review:'+key,config},
+      {onConflict:'teacher_id,scope',ignoreDuplicates:true})
+  }
+  await syncTalkReviews()
+  expect(api).toHaveBeenCalledTimes(3)
+  expect(upsert).toHaveBeenCalledTimes(3)
+})
+
+it.each([{status:'INSPECTING'},{channelId:'other'},{templateId:'other'},{isDeleted:true},{content:'invalid'}])(
+  'leaves the original sender alone on failed import %j',async invalid=>{
+    const {rows,api,upsert}=setup()
+    rows.length=0
+    vi.stubEnv('SOLAPI_ATTENDANCE_TEMPLATE_ID','attendance')
+    api.mockResolvedValueOnce(Response.json({...registration('attendance',pending('attendance').latest,'CH',studentOrigin),
+      templateId:'attendance',status:'APPROVED',...invalid}))
+    await expect(syncTalkReviews()).rejects.toThrow()
+    expect(upsert).not.toHaveBeenCalled()
+    await syncTalkReviews()
+    expect(upsert).toHaveBeenCalledTimes(1)
+  })

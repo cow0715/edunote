@@ -58,9 +58,13 @@ export async function verifyVersion(key:Channel,v:Version,channel:string,remote?
     :matchesCourseTemplate(key,v,r,channel,origin)
 }
 
-async function formerTemplate(key:OperationalKey,channel:string,nextId:string){
-  const id=key==='attendance'?process.env.SOLAPI_ATTENDANCE_TEMPLATE_ID:
+function legacyId(key:OperationalKey){
+  return key==='attendance'?process.env.SOLAPI_ATTENDANCE_TEMPLATE_ID:
     key==='correction'?process.env.SOLAPI_ATTENDANCE_CORRECTION_TEMPLATE_ID:process.env.SOLAPI_ONLINE_VOCAB_TEMPLATE_ID
+}
+
+async function formerTemplate(key:OperationalKey,channel:string,nextId:string){
+  const id=legacyId(key)
   if(!id||id===nextId)return
   const remote=await templateApi('GET','/'+encodeURIComponent(id))
   const copy=remoteMessage(key,remote,channel)
@@ -94,7 +98,19 @@ export async function syncTalkReviews(){
   const table=()=>db.from('course_notice_settings')
   const rows=await table().select('scope,config,updated_at').eq('teacher_id',teacher).in('scope',channelKeys.map(k=>'review:'+k))
   if(rows.error)throw rows.error
-  const results=await Promise.allSettled(rows.data.map(async row=>{
+  // Import only untouched scopes. A concurrent editor always wins on the composite primary key.
+  const existing=new Set(rows.data.map(row=>row.scope))
+  const imports=channelKeys.filter(isOperational).filter(key=>!existing.has('review:'+key)).map(async key=>{
+    if(!legacyId(key))return
+    const previous=await formerTemplate(key,channel,'')
+    if(!previous)throw Error('기존 발송본 검증 실패')
+    const version={...previous,n:1}
+    const config=switchVersion({latest:version,approved:version},version,true)
+    const saved=await table().upsert({teacher_id:teacher,scope:'review:'+key,config},
+      {onConflict:'teacher_id,scope',ignoreDuplicates:true})
+    if(saved.error)throw saved.error
+  })
+  const updates=rows.data.map(async row=>{
     const id=channelKeys.find(k=>row.scope==='review:'+k)
     const current:Review=row.config
     if(!id||!needsReviewSync(id,current))return
@@ -109,7 +125,8 @@ export async function syncTalkReviews(){
       if(saved.error)throw saved.error
     }
     if(awaitingApplication(id,next))throw Error('승인본 검증 실패')
-  }))
+  })
+  const results=await Promise.allSettled([...imports,...updates])
   if(results.some(r=>r.status==='rejected'))throw Error('일부 알림톡 검수 조회 실패')
 }
 
