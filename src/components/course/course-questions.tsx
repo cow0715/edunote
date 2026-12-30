@@ -10,7 +10,7 @@ import { QuestionWeekPicker } from './report-picker'
 import { ActionForm } from './action-form'
 
 export type QuestionQuery = {
-  write?:string; exam?:string; seat?:string; page?:string; tab?: string; classId?: string; weekId?: string; question?: string; source?: string; filter?: string
+  from?:string; write?:string; exam?:string; seat?:string; page?:string; tab?: string; classId?: string; weekId?: string; question?: string; source?: string; filter?: string
 }
 export type CourseQuestion = {
   id: string; week_id: string; title: string; state: string; staff_note: string | null
@@ -33,7 +33,11 @@ type QuestionProps = {
 export function CourseQuestions({ canAsk=true, classes, weeks, questions, query, today, guide, writing, problem, page=1, more }: QuestionProps) {
   const clean = query.tab === 'home'
   const path=clean?'/questions':'/course/questions'
-  const pageLink=(n:number)=>path+'?'+new URLSearchParams({page:String(n),...(query.weekId?{weekId:query.weekId}:{}),...(query.filter?{filter:query.filter}:{})})
+  const from=query.from==='home'||query.from==='lessons'?query.from:null
+  const suffix=from?'&from='+from:''
+  const listPath=from?path+'?from='+from:path
+  const backPath=from==='home'?(clean?'/':'/course'):from==='lessons'?(clean?'/lessons':'/course?tab=lessons'):(clean?'/menu':'/course?tab=menu')
+  const pageLink=(n:number)=>path+'?'+new URLSearchParams({page:String(n),...(from?{from}:{}),...(query.weekId?{weekId:query.weekId}:{}),...(query.filter?{filter:query.filter}:{})})
   const weekById = new Map(weeks.map(w=>[w.id,w]))
   const {classId:requested,weekId,question,source,filter}=query
   const selected = classes.find(c => c.id === requested) ?? classes[0]
@@ -54,17 +58,17 @@ export function CourseQuestions({ canAsk=true, classes, weeks, questions, query,
           : <Link prefetch={false} key={tab} aria-current={active} className={className} href={clean ? shortPath : path}>{label}</Link>
       })}
     </nav>
-    {!guide&&<LearnerBack href={writing?path:clean?'/menu':'/course?tab=menu'} label={writing?'내 질문으로 돌아가기':'전체로 돌아가기'}/>}
+    {!guide&&<LearnerBack href={writing?listPath:backPath} label={writing?'내 질문으로 돌아가기':from==='home'?'홈으로 돌아가기':from==='lessons'?'학습으로 돌아가기':'전체로 돌아가기'}/>}
     <div className="flex items-center justify-between gap-2">
       <h1 className="text-[27px] font-bold leading-[1.32] tracking-[-0.025em]">{writing?'질문 작성':'수업 질문'}</h1>
-      {!guide&&!writing&&canAsk&&<Link prefetch={false} href={path+'?write=1'+(focus?'&weekId='+focus.id:'')}
+      {!guide&&!writing&&canAsk&&<Link prefetch={false} href={path+'?write=1'+suffix+(focus?'&weekId='+focus.id:'')}
         className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-[var(--share-blue-solid)] px-4 text-sm font-bold text-[var(--share-on-solid)] active:scale-[.98]">
         <SquarePen size={16} aria-hidden/>질문 작성</Link>}
     </div>
     {writing?<section className="rounded-panel bg-[var(--share-card)] p-4">
       <p className="mb-3 text-sm text-[var(--share-body2)]">{problem?"문제 번호가 자동으로 첨부돼요. 풀이에서 막힌 부분을 적어 주세요.":"수업 주차를 선택하고 교재 이름과 문제 번호를 함께 적어 주세요."}</p>
       {!problem&&classes.length>1&&<nav aria-label="질문할 반" className="flex flex-wrap gap-x-4">{classes.map(c=>
-        <Link key={c.id} prefetch={false} href={path+'?write=1&classId='+c.id} aria-current={c.id===selected?.id?'page':undefined} className="flex min-h-11 items-center text-sm aria-[current=page]:font-bold aria-[current=page]:text-[var(--share-blue-deep)]">{c.name}</Link>)}</nav>}
+        <Link key={c.id} prefetch={false} href={path+'?write=1&classId='+c.id+suffix} aria-current={c.id===selected?.id?'page':undefined} className="flex min-h-11 items-center text-sm aria-[current=page]:font-bold aria-[current=page]:text-[var(--share-blue-deep)]">{c.name}</Link>)}</nav>}
       {selected&&options.length?<ActionForm key={problem?.exam??selected.id} fields={{op:'ask',classId:selected.id,...(problem?{weekId:options[0].id,exam:problem.exam,seat:problem.seat}:{})}} label="질문 등록">
         {problem?<div className="grid gap-1 [overflow-wrap:anywhere]">
           <span className="text-xs text-[var(--share-muted)]">{selected.name} · {options[0].week_number}주차</span>
@@ -77,7 +81,7 @@ export function CourseQuestions({ canAsk=true, classes, weeks, questions, query,
     </section>:<>
     {(focus||question||weekId)&&<p className="flex justify-between text-sm">{focus?focus.week_number+'주차':''}{guide
       ? <ActionControl type="button" className="min-h-11" onClick={guide.onShowAll}>전체 질문 보기</ActionControl>
-      : <Link prefetch={false} href={path}>전체 질문 보기</Link>}</p>}
+      : <Link prefetch={false} href={listPath}>전체 질문 보기</Link>}</p>}
     {guide&&<details open={!!prompt} className="group rounded-panel bg-[var(--share-card)] open:p-4">
       <summary className="flex min-h-14 cursor-pointer list-none items-center justify-center gap-2 rounded-[14px] bg-[var(--share-blue-solid)] px-4 text-sm font-bold text-[var(--share-on-solid)] group-open:justify-start group-open:bg-transparent group-open:px-0 group-open:text-[var(--share-ink)] [&::-webkit-details-marker]:hidden">
         <SquarePen size={17} aria-hidden/>질문 작성<ChevronDown aria-hidden size={17} className="hidden group-open:ml-auto group-open:block group-open:rotate-180"/>
@@ -93,7 +97,7 @@ export function CourseQuestions({ canAsk=true, classes, weeks, questions, query,
       const active = (filter ?? 'all') === value ? 'page' : undefined
       return guide
         ? <ActionControl type="button" key={value} aria-current={active} className={className} onClick={() => guide.onFilter(value)}>{name}</ActionControl>
-        : <Link key={value} prefetch={false} href={path+'?filter='+value} aria-current={active} className={className}>{name}</Link>
+        : <Link key={value} prefetch={false} href={path+'?filter='+value+suffix} aria-current={active} className={className}>{name}</Link>
     })}</nav>}
     {!canAsk&&<ViewStatus className="rounded-panel bg-[var(--share-card)]">아직 질문할 수 있는 수업이 없어요. 수강 시작 후 수업일에 질문을 작성할 수 있어요.</ViewStatus>}
     {canAsk&&!writing&&!visible.length && (scoped.length||filter||page>1

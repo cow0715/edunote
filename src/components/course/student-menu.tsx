@@ -40,7 +40,7 @@ export function StudentMenu({view,open,questions,clinic,resources}:{
       {row && <ChevronRight className="ml-auto shrink-0 text-[var(--share-muted)]" size={15} aria-hidden/>}
     </>
     return key==='questions'
-      ? <LearningLink key={key} className={className} href={questions}>{content}</LearningLink>
+      ? <LearningLink key={key} className={className} href={view==="menu"?questions:questions+"?from="+view}>{content}</LearningLink>
       : <ActionControl key={key} type="button" className={className} onClick={()=>open(key)}>{content}</ActionControl>
   }
   function group(title:string,keys:Destination[]) {

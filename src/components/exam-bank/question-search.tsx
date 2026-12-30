@@ -166,7 +166,7 @@ export function QuestionSearch() {
     }
   }
 
-  const runSearch = () => setAppliedFilters(filters)
+  const runSearch = () => { setAppliedFilters(filters); setExpanded(false) }
 
   // URL 동기화 (filters 확정 후)
   useEffect(() => {
@@ -361,7 +361,7 @@ export function QuestionSearch() {
 
         <div className="flex flex-wrap items-center gap-2">
           <ActionControl treatment="surface" type="button" aria-expanded={expanded} aria-controls="bank-options"
-            className="inline-flex min-h-11 items-center gap-2 bg-muted px-3 text-sm font-semibold md:hidden" onClick={()=>setExpanded(!expanded)}>
+            className="inline-flex min-h-11 items-center gap-2 bg-muted px-3 text-sm font-semibold" onClick={()=>setExpanded(!expanded)}>
             상세 조건{hasFilter?' · 설정됨':''}<ChevronDown size={16} aria-hidden className={expanded?'rotate-180':''}/>
           </ActionControl>
           {hasFilter||filters.q?<Button type="button" variant="ghost" onClick={handleReset}>초기화</Button>:null}
@@ -369,7 +369,7 @@ export function QuestionSearch() {
             <Search aria-hidden/>검색
           </Button>
         </div>
-        <div id="bank-options" className={(expanded?'flex':'hidden md:flex')+' flex-wrap gap-x-4 gap-y-3 items-end border-t pt-3'}>
+        <div id="bank-options" className={(expanded?'flex':'hidden')+' flex-wrap gap-x-4 gap-y-3 items-end border-t pt-3'}>
 
           {/* 유형 */}
           <div className="min-w-[120px]">
@@ -571,8 +571,8 @@ export function QuestionSearch() {
 
           </>}
         </div>
-        {hasPendingChanges&&<p role="status" className="text-sm font-medium text-primary">검색을 누르면 바꾼 조건이 적용돼요.</p>}
-        {expanded&&<Button className="w-full md:hidden" onClick={()=>{runSearch();setExpanded(false)}}>조건 적용하고 결과 보기</Button>}
+        {hasPendingChanges&&<p role="status" className="text-sm font-medium text-primary">{expanded?'조건을 적용하면 결과가 바뀌어요.':'검색을 누르면 바꾼 조건이 적용돼요.'}</p>}
+        {expanded&&<Button size="lg" className="w-full md:ml-auto md:w-auto" onClick={runSearch}>조건 적용하고 결과 보기</Button>}
       </div>
 
       {/* ── 결과 ── */}

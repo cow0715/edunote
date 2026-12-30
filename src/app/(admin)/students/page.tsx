@@ -308,7 +308,8 @@ function StudentList() {
         <WorkflowSheet open={showFilters} onOpenChange={setShowFilters} trigger={'필터·정렬'+(filtersUsed?' '+filtersUsed:'')}
           title="학생 찾기" description="조건을 바꾸면 목록에 바로 반영돼요." done={filtered.length+'명 보기'}>
         <div className="grid gap-3 [&_select]:w-full [&_select]:bg-muted">
-        <NativeSelect
+        <label className="grid min-w-0 gap-1.5 text-sm font-semibold">학년
+          <NativeSelect
           aria-label="학년 필터" value={searchGrade}
           onChange={(e) => setSearchGrade(e.target.value)}
           className="min-h-11 min-w-0 max-w-full rounded-control border-transparent bg-card px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
@@ -318,7 +319,9 @@ function StudentList() {
             <option key={g} value={g}>{g}</option>
           ))}
         </NativeSelect>
-        <NativeSelect
+        </label>
+        <label className="grid min-w-0 gap-1.5 text-sm font-semibold">반
+          <NativeSelect
           aria-label="반 필터" value={searchClass}
           onChange={(e) => setSearchClass(e.target.value)}
           className="min-h-11 min-w-0 max-w-full rounded-control border-transparent bg-card px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
@@ -328,7 +331,9 @@ function StudentList() {
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
         </NativeSelect>
-        <NativeSelect
+        </label>
+        <label className="grid min-w-0 gap-1.5 text-sm font-semibold">재원 상태
+          <NativeSelect
           aria-label="재원 상태 필터" value={searchStatus}
           onChange={(e) => setSearchStatus(e.target.value as 'all' | 'active' | 'withdrawn')}
           className="min-h-11 min-w-0 max-w-full rounded-control border-transparent bg-card px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
@@ -337,12 +342,17 @@ function StudentList() {
           <option value="active">재원·미배정</option>
           <option value="withdrawn">퇴원</option>
         </NativeSelect>
-        <NativeSelect aria-label="정렬 기준" value={sortKey} onChange={e=>setSortKey(e.target.value as SortKey)}>
+        </label>
+        <label className="grid min-w-0 gap-1.5 text-sm font-semibold">정렬 기준
+          <NativeSelect aria-label="정렬 기준" value={sortKey} onChange={e=>setSortKey(e.target.value as SortKey)}>
           {Object.entries({name:'이름',school:'학교',grade:'학년',class:'반',joined_at:'등록일',left_at:'퇴원일'}).map(([key,title])=><option key={key} value={key}>{title}순</option>)}
         </NativeSelect>
-        <NativeSelect aria-label="정렬 방향" value={sortDir} onChange={e=>setSortDir(e.target.value as SortDir)}>
+        </label>
+        <label className="grid min-w-0 gap-1.5 text-sm font-semibold">정렬 방향
+          <NativeSelect aria-label="정렬 방향" value={sortDir} onChange={e=>setSortDir(e.target.value as SortDir)}>
           <option value="asc">오름차순</option><option value="desc">내림차순</option>
         </NativeSelect>
+        </label>
         <Button variant="ghost" className="min-h-11" onClick={()=>{resetFilters();setSortKey('name');setSortDir('asc')}}>검색과 정렬 초기화</Button>
         <Button className="min-h-11" variant="outline" onClick={handleExportExcel} disabled={!students?.length}><Download/>엑셀 내보내기</Button>
         </div>

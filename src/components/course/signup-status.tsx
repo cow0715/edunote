@@ -12,7 +12,7 @@ export function useSignupHistory(enabled=true){
 const clock=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})
 
 export function SignupStatus({record}:{record?:SignupHistory[string]}){
-  if(!record)return <span className="text-muted-foreground">미발송</span>
+  if(!record)return <span className="text-muted-foreground">가입 안내 미발송</span>
   return <span className="inline-flex flex-wrap items-baseline gap-x-2">
     <span className={record.label==='발송 실패'?'text-destructive':'font-medium'}>{record.label}</span>
     <time className="tabular-nums text-muted-foreground" dateTime={record.requestedAt}>최초 요청 {clock.format(new Date(record.requestedAt))}</time>

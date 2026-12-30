@@ -84,17 +84,17 @@ export function PortalAttendance({data,parent,onPeriod}:{onPeriod?:()=>void;data
       <strong>최근 {latestIssue.kind} {status[latestIssue.status]} · {latestIssue.date}</strong>
       <span className="font-semibold text-[var(--share-blue-deep)]">해당 월 지각·결석 확인하기 →</span>
     </ActionControl>}
-    <div className="rounded-panel bg-[var(--share-card)] px-3 py-5" role="group" aria-label={title+' 달력 · '+monthName(month)}>
+    <div className="attendance-month rounded-panel bg-[var(--share-card)] px-3 py-5" role="group" aria-label={title+' 달력 · '+monthName(month)}>
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-1">
         {months.length>1?<ReportPicker title="월별 출결 선택" value={month} options={months.map(m=>({value:m,label:monthName(m)}))} className="bg-[var(--share-box)]" onPick={m=>{setSelected(m);setOnlyIssues(false);setDayFilter('')}}/>:<h3 className="font-bold">{monthName(month)}</h3>}
         <span className="text-[13px] font-semibold text-[var(--share-body2)]">출석 {rows.length-issues.length} · 지각 {rows.filter(r=>r.status==='late').length} · 결석 {rows.filter(r=>r.status==='absent').length}</span>
       </div>
-      <div className="mt-2 grid grid-cols-7 gap-x-0.5 text-center text-[13px] tabular-nums">
+      <div className="attendance-days mt-2 grid grid-cols-7 gap-x-0.5 text-center text-[13px] tabular-nums">
         {Array.from('일월화수목금토',d=><span className="py-2 text-xs font-bold text-[var(--share-muted)]" key={d}>{d}</span>)}
         {Array.from({length},(_,i)=>{
           const day=rows.filter(r=>Number(r.date.slice(8))===i+1)
           const date=day[0]?.date
-          return <div key={i} style={i===0?{gridColumnStart:first+1}:undefined} className="grid min-h-11 place-items-center py-0.5">
+          return <div key={i} data-record={date} style={i===0?{gridColumnStart:first+1}:undefined} className="grid min-h-11 place-items-center py-0.5">
             {date?<ActionControl type="button" aria-label={date+' · '+day.map(r=>r.kind+' '+status[r.status]).join(', ')}
               aria-pressed={dayFilter===date} aria-controls="attendance-list"
               onClick={()=>{
@@ -103,7 +103,7 @@ export function PortalAttendance({data,parent,onPeriod}:{onPeriod?:()=>void;data
                 document.getElementById('attendance-list')?.scrollIntoView?.({block:'nearest'})
               }}
               className="grid min-h-11 w-full content-center gap-1 rounded-2xl bg-[var(--share-blue-bg)] font-bold aria-pressed:ring-2 aria-pressed:ring-inset aria-pressed:ring-[var(--share-blue-deep)]">
-              {i+1}
+              <span>{i+1}<span className="attendance-weekday">일 ({'일월화수목금토'[(first+i)%7]})</span></span>
               <span aria-hidden className="flex flex-wrap justify-center gap-1">{day.map(r=><span key={r.kind+r.id} className={'size-1.5 '+(r.kind==='수업'?'rounded-full':'rounded-[1px]')} style={{background:ATT_DOT[r.status]}}/>)}</span>
             </ActionControl>:<span className="text-[var(--share-muted)]">{i+1}</span>}
           </div>

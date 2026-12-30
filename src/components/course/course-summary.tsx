@@ -163,8 +163,8 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
   const started = weeks.filter(w=>w.start_date<=today)
   if (!started.length) return null
   const studentHome = own && !all && !!sheets
-  // The student home follows the latest lesson even when it has no assignments.
-  const homeDate = studentHome && overview
+  const guardianHome = !own && !!overview?.familySheets
+  const homeDate = (studentHome || guardianHome) && overview
     ? started.reduce((latest,w)=>w.start_date>latest?w.start_date:latest, '')
     : undefined
   const current = new Set(started.filter(w=>homeDate ? w.start_date===homeDate
@@ -179,7 +179,6 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
   if (checks.error) throw checks.error
   const recorded=new Set(checks.data.map(row=>row.test_id))
   const availableTests=tests.data
-  const guardianHome = !own && !!overview?.familySheets
   const activeSheets = studentHome ? sheets : guardianHome ? overview?.familySheets : undefined
   if (!homeDate && !guardianHome && !availableTests.length && !course.courseWeeks.length && !activeSheets?.length && !(studentHome&&started.some(week=>course.studentHomeworkClasses.has(week.class_id)&&week.course_tasks?.length))) return null
   const studentExamCards = studentHome || (own && all)
@@ -253,7 +252,7 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
   const thisWeek = tasks.filter(t=>current.has(t.week) && (!all || !own || t.pending))
   const past = tasks.filter(row => {
     if (current.has(row.week)) return false
-    if (guardianHome && thisWeek.length) return row.status === 'homework' && !!row.remaining
+    if (guardianHome) return ['input','open','retry','missing','homework'].includes(row.status)
     return !own || row.pending || (homeDate && row.review)
   })
   const extra=!all&&started.some(w=>exams.filter(e=>e.week_id===w.id).length>1||availableTests.filter(t=>t.week_id===w.id&&t.vocab_test_item.length).length>1)
@@ -280,6 +279,7 @@ export async function CourseSummary({ studentId, periodId, parent=false, preview
         ? '첫 답안을 제출하면 유형별 정답률과 복습할 문제를 볼 수 있어요.'
         : '선생님이 채점 결과를 공개하면 시험별 점수와 유형별 정답률이 여기에 표시돼요.'}
     </RecordEmpty>
+    if (!results.length && parent && view==='score') return <ViewStatus>선택한 기간에 공개된 모의고사 성적이 없어요.</ViewStatus>
     if (!results.length) return <ViewStatus>아직 확인할 수 있는 모의고사 결과가 없어요.</ViewStatus>
     if (view === 'wrongnote' && !own) return null
     const chronological = [...results].reverse().sort((a, b) => a.date.localeCompare(b.date))

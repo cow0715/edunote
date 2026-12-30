@@ -74,8 +74,8 @@ function TodayClasses() {
   })
 
   if (isLoading) return (
-    <div className="flex gap-2">
-      {[1, 2].map((i) => <div key={i} className="h-16 w-40 animate-pulse rounded-xl bg-gray-100" />)}
+    <div className="grid min-w-0 grid-cols-2 gap-2 sm:max-w-[328px]">
+      {[1, 2].map((i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-muted" />)}
     </div>
   )
 

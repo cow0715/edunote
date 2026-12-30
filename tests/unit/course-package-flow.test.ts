@@ -303,6 +303,18 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
     const html=await view()
     expect(html).toMatch(/오늘 수업 · 3주차.*출석 완료.*등원 13:40.*아직 등록된 학습이 없어요.*지난 수업 남은 할 일 1개.*2주차.*homework\/past/)
     expect(html).not.toContain('4주차')
+    tables.set('course_exam',[{id:'exam',week_id:'past',title:'이전 모의고사',items:[]}])
+    const family=renderToStaticMarkup(await CourseSummary({
+      studentId:'student',view:'tasks',parent:true,overview:{familySheets:[],attendance:[
+        {class_id:'other',date:date(0),status:'absent'},
+        {class_id:'class',date:date(0),status:'present',scanned_at:date(0)+'T04:40:45Z'},
+      ]},
+    }))
+    expect(family).toMatch(/오늘 수업 · 3주차.*출석 완료.*등원 13:40/)
+    expect(family).toMatch(/지난 수업 미완료 학습 · 1개.*2주차.*이전 모의고사/)
+    tables.set('course_exam',[])
+    expect(family).not.toMatch(/4주차|결석|course\/task/)
+
     tables.set('week',[lesson])
     expect(await view()).toContain('오늘 수업 · 3주차')
     tables.set('week',[future,past])

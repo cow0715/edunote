@@ -6,6 +6,10 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 
+import { compare } from './compare.mjs'
+
+const differences=[]
+const font=await readFile('public/homepage-view/PretendardVariable.woff2','base64')
 const results='tests/browser/results'
 await mkdir(results,{recursive:true})
 const style=resolve('src/app/globals.css')
@@ -14,17 +18,23 @@ const js=await build({
   entryPoints:['tests/browser/surfaces.jsx'], bundle:true, write:false, jsx:'automatic',
   define:{'process.env':'{ "NODE_ENV": "production" }'},alias:{'@':resolve('src')},
 })
-const browser=await chromium.launch({channel:process.env.DESIGN_BROWSER||'chrome'})
+const browser=await chromium.launch({args:['--font-render-hinting=none','--hide-scrollbars'],channel:process.env.DESIGN_BROWSER||'chrome'})
 try {
   for(const width of [320,375,430,1280]) for(const dark of [false,true]){
     const name=width+'-'+(dark?'dark':'light')
-    const page=await browser.newPage({viewport:{width,height:812},reducedMotion:'reduce',hasTouch:width<768})
+    const page=await browser.newPage({deviceScaleFactor:1,locale:'ko-KR',timezoneId:'Asia/Seoul',viewport:{width,height:812},reducedMotion:'reduce',hasTouch:width<768})
     const errors=[]
     page.on('pageerror',e=>{errors.push(e.message); console.error(e.message)})
     page.setDefaultTimeout(10000)
     await page.route('**/*',route=>route.abort())
     const button=name=>page.getByRole('button',{name})
-    const capture=state=>page.screenshot({path:results+'/'+name+'-'+state+'.png',fullPage:state!=='sheet'&&state!=='feedback',animations:'disabled'})
+    async function capture(state){
+      const key=name+'-'+state
+      const image=await page.screenshot({path:results+'/'+key+'.png',fullPage:state!=='sheet'&&state!=='feedback',animations:'disabled',caret:'hide'})
+      if(state==='failed'||state==='feedback')return
+      const difference=await compare(page,key,image,results)
+      if(difference)differences.push(difference)
+    }
     async function geometry(){
       const failures=await page.evaluate(()=>{
         const problems=[]
@@ -42,6 +52,12 @@ try {
           targets.push({r,label})
           if(r.left<-.5||r.right>innerWidth+.5||el.scrollWidth>el.clientWidth+1)problems.push(label+' overflow')
           if(innerWidth<768&&(r.height<44||r.width<44))problems.push(label+' '+r.width+'x'+r.height)
+        }
+        for(const row of document.querySelectorAll('[data-bank-choice]')){
+          const box=row.getBoundingClientRect()
+          const [choice,rate]=row.children
+          if(choice.scrollWidth>choice.clientWidth+1||choice.getBoundingClientRect().right>rate.getBoundingClientRect().left||
+            rate.getBoundingClientRect().right>Math.min(box.right,innerWidth)+1)problems.push('choice clipped '+rate.textContent)
         }
         return problems
       })
@@ -65,6 +81,16 @@ try {
       await page.addScriptTag({content:js.outputFiles[0].text})
       const trigger=button('필터·정렬')
       await trigger.waitFor()
+      await page.addStyleTag({content:'@font-face{font-family:Fixture;src:url(data:font/woff2;base64,'+font+') format("woff2");font-weight:100 900} *{font-family:Fixture,sans-serif!important;transition:none!important;animation:none!important}'})
+      await page.evaluate(async()=>{await document.fonts.load('16px Fixture');await document.fonts.ready})
+      assert.equal(await page.locator('[data-choice-rate]').count(),5)
+      assert.equal(await page.getByText('오늘 수업 · 3주차',{exact:true}).count(),2)
+      assert.equal(await page.getByText('등원 13:40',{exact:true}).count(),2)
+      assert.ok(await page.locator('[data-lesson-date]').evaluateAll(dates=>dates.length===2&&dates.every(d=>{
+        const range=document.createRange()
+        range.selectNodeContents(d)
+        return range.getClientRects().length===1
+      })),name+' date wrapping')
       await capture('base')
       await geometry()
       const explanation=button('해설 보기')
@@ -74,6 +100,7 @@ try {
       await trigger.press('Enter')
       const dialog=page.getByRole('dialog')
       await dialog.waitFor()
+      await solid(button('목록 보기'))
       await capture('sheet')
       await geometry()
       await page.keyboard.press('Escape')
@@ -103,6 +130,7 @@ try {
       await button(/단어 학습 시작/).click()
       await solid(button('뜻 확인'))
       await geometry()
+      await feedback.waitFor({state:'hidden'})
       await capture('study')
       assert.deepEqual(errors,[])
       console.log(name,'passed')
@@ -112,3 +140,5 @@ try {
     } finally { await page.close() }
   }
 } finally {await browser.close()}
+
+assert.deepEqual(differences,[],differences.join("\n"))

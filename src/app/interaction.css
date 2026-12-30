@@ -178,3 +178,5 @@
 @media (prefers-reduced-motion:reduce) {
   [data-action-style],[data-slot=button],[data-slot=select-trigger] > svg {transition:none;transform:none}
 }
+
+[data-slot=sheet-footer] [data-slot=sheet-close][data-size=lg] { min-height:var(--primary-height); }

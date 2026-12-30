@@ -44,13 +44,13 @@ export type WorkRow = {
   review?: {href:string; left:number}
 }
 
-function familyHeadline(rows: WorkRow[]) {
+function familyHeadline(rows: WorkRow[], period='이번 주 ') {
   const exams = rows.filter(row => row.status === 'input' || row.status === 'open' || row.status === 'retry')
   const sheet = rows.find(row => row.status === 'homework')
   const homework = sheet?.remaining ? '숙제 '+sheet.remaining+'개' : ''
   if (exams.length > 1) {
     if (exams.every(row => row.status === 'retry')) return '재시험 '+exams.length+'개가 남았어요.'
-    if (exams.every(row => row.status === 'input')) return homework ? homework+'와 시험 '+exams.length+'개가 남았어요.' : '이번 주 시험 '+exams.length+'개가 남았어요.'
+    if (exams.every(row => row.status === 'input')) return homework ? homework+'와 시험 '+exams.length+'개가 남았어요.' : period+'시험 '+exams.length+'개가 남았어요.'
     return '시험 '+exams.length+'개를 진행 중이에요.'
   }
   const exam = exams[0]
@@ -64,8 +64,8 @@ function familyHeadline(rows: WorkRow[]) {
   if (homework) return homework + '가 남았어요.'
   if (rows.some(row => row.status === 'review')) return '조교가 단어시험을 확인 중이에요.'
   if (rows.some(row => row.status === 'unpublished')) return '모의고사 결과 공개 전이에요.'
-  if (rows.length === 3 && rows.every(row => row.status === 'done')) return '이번 주 학습을 모두 마쳤어요.'
-  return '이번 주 학습 현황'
+  if (rows.length === 3 && rows.every(row => row.status === 'done')) return period+'학습을 모두 마쳤어요.'
+  return period+'학습 현황'
 }
 
 export function TaskLine({name, indicator, detail, value, note, warn=false}:{
@@ -155,7 +155,7 @@ function LessonHeader({week,today,record}:{
   })
   return <div className="min-w-0">
     <p className="text-sm font-bold text-[var(--share-blue-deep)]">{week.start_date===today?'오늘 수업':'최근 수업'} · {week.week_number}주차</p>
-    <h2 className="learner-summary mt-1">{date}</h2>
+    <h2 data-lesson-date="" className="learner-summary mt-1">{date}</h2>
     <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold text-[var(--share-body2)]">
       <span className="inline-flex items-center gap-1.5">
         {status&&<span aria-hidden className="size-2 rounded-full" style={{background:ATT_DOT[status]}}/>}
@@ -186,7 +186,7 @@ function StudentWeek({rows,weeks,attendance,lesson}:{rows:WorkRow[];weeks:Week[]
         <h2 className="learner-summary">{heading}</h2>
         {total>0&&<p className="mt-2 text-sm font-semibold text-[var(--share-body2)] tabular-nums">{finished.length+' / '+total+' 완료'}</p>}
       </div>}
-      {(total>0||!lesson)&&<LearningSymbol done={finished.length===total&&total>0&&!waiting.length}/>}
+      {!lesson&&<LearningSymbol done={finished.length===total&&total>0&&!waiting.length}/>}
     </div>
     {lesson&&<div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--share-line)] pt-4">
       {rows.length?<h3 className="text-lg font-bold">{heading}</h3>:<p className="text-[15px] text-[var(--share-body2)]">아직 등록된 학습이 없어요.</p>}
@@ -211,7 +211,7 @@ function StudentWeek({rows,weeks,attendance,lesson}:{rows:WorkRow[];weeks:Week[]
   </section>
 }
 
-function FamilyWeek({rows,weeks,attendance,recent=false}:{recent?:boolean;rows:WorkRow[];weeks:Week[];attendance?:Attendance}){
+function FamilyWeek({rows,weeks,attendance,lesson,today,recent=false}:{today?:string;lesson?:ReactNode;recent?:boolean;rows:WorkRow[];weeks:Week[];attendance?:Attendance}){
   const week=weeks.length===1?weeks[0]:null
   const homework=rows.filter(row=>row.name==='숙제'||row.name==='과제')
   const exams=rows.filter(row=>!homework.includes(row))
@@ -228,12 +228,15 @@ function FamilyWeek({rows,weeks,attendance,recent=false}:{recent?:boolean;rows:W
   ]
   return <section aria-label="자녀 학습 현황" className="grid min-w-0 gap-3">
     <div className="learner-surface">
-    <div className="flex items-center justify-between gap-2"><div>
+    {lesson ? <>
+      {lesson}
+      {rows.length>0&&<h3 className="mt-4 text-lg font-bold">{familyHeadline(rows,week?.start_date===today?'이번 주 ':'')}</h3>}
+    </> : <div className="flex items-center justify-between gap-2"><div>
       {week&&<p className="mb-2 text-sm font-bold text-[var(--share-blue-deep)]">{week.week_number}주차 · {fmtShortDate(week.start_date)}</p>}
       <h2 className="learner-summary">{headline}</h2>
-    </div><LearningSymbol family done={rows.length>0&&!!week&&attendance==='present'&&!tasks.length&&exams.every(t=>t.status==='done')}/></div>
+    </div><LearningSymbol family done={rows.length>0&&!!week&&attendance==='present'&&!tasks.length&&exams.every(t=>t.status==='done')}/></div>}
     {recent&&!rows.length&&!attendance?<p className="mt-3 text-sm text-[var(--share-body2)]">출결과 숙제, 시험 결과가 등록되면 여기에서 확인할 수 있어요.</p>:<dl className="mt-5 grid gap-1 border-t border-[var(--share-line)] pt-3">
-      {stats.map(([key,value],i)=><div key={key} className="flex min-h-12 items-center justify-between gap-3">
+      {stats.map(([key,value],i)=>lesson&&i===0?null:<div key={key} className="flex min-h-12 items-center justify-between gap-3">
         <dt className="flex items-center gap-3 text-[16px] font-medium text-[var(--share-body2)]"><span aria-hidden className="size-2 rounded-full" style={{background: ['var(--share-blue)','#00b493','#9672ed'][i]}}/>{key}</dt>
         <dd className={'text-[17px] font-bold tabular-nums '+(value==='결석'||value==='미제출'||value==='미완료'?'text-[var(--share-red-deep)]':'')}>{value}</dd>
       </div>)}
@@ -259,23 +262,23 @@ export function WeeklyCard({thisWeek,past,started,own,all,overview,studentHome,g
   const attendance=week?overview?.attendance.find(row=>row.class_id===week.class_id&&row.date===week.start_date)?.status:undefined
   const details=<>
     {extra&&<p className="text-xs text-[var(--share-muted)]">같은 주차의 다른 시험은 {own?'학습의 시험 메뉴':'주간기록 탭'}에서 확인하세요.</p>}
-    {past.length>0&&<Disclosure expanded={!!overview&&!thisWeek.length} title={homeDate?'지난 수업 남은 할 일 '+past.length+'개':own?'지난 주차 남은 할 일 '+past.length+'개':guardianHome&&thisWeek.length?'지난 주차 미완료 숙제 · '+pastWeeks.length+'주':'지난 기록 · '+pastWeeks.length+'주'}>
+    {past.length>0&&<Disclosure expanded={!guardianHome&&!!overview&&!thisWeek.length} title={guardianHome&&homeDate?'지난 수업 미완료 학습 · '+past.length+'개':homeDate?'지난 수업 남은 할 일 '+past.length+'개':own?'지난 주차 남은 할 일 '+past.length+'개':'지난 기록 · '+pastWeeks.length+'주'}>
       {pastWeeks.map(w=><div key={w.id} data-compact-tasks={homeDate?true:undefined} className="grid gap-2">
         <p className="text-xs font-bold text-[var(--share-muted)]">{w.week_number}주차{homeDate&&' · '+fmtShortDate(w.start_date)}</p>
         <WeekRows rows={past} weeks={[w]}/>
-        {homeDate&&past.map(row=>row.week===w.id&&row.review&&<TaskLink key={row.id} href={row.review.href}>{'남은 오답 '+row.review.left+'문제 다시 풀기'}</TaskLink>)}
+        {own&&homeDate&&past.map(row=>row.week===w.id&&row.review&&<TaskLink key={row.id} href={row.review.href}>{'남은 오답 '+row.review.left+'문제 다시 풀기'}</TaskLink>)}
       </div>)}
     </Disclosure>}
   </>
   if(overview && (guardianHome||studentHome)){
     const Dashboard=guardianHome?FamilyWeek:StudentWeek
-    const recent=guardianHome&&!thisWeek.length
+    const recent=guardianHome&&!homeDate&&!thisWeek.length
       ? [...started].sort((a,b)=>b.start_date.localeCompare(a.start_date))[0] : undefined
     return <div className="grid min-w-0 gap-3 [&>details]:rounded-[20px] [&>details]:border-none [&>details]:bg-[var(--share-card)] [&>details]:px-5 [&>details]:py-1 [&>details>summary]:text-[15px]">
       {recent&&<FamilyWeek recent weeks={[recent]} rows={past.filter(row=>row.week===recent.id)}
         attendance={overview.attendance.find(a=>a.class_id===recent.class_id&&a.date===recent.start_date)?.status}/>}
-      {studentHome&&homeDate&&today ? started.filter(w=>w.start_date===homeDate).map(w=>
-        <StudentWeek key={w.id} weeks={[w]} rows={thisWeek.filter(row=>row.week===w.id)}
+      {homeDate&&today ? started.filter(w=>w.start_date===homeDate).map(w=>
+        <Dashboard key={w.id} today={today} weeks={[w]} rows={thisWeek.filter(row=>row.week===w.id)}
           lesson={<LessonHeader week={w} today={today} record={overview.attendance.find(a=>a.class_id===w.class_id&&a.date===w.start_date)}/>}/>
       ) : thisWeek.length>0&&<Dashboard rows={thisWeek} weeks={weeks} attendance={attendance}/>}
       {details}
@@ -286,7 +289,7 @@ export function WeeklyCard({thisWeek,past,started,own,all,overview,studentHome,g
     const retry=outstanding.filter(t=>t.status==='retry')
     const waiting=outstanding.filter(t=>t.status==='review')
     const first=outstanding.filter(t=>t.status!=='retry'&&t.status!=='review')
-    return <Card title="남은 시험" aside={outstanding.length+'개'}>
+    return <Card title="남은 시험" aside={'전체 주차 · '+outstanding.length+'개'}>
       <div data-compact-tasks className="grid gap-4">
         {[first,retry,waiting].map((group,i)=>group.length>0&&<section key={i} className="grid gap-3 border-t border-[var(--share-line-strong)] pt-3">
           {group.length!==outstanding.length||i!==0?<h3 className="text-sm font-bold text-[var(--share-blue-deep)]">{['응시 대기','재시험','채점 확인'][i]}{group.length!==outstanding.length?' · '+group.length+'개':''}</h3>:null}

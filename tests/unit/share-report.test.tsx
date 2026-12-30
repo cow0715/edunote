@@ -77,6 +77,8 @@ describe('학생과 학부모 메뉴',()=>{
     expect(screen.getByText('클리닉 신청')).toBeTruthy()
     fireEvent.click(screen.getByRole('button',{name:'시험'}))
     expect(screen.getByRole('heading',{level:1,name:'시험'})).toBeTruthy()
+    fireEvent.click(screen.getByRole('button',{name:'전체로 돌아가기'}))
+    expect(screen.getByText('클리닉 신청')).toBeTruthy()
   })
   it('학부모 홈에서 주간기록과 출결로 바로 이동한다',()=>{
     setup({audience:'parent',portalHome:{readerKey:'',allowAuto:false,secondary:null,footer:null,
