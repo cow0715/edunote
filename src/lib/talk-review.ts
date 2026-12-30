@@ -1,13 +1,13 @@
 import {events,type Config} from './notice-center'
 import {listItems,presets,type TalkKey} from './talk-presets'
-import {directPortalEnabled} from './direct-portal'
+import {directPortalEnabled,portalLoginUrls} from './direct-portal'
 
 export const states={creating:'등록 확인 필요',PENDING:'등록 완료',INSPECTING:'검수 중',APPROVED:'승인 완료',REJECTED:'반려'} as const
 export function copyFor(config:Config,key:TalkKey){
   const r=config.rules[key==='guardian'?'invite':key]
   const signup=key==='guardian'||key==='invite'
   const button=signup?config.signupButtons?.[key]:undefined
-  const login=key==='guardian'?'https://parent.chujihye.com/login':'https://student.chujihye.com/login'
+  const login=portalLoginUrls[key==='guardian'?'parent':'student']
   return {...(r.format==='list'&&r.listLabels?{listLabels:r.listLabels}:{}),content:key==='guardian'?config.parentInvite:r.text,format:r.format||(r.headline?'title':'plain'),
     title:r.headline||'',button:signup?button?.label??presets[key].button:r.buttonLabel||'',
     url:signup?button?.url??(directPortalEnabled?login:'#{이동경로}'):r.buttonUrl||''}

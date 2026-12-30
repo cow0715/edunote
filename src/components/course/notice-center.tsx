@@ -186,7 +186,7 @@ export function NoticeCenter({dispatch={},fallback=false,incomplete,until,showHi
     {canRead&&connected&&<ReviewSync reviews={reviews}/>}
     <header className="flex flex-wrap items-center justify-between gap-2">
       <h1 className="text-2xl font-bold tracking-tight">알림 관리</h1>
-      <Link className="flex min-h-11 items-center text-sm font-semibold text-primary" href="/students?view=accounts">가입 안내<ChevronRight size={16}/></Link>
+      <Link className="flex min-h-11 items-center text-sm font-semibold text-primary" href={'/students?view=accounts'+(classId!=='all'?'&classId='+encodeURIComponent(classId):'')}>카카오 가입 현황<ChevronRight size={16}/></Link>
     </header>
     <nav aria-label="알림 관리" className="grid grid-cols-3 rounded-[18px] bg-muted p-1 sm:max-w-lg">
       {([2,3,1] as const).map((id,i)=>{

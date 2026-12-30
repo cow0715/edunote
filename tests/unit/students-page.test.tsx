@@ -1,22 +1,23 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import {defaults} from '@/lib/notice-center'
 import {InviteManager} from '@/components/course/invite-manager'
 import {RegistrationInvite,InviteDrawer} from '@/components/course/registration-invite'
 import {NoticeCenter} from '@/components/course/notice-center'
 import StudentsPage from '@/app/(admin)/students/page'
-vi.mock('@/components/course/signup-alimtalk-actions',()=>({guardianHistory:async()=>({}),courseSignupReadiness:vi.fn(),sendSelectedGuardian:vi.fn()}))
+vi.mock('@/components/course/signup-alimtalk-actions',()=>({signupHistory:async()=>({}),courseSignupReadiness:vi.fn(),sendSelectedGuardian:vi.fn()}))
 vi.mock('@/components/course/review-actions',()=>({reviewTalk:vi.fn(),reviewOptions:async()=>({categories:[],asset:null,online:false})}))
 const revoke = vi.hoisted(() => vi.fn())
 vi.mock('@/app/course/actions', () => ({courseAction: revoke}))
 const saveStudent=vi.fn()
 const createStudent=vi.fn().mockResolvedValue({id:'a'})
 const params=new URLSearchParams()
+const historyData:Record<string,unknown>={}
 vi.mock('next/navigation',()=>({useSearchParams:()=>params,useRouter:()=>({push:vi.fn()})}))
 vi.mock('@/components/course/notice-actions',()=>({planningRoster:vi.fn(async()=>[]),studentAccounts:vi.fn(),saveNotice:vi.fn(),guardianInvitePath:vi.fn(),issueStudentLink:vi.fn()}))
 vi.mock('@tanstack/react-query',()=>({useQueryClient:()=>({invalidateQueries:vi.fn()}),
-  useQuery:({queryKey}:{queryKey:string[]})=>queryKey[1]==='family-review'?{data:[]}:({refetch:vi.fn(),data:{
+  useQuery:({queryKey}:{queryKey:string[]})=>queryKey[1]==='signup-history'?{data:historyData}:queryKey[1]==='family-review'?{data:[]}:({refetch:vi.fn(),data:{
   classes:[{id:'first',name:'첫 반'},{id:'second',name:'두 번째 반'}],smsEnabled:false,
   students:[
     {id:'a',name:'가상 A',classIds:['first','second'],status:'미가입',guardians:[{role:'mother',label:'어머니',linked:false}]},
@@ -79,6 +80,7 @@ it('shows one family per student and clears the selection when changing classes'
   params.set('classId','second')
   view.rerender(<StudentsPage/>)
   expect(screen.getByRole('button',{name:'전체 1명'})).toBeTruthy()
+  expect(screen.getByRole('link',{name:/알림 관리 · 발송 이력/}).getAttribute('href')).toBe('/notifications?view=history&classId=second')
   expect(screen.queryByLabelText('가상 A 선택')).toBeNull()
   expect(screen.queryByText('가상 B')).toBeNull()
 })
@@ -109,7 +111,7 @@ it('opens the signup preview without issuing links or sending messages',async()=
   render(<StudentsPage/>)
   fireEvent.click(screen.getByRole('button',{name:'가입 안내'}))
   const individual=within(screen.getByRole('dialog'))
-  expect(individual.getByText('가입 링크 복사')).toBeTruthy()
+  expect(individual.queryByRole('button',{name:/복사/})).toBeNull()
   expect(individual.getByText('2건 알림톡 보내기')).toBeTruthy()
   expect(individual.getByText('알림톡 도착')).toBeTruthy()
   const picker=individual.getByLabelText('미리 볼 사람') as HTMLSelectElement
@@ -118,13 +120,6 @@ it('opens the signup preview without issuing links or sending messages',async()=
   fireEvent.click(individual.getByRole('checkbox',{name:/어머니/}))
   expect(individual.getByText('내 수업 연결하기')).toBeTruthy()
   expect(individual.queryByRole('link')).toBeNull()
-  fireEvent.click(individual.getByRole('button',{name:'가입 링크 복사'}))
-  expect(individual.queryByText('2건 알림톡 보내기')).toBeNull()
-  expect(individual.getByRole('button',{name:'학생 링크 발급·복사'})).toBeTruthy()
-  expect(actions.issueStudentLink).not.toHaveBeenCalled()
-  expect(actions.guardianInvitePath).not.toHaveBeenCalled()
-  fireEvent.click(individual.getByRole('button',{name:'알림톡 미리보기'}))
-  expect(individual.queryByRole('button',{name:'학생 링크 발급·복사'})).toBeNull()
   fireEvent.click(individual.getByText('닫기'))
   fireEvent.click(screen.getByRole('button',{name:'여러 명 선택'}))
   fireEvent.click(screen.getByLabelText('가상 A 선택'))
@@ -349,4 +344,49 @@ it.each([true,false])('confirms only the selected student membership and preserv
     kind:linked?'linked':'invite',...(!linked?{inviteExpires:expires}:{})})
   fireEvent.click(screen.getByRole('button',{name:label}))
   await vi.waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull())
+})
+
+it('shows request time in Korea and excludes delivered invitations without individual link copy',()=>{
+  historyData['a:student']={requestedAt:'2026-12-29T16:05:00Z',label:'수신 완료',blocked:true}
+  try{
+    render(<InviteManager classId="all" classes={[]} students={[{
+      id:'a',name:'예시',classIds:['c'],guardians:[],linked:false,phone:'010-****-2222',verified:'',parents:[],status:'미가입',invited:false,confirmed:false
+    }]} editMember={vi.fn()} refreshAccounts={vi.fn()}/>)
+    expect(screen.getByText('수신 완료')).toBeTruthy()
+    expect(screen.getByText('최초 요청 2026-12-30 01:05')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button',{name:'가입 안내'}))
+    const panel=within(screen.getByRole('dialog'))
+    expect((panel.getByRole('checkbox') as HTMLInputElement).disabled).toBe(true)
+    expect(panel.queryByText(/건 알림톡 보내기/)).toBeNull()
+    expect(panel.queryByRole('button',{name:/복사/})).toBeNull()
+    expect(panel.getByText(/공통 로그인 주소/)).toBeTruthy()
+  }finally{delete historyData['a:student']}
+})
+
+it('copies only the two public login addresses from the account toolbar',async()=>{
+  const writeText=vi.fn().mockResolvedValue(undefined)
+  const original=Object.getOwnPropertyDescriptor(navigator,'clipboard')
+  Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText}})
+  try{
+    params.set('view','accounts')
+    render(<StudentsPage/>)
+    const trigger=screen.getByRole('button',{name:'공통 로그인 주소'})
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(trigger)
+    for(const [label,host] of [['학생용','student'],['학부모용','parent']]){
+      const button=screen.getByRole('button',{name:label+' 로그인 주소 복사'})
+      fireEvent.click(button)
+      await waitFor(()=>expect((button as HTMLButtonElement).disabled).toBe(false))
+      expect(writeText).toHaveBeenLastCalledWith('https://'+host+'.chujihye.com/login')
+    }
+    writeText.mockRejectedValueOnce(Error('denied'))
+    fireEvent.click(screen.getByRole('button',{name:'학생용 로그인 주소 복사'}))
+    expect(await screen.findByText(/주소를 직접 선택/)).toBeTruthy()
+    expect(screen.getByText('https://student.chujihye.com/login')).toBeTruthy()
+    fireEvent.click(trigger)
+    expect(screen.queryByText('https://student.chujihye.com/login')).toBeNull()
+  }finally{
+    if(original)Object.defineProperty(navigator,'clipboard',original)
+    else Reflect.deleteProperty(navigator,'clipboard')
+  }
 })
