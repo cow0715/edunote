@@ -46,6 +46,21 @@ function selectTab(name: string) {
 }
 
 describe('학생과 학부모 메뉴',()=>{
+  it('성적이 없는 학생은 기록에서 최근 출결을 먼저 확인하고 출결 전체를 연다',()=>{
+    const data=getShareDesignSample('october')
+    data.attendance=[{id:'a',class_id:'c',date:'2026-12-30',scanned_at:'2026-12-30T04:40:00Z',status:'present'}]
+    setup({data,audience:'student',initialTab:'analysis',courseExam:{wrong:0,weekIds:[],hasResults:false},
+      coursePanels:{analysis:<p>첫 답안 안내</p>}})
+    const recent=screen.getByRole('region',{name:'최근 출결'})
+    expect(recent.textContent).toContain('등원 13:40')
+    expect(recent.compareDocumentPosition(screen.getByText('첫 답안 안내')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(within(recent).getByRole('button',{name:'출결 전체 보기'}))
+    expect(screen.getByText('날짜별 기록')).toBeTruthy()
+  })
+  it('성적이 있는 학생은 기존 분석 화면을 유지한다',()=>{
+    setup({audience:'student',initialTab:'analysis',courseExam:{wrong:0,weekIds:[],hasResults:true}})
+    expect(screen.queryByRole('region',{name:'최근 출결'})).toBeNull()
+  })
   it('학생은 전체에서 출결을 확인하고 전체로 돌아가며 질문과 자료실도 연다',()=>{
     const onResources=vi.fn()
     setup({audience:'student',initialTab:'menu',onResources,portalHome:{

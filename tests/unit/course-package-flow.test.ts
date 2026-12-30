@@ -237,7 +237,13 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
     const single=await html()
     expect(single).not.toContain('지난 배정 시험')
     expect(single).toContain('같은 주차의 다른 시험')
-    expect(renderToStaticMarkup(await CourseSummary({studentId:'student',view:'allTasks'}))).toContain('지난 배정 시험')
+    const pending=renderToStaticMarkup(await CourseSummary({studentId:'student',view:'allTasks'}))
+    expect(pending).toContain('지난 배정 시험')
+    expect(pending).toContain('data-compact-tasks')
+    const cards=pending.match(/<a [^>]*class="student-task-card"[^>]*>.*?<\/a>/g)??[]
+    expect(cards.some(card=>card.includes('/course/task/omr/exam"')&&card.includes('모의고사 답안 입력'))).toBe(true)
+    expect(cards.some(card=>card.includes('/course/task/vocab/t1"')&&card.includes('단어시험 결과 입력'))).toBe(true)
+    expect(pending).not.toContain('첫 시험 오답 체크')
     auth.student=null
     const parent=await html()
     expect(parent).toContain('미응시')

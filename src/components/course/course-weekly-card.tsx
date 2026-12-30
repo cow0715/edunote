@@ -260,7 +260,7 @@ export function WeeklyCard({thisWeek,past,started,own,all,overview,studentHome,g
   const details=<>
     {extra&&<p className="text-xs text-[var(--share-muted)]">같은 주차의 다른 시험은 {own?'학습의 시험 메뉴':'주간기록 탭'}에서 확인하세요.</p>}
     {past.length>0&&<Disclosure expanded={!!overview&&!thisWeek.length} title={homeDate?'지난 수업 남은 할 일 '+past.length+'개':own?'지난 주차 남은 할 일 '+past.length+'개':guardianHome&&thisWeek.length?'지난 주차 미완료 숙제 · '+pastWeeks.length+'주':'지난 기록 · '+pastWeeks.length+'주'}>
-      {pastWeeks.map(w=><div key={w.id} data-past-lesson={homeDate||undefined} className="grid gap-2">
+      {pastWeeks.map(w=><div key={w.id} data-compact-tasks={homeDate?true:undefined} className="grid gap-2">
         <p className="text-xs font-bold text-[var(--share-muted)]">{w.week_number}주차{homeDate&&' · '+fmtShortDate(w.start_date)}</p>
         <WeekRows rows={past} weeks={[w]}/>
         {homeDate&&past.map(row=>row.week===w.id&&row.review&&<TaskLink key={row.id} href={row.review.href}>{'남은 오답 '+row.review.left+'문제 다시 풀기'}</TaskLink>)}
@@ -287,9 +287,9 @@ export function WeeklyCard({thisWeek,past,started,own,all,overview,studentHome,g
     const waiting=outstanding.filter(t=>t.status==='review')
     const first=outstanding.filter(t=>t.status!=='retry'&&t.status!=='review')
     return <Card title="남은 시험" aside={outstanding.length+'개'}>
-      <div className="grid gap-4">
+      <div data-compact-tasks className="grid gap-4">
         {[first,retry,waiting].map((group,i)=>group.length>0&&<section key={i} className="grid gap-3 border-t border-[var(--share-line-strong)] pt-3">
-          <h3 className="text-sm font-bold text-[var(--share-blue-deep)]">{['응시 대기','재시험','채점 확인'][i]}{group.length!==outstanding.length?' · '+group.length+'개':''}</h3>
+          {group.length!==outstanding.length||i!==0?<h3 className="text-sm font-bold text-[var(--share-blue-deep)]">{['응시 대기','재시험','채점 확인'][i]}{group.length!==outstanding.length?' · '+group.length+'개':''}</h3>:null}
           <WeekRows rows={group} weeks={started}/>
         </section>)}
       </div>
