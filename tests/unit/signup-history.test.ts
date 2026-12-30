@@ -1,6 +1,6 @@
 import {afterEach,beforeEach,expect,it,vi} from 'vitest'
 import {createHash} from 'node:crypto'
-import {signupAccount,signupReceipts} from '@/lib/signup-history'
+import {currentSignupKey,signupRecord,signupAccount,signupReceipts} from '@/lib/signup-history'
 
 const getMessages=vi.hoisted(()=>vi.fn())
 vi.mock('server-only',()=>({}))
@@ -62,4 +62,22 @@ it('isolates lookup failures between batches and deduplicates ids',async()=>{
   expect(getMessages).toHaveBeenCalledTimes(2)
   expect(results.get(rows[0])?.status).toBe('unknown')
   expect(results.get(rows[50])?.status).toBe('delivered')
+})
+
+it('matches only the current recipient and keeps QR completion separate',()=>{
+  const row=entry('mother','m')
+  expect(currentSignupKey(row,person)).toEqual({key:'s:mother',retryable:false})
+  expect(currentSignupKey(row,{...person,mother_phone:person.father_phone})).toBeUndefined()
+  expect(currentSignupKey({...row,event_key:'signup-v1:student:qr-complete'},person)).toBeUndefined()
+  const student={...row,event_key:'signup-v1:student:'+createHash('sha256').update('s:'+person.phone).digest('hex').slice(0,16)}
+  expect(currentSignupKey(student,person)?.key).toBe('s:student')
+})
+
+it('allows retry only for a failed dispatch claim, never a failed receipt or legacy entry',()=>{
+  const failed={...entry('father','f'),detail:'failed|아버지 · 가입 안내'}
+  expect(currentSignupKey(failed,person)?.retryable).toBe(true)
+  expect(currentSignupKey({...failed,event_key:'signup-v1:father'},person)?.retryable).toBe(false)
+  for(const status of ['accepted','delivered','unknown','failed'])
+    expect(signupRecord('date',status,false).blocked).toBe(true)
+  expect(signupRecord('date','failed',true)).toEqual({label:'발송 실패',blocked:false,requestedAt:'date'})
 })
