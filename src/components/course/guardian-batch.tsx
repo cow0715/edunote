@@ -2,7 +2,9 @@
 import { ChoiceInput } from '@/components/ui/interaction'
 
 import {useRef,useState} from 'react'
-import {courseSignupReadiness,guardianHistory,sendSelectedGuardian} from '@/components/course/signup-alimtalk-actions'
+import {courseSignupReadiness,signupHistory,sendSelectedGuardian} from '@/components/course/signup-alimtalk-actions'
+import {SignupStatus} from './signup-status'
+import type {SignupHistory} from '@/lib/signup-history'
 import {InvitePreview} from './invite-preview'
 import {Button} from '@/components/ui/button'
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog'
@@ -16,17 +18,18 @@ export function GuardianBatch({targets,classId}:{targets:GuardianTarget[];classI
   const [picked,setPicked]=useState<string[]>([])
   const [phase,setPhase]=useState<'select'|'review'|'sending'|'done'>('select')
   const [results,setResults]=useState<Record<string,string>>({})
-  const [history,setHistory]=useState<Record<string,string>>({})
+  const [history,setHistory]=useState<SignupHistory|null>()
   const [preview,setPreview]=useState<string>()
   const request=useRef(0)
   const reviewId=useRef(0)
   const lock=useRef(false)
   const rows=list??[]
-  const selected=rows.filter(row=>picked.includes(key(row)))
+  const available=rows.filter(row=>history&&!history[key(row)]?.blocked)
+  const selected=available.filter(row=>picked.includes(key(row)))
   const recipients=uniqueGuardians(selected)
   const choosing=phase==='select'
   const busy=phase==='sending'
-  const all=rows.length>0&&rows.length===picked.length
+  const all=available.length>0&&available.length===selected.length
 
   const failed=recipients.filter(r=>results[key(r)]?.endsWith('접수 실패'))
   const accepted=Object.values(results).filter(note=>/(접수|전달) 완료$/.test(note)).length
@@ -53,12 +56,15 @@ export function GuardianBatch({targets,classId}:{targets:GuardianTarget[];classI
     }
     setPhase('done')
   }
+  function loadHistory(){
+      const current=++request.current
+      setHistory(undefined)
+      void signupHistory().then(h=>{if(current===request.current)setHistory(h)}).catch(()=>{if(current===request.current)setHistory(null)})
+  }
   return <>
     <Button variant="outline" className="min-h-11" onClick={()=>{
       lock.current=false
-      const current=++request.current
-      setHistory({})
-      void guardianHistory(classId).then(h=>{if(current===request.current)setHistory(h)}).catch(()=>setHistory({}))
+      loadHistory()
       setList(targets)
       setPicked([])
       setResults({})
@@ -73,16 +79,19 @@ export function GuardianBatch({targets,classId}:{targets:GuardianTarget[];classI
         <div key={phase} className="min-h-0 overflow-y-auto px-5">
           {phase==='review'&&recipients[0]&&<div className="py-3">{preview?<InvitePreview parent name={recipients[0].name} invitation={{parent:preview}} button="학부모 리포트 로그인"/>:<p role="status">{preview===undefined?'알림톡 불러오는 중…':'첫 번째 수신자의 가입 상태와 발송 설정을 확인한 후 다시 선택해 주세요.'}</p>}</div>}
           {phase==='done'&&<p className="py-4 font-semibold" role="status">접수 성공 {accepted} · 실패 {failed.length} · 제외 및 확인 필요 {recipients.length-accepted-failed.length}</p>}
-          {!rows.length?<p className="py-8 text-sm">발송 대상이 없어요. 학생 가입 상태와 검색 조건을 확인하세요.</p>:choosing&&
-            <label className="sticky top-0 bg-background flex min-h-14 items-center gap-3 text-sm font-bold"><ChoiceInput type="checkbox" className="size-5" checked={all} onChange={()=>setPicked(all?[]:rows.map(key))}/>전체 선택 ({rows.length})</label>}
+          {choosing&&history===undefined&&<p className="py-3" role="status">발송 이력 확인 중…</p>}
+          {choosing&&history===null&&<Button variant="outline" onClick={loadHistory}>발송 이력 다시 불러오기</Button>}
+          {choosing&&history&&available.length<rows.length&&<p className="py-3 text-sm">기존 발송 이력 {rows.length-available.length}건은 다시 보내지 않아요.</p>}
+          {!rows.length?<p className="py-8 text-sm">발송 대상이 없어요. 학생 가입 상태와 검색 조건을 확인하세요.</p>:choosing&&history&&
+            <label className="sticky top-0 bg-background flex min-h-14 items-center gap-3 text-sm font-bold"><ChoiceInput type="checkbox" className="size-5" disabled={!available.length} checked={all} onChange={()=>setPicked(all?[]:available.map(key))}/>전체 선택 ({available.length})</label>}
           {(choosing?rows:recipients).map(row=>{
             const id=key(row)
             return <label key={id} className="flex min-h-16 items-center gap-3 border-t py-3 text-sm">
-              {choosing&&<ChoiceInput type="checkbox" className="size-5 shrink-0" checked={picked.includes(id)} onChange={()=>setPicked(prev=>prev.includes(id)?prev.filter(v=>v!==id):[...prev,id])}/>}
+              {choosing&&<ChoiceInput type="checkbox" className="size-5 shrink-0" disabled={!history||history[id]?.blocked} checked={picked.includes(id)} onChange={()=>setPicked(prev=>prev.includes(id)?prev.filter(v=>v!==id):[...prev,id])}/>}
               <span className="min-w-0 break-words"><b>{row.name} · {row.label}</b>
                 {!choosing&&selected.filter(s=>s.phone===row.phone&&key(s)!==id).map(s=><span key={key(s)} className="block">{s.name} · {s.label}</span>)}
                 <span className="block text-muted-foreground">{row.phone.replace(/^(\d{3})(\d+)(\d{4})$/,'$1-****-$3')}</span>
-                {!results[id]&&history[id]&&<span className="text-xs text-muted-foreground">{history[id]}</span>}
+                {!results[id]&&history&&<span className="block text-[13px]"><SignupStatus record={history[id]}/></span>}
                 {results[id]&&<strong className="block">{results[id]}</strong>}
               </span>
             </label>
@@ -98,7 +107,7 @@ export function GuardianBatch({targets,classId}:{targets:GuardianTarget[];classI
               setResults({})
               setPhase('select')
             }}>실패한 {failed.length}건 다시 선택</Button>}<Button className="min-h-12 w-full" onClick={()=>setList(null)}>닫기</Button></div>:
-            choosing?<Button className="min-h-12 w-full" disabled={!picked.length} onClick={review}>선택한 {recipients.length}건 확인</Button>:
+            choosing?<Button className="min-h-12 w-full" disabled={!selected.length} onClick={review}>선택한 {recipients.length}건 확인</Button>:
             <div className="flex gap-2"><Button variant="outline" className="min-h-12" onClick={()=>setPhase('select')}>다시 선택</Button><Button className="min-h-12 flex-1" disabled={!preview} onClick={send}>{recipients.length}건 알림톡 보내기</Button></div>}
         </footer>
       </DialogContent>

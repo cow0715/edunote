@@ -18,7 +18,7 @@ import {InviteManager} from '@/components/course/invite-manager'
 import {FamilyReview} from '@/components/course/family-review'
 import {studentAccounts} from '@/components/course/notice-actions'
 import { Suspense, useEffect, useState, useMemo } from 'react'
-import { Plus, ArrowLeft, Users, Trash2, ExternalLink, Send, Search, Download, ChevronUp, ChevronDown, ChevronRight, ChevronsUpDown, FileText } from 'lucide-react'
+import { Plus, Users, Trash2, ExternalLink, Send, Search, Download, ChevronUp, ChevronDown, ChevronRight, ChevronsUpDown, FileText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -224,6 +224,7 @@ function StudentList() {
   },[matching,byId])
   const filtered=segments[connection]??matching
 
+  const historyClass=accounts?classId:searchClass||'all'
   const filtersUsed=[!!searchGrade,!!searchClass,searchStatus!=='active'].filter(Boolean).length
   const hasFilter = !!(searchName || connection!=='all' || searchGrade || searchClass || searchStatus !== 'active')
 
@@ -280,8 +281,16 @@ function StudentList() {
             {isLoading?"학생 목록 불러오는 중…":students?"전체 "+students.length+"명":""}{!studentsError&&!classLoading&&!classError&&hasFilter&&` · 검색 결과 ${filtered.length}명`}
           </p>}
         </div>
-        {accounts?<Button asChild variant="ghost" className="min-h-11 px-2"><Link href="/students"><ArrowLeft/>학생 명부</Link></Button>:
+        {!accounts&&
           <Button className="min-h-11" onClick={handleCreate}><Plus/>학생 등록</Button>}
+      </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3">
+        <nav aria-label="학생 관리" className="flex gap-5">
+          {([['학생 명부','/students'],['카카오 가입 현황','/students?view=accounts'+(searchClass?'&classId='+encodeURIComponent(searchClass):'')]] as const).map(([label,href],i)=>
+            <Link key={label} href={href} aria-current={accounts===Boolean(i)?'page':undefined}
+              className="inline-flex min-h-11 items-center border-b-2 border-transparent text-sm font-medium text-muted-foreground aria-[current=page]:border-primary aria-[current=page]:font-bold aria-[current=page]:text-foreground">{label}</Link>)}
+        </nav>
+        <Link className="inline-flex min-h-11 items-center text-sm font-medium text-primary" href={'/notifications?view=history'+(historyClass!=='all'?'&classId='+encodeURIComponent(historyClass):'')}>알림 관리 · 발송 이력<ChevronRight className="size-4"/></Link>
       </div>
       <FamilyReview/>
       {accounts&&<div className="h-3"/>}
@@ -342,7 +351,6 @@ function StudentList() {
         })}
         </div>
         <GuardianBatch targets={guardianTargets(filtered,byId)} classId={classId}/>
-        <Button asChild variant="ghost" className="min-h-11 px-2"><Link href="/students?view=accounts"><Send/>카카오 가입 현황</Link></Button>
       </div>}
       {roster&&connection==='attention'&&<p className="mt-2 text-sm text-muted-foreground">학생 번호·동의 상태 또는 보호자 번호를 확인해 주세요. 이름을 누르면 수정할 수 있어요.</p>}
       {!showFilters&&filtersUsed>0&&<p className="mt-2 break-words text-xs text-muted-foreground">{[searchStatus==='active'?'재원·미배정':searchStatus==='withdrawn'?'퇴원':'전체 재원 상태',searchGrade,classes.find(c=>c.id===searchClass)?.name].filter(Boolean).join(' · ')}</p>}
@@ -429,7 +437,7 @@ function StudentList() {
                         <ActionControl treatment="row" className="inline-flex min-h-11 items-center gap-1 text-left font-semibold hover:underline" aria-label={`${s.name} 정보 수정`} title="학생 정보 수정" onClick={()=>handleEdit(s)}>
                           {s.name}
                         </ActionControl>
-                        {member&&<div className="text-xs text-muted-foreground">학생 {member.linked?"가입 완료":member.status} · 보호자 {member.guardians.length?member.guardians.filter(g=>g.linked).length+'/'+member.guardians.length+'명 가입':'번호 없음'}</div>}
+                        {member&&<Link href={'/students?view=accounts&studentId='+member.id} aria-label={s.name+' 가족별 가입 상태와 발송 이력'} className="flex min-h-11 items-center text-[13px] text-muted-foreground hover:text-primary">학생 {member.linked?"가입 완료":member.status} · 보호자 {member.guardians.length?member.guardians.filter(g=>g.linked).length+'/'+member.guardians.length+'명 가입':'번호 없음'}<ChevronRight className="size-4"/></Link>}
                       </td>
                       <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
                         {[schoolLabel(s.school),s.grade].filter(Boolean).join(' · ')}
