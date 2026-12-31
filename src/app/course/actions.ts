@@ -382,7 +382,7 @@ async function mutate(f:FormData) {
     const url=field(f,'url')
     if(url && !/^https?:\/\//i.test(url)) throw new Error('http 또는 https 링크를 입력해 주세요.')
     if(kind==='makeup'&&!url) throw new Error('보강 영상 링크를 입력해 주세요.')
-    checked((await db.from('course_activity').insert({week_id:weekId,student_id:kind==='material'?null:target,kind,title:required(f,'title',1000),url:url||null})).error)
+    checked((await db.from('course_activity').insert({week_id:weekId,student_id:kind==='material'?null:target,kind,notify_on_publication:teacher&&kind!=='question',title:required(f,'title',1000),url:url||null})).error)
     return '기록했습니다.'
   }
   if(op==='attendance'){

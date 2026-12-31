@@ -20,6 +20,8 @@ vi.mock('@/lib/course-class-signup',()=>({
 vi.mock('@/lib/course-access',()=>({courseToken:()=>'session',hashToken:()=>'hash',sessionCookie:'student',cookieOptions:{}}))
 vi.mock('@/lib/supabase/service',()=>({createServiceClient:()=>({rpc:m.rpc})}))
 vi.mock('@/lib/attendance-delivery',()=>({scheduleAttendance:m.schedule}))
+const guardian=vi.hoisted(()=>vi.fn(async ()=>undefined))
+vi.mock('@/lib/lesson-notices',()=>({runLessonNotices:guardian}))
 vi.mock('@/lib/course-signup-alimtalk',()=>({notifyQrStudent:m.notify}))
 
 const finish=()=>finishClassSignup(m.draft,123,'01012345678','https://student.chujihye.com/api/auth/kakao/callback')
@@ -49,6 +51,8 @@ it('keeps signup and lesson selection separate when two lessons overlap',async()
   m.notify.mockResolvedValue({ready:true})
   await m.after.mock.calls[0][0]()
   expect(m.notify).toHaveBeenCalledTimes(1)
+  await m.after.mock.calls[1][0]()
+  expect(guardian).toHaveBeenCalledExactlyOnceWith('123')
 })
 it('keeps the draft and schedules nothing if the transaction fails',async()=>{
   m.rpc.mockResolvedValue({error:{message:'retry'}})

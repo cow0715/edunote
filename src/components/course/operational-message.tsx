@@ -10,7 +10,8 @@ import {toast} from '@/components/ui/feedback'
 import {channels,type DispatchInfo} from '@/lib/notice-dashboard'
 import {messageCopy,operational,sampleValues,type OperationalKey,type MessageDraft} from '@/lib/operational-talk'
 import {talkSample} from '@/lib/talk-presets'
-import {states,type Review} from '@/lib/talk-review'
+import {ReviewStatus} from './review-status'
+import {type Review} from '@/lib/talk-review'
 import {ReviewPanel} from './review-panel'
 import {saveMessageDraft} from './review-actions'
 
@@ -57,13 +58,16 @@ export function OperationalMessage({id,info,draft,review,readable,enabled,onDirt
   return <div className="grid min-w-0 items-start gap-4 break-keep [overflow-wrap:anywhere] lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
     <section className="grid min-w-0 gap-4 rounded-panel bg-card p-5 sm:p-6">
       <div>
-        <p className="mb-1 text-sm font-medium text-muted-foreground">전체 수업 · {latest?states[latest.status]:'초안'}</p>
+        <p className="mb-1 flex flex-wrap items-center gap-2 text-sm font-medium text-muted-foreground">전체 수업 <ReviewStatus id={id} review={review}/></p>
         <h2 className="text-xl font-bold">{channels[id][0]}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{channels[id][1]}</p>
       </div>
       <TalkApplication id={id} info={info} enabled={enabled} review={review}/>
       {error&&<AlertMessage>{error}</AlertMessage>}
       <fieldset disabled={busy} className="grid min-w-0 gap-3">
+        {form.content!==operational[id].body&&<Button className="min-h-11 justify-self-start" variant="outline" onClick={async()=>{
+          if(!dirty||await confirmAction('편집 중인 본문을 추천 문구로 바꾸시겠습니까?'))change({content:operational[id].body})
+        }}>추천 시안 복원</Button>}
         <label className="grid gap-2 font-semibold">메시지 본문
           <Textarea ref={input} className="min-h-40 font-normal leading-6" maxLength={1000} value={form.content} onChange={e=>change({content:e.target.value})}/>
         </label>

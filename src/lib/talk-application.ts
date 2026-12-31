@@ -2,9 +2,10 @@ import {isOperational,studentOrigin} from './operational-talk'
 import type {Channel} from './notice-dashboard'
 import type {Review,Version} from './talk-review'
 
-export type CourseMessage='invite'|'guardian'|'homework'|'vocab'
+export const additional=['material','makeup','again','absent','weekly','overdue'] as const
+export type CourseMessage=typeof additional[number]|'invite'|'guardian'|'homework'|'vocab'
 export function isCourseMessage(key:string):key is CourseMessage{
-  return key==='invite'||key==='guardian'||key==='homework'||key==='vocab'
+  return additional.some(k=>k===key)||key==='invite'||key==='guardian'||key==='homework'||key==='vocab'
 }
 
 // Missing live means the row predates explicit application. null means no version was applied.
@@ -18,7 +19,7 @@ export function liveVersion(key:Channel|'mock',review?:Review){
 }
 
 export function compatibleVersion(key:CourseMessage|'mock',v:Version,channel?:string){
-  const origin=key==='guardian'?'https://parent.chujihye.com':studentOrigin
+  const origin=['guardian','weekly','absent','again'].includes(key)?'https://parent.chujihye.com':studentOrigin
   if(!channel||v.channel!==channel||v.origin!==origin||!v.id||v.status!=='APPROVED')return false
   return key==='invite'||key==='guardian'
     ? v.copy.url===origin+'/login'&&v.copy.format==='plain'&&!v.copy.content.includes('#{')

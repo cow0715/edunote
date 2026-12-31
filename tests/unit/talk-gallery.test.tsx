@@ -76,7 +76,8 @@ it('shows a video preview without changing the template to a fixed video',async(
   click('메시지 관리')
   click('보강 영상 초안')
   click('문구 수정')
-  expect((screen.getByLabelText('연결 화면') as HTMLSelectElement).value).toBe('video')
+  expect((screen.getByLabelText('연결 화면') as HTMLSelectElement).value).toBe('auto')
+  fireEvent.change(screen.getByLabelText('연결 화면'),{target:{value:'video'}})
   click('등록한 영상 미리보기')
   fireEvent.change(await screen.findByLabelText('미리 볼 영상'),{target:{value:'1'}})
   expect(screen.getByText('유튜브 열기 ↗').getAttribute('href')).toBe('https://www.youtube.com/watch?v=abcdefghijk')
@@ -121,4 +122,36 @@ it.each(['invite','guardian','homework','vocab'] as const)('offers previous vers
   fireEvent.click(screen.getByText('이전 승인본으로 되돌리기'))
   expect(screen.getByRole('button',{name:'v2로 되돌리기'})).toBeTruthy()
   expect(screen.queryByRole('button',{name:'발송에 적용'})).toBeNull()
+})
+
+it('previews the weekly report banner without a manual attachment',async()=>{
+  render(<NoticeCenter classes={[]} classId="all" base={defaults()} history={[]} connected={false}/>)
+  fireEvent.click(screen.getByRole('button',{name:'메시지 관리'}))
+  fireEvent.click(screen.getByRole('button',{name:/주간 학습 리포트 초안/}))
+  expect((await screen.findByAltText('첨부 이미지')).getAttribute('src')).toBe('/course/weekly-report.jpg')
+  fireEvent.click(screen.getByRole('button',{name:'문구 수정'}))
+  expect((screen.getByLabelText('템플릿 유형') as HTMLSelectElement).value).toBe('image')
+  expect(screen.getByText('주간 리포트 기본 이미지')).toBeTruthy()
+})
+
+it('distinguishes review outcomes by shape and label, independent of dispatch status',()=>{
+  const version=(status:Version['status']):Version=>({n:2,id:'T2',status,copy:copyFor(defaults(),'invite'),category:'004001',image:''})
+  const approved=version('APPROVED')
+  const {container}=render(<NoticeCenter classes={[]} classId="all" base={defaults()} history={[]} connected={false}
+    dispatch={{guardian:{paused:false},invite:{paused:true}}}
+    reviews={{invite:{latest:approved,live:approved},guardian:{latest:version('INSPECTING'),live:approved},
+      correction:{latest:version('REJECTED')},homework:{latest:version('PENDING')},weekly:{latest:version('creating')},
+      answer:{latest:approved,approved,live:null}}}/>)
+  fireEvent.click(screen.getByRole('button',{name:'메시지 관리'}))
+  const shapes=new Set<string>()
+  for(const [state,label] of Object.entries({APPROVED:'승인 완료',INSPECTING:'검수 중',REJECTED:'반려',PENDING:'등록 완료',creating:'등록 확인 필요',applying:'적용 확인 중',초안:'초안'})){
+    const badge=container.querySelector('[data-review-status="'+state+'"]')
+    expect(badge?.textContent).toBe(label)
+    const svg=badge?.querySelector('svg')
+    expect(svg?.getAttribute('aria-hidden')).toBe('true')
+    shapes.add(svg!.innerHTML)
+  }
+  expect(shapes.size).toBe(7)
+  expect(screen.getByRole('button',{name:/보호자 가입 안내.*발송 가능.*검수 중/})).toBeTruthy()
+  expect(screen.getByRole('button',{name:/학생 가입 안내.*발송 중지.*승인 완료/})).toBeTruthy()
 })

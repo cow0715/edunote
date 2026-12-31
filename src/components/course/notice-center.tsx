@@ -9,11 +9,12 @@ import {fieldsFor,preflight} from '@/lib/notice-planning'
 import {BannerEditor,type BannerDraft} from './banner-editor'
 import {attachBanner} from './review-actions'
 import {ReviewSync,ReviewPanel} from './review-panel'
-import {copyFor,states,type Reviews} from '@/lib/talk-review'
+import {ReviewStatus} from './review-status'
+import {copyFor,type Reviews} from '@/lib/talk-review'
 import {autoLink,videoTemplate,screens} from '@/lib/talk-destinations'
 import {InvitePreview} from './invite-preview'
 import {LinkPreview,TalkExample} from './talk-preview'
-import {talkSample,presets,formats,type TalkKey} from '@/lib/talk-presets'
+import {weeklyBanner,talkSample,presets,formats,type TalkKey} from '@/lib/talk-presets'
 import {defaults} from '@/lib/notice-center'
 import {directPortalEnabled} from '@/lib/direct-portal'
 import {useEffect,useRef,useState,useTransition} from 'react'
@@ -27,7 +28,7 @@ import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/u
 import {events,plannedTime,type Kind,type Config,type Held,type Rule} from '@/lib/notice-center'
 import {NoticeFeed} from './notice-feed'
 import {TalkApplication} from './talk-application'
-import {awaitingApplication,isCourseMessage} from '@/lib/talk-application'
+import {isCourseMessage} from '@/lib/talk-application'
 import {OperationalMessage} from './operational-message'
 import {isOperational,type DraftMap,type OperationalKey} from '@/lib/operational-talk'
 import {NoticeControls} from './notice-controls'
@@ -37,11 +38,11 @@ import {saveNotice} from './notice-actions'
 const panel='min-w-0 rounded-panel bg-card p-4 sm:p-5'
 const select='min-w-0 min-h-11 max-w-full rounded-xl border bg-background px-3 text-sm'
 const muted='text-sm text-muted-foreground'
-const groups:[string,Kind[]][]=[['숙제',['homework','check','again']],['시험',['vocab','overdue']],['출결·보강',['absent','makeup']],['학습 소식',['answer','weekly']]]
+const groups:[string,Kind[]][]=[['숙제',['homework','check','again']],['시험',['vocab','overdue']],['출결·자료',['absent','makeup','material']],['학습 소식',['answer','weekly']]]
 const triggers:Record<Kind,string>={
-  invite:'가입을 안내할 때',homework:'조교가 미완료로 기록하면',check:'숙제 재확인 결과를 기록하면',again:'두 번째 재확인 결과를 기록하면',
-  mock:'모의고사 오답이 있으면',vocab:'단어시험 오답이 있으면',overdue:'마감 전까지 응시하지 않으면',
-  absent:'결석으로 처리하면',makeup:'보강 영상 링크를 등록하면',answer:'답변을 등록하면',weekly:'주간 리포트'
+  invite:'가입을 안내할 때',homework:'숙제 검사 확정 후 미완료 항목이 있으면',check:'숙제 재확인 결과를 기록하면',again:'재재확인 후에도 미완료 항목이 있으면',
+  material:'학생용 수업 자료를 등록하면',mock:'발송하지 않음',vocab:'단어시험 오답이 있으면',overdue:'마감 전날 오후 6시까지 미응시 시',
+  absent:'수업 종료 30분 후 자동 결석 시',makeup:'보강 영상 링크를 등록하면',answer:'답변을 등록하면',weekly:'주간 리포트'
 }
 type Props={drafts?:DraftMap;dispatch?:DispatchMap;fallback?:boolean;incomplete?:boolean;until?:string;lessonsEnabled?:boolean;showHistory?:boolean;smsError?:boolean;canRead?:boolean;reviews?:Reviews;reviewEnabled?:boolean;reportStudents?:{id:string;name:string}[];overrides?:Record<string,Config>;classId:string;classes:{id:string;name:string}[];base:Config;history:Held[];connected:boolean}
 
@@ -124,12 +125,9 @@ export function NoticeCenter({drafts={},dispatch={},fallback=false,incomplete,un
   const activeReview=reviews[designKey]
   const signupRole=editingParent?'guardian':'invite'
   const signupCopy=copyFor(draft,signupRole)
-  const reviewStatus=(key:TalkKey)=>{
-    if(scope!=='all'||!reviews[key])return '초안'
-    return isCourseMessage(key)&&awaitingApplication(key,reviews[key])?'적용 확인 중':states[reviews[key].latest.status]
-  }
   const editing=!!before
-  const banner=scope!=='all'?undefined:editing&&imageDraft!==undefined?imageDraft?.src:banners[designKey]
+  const fallbackBanner=designKey==='weekly'?weeklyBanner:undefined
+  const banner=scope!=='all'?fallbackBanner:(editing&&imageDraft!==undefined?imageDraft?.src:banners[designKey])??fallbackBanner
   const draftIssues=editing?preflight(designKey,copyFor(draft,designKey),'000000',!!banner,true):[]
   const dirty=messageDirty||JSON.stringify(draft)!==JSON.stringify(local??base)||(editing&&imageDraft!==undefined)
   useEffect(()=>{
@@ -166,7 +164,7 @@ export function NoticeCenter({drafts={},dispatch={},fallback=false,incomplete,un
     if(kind==='invite'){
       editTemplate({text:preset.body,template:''})
     }else{
-      change(kind,{text:preset.body,template:'',listLabels:undefined,format:preset.format,headline:preset.format==='image'?'':preset.title,buttonLabel:preset.button,buttonUrl:kind==='makeup'?videoTemplate:autoLink})
+      change(kind,{text:preset.body,template:'',listLabels:undefined,format:preset.format,headline:preset.format==='image'?'':preset.title,buttonLabel:preset.button,buttonUrl:autoLink})
     }
   }
   function run(work:()=>Promise<void>){
@@ -204,7 +202,7 @@ export function NoticeCenter({drafts={},dispatch={},fallback=false,incomplete,un
       })}
     </nav>
     {tab===2&&<NoticeFeed {...{history,classId,classes,until,incomplete,smsError,showHistory}}/>}
-    {tab===3&&<NoticeControls {...{dispatch,connected,fallback,navigate}} manage={key=>{
+    {tab===3&&<NoticeControls {...{reviews,dispatch,connected,fallback,navigate}} manage={key=>{
       setScope('all')
       setDraft(base)
       setTab(1)
@@ -264,16 +262,16 @@ export function NoticeCenter({drafts={},dispatch={},fallback=false,incomplete,un
       <Link href="/students?view=accounts" className="flex min-h-11 items-center justify-self-start text-sm font-semibold text-primary">학생 관리에서 가입 안내 열기 →</Link>
     </section>}
     {tab===1&&!selected&&<div className="grid items-start gap-4 sm:grid-cols-2">
-      {([['가입 안내',['invite','guardian']],['출결',['attendance','correction']],['학습',['vocab','homework','answer']],['추가 시안 · 자동 발송 없음',['mock','check','again','overdue','absent','makeup','weekly']]] as const).map(([title,items])=>
+      {([['가입 안내',['invite','guardian']],['출결',['attendance','correction']],['학습',['vocab','homework','answer']],['공개·확정',['material','makeup','again']],['예약',['overdue','absent','weekly']]] as const).map(([title,items])=>
         <section key={title} className={panel}><h2 className="mb-2 font-bold">{title}</h2>
           <div className="divide-y">{items.map(key=>{
             const external=isOperational(key)
             const label=key==='guardian'||key==='invite'||external?channels[key][0]:events[key][0]
-            const status=external?(reviews[key]?awaitingApplication(key,reviews[key])?'적용 확인 중':states[reviews[key].latest.status]:drafts[key]?'초안 저장됨':dispatch[key]?.configured?'기존 발송본':'작성 전'):reviewStatus(key)
+            const empty=!external?'초안':drafts[key]?'초안 저장됨':dispatch[key]?.configured?'기존 발송본':'작성 전'
             const info=external||isCourseMessage(key)?dispatch[key]:undefined
             return <ActionControl treatment="row" key={key} className="flex min-h-14 w-full items-center gap-2 py-2 text-left text-sm hover:bg-muted" onClick={()=>{if(external&&scope!=='all'){toast.error('전체 공통을 선택해 주세요.');return}if(!external)choose(key);setSelected(key)}}>
               <span className="grid min-w-0 flex-1 gap-1 font-medium">{label}
-                {info&&<span className="text-[13px] font-normal text-muted-foreground">{info.paused?'발송 중지':info.unavailable??'발송 가능'}</span>}</span><span className={muted}>{status}</span><ChevronRight size={16}/>
+                {info&&<span className="text-[13px] font-normal text-muted-foreground">{info.paused?'발송 중지':info.unavailable??'발송 가능'}</span>}</span><ReviewStatus id={key} review={external||scope==='all'?reviews[key]:undefined} empty={empty}/><ChevronRight aria-hidden size={16} className="shrink-0 text-muted-foreground"/>
             </ActionControl>
           })}</div>
         </section>)}
@@ -284,7 +282,7 @@ export function NoticeCenter({drafts={},dispatch={},fallback=false,incomplete,un
     {tab===1&&selected===designKey&&<section className={panel}>
         <div className="min-w-0">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold">{preset.title} <span className={muted}>{reviewStatus(designKey)}</span></h2>
+            <h2 className="flex flex-wrap items-center gap-2 font-semibold">{preset.title||events[kind][0]} <ReviewStatus id={designKey} review={scope==='all'?reviews[designKey]:undefined}/></h2>
             {!editing&&<div className="flex flex-wrap gap-2">
               <Button disabled={pending} onClick={begin}>문구 수정</Button>
               {scope==='all'&&<Button variant="outline" aria-expanded={checking} onClick={()=>setChecking(!checking)}>{checking?'검수 설정 닫기':'검수 관리'}</Button>}
@@ -318,7 +316,7 @@ export function NoticeCenter({drafts={},dispatch={},fallback=false,incomplete,un
                   {preset.items?.length&&<option value="list">리스트형</option>}
                 </NativeSelect>
               </label>}
-              {rule.format==='image'&&(scope==='all'?<BannerEditor key={designKey} disabled={pending} src={banner} onChange={setImageDraft}/>:<p className={muted}>이미지는 전체 공통 설정에서 관리합니다.</p>)}
+              {rule.format==='image'&&(scope==='all'?<BannerEditor key={designKey} disabled={pending} src={banner} fallback={fallbackBanner} onChange={setImageDraft}/>:<p className={muted}>이미지는 전체 공통 설정에서 관리합니다.</p>)}
       <label className="text-sm font-semibold">알림톡 문구 초안<Textarea ref={bodyRef} value={rule.text} maxLength={1000} className="mt-2 block w-full rounded-xl border bg-background p-3 text-sm font-normal" rows={6} onChange={e=>editTemplate({text:e.target.value})}/></label>
       {kind==='invite'&&directPortalEnabled?<p className={muted}>로그인 안내는 학생 이름 등 변수 없이 작성해 주세요.</p>:<section className="grid min-w-0 gap-2 text-sm">
         <h3 className="font-semibold">자동 입력 항목</h3>
@@ -389,7 +387,7 @@ export function NoticeCenter({drafts={},dispatch={},fallback=false,incomplete,un
             <div className={'mx-auto w-full min-w-0 max-w-[370px] xl:sticky xl:top-20 '+(editing&&!previewOnly||checking?'hidden xl:block':'')}>
               <p className={muted}>{unedited?'추천 시안 · '+formats[preset.format]:editing?'실시간 미리보기':'저장한 문구'} · 예시 데이터</p>
               {kind==='invite'?<InvitePreview parent={editingParent} name="김민수" invitation={{student:rule.text,parent:rule.text}} button={directPortalEnabled?signupCopy.button:undefined}/>:<TalkExample scope={scope} key={designKey} id={designKey} banner={banner} rule={unedited?undefined:rule} students={reportStudents}/>}
-              {rule.format==='image'&&<p className={muted}>{banner?'첨부 이미지 미리보기':'예시 이미지 · 실제 검수에는 이미지 첨부가 필요합니다.'}</p>}
+              {rule.format==='image'&&<p className={muted}>{banner===weeklyBanner?'주간 리포트 기본 이미지':banner?'첨부 이미지 미리보기':'예시 이미지 · 실제 검수에는 이미지 첨부가 필요합니다.'}</p>}
               {!checking&&activeReview?.latest.reason&&scope==='all'&&<p className="text-sm text-destructive">{activeReview.latest.reason}</p>}
             </div>
           </div>
@@ -399,7 +397,7 @@ export function NoticeCenter({drafts={},dispatch={},fallback=false,incomplete,un
       <DialogTitle>알림톡 · {events[kind][0]} 미리보기</DialogTitle>
       <DialogDescription>이 화면에서 설정을 저장해도 즉시 발송되지 않습니다.</DialogDescription>
         {unedited&&<p className={muted}>추천 시안 · 저장 전 예시</p>}
-        {kind==='invite'?<InvitePreview parent={editingParent} name="김민수" invitation={{student:rule.text,parent:rule.text}} button={directPortalEnabled?signupCopy.button:undefined}/>:<TalkExample scope={scope} id={designKey} banner={unedited?undefined:banners[designKey]} rule={unedited?undefined:rule} students={reportStudents}/>}
+        {kind==='invite'?<InvitePreview parent={editingParent} name="김민수" invitation={{student:rule.text,parent:rule.text}} button={directPortalEnabled?signupCopy.button:undefined}/>:<TalkExample scope={scope} id={designKey} banner={banners[designKey]??fallbackBanner} rule={unedited?undefined:rule} students={reportStudents}/>}
         <p className={muted}>예시 화면 · {rule.student||rule.parent?[rule.student?'학생':'',rule.parent?'보호자':''].filter(Boolean).join(' + ')+' · '+plannedTime(draft,kind,clock)+' 기준 예시':'사용 안 함'}</p>
         <Button onClick={()=>{setDialog(null);setTab(1);setSelected(designKey);begin()}}>알림 문구 수정</Button>
     </DialogContent></Dialog>

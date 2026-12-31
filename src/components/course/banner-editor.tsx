@@ -22,7 +22,7 @@ function prepare(source:Source,position:number){
   }
   throw Error('이미지 용량을 줄여 주세요.')
 }
-export function BannerEditor({src,onChange,disabled}:{src?:string,onChange:(next:BannerDraft)=>void,disabled:boolean}){
+export function BannerEditor({src,onChange,disabled,fallback}:{src?:string,fallback?:string,onChange:(next:BannerDraft)=>void,disabled:boolean}){
   const [error,setError]=useState('')
   const [source,setSource]=useState<Source>()
   const [position,setPosition]=useState(50)
@@ -66,7 +66,7 @@ export function BannerEditor({src,onChange,disabled}:{src?:string,onChange:(next
     </label>}
     {src?<div className="flex items-center justify-between gap-2">
       <span className="text-xs text-muted-foreground">저장 시 적용 · 원본 파일은 유지됩니다.</span>
-      <Button type="button" disabled={disabled} size="sm" variant="outline" onClick={()=>{serial.current++;setSource(undefined);setError('');onChange(null)}}>이미지 삭제</Button>
+      {src!==fallback&&<Button type="button" disabled={disabled} size="sm" variant="outline" onClick={()=>{serial.current++;setSource(undefined);setError('');onChange(null)}}>{fallback?'기본 이미지로 변경':'이미지 삭제'}</Button>}
     </div>:<p className="text-xs text-muted-foreground">첨부 이미지 없음 · 미리보기 그림은 예시입니다.</p>}
   </div>
 }

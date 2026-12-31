@@ -58,7 +58,7 @@ export function noticePlan(classes:{id:string;name:string}[],members:PlanMember[
     if(!roster.length)continue
     for(const kind of kinds){
       const r=cfg.rules[kind]
-      if(kind==='invite'||(!r.parent&&!r.student))continue
+      if(kind==='mock'||kind==='invite'||(!r.parent&&!r.student))continue
       if(kind!=='weekly'){
         conditional.push({classId:group.id,group:group.name,kind,audience:[r.student?'학생':'',r.parent?'학부모':''].filter(Boolean).join(' · '),
           timing:(r.time?'발생 후 첫 '+r.time:'발생 즉시')+(cfg.quiet?' · 야간은 오전 8시':'')})

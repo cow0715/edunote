@@ -304,7 +304,7 @@ export function AttendanceManager({ classId, classStudents, defaultDate, schedul
                           const target=next?.querySelector('button')??document.getElementById('attendance-filter')
                           target?.focus({preventScroll:true})
                         }
-                        setNotify(prev=>({...prev,[cs.student_id]:false}))
+                        setNotify(prev=>({...prev,[cs.student_id]:s!==savedMap[cs.student_id]&&noticeKind(recordByStudent.get(cs.student_id))==='출결 정정'}))
                         setIndividual(prev=>({...prev,[cs.student_id]:true}))
                         if(s==='absent'||s===savedMap[cs.student_id])setManual(prev=>({...prev,[cs.student_id]:undefined}))
                         setStatusMap((prev) => ({ ...prev, [cs.student_id]: s }))

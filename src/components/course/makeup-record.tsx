@@ -43,7 +43,7 @@ export function MakeupRecord({ fields, students, weekLabel }: {
           <FieldInput className="mt-1 block h-11 w-full min-w-0 text-base sm:text-sm" type="url" inputMode="url"
             name="url" required autoComplete="off" spellCheck={false} placeholder="https://youtu.be/…"/>
         </label>
-        <p className="text-xs text-muted-foreground">학생의 수업 화면에 링크만 표시합니다. 문자는 따로 발송하지 않습니다.</p>
+        <p className="text-xs text-muted-foreground">{fields.role==='assistant'?'학생의 수업 화면에만 링크를 표시합니다.':'공개하면 발송 설정에 따라 선택한 학생에게 보강 영상 알림톡을 보냅니다.'}</p>
       </ActionForm>}
   </details>
 }

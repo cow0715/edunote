@@ -5,7 +5,7 @@ import { NativeSelect } from '@/components/ui/native-select'
 
 import {SignupStatus,useSignupHistory} from './signup-status'
 import {useState} from 'react'
-import {ChevronDown, Copy} from 'lucide-react'
+import {CircleCheck, ChevronDown, Copy} from 'lucide-react'
 import {portalLoginUrls} from '@/lib/direct-portal'
 import {toast} from '@/components/ui/feedback'
 import {useRouter} from 'next/navigation'
@@ -119,7 +119,7 @@ export function InviteManager({students,classes,classId,invitation,focusId,editM
         const status=base==='연결 완료'?'가입 완료':base
         return <span key={role} className="flex flex-wrap items-baseline gap-x-2">
           <span className="text-muted-foreground">{label}</span>
-          <span className={status==='미가입'?'font-medium text-primary':'font-medium'}>{status}</span>
+          <span className={status==='미가입'?'font-medium text-primary':'font-medium'}>{status==='가입 완료'&&<CircleCheck aria-hidden className="mr-1 inline size-4 text-primary"/>}{status}</span>
           {history.data&&!history.isError&&(role!=='student'||m.phone)&&<SignupStatus record={history.data[m.id+':'+role]}/>}
           {base==='미가입'&&role==='student'&&m.invited&&<span className="text-muted-foreground">링크 발급됨</span>}
         </span>

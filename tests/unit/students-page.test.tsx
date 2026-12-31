@@ -101,7 +101,7 @@ it('separates manual invitations and previews a rule using sample data',()=>{
   fireEvent.change(screen.getByLabelText('숙제 미완료 받는 사람'),{target:{value:'parent'}})
   fireEvent.click(screen.getByRole('button',{name:'숙제 미완료 미리보기'}))
   const dialog=within(screen.getByRole('dialog'))
-  expect(dialog.getByText(/미완료 항목: Day 3/)).toBeTruthy()
+  expect(dialog.getByText(/아직 마치지 않은 항목은 Day 3/)).toBeTruthy()
   expect(dialog.getByText(/보호자 ·/)).toBeTruthy()
 })
 
@@ -183,7 +183,7 @@ it('groups identical rules but keeps a different recipient setting visible',asyn
   const {planningRoster}=await import('@/components/course/notice-actions')
   vi.mocked(planningRoster).mockResolvedValueOnce([]).mockResolvedValueOnce([{linked:false,id:'x',classIds:['a','b','c'],name:'테스트',phone:'',status:'미가입',guardians:[]}])
   const special=defaults()
-  special.rules.homework.parent=false
+  special.rules.homework.parent=true
   render(<NoticeCenter classId="all" classes={['a','b','c'].map(id=>({id,name:id}))} base={defaults()} overrides={{c:special}} history={[]} connected={false}/>)
   fireEvent.click(screen.getByRole('button',{name:'발송 설정'}))
   fireEvent.click(screen.getByRole('button',{name:'예상 일정'}))
@@ -231,7 +231,7 @@ it('shows unsaved automation controls only after a change and restores the saved
   fireEvent.change(field,{target:{value:'off'}})
   expect(screen.getByRole('button',{name:'설정 저장'})).toBeTruthy()
   fireEvent.click(screen.getByRole('button',{name:'변경 취소'}))
-  expect(field.value).toBe('both')
+  expect(field.value).toBe('student')
   expect(screen.queryByRole('button',{name:'설정 저장'})).toBeNull()
 })
 

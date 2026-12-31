@@ -9,7 +9,7 @@ it('checks all designs and flags event-specific or broken variables',()=>{
     const p=presets[key]
     expect(preflight(key,{content:p.body,title:p.title,format:p.format,button:p.button,url:'#{이동경로}'},'003001',true,true)).toEqual([])
   }
-  expect(fieldsFor('weekly')).toContain('출결')
+  expect(fieldsFor('weekly')).toEqual(['학생명','주차'])
   const copy={...copyFor(defaults(),'absent'),content:'#{시험명} #{학생명',button:'보기',url:'http://example.com',format:'image' as const}
   expect(preflight('absent',copy,'demo',false,false)).toHaveLength(5)
   expect(validOrigin('https://school.test')).toBe(true)

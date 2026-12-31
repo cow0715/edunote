@@ -1,16 +1,19 @@
 'use client'
 import {confirmAction} from '@/components/ui/confirm-action'
 
+import {Zap,Send,CalendarClock,UserRoundPlus} from 'lucide-react'
 import {useTransition} from 'react'
 import {useRouter} from 'next/navigation'
 import Link from 'next/link'
 import {toast} from '@/components/ui/feedback'
 import {Button} from '@/components/ui/button'
 import {channels,channelKeys,type DispatchMap,type Channel} from '@/lib/notice-dashboard'
+import {ReviewStatus} from './review-status'
+import type {Reviews} from '@/lib/talk-review'
 import {setNoticePaused} from './notice-actions'
 
 const box='min-w-0 rounded-panel bg-card p-4 sm:p-6'
-export function NoticeControls({dispatch,connected,fallback,navigate,manage}:{manage:(key:Channel)=>void;dispatch:DispatchMap;connected:boolean;fallback:boolean;navigate:(n:number)=>void}){
+export function NoticeControls({reviews={},dispatch,connected,fallback,navigate,manage}:{reviews?:Reviews;manage:(key:Channel)=>void;dispatch:DispatchMap;connected:boolean;fallback:boolean;navigate:(n:number)=>void}){
   const [pending,start]=useTransition()
   const router=useRouter()
   async function change(key:Channel,paused:boolean){
@@ -28,10 +31,11 @@ export function NoticeControls({dispatch,connected,fallback,navigate,manage}:{ma
       <h2 className="text-lg font-bold">알림톡 발송 설정</h2>
       <p className="mb-2 mt-1 text-sm leading-6 text-muted-foreground">전체 수업에 적용돼요. 가입 안내 외에는 계정을 연결하고 명부 번호를 인증한 수강생과 보호자만 받아요.</p>
       <ul className="divide-y">{channelKeys.map(key=>{
+        const Icon=key==='invite'?UserRoundPlus:['absent','weekly','overdue'].includes(key)?CalendarClock:['material','makeup','homework','again'].includes(key)?Send:Zap
         const info=dispatch[key]
         const reason=info?info.unavailable:'설정 확인 필요'
         return <li key={key} className="flex items-center justify-between gap-2 py-4">
-          <div className="min-w-0"><h3 className="font-semibold">{channels[key][0]}</h3>
+          <div className="min-w-0"><h3 className="flex flex-wrap items-center gap-2 font-semibold"><span className="inline-flex items-center gap-2"><Icon aria-hidden className="size-4 shrink-0 text-primary"/>{channels[key][0]}</span>{reviews[key]&&<ReviewStatus id={key} review={reviews[key]}/>}</h3>
           <p className="mt-1 text-sm text-muted-foreground">{channels[key][1]}</p>
           <p className="mt-1 text-sm font-medium">{info?.paused?'중지됨':reason?'발송 불가':'발송 가능'}{reason&&' · '+reason}</p></div>
           <div className="flex shrink-0 flex-col gap-2 sm:flex-row">

@@ -1,3 +1,4 @@
+import {runLessonNotices} from '@/lib/lesson-notices'
 import { cookies } from 'next/headers'
 import { notifyQrStudent } from '@/lib/course-signup-alimtalk'
 import { after, NextResponse } from 'next/server'
@@ -39,5 +40,6 @@ export async function finishClassSignup(draft: string, kakaoId: number, rawPhone
       console.error('QR student notice dispatch failed')
     }
   })
+  after(async()=>runLessonNotices(String(kakaoId)).catch(()=>console.error('Guardian notice unavailable')))
   return NextResponse.redirect(new URL(classSignupPath+'?done='+encodeURIComponent(data.class)+'&qr='+qr, callback))
 }

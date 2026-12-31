@@ -55,7 +55,7 @@ async function dispatchSignup(student: string, classId: string, roles: InviteRol
       Boolean(phone && guardians.data?.some(link => link.roster_phone === phone))
     const version = role==='student'?studentVersion:guardianVersion
     const paused=settings.data?.some(row=>row.scope===(role==='student'?'dispatch:invite':'dispatch:guardian')&&row.config?.paused===true)
-    return { role, phone, connected, paused, waitingForStudent: role !== 'student' && !studentLink.data?.kakao_id, templateId: paused ? undefined : version?.id }
+    return { role, phone: role!=='student' && (phone===koreanKakaoMobile(roster.data!.phone)||role==='father'&&phone===koreanKakaoMobile(roster.data!.mother_phone)) ? null : phone, connected, paused, waitingForStudent: role !== 'student' && !studentLink.data?.kakao_id, templateId: paused ? undefined : version?.id }
   })
   const eligible = choices.filter(item => item.phone && (!options.expectedPhone || options.expectedPhone===item.phone) && !item.waitingForStudent && item.templateId && (
     qr ? item.role === 'student' && item.connected && item.phone === qr.phone &&
@@ -67,7 +67,7 @@ async function dispatchSignup(student: string, classId: string, roles: InviteRol
   if (options.preview) {
     const waiting = choices.some(item => item.waitingForStudent)
     return { invitation, eligibleRoles, ready: eligible.length > 0, note: choices.every(item=>item.paused) ? '알림 관리에서 가입 안내 발송이 중지되어 있어요.' : waiting
-      ? '학생 가입 후 강사가 보호자에게 직접 발송할 수 있어요.'
+      ? '학생이 가입하면 미가입 보호자에게 자동으로 안내합니다.'
       : eligible.length ? '승인 완료 · 발송 가능한 번호로만 전송' : '연락처, 가입 상태와 승인 템플릿을 확인해 주세요.' }
   }
 
@@ -77,14 +77,16 @@ async function dispatchSignup(student: string, classId: string, roles: InviteRol
     // A registration sends each guardian's approved notice once per recorded number.
     // A corrected number has a new delivery key. Timeouts remain unknown to avoid double sends.
     const prefix = 'signup-v1:' + role
+    const suffix = qr ? '' : ':' + hashToken(student + ':' + phone).slice(0, 16)
+    const priorKeys = role === 'student' ? [prefix] : [prefix, 'signup-v1:' + (role==='mother'?'father':'mother') + suffix]
     const { data: prior, error: historyError } = await db.from('course_notice_hold').select('event_key')
-      .eq('student_id', student).eq('kind', 'invite').eq('event_key', prefix).limit(1)
+      .eq('student_id', student).eq('kind', 'invite').in('event_key', priorKeys).limit(1)
     if (historyError) throw historyError
     if (prior?.length) {
       results.push(labels[role] + ' 기존 이력 있음')
       continue
     }
-    const key = { student_id: student, kind: 'invite', event_key: qr ? 'signup-v1:student:qr-complete' : prefix + ':' + hashToken(student + ':' + phone).slice(0, 16) }
+    const key = { student_id: student, kind: 'invite', event_key: qr ? 'signup-v1:student:qr-complete' : prefix + suffix }
     const match = { ...key, class_id: classId }
     const detail = qr ? '학생 · QR 등록 완료' : labels[role] + ' · 가입 안내'
     const result = await deliverOnce(async () => {

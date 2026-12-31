@@ -1,6 +1,6 @@
 import {it,expect,vi,afterEach} from 'vitest'
 import sharp from 'sharp'
-import {attachBanner,uploadBanner,reviewTalk} from '@/components/course/review-actions'
+import {attachBanner,uploadBanner,reviewTalk,reviewOptions} from '@/components/course/review-actions'
 import {defaults} from '@/lib/notice-center'
 import {copyFor,type Review} from '@/lib/talk-review'
 
@@ -125,4 +125,39 @@ it.each(['invite','guardian','homework','vocab'] as const)('auto-applies validat
   expect(rows.at(-1)?.config.live?.id).toBe('T1')
   expect(await reviewTalk(key,'refresh',2,copy,latest.category,'')).toBeTruthy()
   expect(rows.at(-1)?.config.live?.id).toBe('T1')
+})
+
+it('uses the packaged weekly image only when no custom image exists',async()=>{
+  const request=vi.fn()
+  vi.stubGlobal('fetch',request)
+  let config:unknown=null
+  const table={select:()=>table,match:()=>table,maybeSingle:()=>({data:config?{config}:null})}
+  owner.mockResolvedValue({teacher:'test-only',db:{from:()=>table}})
+  const weekly=await reviewOptions('weekly')
+  expect(weekly.asset).toMatchObject({src:'/course/weekly-report.jpg',id:''})
+  expect((await reviewOptions('material')).asset).toBeNull()
+  config={src:'data:image/jpeg;base64,example',id:'custom'}
+  expect((await reviewOptions('weekly')).asset).toEqual(config)
+  expect(request).not.toHaveBeenCalled()
+})
+
+it('passes the packaged JPEG to the mocked storage API only on confirmed weekly upload',async()=>{
+  for(const [key,value] of Object.entries({COURSE_REVIEW_TEACHER_ID:'t',SOLAPI_API_KEY:'dummy',SOLAPI_API_SECRET:'dummy'}))vi.stubEnv(key,value)
+  const insert=vi.fn().mockResolvedValue({error:null})
+  const table={select:()=>table,match:()=>table,maybeSingle:()=>({data:null}),insert}
+  owner.mockResolvedValue({teacher:'t',db:{from:()=>table}})
+  const api=vi.fn(async (_path:string,options:RequestInit)=>{
+    const payload=JSON.parse(String(options.body))
+    const bytes=Buffer.from(payload.file,'base64')
+    expect(payload.type).toBe('ATA')
+    expect(bytes.length).toBeLessThan(500*1024)
+    expect(await sharp(bytes).metadata()).toMatchObject({width:800,height:400,format:'jpeg'})
+    return Response.json({fileId:'test_report'})
+  })
+  vi.stubGlobal('fetch',api)
+  expect(await uploadBanner('weekly','/wrong.jpg')).toBeNull()
+  expect(api).not.toHaveBeenCalled()
+  expect((await uploadBanner('weekly','/course/weekly-report.jpg'))?.id).toBe('test_report')
+  expect(api).toHaveBeenCalledExactlyOnceWith('https://api.solapi.com/storage/v1/files',expect.objectContaining({method:'POST'}))
+  expect(insert).toHaveBeenCalledOnce()
 })

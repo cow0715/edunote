@@ -13,6 +13,7 @@ import {inspectionIssues} from '@/lib/talk-inspection'
 import {preflight} from '@/lib/notice-planning'
 import {states,type ReviewKey,type Reviews,type Review,type Version} from '@/lib/talk-review'
 import type {TalkKey} from '@/lib/talk-presets'
+import {ReviewStatus} from './review-status'
 import {existingTemplates,uploadBanner,reviewOptions,reviewTalk} from './review-actions'
 
 export function ReviewSync({reviews}:{reviews:Reviews}){
@@ -102,7 +103,7 @@ export function ReviewPanel({id,selected,onSelect,onAsset,readable,review,enable
     })
   }
   return <section className="grid min-w-0 gap-3 border-t pt-5 text-sm">
-    <h3 className="text-lg font-bold">카카오 검수 · {latest?'v'+latest.n+' '+states[latest.status]:'초안'}</h3>
+    <h3 className="flex flex-wrap items-center gap-2 text-lg font-bold">카카오 검수{latest&&' · v'+latest.n} <ReviewStatus id={id} review={review}/></h3>
     <p className="text-sm text-muted-foreground">설정 저장은 에듀노트에만 반영됩니다. {enabled?'검수 요청 후 자동으로 상태를 조회합니다.':'외부 등록과 검수 요청은 잠겨 있습니다.'}</p>
     {copy.url==='#{이동경로}'&&options?.origin&&<p className="break-all text-sm text-muted-foreground">버튼 주소 · {options.origin}/{'#{이동경로}'}</p>}
     {review?.approved?<details><summary className="min-h-11 cursor-pointer py-2 break-all">승인본 v{review.approved.n} 보기</summary><p className="mt-2 whitespace-pre-wrap break-words">{review.approved.copy.content}</p></details>:legacy&&<p>기존 ID · {legacy} (승인 미확인)</p>}

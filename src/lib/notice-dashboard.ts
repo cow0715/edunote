@@ -2,12 +2,18 @@ import { events,type Held } from './notice-center'
 
 export const channels={
   invite:['학생 가입 안내','학생 · 직접 발송 및 QR 등록 완료'],
-  guardian:['보호자 가입 안내','미가입 보호자 · 직접 발송'],
+  guardian:['보호자 가입 안내','학생 가입 시 미가입 보호자에게 자동 안내'],
   attendance:['등원 안내','인증한 보호자 · QR 출석 또는 수동 요청'],
-  correction:['출결 정정','기존 안내 대상 보호자 · 직접 요청'],
+  correction:['출결 정정','기존 안내 대상 보호자 · 출결 변경 확정 시'],
   answer:['질문 답변','학생 · 강사가 첫 답변을 등록하면'],
   vocab:['단어 재시험','학생 · 재시험 확정 시'],
   homework:['숙제 미완료','학생 · 최초 확인 및 재확인 시'],
+  absent:['결석 안내','학부모 · 수업 종료 30분 후 자동 결석 시'],
+  material:['수업 자료','학생 · 강사 공개 시'],
+  makeup:['보강 영상','해당 학생 · 강사 공개 시'],
+  again:['숙제 최종 미완료','학부모 · 재재확인 후에도 미완료 시'],
+  overdue:['단어 재시험 미응시','학생 · 마감 전날 오후 6시'],
+  weekly:['주간 리포트','학부모 · 일요일 오후 6시'],
 } as const
 export type Channel=keyof typeof channels
 export type DispatchInfo={paused:boolean;unavailable?:string;configured?:boolean}

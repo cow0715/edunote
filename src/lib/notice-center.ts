@@ -4,17 +4,18 @@ import {listItems,presets} from './talk-presets'
 import { koreanKakaoMobile } from './course-kakao-phone'
 
 export const events={
- invite:['가입 안내','초대 준비','카카오계정을 연결하고 ‘내 수업’에서 이번 주 시험과 숙제를 확인해 주세요.'],
- homework:['숙제 미완료','조교 입력','미완료 숙제를 확인해 주세요.'],
- check:['숙제 재확인','재확인 기록','숙제 재확인 결과를 확인해 주세요.'],
- again:['숙제 재재확인','재재확인 기록','아직 완료되지 않은 숙제가 있어요.'],
- mock:['모의고사 재시험','오답 발생','모의고사 오답을 다시 풀어 주세요.'],
- vocab:['단어 재시험','오답 발생','틀린 단어를 다시 풀어 주세요.'],
- overdue:['재시험 미응시','마감 전','남은 재시험에 응시해 주세요.'],
- absent:['결석 안내','결석 처리','결석이 기록되었습니다. 보강 안내를 확인해 주세요.'],
+ invite:['가입 안내','초대 준비','카카오계정을 연결하고 ‘내 수업’에서 이번 주 시험과 숙제를 확인해 주시기 바랍니다.'],
+ homework:['숙제 미완료','조교 입력','미완료 숙제를 확인해 주시기 바랍니다.'],
+ check:['숙제 재확인','재확인 기록','숙제 재확인 결과를 확인해 주시기 바랍니다.'],
+ again:['숙제 재재확인','재재확인 기록','아직 완료되지 않은 숙제가 있습니다.'],
+ mock:['모의고사 재시험','오답 발생','모의고사 오답을 다시 풀어 주시기 바랍니다.'],
+ vocab:['단어 재시험','오답 발생','틀린 단어를 다시 풀어 주시기 바랍니다.'],
+ overdue:['재시험 미응시','마감 전','남은 재시험에 응시해 주시기 바랍니다.'],
+ absent:['결석 안내','결석 처리','결석이 기록되었습니다. 보강 안내를 확인해 주시기 바랍니다.'],
+ material:['수업 자료','자료 등록','수업 자료가 등록되었습니다.'],
  makeup:['보강 영상','링크 등록','보강 영상이 등록되었습니다.'],
  answer:['질문 답변','답변 등록','질문에 답변이 등록되었습니다.'],
- weekly:['주간 학습 리포트','매주','이번 주 학습 결과를 확인해 주세요.'],
+ weekly:['주간 학습 리포트','매주','이번 주 학습 결과를 확인해 주시기 바랍니다.'],
 } as const
 export type Kind=keyof typeof events
 export const kinds=Object.keys(events) as Kind[]
@@ -27,10 +28,10 @@ export function validSignupButton(button:SignupButton){
 }
 export function defaults():Config{
   const rules={} as Config['rules']
-  for(const k of kinds)rules[k]={student:k!=='weekly',parent:['invite','homework','again','absent','weekly','overdue'].includes(k),time:k==='weekly'?'18:00':'',template:'',
+  for(const k of kinds)rules[k]={student:!['weekly','absent','mock'].includes(k),parent:['again','absent','weekly'].includes(k),time:k==='weekly'||k==='overdue'?'18:00':'',template:'',
     text:'[추지혜영어] '+events[k][0]+'\n#{학생명} 학생, '+events[k][2]}
   rules.invite.text=presets.invite.body
-  for(const key of ['homework','vocab','mock'] as const){
+  for(const key of ['homework','vocab','mock','material','weekly','absent','makeup','again','overdue','check','answer'] as const){
     const preset=presets[key]
     rules[key]={...rules[key],text:preset.body,format:preset.format,headline:preset.title,buttonLabel:preset.button,buttonUrl:'#{이동경로}'}
   }
@@ -115,7 +116,7 @@ export const defaultSignup:SignupText={
 }
 export function signupMessage(parent:boolean,link:string,sms:SignupText=defaultSignup,name='김민수'){
   const title=sms[parent?'parent':'student'].trim().replaceAll('#{학생명}',()=>name)
-  return title+'\n'+link+'\n본인만 사용하세요. 인증번호를 타인에게 알려주지 마세요.'
+  return title+'\n'+link+'\n본인만 사용할 수 있습니다. 인증번호는 다른 사람에게 공유하지 않도록 부탁드립니다.'
 }
 
 export const blockedNotice:Record<string,string>={

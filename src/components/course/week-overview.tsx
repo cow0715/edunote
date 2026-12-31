@@ -334,7 +334,7 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
                 disabled={save.isPending} onClick={()=>{
                   setChoice(status)
                   if(status==='absent')setManualTime(undefined)
-                  setNotify(false)
+                  setNotify(status!==detail.row.attendance&&kind==='출결 정정')
                 }}>{['출석','지각','결석'][i]}</ActionControl>)}
           </div>
           {choice&&choice!=='absent'&&date===todayInKorea()&&!detail.row.historical&&!detail.row.arrival?.scanned_at&&

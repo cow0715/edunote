@@ -23,7 +23,7 @@ it('keeps the applied version across submissions and fails closed when the chann
   expect(appliedTemplate('correction',approved,'CH')).toBeUndefined()
 })
 
-it('uses the teacher’s exact arrival copy and includes both corrected attendance values',()=>{
+it('preserves the approved arrival copy and includes both corrected attendance values',()=>{
   expect(messageCopy('attendance').content).toBe('[추지혜 영어] 등원 안내\n수능 대박 날 #{학생명} 학생이 #{등원시각}에 등원했습니다.\n수업: #{수업명}')
   expect(messageCopy('correction').content).toContain('정정 전: #{기존출결}\n정정 후: #{변경출결}')
 })

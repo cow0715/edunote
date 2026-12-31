@@ -3,6 +3,8 @@ import {checkIn,chooseFromReceipt} from '@/app/join/class/actions'
 import {finishDirectPortal} from '@/app/api/auth/course/direct-portal'
 
 const mocks=vi.hoisted(()=>({rpc:vi.fn(),schedule:vi.fn(),student:vi.fn(),set:vi.fn()}))
+const queued=vi.hoisted(()=>vi.fn())
+vi.mock('next/server',async importOriginal=>({...await importOriginal<typeof import('next/server')>(),after:queued}))
 vi.mock('server-only',()=>({}))
 vi.mock('next/headers',()=>({
   headers:async()=>new Headers({origin:'https://student.chujihye.com'}),cookies:async()=>({set:mocks.set,get:()=>undefined}),
@@ -59,7 +61,9 @@ it('keeps the original class QR through phone consent and account retries withou
   expect((await connect(null)).headers.get('location')).toBe(origin+path+'&connect=phone')
   expect((await connect('01011112222')).headers.get('location')).toBe(origin+path+'&connect=mismatch')
   expect(mocks.set).not.toHaveBeenCalled()
+  expect(queued).not.toHaveBeenCalled()
   expect((await connect('01022223333')).headers.get('location')).toBe(origin+path+'&checked=1')
+  expect(queued).toHaveBeenCalledOnce()
   expect(mocks.rpc).toHaveBeenLastCalledWith('login_and_scan_class_qr',expect.objectContaining({p_token:qr,p_phone:'01022223333'}))
   expect(mocks.set).toHaveBeenCalledTimes(2)
   expect(mocks.schedule).toHaveBeenCalledTimes(1)

@@ -32,8 +32,8 @@ export function TalkExample({id,rule,students=[],banner,preview,values,scope="al
   const [choice,setChoice]=useState<'student'|'parent'>('student')
   const [opening,setOpening]=useState(false)
   const [child,setChild]=useState('')
-  const fixed=['invite','guardian','answer','weekly'].includes(id)
-  const parent=fixed?id==='guardian'||id==='weekly':choice==='parent'
+  const fixed=['invite','guardian','answer','weekly','again','absent','material','makeup','overdue'].includes(id)
+  const parent=fixed?['guardian','weekly','absent','again'].includes(id):choice==='parent'
   const kind=id==='guardian'?'invite':id
   const url=rule?.buttonUrl??(id==='makeup'?videoTemplate:autoLink)
   const video=id==='makeup'&&url===videoTemplate

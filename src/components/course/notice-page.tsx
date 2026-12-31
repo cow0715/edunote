@@ -16,7 +16,7 @@ export async function NoticePage({requested,showHistory,until}:{requested?:strin
   const classId=classes.find(c=>c.id===requested)?.id??'all'
   const ids=classes.filter(c=>classId==='all'||classId===c.id).map(c=>c.id)
   const cutoff=until&&/^\d{4}-\d{2}-\d{2}$/.test(until)&&Number.isFinite(Date.parse(until))?until+'T23:59:59.999999+09:00':null
-  const holds=db.from('course_notice_hold').select('id,class_id,student_id,kind,event_key,detail,created_at,blocked_reason,answer_status').in('class_id',ids).order('created_at',{ascending:false}).limit(300)
+  const holds=db.from('course_notice_hold').select('id,class_id,student_id,kind,event_key,detail,created_at,blocked_reason,answer_status,lesson_status').in('class_id',ids).order('created_at',{ascending:false}).limit(300)
   const arrivals=db.from('attendance_delivery').select('attendance_id,revision,recipient,state,created_at,attendance!inner(class_id,student_id)').in('attendance.class_id',ids).order('created_at',{ascending:false}).limit(300)
   const sms=db.from('message_log')
     .select('id,student_id,week_id,sent_at,status,message_type,student!inner(teacher_id),'+(classId==='all'?'week(class_id)':'week!inner(class_id)'))
@@ -36,12 +36,13 @@ export async function NoticePage({requested,showHistory,until}:{requested?:strin
     ids.length?arrivals:{data:[],error:null},
   ])
   if(students.error||settings.error||logs.error||weeks.error)throw students.error||settings.error||logs.error||weeks.error
-  const base=settings.data.find(r=>r.scope==='all')?.config??defaults()
-  const overrides=Object.fromEntries(settings.data.filter(r=>classes.some(c=>c.id===r.scope)).map(r=>[r.scope,r.config]))
+  const normalize=(config:ReturnType<typeof defaults>=defaults())=>({...config,rules:{...defaults().rules,...config.rules}})
+  const base=normalize(settings.data.find(r=>r.scope==='all')?.config)
+  const overrides=Object.fromEntries(settings.data.filter(r=>classes.some(c=>c.id===r.scope)).map(r=>[r.scope,normalize(r.config)]))
   const name=(id:string)=>students.data.find(s=>s.id===id)?.name??'이전 수강생'
   // The hold and the delivery row describe one event. Match the trigger's exact test and round key.
   const vocabHolds=new Map<string,Held>()
-  const homeworkIds=logs.data.filter(r=>['homework','check','again'].includes(r.kind)).map(r=>r.event_key)
+  const homeworkIds=logs.data.filter(r=>['homework','check','again'].includes(r.kind)&&!r.event_key.startsWith('lesson:')).map(r=>r.event_key)
   const mockIds=[...new Set(logs.data.filter(r=>r.kind==='mock').map(r=>String(r.event_key).split(':')[0]))]
   const [homework,attempts]=await Promise.all([
     homeworkIds.length?db.from('course_homework_notice').select('id,status').in('id',homeworkIds):{data:[],error:null},
@@ -67,6 +68,7 @@ export async function NoticePage({requested,showHistory,until}:{requested?:strin
   ])
   const history:Held[]=logs.data.map(r=>{
     const entry:Held={classId:r.class_id,id:r.id,name:name(r.student_id),kind:r.kind,detail:r.detail,date:r.created_at,status:'승인 대기'}
+    if(r.lesson_status)entry.status=r.lesson_status
     if(r.kind==='answer'&&r.answer_status)entry.status=r.answer_status
     if(r.kind==='invite'&&r.event_key.startsWith('signup-v1:')){
       const result=receipts.get(r)
@@ -156,6 +158,7 @@ export async function NoticePage({requested,showHistory,until}:{requested?:strin
       const v=liveVersion(key,reviews[key])
       if(!v)unavailable=awaitingApplication(key,reviews[key])?'승인본 확인 중':'검수 확인 필요'
       else if(!compatibleVersion(key,v,env.SOLAPI_KAKAO_PF_ID))unavailable='템플릿 확인 필요'
+      else if(key==='absent'&&env.COURSE_ATTENDANCE_RELEASE!=='approved')unavailable='운영 승인 필요'
       else if(signup?!directPortalEnabled||env.COURSE_SIGNUP_ALIMTALK_RELEASE!=='approved':!lessonDispatchEnabled())unavailable='운영 승인 필요'
     }
     dispatch[key]={paused,unavailable,configured:isOperational(key)?!!external:!!liveVersion(key,reviews[key])}

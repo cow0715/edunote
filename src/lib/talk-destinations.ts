@@ -9,6 +9,7 @@ export const screens={
   overdue:['재시험 목록','시험 · 재시험 목록','주간기록'],
   homework,check:homework,again:homework,
   absent:['출결 기록','내 출결 기록','자녀 출결 기록'],
+  material:['수업 자료','내 수업 자료','주간기록'],
   makeup:['에듀노트 보강 영상 안내','수업 · 보강 영상','주간기록 · 보강 영상'],
   answer:['질문게시판','수업 질문 · 답변','학부모 리포트 홈'],
   weekly:['주간 학습 리포트','내 수업 홈','학부모 리포트 홈'],

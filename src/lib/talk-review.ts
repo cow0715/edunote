@@ -1,13 +1,14 @@
 import {isOperational,type OperationalKey} from './operational-talk'
 import {channels} from './notice-dashboard'
 export type ReviewKey=TalkKey|OperationalKey
-import {events,type Config} from './notice-center'
+import {defaults,events,type Config} from './notice-center'
 import {listItems,presets,type TalkKey} from './talk-presets'
 import {directPortalEnabled,portalLoginUrls} from './direct-portal'
 
 export const states={creating:'등록 확인 필요',PENDING:'등록 완료',INSPECTING:'검수 중',APPROVED:'승인 완료',REJECTED:'반려'} as const
 export function copyFor(config:Config,key:TalkKey){
-  const r=config.rules[key==='guardian'?'invite':key]
+  const kind=key==='guardian'?'invite':key
+  const r=config.rules[kind]??defaults().rules[kind]
   const signup=key==='guardian'||key==='invite'
   const button=signup?config.signupButtons?.[key]:undefined
   const login=portalLoginUrls[key==='guardian'?'parent':'student']

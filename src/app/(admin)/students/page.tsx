@@ -19,7 +19,7 @@ import {InviteManager} from '@/components/course/invite-manager'
 import {FamilyReview} from '@/components/course/family-review'
 import {studentAccounts} from '@/components/course/notice-actions'
 import { Suspense, useEffect, useState, useMemo } from 'react'
-import { Plus, Users, Trash2, ExternalLink, Send, Search, Download, ChevronUp, ChevronDown, ChevronRight, ChevronsUpDown, FileText } from 'lucide-react'
+import { UserRoundPlus, Users, Trash2, ExternalLink, Send, Search, Download, ChevronUp, ChevronDown, ChevronRight, ChevronsUpDown, FileText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -283,7 +283,7 @@ function StudentList() {
           </p>}
         </div>
         {!accounts&&
-          <Button className="min-h-11" onClick={handleCreate}><Plus/>학생 등록</Button>}
+          <Button className="min-h-11" onClick={handleCreate}><UserRoundPlus aria-hidden/>학생 등록</Button>}
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3">
         <nav aria-label="학생 관리" className="flex gap-5">

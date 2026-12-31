@@ -1,4 +1,5 @@
-import { NextResponse } from 'next/server'
+import {runLessonNotices} from '@/lib/lesson-notices'
+import { after, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { cookieOptions, courseToken, hashToken, sessionCookie } from '@/lib/course-access'
 import { koreanKakaoMobile } from '@/lib/course-kakao-phone'
@@ -40,6 +41,7 @@ export async function finishDirectPortal(
     if (!data.attendance) return back('retry')
     await saveArrival(qr, value, processArrival(data.attendance))
   }
+  if(role==='student'&&linking)after(async()=>runLessonNotices(String(kakaoId)).catch(()=>console.error('Guardian notice unavailable')))
   const ttl = role === 'parent' ? parentLifetime : 7 * 86400
   const jar = await cookies()
   jar.set(role === 'parent' ? parentCookie : sessionCookie, value, { ...cookieOptions, maxAge: ttl })

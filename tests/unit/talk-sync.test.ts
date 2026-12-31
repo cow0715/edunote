@@ -15,13 +15,13 @@ vi.mock('jose',()=>({createRemoteJWKSet:vi.fn(),jwtVerify:mocks.verify}))
 
 const parent='https://parent.chujihye.com'
 function pending(key:Channel){
-  const origin=key==='guardian'?parent:studentOrigin
+  const origin=['guardian','again','weekly','absent'].includes(key)?parent:studentOrigin
   const copy=isOperational(key)?messageCopy(key):copyFor(defaults(),key)
   if(key==='invite'||key==='guardian'){
     copy.content='로그인 안내'
     copy.url=origin+'/login'
   }
-  const latest:Version={n:2,id:key,category:'003001',copy,image:'',origin,channel:'CH',status:'INSPECTING'}
+  const latest:Version={n:2,id:key,category:'003001',copy,image:copy.format==='image'?'WEEKLY_1':'',origin,channel:'CH',status:'INSPECTING'}
   const live:Version={...latest,id:key+'-old',n:1,status:'APPROVED'}
   return {latest,live}
 }
@@ -56,18 +56,18 @@ function setup(){
   vi.stubGlobal('fetch',api)
   return {rows,writes,api,upsert}
 }
-it('switches seven senders once and never overwrites a restoration or paused settings',async()=>{
+it('switches all senders once and never overwrites a restoration or paused settings',async()=>{
   const {rows,writes,api}=setup()
   await syncTalkReviews()
-  expect(writes).toHaveBeenCalledTimes(7)
+  expect(writes).toHaveBeenCalledTimes(channelKeys.length)
   for(const {scope,config} of rows){
     expect(config.live?.id).toBe(scope.slice(7))
     expect(config.history?.[0].id).toBe(scope.slice(7)+'-old')
   }
   for(const row of rows)row.config=switchVersion(row.config,row.config.history![0],false)
   await syncTalkReviews()
-  expect(api).toHaveBeenCalledTimes(7)
-  expect(writes).toHaveBeenCalledTimes(7)
+  expect(api).toHaveBeenCalledTimes(channelKeys.length)
+  expect(writes).toHaveBeenCalledTimes(channelKeys.length)
   expect(mocks.from.mock.calls.every(([table])=>table==='course_notice_settings')).toBe(true)
 })
 it('isolates a failed request, retains the old sender and retries only the failed template',async()=>{
@@ -77,7 +77,7 @@ it('isolates a failed request, retains the old sender and retries only the faile
   expect(rows[0].config.live?.n).toBe(1)
   expect(rows[1].config.live?.n).toBe(2)
   await syncTalkReviews()
-  expect(api).toHaveBeenCalledTimes(8)
+  expect(api).toHaveBeenCalledTimes(channelKeys.length+1)
   expect(rows[0].config.live?.n).toBe(2)
 })
 it('checks workflow identity and ignores previews',async()=>{

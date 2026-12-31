@@ -58,7 +58,7 @@ export async function PATCH(req:Request,ctx:Context){
  const existing=await a.db.from('course_activity').select('id').eq('week_id',a.week.id).eq('url',url)
  if(existing.error)return fail('공개 상태 확인 실패',500)
  if(!existing.data.length){
- const task=await a.db.from('course_activity').insert({week_id:a.week.id,kind:'material',student_id:null,title:title.trim().slice(0,150),url})
+ const task=await a.db.from('course_activity').insert({week_id:a.week.id,kind:'material',student_id:null,notify_on_publication:true,title:title.trim().slice(0,150),url})
  if(task.error)return fail('자료 공개 실패',500)
  }
  return NextResponse.json({ok:true})

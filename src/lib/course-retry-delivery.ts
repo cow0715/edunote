@@ -246,6 +246,18 @@ export async function maintainCourseRetryDelivery() {
     const stale=await holds().update({answer_status:'unknown',answer_updated_at:now.toISOString()})
       .eq('answer_status','sending').lt('answer_updated_at',new Date(now.getTime()-15*60_000).toISOString())
     if(stale.error)throw stale.error
+    const lessons=await holds().select('lesson_message_id').eq('lesson_status','accepted').order('created_at').limit(100)
+    if(lessons.error)throw lessons.error
+    const messageIds=lessons.data.map(row=>String(row.lesson_message_id))
+    if(messageIds.length){
+      const {messageList}=await new SolapiMessageService(config.key,config.secret).getMessages({messageIds,limit:messageIds.length})
+      for(const id of messageIds){
+        if(!messageList[id]?.statusCode)continue
+        const changed=await holds().update({lesson_status:solapiDeliveryStatus(messageList[id].statusCode)})
+          .eq('lesson_message_id',id).eq('lesson_status','accepted')
+        if(changed.error)throw changed.error
+      }
+    }
     const answers=await holds().select('answer_message_id').eq('answer_status','accepted').order('answer_updated_at').limit(100)
     if(answers.error)throw answers.error
     const ids=answers.data.map(row=>String(row.answer_message_id))

@@ -1,12 +1,14 @@
 'use server'
 import {createHmac,randomBytes} from 'node:crypto'
 import sharp from 'sharp'
+import {readFile} from 'node:fs/promises'
+import {join} from 'node:path'
 import {revalidatePath} from 'next/cache'
 import {isDeepStrictEqual} from 'node:util'
 import {originFor,templateApi,autoApply,verifyVersion} from '@/lib/talk-sync'
 import {noticeOwner} from './notice-data'
 import {defaults,validConfig,validSignupButton,type Config} from '@/lib/notice-center'
-import {presets,type TalkKey} from '@/lib/talk-presets'
+import {presets,weeklyBanner,type TalkKey} from '@/lib/talk-presets'
 import {inspectionComment,inspectionIssues} from '@/lib/talk-inspection'
 import {preflight} from '@/lib/notice-planning'
 import {isOperational,operational,messageCopy,messageIssues,remoteMessage,type MessageDraft,type OperationalKey} from '@/lib/operational-talk'
@@ -106,6 +108,7 @@ export async function reviewTalk(key:ReviewKey,action:'submit'|'refresh'|'retry'
 }
 
 type Asset={src:string,id:string,name:string}
+const reportAsset:Asset={src:weeklyBanner,name:'weekly-report.jpg',id:''}
 type Category={code:string,name:string}
 function configured(teacher:string){
   return !!(teacher===process.env.COURSE_REVIEW_TEACHER_ID&&process.env.SOLAPI_API_KEY&&process.env.SOLAPI_API_SECRET)
@@ -125,7 +128,7 @@ export async function reviewOptions(key:ReviewKey){
   if(!isOperational(key)&&!Object.hasOwn(presets,key))throw Error('잘못된 알림')
   const row=await db.from('course_notice_settings').select('config').match({teacher_id:teacher,scope:'asset:'+key}).maybeSingle()
   if(row.error)throw row.error
-  const asset:Asset|null=row.data?.config?.src?row.data.config:null
+  const asset:Asset|null=row.data?.config?.src?row.data.config:key==='weekly'?reportAsset:null
   const online=configured(teacher)
   let categories:Category[]=[]
   if(online){
@@ -151,7 +154,7 @@ export async function attachBanner(key:TalkKey,data:FormData,config:Config){
   const {teacher,db}=await noticeOwner()
   if(!Object.hasOwn(presets,key)||!validConfig(config))return null
   const file=data.get('file')
-  const asset=data.get('remove')==='yes'?{src:'',name:'',id:''}:file instanceof File?await decodeBanner(file):null
+  const asset=data.get('remove')==='yes'?(key==='weekly'?reportAsset:{src:'',name:'',id:''}):file instanceof File?await decodeBanner(file):null
   if(!asset)return null
   const common={teacher_id:teacher,updated_at:new Date().toISOString()}
   const result=await db.from('course_notice_settings').upsert([
@@ -166,13 +169,22 @@ export async function uploadBanner(key:TalkKey,expected:string){
   const {teacher,db}=await noticeOwner()
   if(!configured(teacher)||!Object.hasOwn(presets,key))return null
   const match={teacher_id:teacher,scope:'asset:'+key}
-  const row=await db.from('course_notice_settings').select('config,updated_at').match(match).single()
-  const asset:Asset=row.data?.config
-  if(!row.data||!asset||asset.src!==expected||asset.id)return null
-  const result=await resource('/storage/v1/files',asset.src.split(',')[1])
+  const query=db.from('course_notice_settings').select('config,updated_at').match(match)
+  const row=key==='weekly'?await query.maybeSingle():await query.single()
+  if(row.error)return null
+  const asset:Asset|undefined=row.data?.config?.src?row.data.config:key==='weekly'?reportAsset:undefined
+  if(!asset||asset.src!==expected||asset.id)return null
+  const bytes=key==='weekly'&&asset.src===weeklyBanner
+    ?(await readFile(join(process.cwd(),'public/course/weekly-report.jpg'))).toString('base64')
+    :asset.src.split(',')[1]
+  if(!bytes)return null
+  const result=await resource('/storage/v1/files',bytes)
   if(!/^[\w-]{1,100}$/.test(result.fileId||''))return null
   const next={...asset,id:result.fileId}
-  const saved=await db.from('course_notice_settings').update({config:next,updated_at:new Date().toISOString()}).match(match).eq('updated_at',row.data.updated_at).select('scope').single()
+  const table=db.from('course_notice_settings')
+  const saved=row.data
+    ?await table.update({config:next,updated_at:new Date().toISOString()}).match(match).eq('updated_at',row.data.updated_at).select('scope').single()
+    :await table.insert({...match,config:next})
   return saved.error?null:next
 }
 
