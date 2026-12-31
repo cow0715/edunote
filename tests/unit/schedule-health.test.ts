@@ -18,6 +18,7 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllEnvs(); vi.resetAllMocks() })
 
 it('covers every scheduled route without scheduling the alternate purge', () => {
+  expect(crons.some(c => c.path.endsWith('/rotate-share-tokens'))).toBe(false)
   expect(crons.map(c => c.path.split('/').pop()).sort()).toEqual(
     Object.keys(schedules).filter(k => !['talk-reviews','lesson-notices'].includes(k)).sort())
 })
@@ -27,14 +28,10 @@ it('does not record unsigned or preview calls', async () => {
   expect((await GET(req())).status).toBe(404)
   expect(mocks.rpc).not.toHaveBeenCalled()
 })
-it('keeps disabled cleanup and skipped rotations distinct from successes', async () => {
+it('records disabled cleanup as skipped', async () => {
   vi.stubEnv('HOMEPAGE_ASK_PURGE_ENABLED','false')
   await watchCron('maintenance',async () => new Response(null,{status:204}))(req())
-  const res = await watchCron('rotate-share-tokens',async () => Response.json({ skipped:true }))(req())
-  expect(await res.json()).toEqual({skipped:true})
-  for (const job of ['maintenance','rotate-share-tokens']) {
-    expect(mocks.rpc).toHaveBeenCalledWith('observe_schedule',{ p_job:job, p_result:'skipped' })
-  }
+  expect(mocks.rpc).toHaveBeenCalledWith('observe_schedule',{ p_job:'maintenance', p_result:'skipped' })
 })
 it('only reports allowlisted overdue jobs',async () => {
   mocks.result.mockResolvedValue({data:[{reason:'overdue',problem:'talk-reviews'},{reason:'overdue',problem:'private'}]})

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canViewShare, isRotationDue, resolveShareToken, type ShareEnrollment } from '@/lib/share-access'
+import { canViewShare, resolveShareToken, type ShareEnrollment } from '@/lib/share-access'
 
 const enrollment = (over: Partial<ShareEnrollment> = {}): ShareEnrollment => ({
   class_id: 'c1', joined_at: '2026-03-01', left_at: null, ...over,
@@ -113,39 +113,3 @@ describe('resolveShareToken — 회전과 유예', () => {
 //
 // cron 은 매일 돌고 실제 회전 여부는 이 함수가 정한다 (Vercel Hobby 의 하루 1회 제한 때문).
 // KST 기준이라 UTC 로 전날 15:00 부터가 "1일" 이다.
-describe('isRotationDue — 분기 첫날(KST)에만 돈다', () => {
-  const at = (iso: string) => isRotationDue(new Date(iso))
-
-  it('3·6·9·12월 1일이면 돈다', () => {
-    for (const m of ['03', '06', '09', '12']) {
-      expect(at(`2026-${m}-01T00:00:00Z`)).toBe(true)
-    }
-  })
-
-  it('회전 달이어도 1일이 아니면 안 돈다', () => {
-    expect(at('2026-03-02T00:00:00Z')).toBe(false)
-    expect(at('2026-06-15T00:00:00Z')).toBe(false)
-    expect(at('2026-12-31T00:00:00Z')).toBe(false)
-  })
-
-  it('회전 달이 아니면 1일이어도 안 돈다', () => {
-    expect(at('2026-01-01T00:00:00Z')).toBe(false)
-    expect(at('2026-07-01T00:00:00Z')).toBe(false)
-  })
-
-  it('UTC 가 아니라 KST 로 판정한다 — 2월 28일 15:00 UTC 는 이미 3월 1일', () => {
-    expect(at('2026-02-28T15:00:00Z')).toBe(true)   // KST 3/1 00:00
-    expect(at('2026-02-28T14:59:00Z')).toBe(false)  // KST 2/28 23:59
-  })
-
-  it('KST 로 날이 넘어가면 더는 회전일이 아니다', () => {
-    expect(at('2026-03-01T14:59:00Z')).toBe(true)   // KST 3/1 23:59
-    expect(at('2026-03-01T15:00:00Z')).toBe(false)  // KST 3/2 00:00
-  })
-
-  it('cron 실행 시각(19:00 UTC)에 회전일로 잡히는 날은 KST 로 다음 날 새벽 4시다', () => {
-    // vercel.json 은 매일 19:00 UTC 에 부른다 = KST 04:00.
-    // 즉 KST 3/1 04:00 에 도는 셈이고, 그 시각의 UTC 는 2/28 19:00 이다.
-    expect(at('2026-02-28T19:00:00Z')).toBe(true)
-  })
-})

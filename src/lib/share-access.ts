@@ -25,29 +25,6 @@ export const SHARE_CLOSED_ERROR = '공유가 종료되었습니다'
 export const SHARE_EXPIRED_ERROR = '링크가 만료되었습니다'
 export const SHARE_NOT_FOUND_ERROR = '학생을 찾을 수 없습니다'
 
-// 회전 정책(언제 돌릴지 · 얼마나 유예할지)은 여기에 모아둔다.
-// SQL 쪽 기본값(28)은 손으로 select rotate_share_tokens() 할 때를 위한 것이고,
-// 앱은 항상 명시적으로 넘긴다 — PostgREST 는 인자를 생략하면 무인자 함수를 찾기 때문.
-
-/** 회전하는 달 (KST). 학기 중인 달로 골랐다 — 새 링크가 주차 SMS 를 타고 나가야 해서 */
-export const ROTATION_MONTHS = [3, 6, 9, 12]
-
-/** 회전 후 옛 링크를 며칠 더 살려둘지. 마이그레이션의 기본값과 같아야 한다 */
-export const ROTATION_GRACE_DAYS = 28
-
-/**
- * 오늘이 회전일인지 (KST 기준 분기 첫날).
- *
- * cron 표현식에 분기를 적지 않고 매일 호출해서 여기서 거른다.
- * Vercel Hobby 는 하루 1회 스케줄만 허용하는데, 이렇게 하면 플랜과 무관하게 동작한다.
- * 실수로 하루에 두 번 불려도 rotate_share_tokens 가 유예 중인 학생을 건너뛰므로 안전하다.
- */
-export function isRotationDue(now: Date): boolean {
-  // 서버 타임존에 기대지 않고 UTC+9 를 직접 더한다
-  const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000)
-  return ROTATION_MONTHS.includes(kst.getUTCMonth() + 1) && kst.getUTCDate() === 1
-}
-
 // ── 토큰 해석 ───────────────────────────────────────────────────────────────
 
 export type ShareTokenResult<T> =
