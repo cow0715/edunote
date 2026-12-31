@@ -60,6 +60,7 @@ it('combines week, file type and search and keeps multi-week resources unassigne
 it('shows one tablet detail at a time, changing selection when filtered out',()=>{
   vi.stubGlobal('matchMedia',()=>({matches:true,addEventListener:vi.fn(),removeEventListener:vi.fn()}))
   render(<ResourceLibrary {...props()}/>)
+  expect(screen.getByRole('article').textContent).toContain('Reading.PDF 내려받기')
   expect(screen.getByRole('article').textContent).toContain('독해 본문')
   fireEvent.click(screen.getByRole('button',{name:'듣기 연습'}))
   expect(screen.getByRole('article').textContent).toContain('듣기 본문')

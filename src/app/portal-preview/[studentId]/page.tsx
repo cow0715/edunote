@@ -36,11 +36,12 @@ export default async function PreviewPage({params,searchParams}:{
     const isTask=['vocab','omr','homework'].includes(view)
     if(isTask?(!task||!uuid.test(task)):view!=='questions')notFound()
     return <PortalPreview snapshot={{posts:[]}}>
-      <header data-preview-switch className="sticky top-0 z-50 flex items-center justify-center gap-4 bg-background p-2 text-sm">
+      <header data-preview-switch className="sticky top-0 z-50 flex flex-wrap items-center justify-center gap-x-4 bg-background p-2 text-sm">
         <strong>{student.name} · 읽기 전용</strong>
+        <a className="inline-flex min-h-11 items-center font-semibold text-primary" href="?role=student&tab=home">홈으로 돌아가기</a>
         <a className="inline-flex min-h-11 items-center font-semibold text-primary" href="?role=student&tab=menu">전체 메뉴로</a>
       </header>
-      {isTask&&task?<div inert><StudentTask kind={view} id={task} studentId={student.id}/></div>:
+      {isTask&&task?<div inert className="[&_button]:opacity-50 [&_input]:opacity-60"><StudentTask preview kind={view} id={task} studentId={student.id}/></div>:
         <StudentQuestions student={student.id} query={{filter,page,weekId,question}}/>}
     </PortalPreview>
   }

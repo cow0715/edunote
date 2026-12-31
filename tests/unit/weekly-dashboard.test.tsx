@@ -14,6 +14,15 @@ const mock = (own:boolean,attempted:boolean,visible=true)=>mockWorkRow({
   href:'#review',roundCount:0,
 })
 describe('역할별 홈',()=>{
+  it('전 주차 채점 대기와 복습을 신규 응시 건수에서 제외한다',()=>{
+    const waiting:WorkRow={id:'v',week:'w',status:'review',pending:false,name:'단어시험',body:'조교 확인 중'}
+    const html=renderToStaticMarkup(<WeeklyCard thisWeek={[waiting]} past={[mock(true,true)]} started={[week]}
+      own all studentHome={false} guardianHome={false}/>)
+    expect(html).toContain('남은 시험 0건')
+    expect(html).toContain('오답 복습 · 1문제')
+    expect(html).toContain('채점 확인 중 · 1건')
+    expect(html.match(/href="#review"/g)).toHaveLength(1)
+  })
   it('같은 날 수업은 반별로 출결을 구분하고 결석 처리한 등원 시각은 숨긴다',()=>{
     const html=renderToStaticMarkup(<WeeklyCard thisWeek={[]} past={[]}
       started={[week,{...week,id:'other',class_id:'other',week_number:3}]}

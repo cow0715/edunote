@@ -1,5 +1,5 @@
 import {expect,it,vi} from 'vitest'
-import {groupHistory,koreaDate,needsReview,deliveryLabel} from '@/lib/notice-dashboard'
+import {groupHistory,koreaDate,deliveryFilters,needsReview,deliveryLabel} from '@/lib/notice-dashboard'
 import {noticeRecipients} from '@/lib/notice-recipients'
 const db=vi.hoisted(()=>({match:vi.fn().mockReturnThis(),from:vi.fn().mockReturnThis(),select:vi.fn().mockReturnThis(),maybeSingle:vi.fn(),resolve:vi.fn()}))
 vi.mock('@/lib/supabase/service',()=>({createServiceClient:()=>db}))
@@ -9,6 +9,10 @@ it('keeps separate signup runs, classes and namesakes distinct',()=>{
   expect(koreaDate(Date.parse(a.date))).toBe('2026-01-02')
   expect(groupHistory([a,b])).toHaveLength(1)
   for(const change of [{studentId:'2'},{classId:'2'},{date:'2026-01-01T15:03:00Z'},{date:'2026-01-01T14:59:59Z'}])expect(groupHistory([a,{...b,...change}])).toHaveLength(2)
+  const records=['sent','delivered','accepted','sending','failed','blocked'].map(status=>({...a,status}))
+  expect(Object.fromEntries(Object.entries(deliveryFilters).map(([key,test])=>[key,records.filter(test).map(r=>r.status)]))).toEqual({
+    '수신 완료':['delivered'],'문자 발송':['sent'],'결과 대기':['accepted','sending'],'실패·확인':['failed'],'미발송':['blocked'],
+  })
   expect(deliveryLabel(a)).toContain('결과 대기')
   expect(needsReview({...a,status:'failed'})).toBe(true)
 })

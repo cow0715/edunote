@@ -5,6 +5,8 @@ export type NoticeInfo = {
   date: string
   text: string
   link: string
+  linkCount?: number
+  imageCount?: number
   extraLinks?: string[]
   extraFiles?: {name: string; type: string}[]
   file: {name: string; type: string} | null

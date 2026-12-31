@@ -46,6 +46,17 @@ it('rejects other role values',async()=>{
   expect(mocks.auth).not.toHaveBeenCalled()
 })
 
+it.each(['omr','vocab','homework'])('keeps %s preview navigation outside the read-only task',async view=>{
+  mocks.student.mockResolvedValue({data:{id:studentId,teacher_id:'teacher',name:'Test'}})
+  mocks.access.mockResolvedValue({canView:true})
+  const result=await PreviewPage({params:Promise.resolve({studentId}),searchParams:Promise.resolve({role:'student',view,task:studentId})})
+  const [header,body]=result.props.children
+  expect(header.props['data-preview-switch']).toBe(true)
+  expect(header.props.children[1].props.href).toBe('?role=student&tab=home')
+  expect(body.props.inert).toBe(true)
+  expect(body.props.children.props).toMatchObject({preview:true,kind:view,studentId})
+})
+
 it('constructs only the selected student report and never supplies a share token',async()=>{
   const student={id:studentId,teacher_id:'teacher',name:'Test'}
   mocks.student.mockResolvedValue({data:student})

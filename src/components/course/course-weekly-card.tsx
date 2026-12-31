@@ -140,7 +140,7 @@ type Attendance = WeeklyOverview['attendance'][number]['status']
 function Disclosure({title, children, expanded=false}:{title:string; children:ReactNode; expanded?:boolean}){
   return <details open={expanded || undefined} className="group border-t border-[var(--share-line-strong)]">
     <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-[13px] font-semibold text-[var(--share-body2)] [&::-webkit-details-marker]:hidden">
-      {title}<ChevronDown aria-hidden size={16} className="shrink-0 group-open:rotate-180"/>
+      <span className="text-left leading-6 [text-wrap:balance] [word-break:keep-all]">{title}</span><ChevronDown aria-hidden size={16} className="shrink-0 group-open:rotate-180"/>
     </summary>
     <div className="grid gap-4 pb-4">{children}</div>
   </details>
@@ -311,12 +311,14 @@ export function WeeklyCard({thisWeek,past,started,own,all,overview,studentHome,g
     const outstanding=[...thisWeek,...past]
     const retry=outstanding.filter(t=>t.status==='retry')
     const waiting=outstanding.filter(t=>t.status==='review')
-    const first=outstanding.filter(t=>t.status!=='retry'&&t.status!=='review')
-    return <Card title="남은 시험" aside={'전체 주차 · '+outstanding.length+'개'}>
+    const first=outstanding.filter(t=>t.pending&&t.status!=='retry'&&t.status!=='review')
+    const reviews=outstanding.filter(t=>t.reviewLeft)
+    const mistakes=reviews.reduce((sum,t)=>sum+(t.reviewLeft??0),0)
+    return <Card title="시험과 복습" aside={'남은 시험 '+(first.length+retry.length)+'건'}>
       <div data-compact-tasks className="grid gap-4">
-        {[first,retry,waiting].map((group,i)=>group.length>0&&<section key={i} className="grid gap-3 border-t border-[var(--share-line-strong)] pt-3">
-          {group.length!==outstanding.length||i!==0?<h3 className="text-sm font-bold text-[var(--share-blue-deep)]">{['응시 대기','재시험','채점 확인'][i]}{group.length!==outstanding.length?' · '+group.length+'개':''}</h3>:null}
-          <WeekRows rows={group} weeks={started}/>
+        {[first,retry,reviews,waiting].map((group,i)=>group.length>0&&<section key={i} className="grid gap-3 border-t border-[var(--share-line-strong)] pt-3">
+          <h3 className="text-sm font-bold text-[var(--share-blue-deep)]">{['응시·입력 대기','재시험','오답 복습','채점 확인 중'][i]} · {group===reviews?mistakes+'문제':group.length+'건'}</h3>
+          <WeekRows rows={group} weeks={started} linkReviews={group===reviews}/>
         </section>)}
       </div>
     </Card>

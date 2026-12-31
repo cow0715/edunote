@@ -88,7 +88,7 @@ export function LessonGuide({showRoster,waiting,base,classId,weekId,date,policy,
   const guide=next()
   return <section aria-label="수업 진행 가이드" className="grid min-w-0 gap-3 rounded-panel bg-card p-4">
     <div data-admin-tour="progress" className="flex items-center justify-between gap-2">
-      <span className="text-sm font-bold text-primary">{guide.step+1} / {steps.length} · {steps[guide.step]}</span>
+      <span className="text-sm font-bold text-primary">운영 단계 {guide.step+1} / {steps.length} · {steps[guide.step]}</span>
       <AdminTour page="week"/>
     </div>
       <div className="flex flex-wrap items-center justify-between gap-3 pb-2">

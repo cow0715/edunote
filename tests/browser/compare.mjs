@@ -6,7 +6,7 @@ if(updating) await mkdir(directory,{recursive:true})
 
 export async function compare(page,name,actual,results){
   const file=directory+'/'+name+'.png'
-  if(updating && (!process.argv.includes('--roles-only') || /-(roles|checklist)$/.test(name))){
+  if(updating && (!process.argv.includes('--policy-only') || name.endsWith('-policy')) && (!process.argv.includes('--roles-only') || /-(roles|checklist)$/.test(name))){
     await writeFile(file,actual)
     return
   }

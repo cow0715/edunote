@@ -1,6 +1,6 @@
 import type { WorkRow } from './course-weekly-card'
 
-type Task = Pick<WorkRow, 'name'|'status'|'remaining'|'review'>
+type Task = Pick<WorkRow, 'name'|'status'|'remaining'|'review'|'reviewLeft'>
 
 export function examState(row: Task) {
   if (row.name !== '모의고사' && row.name !== '단어시험') return
@@ -28,7 +28,7 @@ export function pastSummary(rows: Task[], family=false) {
     else if (row.status === 'review' || row.status === 'unpublished' ||
       (row.status === 'input' && row.name === '단어시험')) waiting++
     else if (examState(row)) exams++
-    mistakes += row.review?.left ?? 0
+    mistakes += row.reviewLeft ?? row.review?.left ?? 0
   }
   return [tasks && '숙제 '+tasks+'개', exams && '시험 '+exams+'건',
     ...Array.from(counts,([label,n])=>label+' '+n+'건'),
