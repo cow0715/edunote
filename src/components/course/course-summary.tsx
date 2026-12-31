@@ -2,6 +2,7 @@ import { checklistStatus } from './checklist-status'
 import { RecordEmpty } from '@/components/course/record-empty'
 import { courseWeekScope } from '@/lib/course-week-access'
 import { ViewStatus } from '@/components/ui/view-status'
+import {examState} from './learning-status'
 import {allowed} from '@/lib/week-policy'
 import { classifyCourseItems } from '@/lib/course-taxonomy'
 import { loadCourseTags } from '@/lib/course-taxonomy-server'
@@ -11,7 +12,8 @@ import { pendingMock, type MockRound } from '@/lib/mock-retries'
 import { Card } from '@/app/share/[token]/share-components'
 import { CourseTypeAnalysis, CourseWrongNote, WrongItem, groupCourseTypes } from './course-type-analysis'
 import { startWordTask } from '@/app/course/start-word-task'
-import { roundStatus, vocabMistakes, type SelfMark, type SourceItem, type QuizRound } from '@/lib/course-vocab-quiz'
+import { vocabProgress } from './vocab-history'
+import { vocabMistakes, type SelfMark, type SourceItem, type QuizRound } from '@/lib/course-vocab-quiz'
 import { cache } from 'react'
 import Link from 'next/link'
 import { isWeekInPeriod } from '@/lib/class-periods'
@@ -183,8 +185,9 @@ export const weeklyModel = cache(async (course:Course,studentId:string,all=false
   const activeSheets = studentHome ? sheets : guardianHome ? overview?.familySheets : undefined
   if (!homeDate && !guardianHome && !availableTests.length && !course.courseWeeks.length && !activeSheets?.length && !(studentHome&&started.some(week=>course.studentHomeworkClasses.has(week.class_id)&&week.course_tasks?.length))) return null
   const studentExamCards = studentHome || (own && all)
+  const states=new Map<string,string[]>()
   const tasks = started.flatMap(week => {
-    const mocks = exams.filter(e=>e.week_id===week.id&&(!own||allowed(week.course_policy,'mock')||attempts.some(a=>a.exam_id===e.id))).slice(0,all?undefined:1).map((exam):WorkRow => {
+    const mocks = exams.filter(e=>e.week_id===week.id&&(!own||allowed(week.course_policy,'mock')||attempts.some(a=>a.exam_id===e.id))).map((exam):WorkRow => {
       const attempt=attempts.find(a=>a.exam_id===exam.id)
       const rounds:MockRound[]|undefined=attempt?.retry_rounds
       const left=rounds&&(own||exam.results_public)?pendingMock(exam.items,attempt!.answers,rounds).length:0
@@ -194,22 +197,23 @@ export const weeklyModel = cache(async (course:Course,studentId:string,all=false
         own, studentHome:studentExamCards, overview:!!overview||all, href:'/course/task/omr/'+exam.id,
       })
     })
-    const vocab = availableTests.filter(t=>t.week_id===week.id && (own?(allowed(week.course_policy,'vocab')||recorded.has(t.id)):allowed(week.course_policy,'parent')) && t.vocab_test_item.length).slice(0,all?undefined:1).map((test):WorkRow => {
+    const vocab = availableTests.filter(t=>t.week_id===week.id && (own?(allowed(week.course_policy,'vocab')||recorded.has(t.id)):allowed(week.course_policy,'parent')) && t.vocab_test_item.length).map((test):WorkRow => {
       const check = checks.data.find(c=>c.test_id===test.id)
       const rounds = (check?.online_rounds ?? []) as QuizRound[]
       const last = rounds.at(-1)
       const marks=check?.marked_items as SelfMark[]|undefined
-      const status = last ? roundStatus(last,rounds.length-1) : marks ? (marks.some(m=>m.missed)?'retry':'passed') : 'input'
+      const result=marks||last?vocabProgress({marks:marks??[],rounds}):null
+      const status=result?.status??'input'
       const pending = status!=='passed' && status!=='review'
       const label = status==='open' ? (rounds.length>1?(rounds.length-1)+'차 재시험 이어 풀기':'단어시험 이어 풀기') : studentExamCards ? '단어시험 결과 입력' : '첫 시험 오답 체크'
       const start = check && !last ? 'vocabStart' : status==='retry' ? 'vocabRetry' : null
       const wrong=last?last.filter(i=>i.verdict==='wrong').length:marks?.filter(m=>m.missed).length
-      const note = status==='passed' ? (rounds.length>1?(rounds.length-1)+'차 재시험 통과':'통과') : status==='review' ? '조교 확인 중'
+      const note = status==='passed' ? result!.label : status==='review' ? '조교 확인 중'
         : status==='retry' ? (own?'오답 '+wrong+'개':'재시험 대기') : status==='open' ? '응시 중' : '결과 입력 전'
       const task=studentExamCards&&pending?{name:'단어시험',detail:test.title,note:marks?marks.filter(m=>!m.missed).length+' / '+marks.length+'개 · '+note:note}:undefined
       return {id:test.id,week:week.id,pending,name:'단어시험',completedLabel:test.title,resultHref:check&&own?'/course/task/vocab/'+test.id:undefined,status:status==='passed'?'done':status,body:<>
         {!task&&<TaskLine name="단어시험" detail={test.title} indicator={studentHome ? !pending : undefined}
-          value={marks ? marks.filter(m=>!m.missed).length+' / '+marks.length+'개' : undefined} note={note} warn={status==='retry'}/>}
+          value={result?.score??(marks ? marks.filter(m=>!m.missed).length+' / '+marks.length+'개' : undefined)} note={note} warn={status==='retry'}/>}
         {own&&check&&!pending&&<Link prefetch={false} className="inline-flex min-h-12 items-center text-sm font-semibold text-[var(--share-blue-deep)]" href={'/course/task/vocab/'+test.id}>단어시험 결과 보기</Link>}
         {own && pending ? (start
           ? <ActionForm task={task} fields={{op:start,classId:week.class_id,weekId:week.id,testId:test.id,revision:String(check?.revision)}} submitAction={startWordTask}
@@ -219,7 +223,23 @@ export const weeklyModel = cache(async (course:Course,studentId:string,all=false
       </>}
     })
     const sheet=activeSheets?.find(s=>s.week_id===week.id)
-    const rows=[...mocks,...vocab]
+    const rows=all?[...mocks,...vocab]:[...mocks.slice(0,1),...vocab.slice(0,1)]
+    const labels=[...mocks,...vocab].flatMap(row=>{
+      const state=examState(row)
+      return state?[row.name+' · '+state]:[]
+    })
+    // Closed input is read-only. Never advertise a scheduled or unassigned exam.
+    if(own&&week.course_policy?.mock==='ended'){
+      for(const exam of exams)if(exam.week_id===week.id&&!mocks.some(m=>m.id===exam.id))
+        labels.push('모의고사 · 미응시 · 입력 마감')
+    }
+    if(own&&week.course_policy?.vocab==='ended'){
+      for(const test of availableTests)if(test.week_id===week.id&&test.vocab_test_item.length&&!recorded.has(test.id))
+        labels.push('단어시험 · 결과 입력 전 · 입력 마감')
+    }
+    const counts=new Map<string,number>()
+    for(const label of labels)counts.set(label,(counts.get(label)??0)+1)
+    states.set(week.id,Array.from(counts,([label,n])=>n>1?label+' '+n+'건':label))
     if((studentHome||guardianHome)&&course.studentHomeworkClasses.has(week.class_id)&&week.course_tasks?.length){
       const checklist=checklistStatus(week.course_tasks.length,sheet)
       const {state,remaining,label}=checklist
@@ -264,9 +284,9 @@ export const weeklyModel = cache(async (course:Course,studentId:string,all=false
   if (!homeDate && !guardianHome && !thisWeek.length && !past.length) {
     const currentTasks=tasks.filter(t=>current.has(t.week))
     return all&&own&&currentTasks.length>0&&currentTasks.every(t=>t.status==='done')
-      ? {panel:<CompletedExams/>,tasks}:null
+      ? {panel:<CompletedExams/>,tasks,states}:null
   }
-  return {panel:<WeeklyCard {...{thisWeek,past,started,own,all,overview,studentHome,guardianHome,extra,homeDate,today}}/>,tasks}
+  return {panel:<WeeklyCard {...{thisWeek,past,started,own,all,overview,studentHome,guardianHome,extra,homeDate,today}}/>,tasks,states}
 })
 
 async function WeeklyWork(...args:Parameters<typeof weeklyModel>){

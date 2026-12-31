@@ -10,6 +10,7 @@ import type { ShareModel } from '../use-share-model'
 import { CommentCard, PeriodSummaryCard, ThisWeekCard } from './home-tab'
 
 export type PortalHomeData = {
+  inlineRecords?:boolean
   clinic?:ReactNode
   cleanUrls?:boolean
   startTab?:string
@@ -61,10 +62,11 @@ export function PortalHomeTab({
       {!parent && tasks}
       {showLegacy && <ThisWeekCard report={lesson} periodLabel={periodLabel}/>}
       {parent && tasks}
-      {parent&&!!home?.weeks?.length&&onWeekly&&<div className="grid grid-cols-2 gap-2">
+      {parent&&!home?.inlineRecords&&!!home?.weeks?.length&&onWeekly&&<div className="grid grid-cols-2 gap-2">
         <ActionControl treatment="surface" className="min-h-13 rounded-[16px] bg-[var(--share-card)] text-[15px] font-bold text-[var(--share-blue-deep)]" onClick={onAttendance}>출결 내역 보기</ActionControl>
         <ActionControl treatment="primary" className="min-h-13 rounded-[16px] bg-[var(--share-blue-solid)] text-[15px] font-bold text-[var(--share-on-solid)]" onClick={onWeekly}>주간기록 보기</ActionControl>
       </div>}
+      {parent&&home?.inlineRecords&&<ActionControl treatment="row" className="min-h-11 text-sm font-semibold text-[var(--share-blue-deep)]" onClick={onAttendance}>출결 내역 보기</ActionControl>}
       {parent && comments}
       {!parent && home?.secondary}
     </div>

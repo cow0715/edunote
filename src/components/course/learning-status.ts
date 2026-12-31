@@ -14,9 +14,15 @@ export function examState(row: Task) {
 }
 
 // Counts use individual items, never a mix of sheets, exams and retry questions.
-export function pastSummary(rows: Task[]) {
+export function pastSummary(rows: Task[], family=false) {
   let tasks = 0, exams = 0, mistakes = 0, waiting = 0, missing = 0
+  const counts = new Map<string,number>()
   for (const row of rows) {
+    const state = family && examState(row)
+    if (state) {
+      counts.set(state,(counts.get(state)??0)+1)
+      continue
+    }
     if (row.status === 'homework') tasks += row.remaining ?? 0
     else if (row.status === 'missing') missing++
     else if (row.status === 'review' || row.status === 'unpublished' ||
@@ -25,6 +31,7 @@ export function pastSummary(rows: Task[]) {
     mistakes += row.review?.left ?? 0
   }
   return [tasks && '숙제 '+tasks+'개', exams && '시험 '+exams+'건',
+    ...Array.from(counts,([label,n])=>label+' '+n+'건'),
     mistakes && '오답 '+mistakes+'문제', missing && '마감 '+missing+'건', waiting && '대기 '+waiting+'건']
     .filter(Boolean).join(' · ')
 }

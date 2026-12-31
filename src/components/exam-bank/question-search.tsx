@@ -644,7 +644,7 @@ export function QuestionSearch() {
           {results.length > 0 && (
             <>
               <div
-                className={`grid grid-cols-1 gap-3 lg:grid-cols-2 2xl:grid-cols-3 transition-opacity ${
+                className={`grid grid-cols-1 gap-5 lg:grid-cols-2 min-[1800px]:grid-cols-3 transition-opacity ${
                   isFetching && !isFetchingNextPage ? 'opacity-60' : ''
                 }`}
               >

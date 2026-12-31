@@ -201,7 +201,7 @@ export const QuestionCard = memo(function QuestionCard({
   return (
     <div className="min-w-0 rounded-panel bg-card overflow-hidden [overflow-wrap:anywhere]">
       {/* 헤더 */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 pb-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 pb-3">
         <div className="flex min-w-0 flex-1 basis-44 flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
           {/* 선택 체크박스 */}
           {selectable && (
@@ -234,7 +234,7 @@ export const QuestionCard = memo(function QuestionCard({
           )}
           {/* 정답률 */}
           {q.correct_rate != null && (
-            <span className="text-xs text-[var(--share-blue-deep)] font-semibold">{q.correct_rate}%</span>
+            <span className="text-xs text-[var(--share-blue-deep)] font-semibold">정답률 {q.correct_rate}%</span>
           )}
           {/* 출처 */}
           {showExamInfo && q.exam_bank && (

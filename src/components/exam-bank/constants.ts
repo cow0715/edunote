@@ -59,7 +59,7 @@ export async function confirmAiWork() {
 
 export const DIFFICULTY_STYLE: Record<string, { bg: string; text: string; dot: string }> = {
   '하':   { bg: 'bg-green-50',  text: 'text-green-700',  dot: 'bg-green-400' },
-  '중하': { bg: 'bg-lime-50',   text: 'text-lime-700',   dot: 'bg-lime-400' },
+  '중하': { bg: 'bg-lime-50 dark:bg-lime-400/15',   text: 'text-lime-700 dark:text-lime-300',   dot: 'bg-lime-400' },
   '중':   { bg: 'bg-yellow-50', text: 'text-yellow-700', dot: 'bg-yellow-400' },
   '중상': { bg: 'bg-orange-50', text: 'text-orange-700', dot: 'bg-orange-400' },
   '상':   { bg: 'bg-rose-50',   text: 'text-rose-600',   dot: 'bg-rose-400' },

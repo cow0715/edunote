@@ -57,7 +57,7 @@ export function StudentClinic() {
   if (!schedule) return message ? <ActionControl type="button" className="min-h-11 text-sm" onClick={()=>{
     setMessage('')
     setAttempt(n=>n+1)
-  }}>클리닉 · {message} 다시 불러오기</ActionControl> : <p role="status" className="px-4 py-3 text-sm text-[var(--share-muted)]">클리닉 일정 확인 중…</p>
+  }}>클리닉 · {message} 다시 불러오기</ActionControl> : <p role="status" className="sr-only">클리닉 일정 확인 중…</p>
 
   const {slots,version} = schedule
   if (!slots.length) return message ? <p role="status">{message}</p> : null

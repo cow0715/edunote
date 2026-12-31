@@ -129,6 +129,9 @@ describe('학생과 학부모 메뉴',()=>{
     expect(screen.getByRole('button',{name:'2주차',pressed:true})).toBeTruthy()
     expect(screen.getByText('단어시험 · 결과 입력 전')).toBeTruthy()
     expect(screen.getByText('모의고사 · 미응시')).toBeTruthy()
+    selectTab('홈')
+    fireEvent.click(screen.getByRole('button',{name:'주간기록 보기'}))
+    expect(screen.getByRole('button',{name:'3주차',pressed:true})).toBeTruthy()
   })
   it('학부모 홈에서 주간기록과 출결로 바로 이동한다',()=>{
     setup({audience:'parent',portalHome:{readerKey:'',allowAuto:false,secondary:null,footer:null,
