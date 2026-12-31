@@ -77,3 +77,26 @@ it('requires a matched account at event time and current enrollment for every st
   expect(await check('vocab')).toEqual([])
   expect((await db.query("select has_function_privilege('authenticated','course_notice_recipients(uuid,text,uuid,uuid[],boolean,integer)','execute') as allowed")).rows).toEqual([{allowed:false}])
 })
+
+it('checks SMS identity, current sheet revision and guardian role independently',async()=>{
+ await db.exec('begin')
+ try{
+   await db.exec(`truncate course_membership,course_contact_link,course_homework_notice,attendance;
+     update student set phone='01011111111',mother_phone='01022222222',father_phone='01011111111';
+     update class set end_date=current_date+2;update class_student set left_at=null;
+     insert into course_membership(student_id,kakao_id,kakao_phone) values('${student}','s',null);
+     insert into course_contact_link(student_id,relation,kakao_id,kakao_phone,roster_phone,method) values
+      ('${student}','student','s',null,'01011111111','sms'),('${student}','mother','m','01011111111','01011111111','kakao');
+     insert into attendance values('${event}','${group}','${student}',now(),0);
+     insert into course_homework_notice(id,sheet_id,revision,stage) values('${event}','${event}',1,0)`)
+   for(const stage of [0,1,2]){
+     await db.exec('update course_homework_notice set stage='+stage)
+     expect(await check('homework',false)).toEqual([['student','01011111111']])
+   }
+   expect(await check('attendance',false)).toEqual([['father','no_phone'],['mother','phone_changed']])
+   await db.exec("update course_membership set kakao_id='new'")
+   expect(await check('homework',false)).toEqual([['student','phone_changed']])
+   await db.exec('update course_homework_sheet set revision=2')
+   expect(await check('homework',false)).toEqual([])
+ }finally{await db.exec('rollback')}
+})

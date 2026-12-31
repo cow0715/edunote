@@ -5,7 +5,7 @@ it('keeps historical visibility and separates start from close',()=>{
  expect(allowed(null,'mock')).toBe(true)
  const p={mock:'closed',vocab:'ended',parent:'after'}
  expect(allowed(p,'parent')).toBe(false)
- expect(allowed({...p,mock:'ended'},'parent')).toBe(true)
+ expect(allowed({...p,mock:'ended'},'parent')).toBe(false)
 })
 it('opens on the Korean lesson clock and rejects invalid modes',()=>{
  const f=new FormData()

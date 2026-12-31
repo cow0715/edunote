@@ -14,14 +14,14 @@ const noticeLabels: Record<string,string> = {
 import { SavedLearningLog } from './learning-log'
 import { HomeworkChecklist } from './homework-checklist'
 
-export async function HomeworkSheets({students,fields,questions,tasks,studentManaged}:{studentManaged?:boolean;tasks?:string[]|null;questions:{student_id:string|null;title:string;staff_note:string|null}[];students:{id:string;name:string}[];fields:{classId:string;weekId:string;role:string}}){
+export async function HomeworkSheets({students,fields,questions,tasks}:{tasks?:string[]|null;questions:{student_id:string|null;title:string;staff_note:string|null}[];students:{id:string;name:string}[];fields:{classId:string;weekId:string;role:string}}){
   const {data,error}=await createServiceClient().from('course_homework_sheet')
     .select('*,course_homework_notice(revision,status,items,stage)').eq('week_id',fields.weekId)
   if(error){
-    if(['PGRST205','42P01'].includes(error.code)) return <section><h2>등원 숙제지 접수</h2><p>숙제지 DB 설정 후 사용할 수 있습니다.</p></section>
+    if(['PGRST205','42P01'].includes(error.code)) return <section><h2>숙제 확인</h2><p>숙제지 DB 설정 후 사용할 수 있습니다.</p></section>
     throw error
   }
-  if(studentManaged&&tasks?.length){
+  if(tasks?.length){
     const review=<section className="grid gap-3">
       <h2 className="font-bold">학생 과제 제출</h2>
       {students.map(student=>{
@@ -33,9 +33,12 @@ export async function HomeworkSheets({students,fields,questions,tasks,studentMan
               <span>{item}</span><span className="shrink-0 text-muted-foreground">{sheet.completed.includes(item)?'완료':'미완료'}</span>
             </li>)}
           </ul>}
+          {sheet?.learning_log&&<SavedLearningLog log={sheet.learning_log} questions={questions.filter(q=>q.student_id===student.id)}/>}
+          {sheet?.course_homework_notice?.map((n:{stage:number;revision:number;items:string[];status:string})=><p className="text-xs text-muted-foreground" key={n.revision}>
+            {stages[n.stage]} · {n.items.join(', ')} · 알림톡 {noticeLabels[n.status]??n.status}</p>)}
           {sheet?.submitted&&<details key={sheet.revision}>
-            <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold">과제 체크 수정</summary>
-            <HomeworkChecklist staff tasks={tasks} completed={sheet.completed}
+            <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold">과제 확인·수정</summary>
+            <HomeworkChecklist staff checks={sheet.checks} tasks={tasks} completed={sheet.completed}
               fields={{...fields,studentId:student.id,revision:String(sheet.revision)}}/>
           </details>}
         </div>
@@ -43,11 +46,11 @@ export async function HomeworkSheets({students,fields,questions,tasks,studentMan
     </section>
     return fields.role==='assistant'?<AssistantSheetPanel>{review}</AssistantSheetPanel>:review
   }
+  if(!data.length)return <p>배정된 숙제가 없습니다. 주차 설정에서 학생이 제출할 항목을 등록하세요.</p>
   const content = <section className="min-w-0">
-    <StudentList key={fields.weekId} rows={[...students].sort((a,b)=>a.name.localeCompare(b.name,'ko')||a.id.localeCompare(b.id)).map(student=>{
+    <StudentList key={fields.weekId} rows={students.filter(student=>data.some(row=>row.student_id===student.id)).sort((a,b)=>a.name.localeCompare(b.name,'ko')||a.id.localeCompare(b.id)).map(student=>{
       const sheet=data.find(row=>row.student_id===student.id)
       const remaining:string[]=sheet?.remaining??[], completed:string[]=sheet?.completed??[]
-      const blank=!sheet||(!sheet.learning_log&&!sheet.submitted&&!completed.length&&!remaining.length)
       const info=sheet?summary(sheet):null
       const group=info?.status==='확인 필요'?'미완료':info?.status??'미접수'
       const stage=info?.stage??0
@@ -66,16 +69,13 @@ export async function HomeworkSheets({students,fields,questions,tasks,studentMan
           {stages[n.stage]} · {n.items.join(', ')} · 알림톡 {noticeLabels[n.status]??n.status}</p>)}
         {!!info?.madeUp.length&&<p>보완 완료 · {info.madeUp.join(', ')}</p>}
         {sheet&&!sheet.submitted&&!notices.length&&<p>미제출 알림 내역 없음</p>}
-        {(!sheet||(sheet.submitted&&remaining.length>0))&&<SheetEntry name={student.name} blank={blank&&!tasks?.length} submitted={!!sheet?.submitted} key={sheet?.revision??-1}
+        {sheet?.submitted&&remaining.length>0&&<SheetEntry name={student.name} blank={false} submitted={!!sheet?.submitted} key={sheet?.revision??-1}
           fields={{...fields,op:'homeworkSheet',studentId:student.id,revision:String(sheet?.revision??-1)}}
-          label={!sheet?'숙제지 저장':next}>
-            {blank&&tasks?.length?<fieldset className="grid gap-2"><legend>미완료 항목만 체크를 해제하세요</legend>
-            <input type="hidden" name="taskVersion" value={JSON.stringify(tasks)}/>
-            {tasks.map(t=><label key={t} className="flex min-h-11 items-center gap-2"><ChoiceInput type="checkbox" defaultChecked className="size-5 accent-primary" name="doneTask" value={t}/>{t}</label>)}
-            <label>학생이 적은 질문<FieldTextarea name="question" maxLength={1000} className="block w-full rounded-xl border p-2 text-base sm:text-sm"/></label></fieldset>:<fieldset className="min-w-0"><legend>이번에 완료한 항목만 체크하세요</legend>
+          label={next}>
+            <fieldset className="min-w-0"><legend>이번에 완료한 항목만 체크하세요</legend>
               <p className="text-xs text-muted-foreground">{stage===2?'보완한 항목을 반영합니다. 추가 알림은 보내지 않아요.':'체크하지 않은 항목은 미완료로 남고 알림 대상이 됩니다.'}</p>{remaining.map(item=><label key={item} className="flex min-h-11 items-center gap-2">
-              <ChoiceInput type="checkbox" className="size-5 accent-primary" name="completed" value={item}/>{item}</label>)}</fieldset>}
-          {!blank&&<label>추가 질문 (선택) <FieldTextarea name="question" maxLength={1000} className="block min-w-0 w-full rounded-xl border p-2 text-base sm:text-sm"/></label>}
+              <ChoiceInput type="checkbox" className="size-5 accent-primary" name="completed" value={item}/>{item}</label>)}</fieldset>
+          <label>추가 질문 (선택) <FieldTextarea name="question" maxLength={1000} className="block min-w-0 w-full rounded-xl border p-2 text-base sm:text-sm"/></label>
         </SheetEntry>}
       </>}
     })}/>

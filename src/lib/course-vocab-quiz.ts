@@ -86,11 +86,23 @@ export function gradeQuizAnswer(item: QuizItem, pool: QuizWord[], index: number,
   return {...item,answer,verdict:answer===item.meaning.trim()?'correct':'wrong'}
 }
 
+export function passedFirstRound(correct:number,total:number){
+  return total>0&&correct*10>=total*9
+}
+
+export function vocabProgress(rounds:QuizRound[],marks?:SelfMark[]){
+  const last=rounds.at(-1)
+  if(last)return roundStatus(last,rounds.length-1)
+  if(!marks)return 'input'
+  return marks.some(item=>item.missed)?'retry':'passed'
+}
+
 export function roundStatus(round: QuizRound, index: number) {
   if (!round.length || round.some(item => !item.verdict)) return 'open'
   if (round.some(item => item.verdict === 'review')) return 'review'
   const correct = round.filter(item => item.verdict === 'correct').length
-  return correct >= (index === 0 && !round[0]?.paper ? Math.ceil(round.length * 9 / 10) : round.length) ? 'passed' : 'retry'
+  const passed=index===0&&!round[0]?.paper?passedFirstRound(correct,round.length):correct===round.length
+  return passed?'passed':'retry'
 }
 
 export function retryRound(round: QuizRound, index: number): QuizRound {

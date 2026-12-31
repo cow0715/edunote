@@ -6,7 +6,7 @@ import {AdminTour} from '@/components/course/admin-tour'
 import Link from 'next/link'
 import {useEffect, useState} from 'react'
 import {Button} from '@/components/ui/button'
-import {allowed,type WeekPolicy} from '@/lib/week-policy'
+import {allowed,inputMode,type WeekPolicy} from '@/lib/week-policy'
 import {Policy} from './weekly-controls'
 import type {Student} from './week-overview'
 
@@ -26,15 +26,15 @@ export function LessonGuide({base,classId,weekId,date,policy,titles,rows,legacyM
   const present=active.filter(r=>r.attendance!=='absent')
   const missing=active.filter(r=>!r.attendance).length
   const exams=(['mock','vocab'] as const).flatMap((kind,i)=>{
-    if(!titles[i])return []
-    const mode=policy?.[kind]
+    if(!titles[i]||policy?.[kind]==='off')return []
+    const mode=inputMode(policy,kind,time)
     const open=allowed(policy,kind,true,time)
-    const pending=present.filter(r=>kind==='mock'?r.mock.some(e=>e.assigned&&!e.score):r.vocab.some(e=>!e.score&&e.state!=='종료'))
+    const pending=present.filter(r=>kind==='mock'?r.mock.some(e=>e.assigned&&!e.score):r.vocab.some(e=>!e.score&&['미입력','응시 중'].includes(e.state)))
     const unassigned=present.filter(r=>kind==='mock'?!r.mock.some(e=>e.assigned):!r.vocab.length)
     return [{kind,name:kind==='mock'?'모의고사':'단어 시험',open,ended:mode==='ended',
       scheduled:!open&&mode?.includes('T')?mode.slice(11,16):null,pending,unassigned}]
   })
-  const current=exams.find(e=>e.open&&!e.pending.length&&!e.unassigned.length)??exams.find(e=>e.open)??exams.find(e=>!e.ended&&!e.scheduled)??exams.find(e=>!e.ended)
+  const current=exams.find(e=>e.open&&e.pending.length)??exams.find(e=>!e.ended&&!e.open)??exams.find(e=>e.open)
   const live=started&&!!exams.some(e=>e.open)
   useEffect(()=>{
     if(!date||started)return
@@ -58,7 +58,9 @@ export function LessonGuide({base,classId,weekId,date,policy,titles,rows,legacyM
   const settings={scope:{classId,weekId},value:policy,date,legacyMock,now:time}
   const link=(href:string,text:string)=><Button asChild variant="action" className="min-h-11"><Link href={href}>{text}</Link></Button>
   function next(){
+
     if(!date)return {step:0,title:'수업일을 지정해 주세요',hint:'수업일이 되어야 학생이 답안을 제출할 수 있어요.',action:link(base+'/settings','수업일 설정')}
+    if(policy?.mock==='off'&&policy.vocab==='off')return {step:4,title:'시험 미실시 주차예요',hint:'과제와 출결을 확인하세요.',action:link(attendance,'출결 확인')}
     if(!exams.length)return {step:0,title:'이번 주에 볼 시험을 등록하세요',hint:'모의고사만 진행하면 단어 시험은 비워 두세요. 등록 후 주차 홈으로 돌아오세요.',action:link(base+'/settings?tab=mock','모의고사 준비')}
     if(!current)return {step:4,title:'등록한 시험의 입력을 마감했어요',hint:'학생은 성적과 오답을 다시 볼 수 있어요. 마감 후에도 오답을 복습할 수 있어요. 학부모 공개 범위를 확인하세요.',action:<Policy {...settings} caption="공개 범위 확인"/>}
     if(!active.length)return {step:1,title:'이번 주 학생 명단을 확인하세요',hint:'학생이 가입하면 주차 홈으로 돌아와 출석을 체크하세요.',action:link(roster,'학생 관리')}
@@ -69,8 +71,8 @@ export function LessonGuide({base,classId,weekId,date,policy,titles,rows,legacyM
     if(unassigned.length)return {step:1,title:name+' 미배정 '+unassigned.length+'명',hint:'학생별 현황에서 수강 시작일과 응시 대상을 확인하세요.',action:link('#week-roster','명단 확인')}
     if(scheduled)return {step:2,title:name+' 입력 '+scheduled+' 시작 예정',hint:'예약 시각에 자동으로 열려요. 지금 열려면 아래 시험 카드에서 입력 열기를 누르세요.',action:<Policy {...settings} caption="예약 확인"/>}
     if(!open)return {step:2,title:name+' 입력을 열어 주세요',hint:'확인 후 학생에게 내 수업에서 '+(kind==='mock'?'답안을 제출':'결과를 입력')+'하도록 안내하세요.',action:<Policy {...settings} kind={kind} caption={name+' 시작'}/>}
-    if(pending.length)return {step:3,title:name+' · 미입력 '+pending.length+'명',hint:'이번 주 모든 회차 기준입니다. 전원 제출 후 입력을 마감하세요.',names:pending.map(r=>r.name).join(', '),action:link('#week-roster','학생별 현황 보기')}
-    return {step:3,title:name+' · 대상 '+present.length+'명 전원 제출 완료',hint:'채점 결과를 확인한 뒤 입력을 마감하세요. 마감 후에는 새 답안을 제출할 수 없어요.',action:<Policy {...settings} kind={kind} caption={name+' 마감'}/>}
+    if(pending.length)return {step:3,title:name+' · 미입력 '+pending.length+'명',hint:'이번 주 모든 회차 기준입니다. 학생별로 남은 학습을 확인하세요.',names:pending.map(r=>r.name).join(', '),action:link('#week-roster','학생별 현황 보기')}
+    return {step:3,title:name+' · 대상 '+present.length+'명 전원 제출 완료',hint:'오답 복습과 재시험이 남은 학생을 확인하세요.',action:link('#week-roster','남은 학습 확인')}
   }
   const guide=next()
   return <section aria-label="수업 진행 가이드" className="grid min-w-0 gap-3 rounded-panel bg-card p-4">
@@ -102,8 +104,7 @@ export function LessonGuide({base,classId,weekId,date,policy,titles,rows,legacyM
       </ol>
 
       {exams.length>0&&<details className="text-sm"><summary className="min-h-11 cursor-pointer content-center font-medium">복습과 알림 안내</summary>
-        <p className="break-keep leading-6">모의고사는 다시 풀어 맞힌 문항을 복습률에 반영해요. 단어시험만 재시험 대상과 기한을 관리합니다. 알림톡은 발송 설정과 수신 조건에 따라 처리되며 알림 관리에서 발송 이력을 확인할 수 있어요.</p>
-        {policy?.parent==='after'&&exams.length===1&&<p>‘두 시험 마감 시’는 두 시험을 모두 마감해야 공개됩니다. 한 종류만 진행하면 공개 설정에서 직접 선택하세요.</p>}
+        <p className="break-keep leading-6">모의고사는 다시 풀어 맞힌 문항을 복습률에 반영해요. 단어시험은 채점 결과에 따라 재시험 대상을 정해요. 알림톡은 발송 설정과 수신 조건에 따라 처리되며 알림 관리에서 발송 이력을 확인할 수 있어요.</p>
       </details>}
     </>}
   </section>

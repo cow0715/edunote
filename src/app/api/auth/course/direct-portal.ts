@@ -1,3 +1,4 @@
+import { loginAndScan } from '@/lib/services/course-roster'
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { cookieOptions, courseToken, hashToken, sessionCookie } from '@/lib/course-access'
@@ -25,20 +26,30 @@ export async function finishDirectPortal(
 
   const value = courseToken()
   const db = createServiceClient()
-  const credentials = { p_kakao: String(kakaoId), p_session: hashToken(value), p_phone: phone }
-  const { data, error } = qr
-    ? await db.rpc('login_and_scan_class_qr', { ...credentials, p_token: qr })
-    : await db.rpc('portal_direct_login', { ...credentials, p_role: role })
-  if (error) return back('retry')
-  const status = qr ? data?.status : data
+  const kakao = String(kakaoId)
+  const session = hashToken(value)
+  let status: string
+  let attendance: Parameters<typeof processArrival>[0] | undefined
+  if (qr) {
+    const code = await db.from('course_class_qr').select('class_id').eq('token', qr).single()
+    if (code.error || !code.data) return back('retry')
+    const result = await loginAndScan(code.data.class_id, qr, { kakao, session, phone }).catch(() => null)
+    if (!result) return back('retry')
+    status = result.status
+    attendance = result.attendance
+  } else {
+    const { data, error } = await db.rpc('portal_direct_login', { p_kakao: kakao, p_session: session, p_phone: phone, p_role: role })
+    if (error) return back('retry')
+    status = data
+  }
   // An unlinked roster student can connect even when the class has stopped admitting new students.
   if (qr && status === 'consent' && !linking) return reconnect('1')
   if (qr && status === 'mismatch') return reconnect('mismatch')
   if (status === 'consent' && !linking) return back('connect')
   if (status !== 'linked') return back('mismatch')
   if (qr) {
-    if (!data.attendance) return back('retry')
-    await saveArrival(qr, value, processArrival(data.attendance))
+    if (!attendance) return back('retry')
+    await saveArrival(qr, value, processArrival(attendance))
   }
   const ttl = role === 'parent' ? parentLifetime : 7 * 86400
   const jar = await cookies()

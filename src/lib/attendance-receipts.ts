@@ -1,6 +1,6 @@
 import 'server-only'
 import { SolapiMessageService } from 'solapi'
-import { createServiceClient } from './supabase/service'
+import {applyReceipts,claimReceipts} from './services/lesson-receipts'
 import { solapiDeliveryStatus } from './course-retry-delivery'
 
 type Receipt={mid:string;fallback:boolean;overdue:boolean}
@@ -14,12 +14,11 @@ export function receiptState(code:string|undefined,fallback:boolean){
 export async function syncAttendanceReceipts(batches=1){
   const {SOLAPI_API_KEY:key,SOLAPI_API_SECRET:secret,VERCEL_ENV:env}=process.env
   if(!key||!secret||env!=='production')return
-  const db=createServiceClient()
+  const teacher=process.env.COURSE_REVIEW_TEACHER_ID
+  if(!teacher)return
   const service=new SolapiMessageService(key,secret)
   for(let i=0;i<batches;i++){
-    const {data,error}=await db.rpc('claim_attendance_receipts')
-    if(error)throw error
-    const rows:Receipt[]=data??[]
+    const rows:Receipt[]=await claimReceipts(teacher)
     if(!rows.length)return
     const {messageList}=await service.getMessages({messageIds:rows.map(r=>r.mid),limit:rows.length})
     const results=rows.flatMap<{mid:string;state:string}>(({mid,fallback,overdue})=>{
@@ -28,8 +27,7 @@ export async function syncAttendanceReceipts(batches=1){
       return overdue?[{mid,state:'unknown' as const}]:[]
     })
     if(results.length){
-      const saved=await db.rpc('apply_attendance_receipts',{results})
-      if(saved.error)throw saved.error
+      await applyReceipts(teacher,results)
     }
     if(rows.length<50)return
   }

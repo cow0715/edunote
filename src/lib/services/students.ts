@@ -1,3 +1,4 @@
+import {syncExams} from './course-roster'
 import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
@@ -50,6 +51,7 @@ export async function registerStudent(context: TeacherTransaction, input: unknow
   await executeStatements(context.tx, insertRows('student', [{ id, teacher_id: context.teacherId, ...values }]))
   if (class_id) await executeStatements(context.tx, insertRows('class_student', [{ class_id, student_id: id,
     left_at: null, ...(joined_at ? { joined_at } : {}) }], ['class_id', 'student_id']))
+  if(class_id)await syncExams(context,class_id,undefined,[id])
   const result = await context.tx.execute(sql`select * from public.student where id=${id}::uuid`)
   if (!result.rows[0]) throw new SaveError('학생 저장에 실패했습니다.', 409)
   return result.rows[0]
@@ -61,6 +63,7 @@ export async function enrollStudent(context: TeacherTransaction, classId: string
   await lockStudent(context, student_id)
   await executeStatements(context.tx, insertRows('class_student', [{ class_id: classId, student_id,
     left_at: null, ...(joined_at ? { joined_at } : {}) }], ['class_id', 'student_id']))
+  await syncExams(context,classId,undefined,[student_id])
   const result = await context.tx.execute(sql`select cs.*,to_jsonb(s) as student from public.class_student cs
     join public.student s on s.id=cs.student_id where cs.class_id=${classId}::uuid and cs.student_id=${student_id}::uuid`)
   if (!result.rows[0]) throw new SaveError('반 배정에 실패했습니다.', 409)
@@ -80,6 +83,7 @@ export async function changeEnrollment(context: TeacherTransaction, studentId: s
     action === 'join_date' ? { joined_at: parsed.joined_at } : { left_at: leftAt },
     sql`student_id=${studentId}::uuid and class_id in (${sql.join(classes.map(id => sql`${id}::uuid`), sql`, `)})
       ${classId ? sql`` : sql`and left_at is null and class_id in (select id from public.class where archived_at is null)`}`, !!classId)])
+  if(action==='join_date')for(const group of classes)await syncExams(context,group,undefined,[studentId])
   if (action === 'withdraw') {
     await context.tx.execute(sql`update public.clinic_enrollment ce
       set end_date=greatest(ce.start_date,${leftAt.slice(0, 10)}::date)
@@ -142,5 +146,6 @@ export async function saveRosterBatch(context:TeacherTransaction,input:unknown){
   if(classId&&ids.length)await executeStatements(tx,insertRows('class_student',ids.map(student_id=>({
     student_id,class_id:classId,joined_at:data.date+'T00:00:00+09:00',left_at:null
   }))))
+  if(classId&&ids.length)await syncExams(context,classId,undefined,ids)
   return {created:data.mode==='create'?ids.length:0,assigned:classId?ids.length:0,skipped}
 }

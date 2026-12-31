@@ -6,6 +6,7 @@ import {invitationRecipient} from '@/lib/invite-delivery'
 import {submitCourseAlimtalk} from '@/lib/course-retry-delivery'
 import {noticePath} from '@/lib/notice-links'
 
+vi.mock('server-only',()=>({}))
 const sms=vi.hoisted(()=>vi.fn())
 vi.mock('@/lib/solapi',()=>({sendMessages:sms}))
 vi.mock('@/lib/supabase/service',()=>({}))

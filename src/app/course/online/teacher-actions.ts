@@ -1,12 +1,12 @@
 'use server'
 
-import { randomUUID } from 'node:crypto'
+import {saveOnlinePaper} from '@/lib/services/learning-grade'
 import { VOCAB_GRADING_RULES } from '@/lib/prompts'
 import { after } from 'next/server'
 import { z } from 'zod'
 import { createServiceClient } from '@/lib/supabase/service'
 import { aiReady,prepare,audit } from './ai'
-import { grade,exam,source,isOpen,paper,now } from './service'
+import { grade,exam,source,isOpen,paper } from './service'
 import { delivery,roster,send } from './notice'
 import { conflicts,problem,type Mode,type Item } from './model'
 
@@ -57,8 +57,8 @@ export async function manageExam(testId:string,revision:string|null,cmd:Command)
       if(rules.error)return '채점 기준을 불러오지 못했어요. 다시 확인하세요.'
       gradingRules=rules.data?.content?.trim()||VOCAB_GRADING_RULES
     }
-    const r=await table().update({published_at:now(),revision:randomUUID(),grading_rules:gradingRules}).eq('test_id',testId).eq('revision',saved.revision).is('published_at',null).select().single()
-    return r.error?'공개하지 못했어요. 기존 제출과 시험지 변경 여부를 확인하세요.':'온라인 시험을 공개했어요. 알림톡은 대상 확인 후 발송하세요.'
+    const published=await saveOnlinePaper(test.week.class_id,testId,saved.revision,{rules:gradingRules})
+    return !published?'공개하지 못했어요. 기존 제출과 시험지 변경 여부를 확인하세요.':'온라인 시험을 공개했어요. 알림톡은 대상 확인 후 발송하세요.'
   }
   if(cmd.op!=='prepare'&&cmd.op!=='review')return '요청을 확인하세요.'
   const mode=cmd.op==='prepare'?z.enum(['written','choice']).parse(cmd.mode):saved?.mode
@@ -91,8 +91,6 @@ export async function manageExam(testId:string,revision:string|null,cmd:Command)
     }
   }catch{return 'AI 작업이 완료되지 않아 새 구성을 저장하지 않았어요. 설정과 사용량을 확인하세요.'}
   for(const q of items)if(!['example','example_choice'].includes(q.source))q.retryMeaning=q.answer
-  const row={test_id:testId,mode,items,revision:randomUUID()}
-  const r=saved?await table().update(row).eq('test_id',testId).eq('revision',saved.revision).is('published_at',null).select().single():await table().insert(row)
-  if(r.error)return '저장하지 못했어요. 시험지 변경 또는 기존 응시 기록을 확인하세요.'
+  if(!await saveOnlinePaper(test.week.class_id,testId,revision,{mode,items}))return '저장하지 못했어요. 시험지 변경 또는 기존 응시 기록을 확인하세요.'
   return items.some(q=>problem(q,mode))?'수정이 필요한 문항이 있어요.':'검수가 끝났어요. 최종 문항을 확인한 후 공개하세요.'
 }

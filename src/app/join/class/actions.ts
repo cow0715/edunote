@@ -7,6 +7,7 @@ import { saveArrival, savedArrival } from '@/lib/course-qr-receipt'
 import { processArrival, type ScanResult } from '@/lib/course-qr-arrival'
 import { classSignupToken } from '@/lib/course-class-signup'
 import { studentAccount, courseToken, cookieOptions, hashToken, sessionCookie } from '@/lib/course-access'
+import {scanLesson} from '@/lib/services/lesson-attendance'
 import { createServiceClient } from '@/lib/supabase/service'
 import { kakaoLogin, siteFor } from '@/lib/portal-urls'
 import { koreanKakaoMobile } from '@/lib/course-kakao-phone'
@@ -61,8 +62,7 @@ export async function checkIn(qr:string,target?:string):Promise<ScanResult>{
   if(!classSignupToken.test(qr)||siteFor((await headers()).get('origin')??'')!=='student')return {message:'교실 QR을 다시 스캔해 주세요.'}
   const student=await studentAccount()
   if(!student)return {message:'로그인이 만료됐어요. 다시 로그인해 주세요.',login:kakaoLogin+'?returnTo='+encodeURIComponent('/join/class?qr='+qr)}
-  const {data,error}=await createServiceClient().rpc('scan_lesson_attendance',{p_token:qr,p_student:student,p_target:target??null})
-  if(error||!data)throw Error('출석 확인 실패')
+  const data=await scanLesson(qr,student,target)
   const result=processArrival(data)
   if(target && (await savedArrival(qr))?.choices){
     const session=(await cookies()).get(sessionCookie)?.value

@@ -2,9 +2,9 @@ import {afterEach,beforeEach,expect,it,vi} from 'vitest'
 import {roster,send} from '@/app/course/online/notice'
 import type {Exam} from '@/app/course/online/service'
 
-const mocks=vi.hoisted(()=>({rpc:vi.fn(),send:vi.fn(),update:vi.fn(),insert:vi.fn(),from:vi.fn()}))
+const mocks=vi.hoisted(()=>({resolve:vi.fn(),send:vi.fn(),update:vi.fn(),insert:vi.fn(),from:vi.fn()}))
 vi.mock('server-only',()=>({}))
-vi.mock('@/lib/supabase/service',()=>({createServiceClient:()=>({rpc:mocks.rpc,from:mocks.from})}))
+vi.mock('@/lib/supabase/service',()=>({createServiceClient:()=>({from:mocks.from})}))
 vi.mock('@/app/course/online/service',()=>({isOpen:()=>true,now:()=>new Date().toISOString()}))
 vi.mock('@/lib/course-retry-delivery',()=>({submitCourseAlimtalk:mocks.send,solapiDeliveryStatus:()=> 'accepted'}))
 vi.mock('@/lib/costs/record',()=>({recordUsage:vi.fn()}))
@@ -24,22 +24,27 @@ beforeEach(()=>{
 })
 afterEach(()=>vi.unstubAllEnvs())
 it('disables unverified recipients and refuses forged target selections',async()=>{
-  mocks.rpc.mockResolvedValue({data:[{...recipient,reason:'unregistered',mobile:null}]})
+  mocks.resolve.mockResolvedValue({data:[{...recipient,reason:'unregistered',mobile:null}]})
   expect((await roster(test))[0]).toMatchObject({canSend:false,status:'unregistered'})
-  expect(mocks.rpc.mock.calls[0][1].p_record).toBe(false)
+  expect(mocks.resolve.mock.calls[0][4]).toBe(false)
   await send(test,['s'])
   expect(mocks.insert).not.toHaveBeenCalled()
   expect(mocks.send).not.toHaveBeenCalled()
 })
 it('rechecks a selected student after claiming and suppresses a changed number',async()=>{
-  mocks.rpc.mockResolvedValueOnce({data:[recipient]}).mockResolvedValueOnce({data:[{...recipient,mobile:'01022222222'}]})
+  mocks.resolve.mockResolvedValueOnce({data:[recipient]}).mockResolvedValueOnce({data:[{...recipient,mobile:'01022222222'}]})
   await send(test,['s'])
   expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({status:'skipped'}))
   expect(mocks.send).not.toHaveBeenCalled()
 })
 it('allows a verified current number and only calls the simulated transport',async()=>{
-  mocks.rpc.mockResolvedValue({data:[recipient]})
+  mocks.resolve.mockResolvedValue({data:[recipient]})
   await send(test,['s'])
   expect(mocks.send).toHaveBeenCalledTimes(1)
   expect(mocks.send.mock.calls[0][1]).toBe(recipient.mobile)
 })
+vi.mock('@/lib/services/learning-notices',()=>({resolveRecipients:async(...args:unknown[])=>{
+  const result=await mocks.resolve(...args)
+  if(result.error)throw result.error
+  return result.data
+}}))

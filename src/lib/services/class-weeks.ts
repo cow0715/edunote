@@ -1,3 +1,4 @@
+import {syncExams} from './course-roster'
 import 'server-only'
 import { and, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
@@ -97,7 +98,10 @@ export async function updateWeek(context: TeacherTransaction, weekId: string, in
   await lockClass(context, location.classId)
   const condition = and(eq(weeks.id, weekId), eq(weeks.class_id, location.classId))
   if (Object.keys(patch).length) await tx.update(weeks).set(patch).where(condition)
-  if (patch.start_date !== undefined) await reorderWeeks(tx, location.classId)
+  if (patch.start_date !== undefined) {
+    await reorderWeeks(tx, location.classId)
+    await syncExams(context,location.classId,weekId)
+  }
   const [updated] = await tx.select().from(weeks).where(condition)
   if (!updated) throw new SaveError('주차를 찾을 수 없습니다.', 404)
   return updated

@@ -41,8 +41,8 @@ export function Waiting({id,failed}:{id:string;failed:boolean}){
   </main>
 }
 
-type Props={id:string;title:string;items:Question[];initial:Pick<Attempt,'answers'|'revision'>|null}
-export function OnlineTest({id,title,items,initial}:Props){
+type Props={id:string;title:string;due?:string;items:Question[];initial:Pick<Attempt,'answers'|'revision'>|null}
+export function OnlineTest({id,title,due,items,initial}:Props){
   const preview=usePortalPreview()
   const router=useRouter()
   const [answers,setAnswers]=useState<string[]>(()=>initial?.answers??items.map(()=>''))
@@ -126,6 +126,7 @@ export function OnlineTest({id,title,items,initial}:Props){
         <h1 className="min-w-0 text-lg font-bold [overflow-wrap:anywhere]">{title}</h1>
         <Button variant="ghost" className="min-h-12 shrink-0" onClick={()=>go(review?index:items.length)} disabled={sending}><LayoutGrid/>{review?'문제로':'전체'}</Button>
       </div>
+      {due&&<p className="text-sm text-muted-foreground">{due}</p>}
       <div className="my-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{width:count/items.length*100+'%'}}/></div>
       <div className="flex items-center justify-between gap-2 text-[13px] tabular-nums text-muted-foreground">
         {!review&&remaining.length>0?<ActionControl type="button" className="min-h-11 font-semibold text-primary" disabled={sending} onClick={()=>go(remaining[0])}>입력 {count} / {items.length} · 첫 빈칸으로</ActionControl>:<span>입력 {count} / {items.length}</span>}

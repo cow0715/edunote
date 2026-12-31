@@ -24,12 +24,13 @@ vi.mock('@/lib/course-access',()=>({
 }))
 vi.mock('next/navigation',async load => ({...await load<typeof import('next/navigation')>(),useRouter:()=>({replace:vi.fn(),back:vi.fn()})}))
 vi.mock('next/cache',()=>({revalidatePath:vi.fn()}))
+const notifyHomework=vi.hoisted(()=>vi.fn().mockResolvedValue(undefined))
 const notifyMock=vi.hoisted(()=>vi.fn().mockResolvedValue(undefined))
 const notifyRetry = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 vi.mock('next/server',async (load) => ({
   ...await load<typeof import('next/server')>(), after: (work: () => Promise<void>) => work(),
 }))
-vi.mock('@/lib/course-retry-delivery',()=>({dispatchCourseRetryNotice:notifyRetry,dispatchMockNotice:notifyMock}))
+vi.mock('@/lib/course-retry-delivery',()=>({dispatchHomeworkNotice:notifyHomework,dispatchCourseRetryNotice:notifyRetry,dispatchMockNotice:notifyMock}))
 vi.mock('@/lib/supabase/service',()=>({createServiceClient:()=>db}))
 const tables = new Map<string, Array<Record<string,unknown>>>([['course_online_vocab',[]],['prompts',[]]])
 const db = createClient('http://localhost:54321','test-key',{global:{fetch: async (input,options)=>{
@@ -52,6 +53,7 @@ const db = createClient('http://localhost:54321','test-key',{global:{fetch: asyn
     return new Response(null,{status:201})
   }
   const matches=rows.filter(row=>Array.from(url.searchParams).every(([k,v])=>{
+    if(k==='class.learning_mode')return v==='eq.csat'
     if (k==='select' || k==='order') return true
     if (k==='or' && table==='course_activity') return row.student_id==null || v.includes('student_id.eq.'+row.student_id)
     if (k==='week.class_id') return v==='in.(class)' && row.week_id==='week'
@@ -170,10 +172,15 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
     expect(parent).not.toContain('/course/task/omr/')
     exam.results_public=false
     expect(await score(true)).not.toContain('오답 복습률')
+    for(const parent of ['closed','open','closed']){
+      tables.set('week',[{...startedWeek,course_policy:{mock:'ended',vocab:'off',parent}}])
+      expect((await score(true)).includes('오답 복습률')).toBe(parent==='open')
+    }
     expect((await submit('0',{pick3:'3'})).ok).toBe(false)
     expect((await submit('1',{pick3:'3'})).ok).toBe(true)
     expect(notifyMock).not.toHaveBeenCalled()
     expect(attempt.answers).toEqual([1,3,0])
+    tables.set('week',[startedWeek])
     exam.results_public=true
     for(const guardian of [true,false]) {
       expect(await score(guardian)).toContain('오답 복습률 100% · 2/2')
@@ -235,8 +242,8 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
     tables.get('course_exam')!.push({id:'earlier',week_id:'w1',title:'지난 배정 시험',items:[]})
     tables.get('course_exam_recipient')!.push({exam_id:'earlier',student_id:'student'})
     const single=await html()
-    expect(single).not.toContain('지난 배정 시험')
-    expect(single).toContain('같은 주차의 다른 시험')
+    expect(single).toContain('지난 배정 시험')
+    expect(single).toContain('/course/task/omr/earlier')
     expect(renderToStaticMarkup(await CourseSummary({studentId:'student',view:'allTasks'}))).toContain('지난 배정 시험')
     auth.student=null
     const parent=await html()
@@ -353,13 +360,13 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
     expect(before).not.toMatch(/<form|\/course\/task\//)
     tables.set('course_attempt',[{exam_id:'exam',student_id:'student',answers:[2],retry_rounds:[]}])
     const active=await view(false)
-    expect(active).toContain('단어시험 결과 입력')
-    expect(active.indexOf('단어시험 결과 입력')).toBeLessThan(active.indexOf('이번 주 모의고사'))
+    expect(active).toContain('단어시험 답안 입력')
+    expect(active.indexOf('단어시험 답안 입력')).toBeLessThan(active.indexOf('이번 주 모의고사'))
     expect(active).toContain('남은 범위 · Day 5')
     expect(active).not.toContain('남은 숙제 확인하기')
     const closed=await view(false,{...sheet,submitted:false,completed:[],remaining:[]})
-    expect(closed).toContain('1 / 2 완료')
-    expect(closed).toContain('미제출 · 마감')
+    expect(closed).toContain('1 / 3 완료')
+    expect(closed).toContain('미제출 · 선생님께 제출')
     tables.set('course_vocab_check',[{test_id:'words',student_id:'student',marked_items:[{id:'v',missed:false}],online_rounds:[]}])
     const finished={...sheet,remaining:[]}
     expect(await view(false,finished)).toContain('이번 주 학습 완료')
@@ -369,7 +376,7 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
     expect(waiting).toContain('결과 공개 전')
     expect(waiting).not.toContain('3 / 3점')
   })
-  it('미제출로 마감한 숙제는 학생 홈에 재접수나 편집 동작을 제공하지 않는다',async()=>{
+  it('수기로 미제출을 기록한 숙제는 학생 홈에 재접수나 편집 동작을 제공하지 않는다',async()=>{
     tables.set('class',[{id:'class',class_type:'regular'}])
     tables.set('class_period',[])
     tables.set('course_activity',[])
@@ -377,7 +384,7 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
     tables.set('week',[{...startedWeek,week_number:1,start_date:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())}])
     const sheet={week_id:'week',submitted:false,completed:[],remaining:[],checks:0,revision:0}
     const html=renderToStaticMarkup(await CourseSummary({studentId:'student',view:'tasks',sheets:[sheet]}))
-    expect(html).toContain('미제출 · 마감')
+    expect(html).toContain('미제출 · 선생님께 제출')
     expect(html).not.toMatch(/<form|<input|<button|<textarea|재제출|재접수|남은 숙제 확인하기/)
   })
   it('강사만 회차를 열고 제출 학생만 본인 오답 원문을 읽는다',async()=>{
@@ -439,6 +446,8 @@ it('단어시험을 고정하고 종이시험 오답만 재응시한다', async 
   const lookup = vi.spyOn(access,'activeClasses').mockRejectedValueOnce({message:'TypeError: fetch failed'})
   const {revalidatePath}=await import('next/cache')
   vi.mocked(revalidatePath).mockClear()
+  tables.get('vocab_test')![0].is_active=false
+  tables.set('week',[{...startedWeek,course_policy:{mock:'closed',vocab:'ended',parent:'closed'}}])
   const saved=await act('vocabSubmit',{'choice-2':String(options.indexOf('걷다')+1)})
   expect(saved).toMatchObject({ok:true,quiz:{correct:1,total:1,status:'passed',revision:record.revision}})
   expect(revalidatePath).not.toHaveBeenCalled()
@@ -564,3 +573,14 @@ it('단어장 엑셀에서 선택한 문항으로 학생 자가채점과 확인�
   for(const item of round)form.set('choice-'+item.id,String(retryChoices(item,round,0).indexOf(item.meaning.trim())+1))
   expect(await courseAction({ok:false,message:''},form)).toMatchObject({ok:true,quiz:{correct:3,status:'passed'}})
 },30000)
+vi.mock('@/lib/services/course-roster',()=>({addExam:(_group:string,row:object)=>db.from('course_exam').insert(row)}))
+vi.mock('@/lib/services/learning-grade',()=>({savePaper:(row:object)=>db.from('course_vocab_check').insert(row)}))
+vi.mock('@/lib/services/course-events',()=>({
+  saveAttempt:async(input:{exam:string;student:string;answers:number[]},review?:{rounds:unknown[];round:unknown})=>{
+    const key={exam_id:input.exam,student_id:input.student}
+    if(!review)return !(await db.from('course_attempt').insert({...key,answers:input.answers})).error
+    const updated=await db.from('course_attempt').update({retry_rounds:[...review.rounds,review.round],retry_notice:null,retry_message_id:null})
+      .match(key).eq('retry_count',review.rounds.length).select('exam_id').maybeSingle()
+    return !!updated.data
+  },
+}))

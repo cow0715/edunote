@@ -27,7 +27,7 @@ async function EarlierHomework({id,visible,preview}:{preview:boolean;id:string;v
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
   const {data,error}=await createServiceClient().from('week')
     .select('id,class_id,start_date,week_number,class!inner(name,learning_mode),course_homework_sheet!inner(remaining)')
-    .in('class_id',[...starts.keys()]).eq('class.learning_mode','csat').lte('start_date',today)
+    .in('class_id',[...starts.keys()]).lte('start_date',today)
     .not('course_tasks','is',null).eq('course_homework_sheet.student_id',id)
     .eq('course_homework_sheet.submitted',true).order('start_date',{ascending:false})
   if(error)throw error
@@ -55,7 +55,7 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
       .select('week_id,submitted,completed,remaining,checks,revision,course_homework_notice(stage,revision,items)').eq('student_id',id).in('week_id',course.weekIds)
   })
   const [report,course,overview,history,sheets,metrics]=await Promise.all([
-    previewReport??(id?loadReport(token,periodId??null).then(async response=>response.ok?await response.json() as ShareData:undefined):undefined),
+    previewReport??(id?loadReport(token,periodId??null,false,!parent).then(async response=>response.ok?await response.json() as ShareData:undefined):undefined),
     courseRequest,
     id?courseExamOverview(id,periodId,parent,preview):undefined,
     id?courseVocabHistory(id,periodId,parent,preview):[],
@@ -65,9 +65,14 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
   const upcoming=course?firstUpcomingLessons(course.weeks,course.today):new Set<string>()
   const student=!parent && !!course?.own
   if (sheets.error && !['42P01','PGRST205'].includes(sheets.error.code)) throw sheets.error
-  const homework=(sheets.data??[]).map(row=>{
+  const records=sheets.data??[]
+  const missing=course?.weeks.filter(w=>w.start_date<=course.today&&
+    w.course_tasks?.length&&!records.some(row=>row.week_id===w.id)).map(w=>({
+      week_id:w.id,submitted:false,completed:[],remaining:[],checks:0,revision:-1,course_homework_notice:[],
+    }))??[]
+  const homework=[...records,...missing].map(row=>{
     const week=course?.weeks.find(w=>w.id===row.week_id)
-    return {...row,week,selfCheck:!!(week?.course_tasks?.length&&course?.studentHomeworkClasses.has(week.class_id))}
+    return {...row,week,selfCheck:!!week?.course_tasks?.length}
   })
     .sort((a,b)=>(b.week?.start_date??'').localeCompare(a.week?.start_date??''))
   const destination=readNotice(notice)
@@ -89,7 +94,7 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
   const questions=student?course?.activities.filter(item=>item.kind==='question')??[]:[]
   const work=homework.length>0&&<HomeworkRecords homework={homework} student={student} questions={questions} completed={completed}/>
   const compactHomework=<Card title="숙제 확인">
-    <p className="text-sm text-[var(--share-muted)]">조교가 숙제지를 확인하면 여기에 표시돼요.</p>
+    <p className="text-sm text-[var(--share-muted)]">배정된 숙제는 학생이 직접 체크해 제출합니다.</p>
   </Card>
   return <Suspense fallback={null}>
     <ShareClient key={notice??'portal'} report={report} params={Promise.resolve({token})} audience={audience}

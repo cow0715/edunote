@@ -1,3 +1,4 @@
+import {inputMode} from '@/lib/week-policy'
 import { DataTable } from '@/components/ui/interaction'
 import {AdminTour} from '@/components/course/admin-tour'
 import styles from './week-layout.module.css'
@@ -29,8 +30,8 @@ export async function WeekMockExams({classId,weekId,teacher,date,resultsOnly=fal
   const start=settings?.data?.start_date
   const now=new Date()
   const started=start&&new Date(start+'T00:00:00+09:00')<=now
-  const mode=policy?.mock
-  const state=!start?'수업일 미정':mode==='ended'?'입력 마감':mode==='closed'?'입력 전':
+  const mode=inputMode(policy??null,'mock',now.getTime())
+  const state=!start?'수업일 미정':mode==='off'?'미실시':mode==='ended'?'입력 마감':mode==='closed'?'입력 전':
     mode?.includes('T')&&Date.parse(mode)>now.getTime()?mode.slice(0,10)+' '+mode.slice(11,16)+' 예약':
     !started?start+'부터 입력 가능':'입력 가능'
   if(exams.error) throw exams.error

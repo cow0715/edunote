@@ -1,4 +1,6 @@
 import 'server-only'
+import {finishOnline} from '@/lib/services/learning-grade'
+import {dispatchCourseRetryNotice} from '@/lib/course-retry-delivery'
 import { randomUUID } from 'node:crypto'
 import { createServiceClient } from '@/lib/supabase/service'
 import { canStartExam,staffClasses,studentAccount,activeClasses } from '@/lib/course-access'
@@ -80,15 +82,19 @@ export async function grade(id:string,sid:string,manual=false){
   const claim=await db.from('course_online_attempt').update({status:'grading',updated_at:now(),lease})
     .eq('test_id',id).eq('student_id',sid).or('status.eq.submitted,and(status.eq.grading,updated_at.lt.'+staleTime()+')'+(manual?',status.eq.failed':'')).select('answers').maybeSingle()
   if(!claim.data)return
+  let retry=false
   const finish=()=>db.from('course_online_attempt')
   try{
     const p=await paper(id)
     if(!p?.published_at)throw Error('시험 확인 실패')
     const verdicts=await evaluateAnswers(p.items,claim.data.answers,p.grading_rules)
-    const result=await finish().update({status:'graded',verdicts,lease:null,updated_at:now()}).eq('lease',lease).eq('test_id',id).eq('student_id',sid)
-    if(result.error)throw result.error
+    retry=await finishOnline(id,sid,lease,verdicts)
   }catch{
     await finish().update({status:'failed',lease:null,updated_at:now()}).eq('lease',lease).eq('test_id',id).eq('student_id',sid)
+  }
+  if(retry){
+    try { await dispatchCourseRetryNotice(id,sid) }
+    catch { console.error('[course] 온라인 재시험 알림 처리 실패') }
   }
 }
 export async function onlineList(ids:string[],sid:string){

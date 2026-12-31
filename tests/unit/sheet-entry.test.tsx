@@ -96,7 +96,7 @@ it('advances beyond a name search after successful save',async()=>{
   const search=screen.getByLabelText('학생 이름 검색') as HTMLInputElement
   fireEvent.change(search,{target:{value:'가람'}})
   fireEvent.click(within(first).getByLabelText('안 냈어요'))
-  fireEvent.click(within(first).getByRole('button',{name:/미제출 마감/}))
+  fireEvent.click(within(first).getByRole('button',{name:/미제출 기록/}))
   await waitFor(()=>expect(search.value).toBe(''))
   expect(screen.getByRole('option',{name:'미제출 1'})).toBeTruthy()
   await waitFor(()=>expect(last.open).toBe(true))
@@ -163,7 +163,7 @@ it('does not wrap to a saved student before the roster refreshes',async()=>{
  expect(screen.getByText(/저장 후 다음 학생 · 다인/)).toBeTruthy()
  for(const sheet of [first,last]){
    fireEvent.click(within(sheet).getByLabelText('안 냈어요'))
-   fireEvent.click(within(sheet).getByRole('button',{name:/미제출 마감/}))
+   fireEvent.click(within(sheet).getByRole('button',{name:/미제출 기록/}))
    await waitFor(()=>expect(sheet.open).toBe(false))
  }
  expect(first.open).toBe(false)

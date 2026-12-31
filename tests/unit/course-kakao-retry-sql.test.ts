@@ -74,3 +74,37 @@ it('binds consent to the invited student and claims only current, newly confirme
     }
   } finally { await db.close() }
 }, 30000)
+
+it('records a failed online grade once, locks the original score and permits later review',async()=>{
+  const db=new PGlite()
+  try{
+    await db.exec(`
+      create role anon; create role authenticated; create role service_role bypassrls;
+      create table student(id uuid primary key default gen_random_uuid());
+      create table class(id uuid primary key default gen_random_uuid(), archived_at timestamptz);
+      create table week(id uuid primary key default gen_random_uuid(), class_id uuid);
+      create table class_student(student_id uuid, class_id uuid, joined_at timestamptz default now(), left_at timestamptz);
+      create table vocab_test(id uuid primary key default gen_random_uuid(), week_id uuid, title text, is_active boolean default true);
+      create table course_vocab_check(test_id uuid, student_id uuid, marked_items jsonb,online_rounds jsonb default '[]', primary key(test_id,student_id));
+      insert into student default values; insert into class default values;
+      insert into week(class_id) select id from class;
+      insert into class_student(student_id,class_id) select student.id,class.id from student,class;
+      insert into vocab_test(week_id,title) select id,'온라인' from week;`)
+    for(const migration of ['20261210085900_course_identity','20261211160000_course_vocab_retry_notice',
+      '20261211170000_vocab_retry_notice_home','20261211170001_course_kakao_retry_delivery',
+      '20261212090000_paper_vocab_retry_notice','20261218210000_course_roster_recipients','20261222183000_online_vocabulary'])
+      await db.exec(await readFile('supabase/migrations/'+migration+'.sql','utf8'))
+    await db.exec(`
+      insert into course_online_vocab(test_id,mode,items,published_at)
+        select id,'written','[{"id":"1","options":[],"retryWord":"go","retryMeaning":"가다"}]',now() from vocab_test;
+      insert into course_online_attempt(test_id,student_id,answers,status)
+        select vocab_test.id,student.id,'["오답"]','failed' from vocab_test,student;`)
+    const notices=async()=> (await db.query('select round_number,wrong_count from course_vocab_retry_notice')).rows
+    expect(await notices()).toEqual([])
+    await db.exec("update course_online_attempt set status='graded',verdicts='[false]'")
+    expect(await notices()).toEqual([{round_number:1,wrong_count:1}])
+    await expect(db.exec("update course_vocab_check set marked_items='[]'")).rejects.toThrow(/first_grade_locked/)
+    await db.exec(`update course_vocab_check set online_rounds=online_rounds||'[[{"verdict":"correct"}]]'::jsonb`)
+    expect(await notices()).toHaveLength(1)
+  }finally{await db.close()}
+},60000)

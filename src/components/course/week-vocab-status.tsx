@@ -1,7 +1,7 @@
 import { ViewStatus } from '@/components/ui/view-status'
 import {rosterAtDate} from '@/lib/week-roster'
 import { createServiceClient } from '@/lib/supabase/service'
-import { roundStatus, type QuizRound, type SelfMark } from '@/lib/course-vocab-quiz'
+import { vocabProgress, type QuizRound, type SelfMark } from '@/lib/course-vocab-quiz'
 import { StaffVocabReview } from './vocab-quiz'
 import {RetryPanel} from './retry-panel'
 import { RefreshStatus } from './refresh-status'
@@ -14,9 +14,9 @@ export const labels = {
 
 export function stage(saved:boolean, rounds:QuizRound[], marks:SelfMark[]):keyof typeof labels {
   if (!saved) return 'absent'
-  if (!rounds.length) return marks.some(m=>m.missed)?'retry':'passed'
   const index = rounds.length-1
-  const status = roundStatus(rounds[index],index)
+  const status = vocabProgress(rounds,marks)
+  if(status==='input')return 'absent'
   return status==='open' && index>0 ? 'retryOpen' : status
 }
 
@@ -50,7 +50,7 @@ export async function WeekVocabStatus({classId,weekId,assistant=false,archived=f
         return {id,name,check,rounds,state:stage(!!check,rounds,(check?.marked_items??[]) as SelfMark[])}
       }).sort((a,b)=>Number(b.state==='review')-Number(a.state==='review') || a.name.localeCompare(b.name,'ko'))
       return <article key={test.id} className="grid min-w-0 gap-2 border-t pt-3">
-        <h3 className="font-bold">{test.title} <span className="text-xs font-normal text-muted-foreground">{test.is_active?'':'종료 · '}학생 {rows.length}명</span></h3>
+        <h3 className="font-bold">{test.title} <span className="text-xs font-normal text-muted-foreground">{test.is_active?'':'이전 시험 · '}학생 {rows.length}명</span></h3>
         {!assistant&&!archived&&test.is_active&&<RetryPanel classId={classId} weekId={weekId} kind="vocab" title={test.title} rows={rows.flatMap(({id,name,state,rounds,check})=>{
           if(state!=='retry'||!current.has(id))return []
           const wrong=rounds.at(-1)?.filter(i=>i.verdict==='wrong').length??(check?.marked_items as SelfMark[]).filter(m=>m.missed).length
@@ -73,7 +73,7 @@ export async function WeekVocabStatus({classId,weekId,assistant=false,archived=f
               <p>수신 대상 · {name} {notice.phone_last4 && '(끝번호 '+notice.phone_last4+')'}</p>
               <p className="whitespace-pre-line py-3">{notice.message}</p>
             </details>}
-            {state==='review' && check && test.is_active && current.has(id) && !archived && <StaffVocabReview key={check.revision} rounds={rounds}
+            {state==='review' && check && current.has(id) && !archived && <StaffVocabReview key={check.revision} rounds={rounds}
               fields={{classId,weekId,studentId:id,testId:test.id,revision:String(check.revision),role:assistant?'assistant':''}}/>}
           </li>
         })}</ul>

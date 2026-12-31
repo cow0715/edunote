@@ -5,11 +5,7 @@ import type { TeacherTransaction } from '@/lib/db/transaction'
 
 const state=vi.hoisted(()=>({db:null as PGlite|null,ai:vi.fn()}))
 vi.mock('server-only',()=>({}))
-vi.mock('@/lib/supabase/service',()=>({createServiceClient:()=>({rpc:async(name:string,args:{p_class:string;p_date:string;p_rows:unknown[]})=>{
- if(name!=='edit_class_attendance')throw Error(name)
- const result=await state.db!.query('select edit_class_attendance($1,$2,$3) events',[args.p_class,args.p_date,JSON.stringify(args.p_rows)])
- return {data:(result.rows[0] as {events:unknown}).events,error:null}
-}})}))
+vi.mock('@/lib/supabase/service',()=>({}))
 vi.mock('@/lib/api',()=>({
  getAuth:async()=>({user:{id:'user'},supabase:{from:(table:string)=>{
  const filters:Record<string,unknown>={}
@@ -51,7 +47,7 @@ beforeAll(async()=>{
  create table attendance(id uuid primary key default gen_random_uuid(),class_id uuid default '00000000-0000-4000-8000-000000000021',student_id uuid,date date default '2026-04-08',status text,note text,unique(class_id,student_id,date));insert into attendance(student_id,status) values('${student}','absent'),('${second}','absent'),('${third}','present');`)
  const migration=readFileSync('supabase/migrations/20261227190000_fixed_class_attendance.sql','utf8')
  await state.db.exec('alter table public.attendance'+migration.split('alter table public.attendance')[1].split('alter table public.attendance_delivery')[0])
- await state.db.exec('create function public.edit_class_attendance'+migration.split('create function public.edit_class_attendance')[1].split('revoke all')[0])
+ await state.db.exec('alter table attendance add column qr_partial boolean default false;create table course_notice_hold(class_id uuid,student_id uuid,kind text,event_key text,detail text,blocked_reason text,unique(class_id,student_id,kind,event_key));')
 },30_000)
 afterAll(async()=>{await state.db?.close()})
 it('full grading and background saving preserve absent students, unattempted null and genuine zero in PostgreSQL',async()=>{

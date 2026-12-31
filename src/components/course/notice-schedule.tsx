@@ -1,4 +1,5 @@
 'use client'
+import type {DispatchMap} from '@/lib/notice-dashboard'
 import { ChoiceInput } from '@/components/ui/interaction'
 import {NativeSelect} from '@/components/ui/native-select'
 import {useEffect,useState} from 'react'
@@ -8,7 +9,7 @@ import {noticePlan,type PlanMember} from '@/lib/notice-planning'
 import {events,type Config,type Kind} from '@/lib/notice-center'
 import {planningRoster} from './notice-actions'
 
-export function NoticeSchedule({classes,base,overrides,triggers,initialClass}:{classes:{id:string;name:string}[],base:Config,overrides:Record<string,Config>,triggers:Record<Kind,string>,initialClass:string}){
+export function NoticeSchedule({dispatch,classes,base,overrides,triggers,initialClass}:{dispatch?:DispatchMap;classes:{id:string;name:string}[],base:Config,overrides:Record<string,Config>,triggers:Record<Kind,string>,initialClass:string}){
   const [group,setGroup]=useState(initialClass)
   const [search,setSearch]=useState('')
   const [errors,setErrors]=useState(false)
@@ -21,10 +22,10 @@ export function NoticeSchedule({classes,base,overrides,triggers,initialClass}:{c
     const timer=setInterval(()=>setTime(new Date()),60000)
     return ()=>{active=false;clearInterval(timer)}
   },[reload])
-  const plan=noticePlan(classes.filter(c=>group==='all'||group===c.id),members??[],base,overrides,time)
+  const plan=noticePlan(classes.filter(c=>group==='all'||group===c.id),members??[],base,overrides,time,dispatch)
   const rules=new Map<string,{rule:typeof plan.conditional[number];groups:string[]}>()
   for(const rule of plan.conditional){
-    const key=JSON.stringify([rule.kind,rule.audience,rule.timing])
+    const key=JSON.stringify([rule.kind,rule.audience,rule.timing,rule.actual])
     const existing=rules.get(key)
     if(existing)existing.groups.push(rule.group)
     else rules.set(key,{rule,groups:[rule.group]})
@@ -38,9 +39,21 @@ export function NoticeSchedule({classes,base,overrides,triggers,initialClass}:{c
         <option value="all">전체 수업</option>{classes.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}
       </NativeSelect>
     </div>
+    <div className="rounded-panel bg-card p-5">
+      <h3 className="text-lg font-semibold">전체 수업 학습 알림 · 사용 중 {plan.active}개</h3>
+      {plan.channels.map(c=><div key={c.key} className="mt-3 grid items-center gap-1 border-t pt-3 md:grid-cols-2">
+        <div><b>{c.key==='homework'?'숙제 미완료':'단어 재시험'}</b>
+        <p className="text-muted-foreground">{c.key==='homework'?'최초·재확인·재재확인 시 미완료 항목이 남으면 숙제 문구 사용 · 재확인별 문구는 시안':'재시험 대상 확정 시'} · 학생만</p></div>
+        <span className={c.active?'font-medium text-primary':'font-medium'}>{c.status}</span></div>)}
+      <p className="mt-4 text-muted-foreground">이 화면에서 실제 예약이나 발송은 없어요. 발생 시 수강·인증 상태를 다시 확인해요. 가입·재인증 전 기록은 제외해요. 반별 수신자와 시간은 시뮬레이션에만 적용돼요. 보호자 설정은 실제 발송에 적용되지 않아요.</p>
+      <details><summary className="cursor-pointer py-3 font-medium">별도 요청과 출결 안내 기준</summary>
+        온라인 시험은 공개 후 응시·기발송 여부를 확인해 학생에게 직접 요청해요. 등원은 인증된 보호자별로 학생 번호와 중복 번호를 제외해요. 정정은 기존 안내 대상 중 같은 번호로 자격이 유지된 보호자에게만 가능해요. 각 상태는 발송 설정에서 확인하세요.
+      </details>
+    </div>
     {!members?<div role="status">{members===null?'명부를 불러오지 못했어요.':'명부 확인 중…'} {members===null&&<Button variant="outline" onClick={()=>{setMembers(undefined);setReload(v=>v+1)}}>다시 시도</Button>}</div>:<>
       <div className="rounded-panel bg-card p-4">
-        <h3 className="font-semibold">다음 주간 학습 리포트 · 대상 {plan.scheduled.length}건</h3>
+        <h3 className="font-semibold">주간 학습 리포트 시뮬레이션 · 명부 {plan.scheduled.length}건</h3>
+        <p className="mt-1 text-muted-foreground">시뮬레이션 전용 · 자동 발송 미구현 · 연락처와 연결 상태는 참고용이에요. 검색 결과 {rows.length}건</p>
         <div className="my-3 flex flex-wrap items-center gap-3">
           <Input className="min-h-11 max-w-xs" aria-label="예정 대상 검색" placeholder="학생 이름, 수업, 번호 뒷자리" value={search} onChange={e=>setSearch(e.target.value)}/>
           <label className="flex min-h-11 items-center gap-2"><ChoiceInput type="checkbox" checked={errors} onChange={e=>setErrors(e.target.checked)}/>연결 확인 필요 {count}건만</label>
@@ -50,10 +63,10 @@ export function NoticeSchedule({classes,base,overrides,triggers,initialClass}:{c
           <span>{r.time} 예상</span>
           <div>{r.phone} <span className={r.status==='연결 완료'?'text-muted-foreground':'font-semibold text-primary'}>{r.status}</span></div>
         </div>)}</div>
-        {!rows.length&&<p className="py-4 text-center text-muted-foreground">{plan.scheduled.length?'조건에 맞는 대상이 없습니다.':'주간 리포트 대상이 없습니다.'}</p>}
+        {!rows.length&&<p className="py-4 text-center text-muted-foreground">{plan.scheduled.length?'조건에 맞는 명부 기록이 없습니다.':'주간 시뮬레이션 명부가 없습니다.'}</p>}
       </div>
       <div className="rounded-panel bg-card p-4">
-        <h3 className="font-semibold">조건별 알림 · {rules.size}개</h3>
+        <h3 className="font-semibold">조건별 알림 · {rules.size}개 · 시뮬레이션</h3>
         <p className="my-2 text-xs text-muted-foreground">대상과 시간이 같은 수업을 묶어 표시합니다.</p>
         {Array.from(rules,([key,{rule:r,groups}])=><div key={key} className="grid items-start gap-1 border-t py-3 md:grid-cols-3">
           <div><b>{events[r.kind][0]}</b>
@@ -63,9 +76,10 @@ export function NoticeSchedule({classes,base,overrides,triggers,initialClass}:{c
                 <ul className="space-y-1">{groups.map((name,i)=><li key={i}>{name}</li>)}</ul>
               </details>}
           </div>
-          <span>{triggers[r.kind]} · {r.audience}</span><span>{r.timing}</span>
+          <span>{triggers[r.kind]}<span className="block text-muted-foreground">가정 · {r.audience} · {r.timing}</span></span>
+          <span className="font-medium">{r.actual}</span>
         </div>)}
-        {!rules.size&&<p className="py-3 text-muted-foreground">사용 중인 조건별 알림이 없습니다.</p>}
+        {!rules.size&&<p className="py-3 text-muted-foreground">표시할 시뮬레이션 조건이 없어요.</p>}
       </div>
     </>}
   </section>

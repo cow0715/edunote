@@ -26,7 +26,7 @@ export async function WeekStudentTable({classId,weekId,date,exams,recipients,att
     date ? db.from('attendance').select('student_id,status,note,scanned_at,manual_arrival,qr_partial,qr_notice,qr_review').eq('class_id',classId).eq('date',date) : {data:[],error:null},
     db.from('vocab_test').select('id,title,is_active').eq('week_id',weekId).order('created_at',{ascending:false}),
     db.from('week_score').select('student_id').eq('week_id',weekId),
-    db.from('week').select('course_policy').eq('id',weekId).single(),
+    db.from('week').select('course_policy,course_tasks,class!inner(learning_mode)').eq('id',weekId).single(),
     db.from('course_homework_sheet').select('student_id,submitted,completed,remaining,revision,checks').eq('week_id',weekId),
     db.from('course_activity').select('id,week!inner(class_id)',{head:true,count:'exact'})
       .eq('kind','question').eq('week.class_id',classId).neq('state','confirmed'),
@@ -37,7 +37,12 @@ export async function WeekStudentTable({classId,weekId,date,exams,recipients,att
   const checks = tests.data.length ? await db.from('course_vocab_check')
     .select('student_id,test_id,marked_items,online_rounds').in('test_id',tests.data.map(t=>t.id)) : {data:[],error:null}
   if (checks.error) throw checks.error
-  const recorded = [...attendance.data,...scores.data,...recipients,...attempts,...checks.data,...sheets.data].map(row=>row.student_id)
+  const activeIds=tests.data.filter(t=>t.is_active).map(t=>t.id)
+  const online=activeIds.length?await db.from('course_online_vocab').select('test_id,published_at,course_online_attempt(student_id,status)').in('test_id',activeIds):{data:[],error:null}
+  if(online.error)throw new Error('온라인 시험 현황 조회 실패')
+  const late=members.data.filter(m=>!m.left_at&&date&&new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date(m.joined_at))>date)
+  const onlineAttempts=online.data.flatMap(paper=>paper.course_online_attempt??[])
+  const recorded = [...onlineAttempts,...attendance.data,...scores.data,...recipients,...attempts,...checks.data,...sheets.data].map(row=>row.student_id)
   const names = new Map(rosterAtDate(members.data,date,recorded).map(row=>
     [row.student_id,(row.student as unknown as {name:string}).name] as const))
   const unmatchedAttendance=attendance.data.filter(record=>!names.has(record.student_id)).length
@@ -49,12 +54,13 @@ export async function WeekStudentTable({classId,weekId,date,exams,recipients,att
   const words = tests.data.filter(t=>t.is_active || checks.data.some(row=>row.test_id===t.id))
   const rows = students.map(([id,name])=>{
     const record=status.get(id)
+    const prior=late.some(member=>member.student_id===id)
     const mock=exams.map(exam=>{
       const key=exam.id+'/'+id
       const attempt=submissions.get(key)
       const answers=attempt?.answers
       const result=answers && gradeCourseAttempt(exam.items,answers)
-      return {title:exam.title,assigned:assigned.has(key)||!!answers,
+      return {title:exam.title,assigned:(assigned.has(key)&&!prior)||!!answers,
         score:result ? result.score+' / '+result.total+'점':null,
         retry:result ? mockRetryProgress(result.wrong,attempt?.retry_rounds) : null,
         answers:exam.items.map((item,index)=>({answer:item.answer,selected:answers?.[index]??0,type:item.type}))}
@@ -64,8 +70,11 @@ export async function WeekStudentTable({classId,weekId,date,exams,recipients,att
       const items=(row?.marked_items??[]) as (SelfMark & {number?:number})[]
       const rounds=(row?.online_rounds??[]) as QuizRound[]
       const state=stage(!!row,rounds,items)
-      return {title:test.title,score:row?items.filter(item=>!item.missed).length+' / '+items.length:null,
-        state:row?labels[state]:test.is_active?'미입력':'종료',retry:state==='retry'||state==='retryOpen',
+      const paper=online.data.find(p=>p.test_id===test.id)
+      const attempt=paper?.course_online_attempt?.find((a:{student_id:string})=>a.student_id===id)
+      const onlineLabel=attempt?.status==='failed'?'채점 확인 필요':attempt?.status==='draft'?'응시 중':attempt?'채점 중':paper&&!paper.published_at?'공개 전':'미입력'
+      return {title:test.title,active:test.is_active,online:!!paper,score:row?items.filter(item=>!item.missed).length+' / '+items.length:null,
+        state:row?labels[state]:!test.is_active?'종료':prior?'미배정':onlineLabel,retry:state==='retry'||state==='retryOpen',
         missed:items.flatMap((item,i)=>item.missed?[item.number??i+1]:[]),
         rounds:rounds.map(round=>({paper:!!round[0]?.paper,total:round.length,
           correct:round.filter(item=>item.verdict==='correct').length,
@@ -76,7 +85,8 @@ export async function WeekStudentTable({classId,weekId,date,exams,recipients,att
     const member=members.data.find(m=>m.student_id===id)
     const historical=!!member?.left_at
     const token=(member?.student as unknown as {share_token?:string})?.share_token
-    return {id,name,historical,token:historical?undefined:token,homework:sheet?summary(sheet).status:'미접수',arrival:record,attendance:record?.status??'',note:record?.note??null,mock,vocab}
+    const assignedTasks=!prior&&!!policy.data.course_tasks?.length
+    return {id,name,historical,assignedTasks,token:historical?undefined:token,homework:sheet?summary(sheet).status:assignedTasks?'미제출':'미접수',arrival:record,attendance:record?.status??'',note:record?.note??null,mock,vocab}
   })
   return <WeekOverview unmatchedAttendance={unmatchedAttendance} questions={questions.error?null:questions.count} legacyMock={exams.map(e=>!!e.results_public)} policy={policy.data.course_policy} titles={[exams[0]?.title,words[0]?.title]} rows={rows} date={date} classId={classId} weekId={weekId}/>
 }

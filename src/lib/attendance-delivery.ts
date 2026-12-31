@@ -1,3 +1,4 @@
+import {finishAttendance} from './services/lesson-receipts'
 import 'server-only'
 import { noticeRecipients } from './notice-recipients'
 import { after } from 'next/server'
@@ -28,7 +29,7 @@ export function scheduleAttendance(events:Event[]){
 export async function dispatchAttendance({id,revision,previous}:Event){
   const db=createServiceClient()
   const match={id,qr_revision:revision}
-  const claim=await db.from('attendance').update({qr_notice:'sending',qr_claimed_at:new Date().toISOString()}).match(match).eq('qr_notice','pending')
+  const claim=await db.from('attendance').update({qr_notice:'sending',qr_partial:false,qr_claimed_at:new Date().toISOString()}).match(match).eq('qr_notice','pending')
     .select('student_id,class_id,date,scanned_at,status').maybeSingle()
   if(claim.error)throw claim.error
   const row=claim.data
@@ -101,7 +102,6 @@ export async function dispatchAttendance({id,revision,previous}:Event){
     }))
     outcome=results.includes('unknown')?'unknown':results.includes('failed')?'failed':results.every(s=>s==='delivered')?'delivered':'accepted'
   }finally{
-    const saved=await db.from('attendance').update({qr_notice:outcome}).match(match).eq('qr_notice','sending')
-    if(saved.error)throw saved.error
+    await finishAttendance(row.class_id,id,revision,outcome)
   }
 }

@@ -35,8 +35,8 @@ const select='min-w-0 min-h-11 max-w-full rounded-xl border bg-background px-3 t
 const muted='text-sm text-muted-foreground'
 const groups:[string,Kind[]][]=[['숙제',['homework','check','again']],['시험',['vocab','overdue']],['출결·보강',['absent','makeup']],['학습 소식',['answer','weekly']]]
 const triggers:Record<Kind,string>={
-  invite:'가입을 안내할 때',homework:'조교가 미완료로 기록하면',check:'숙제 재확인 결과를 기록하면',again:'두 번째 재확인 결과를 기록하면',
-  mock:'모의고사 오답이 있으면',vocab:'단어시험 오답이 있으면',overdue:'마감 전까지 응시하지 않으면',
+  invite:'가입을 안내할 때',homework:'숙제 미완료 항목이 남으면',check:'재확인 후 미완료 항목이 남으면',again:'재재확인 후 미완료 항목이 남으면',
+  mock:'모의고사 오답이 있으면',vocab:'단어 재시험 대상이 확정되면',overdue:'마감 전까지 응시하지 않으면',
   absent:'결석으로 처리하면',makeup:'보강 영상 링크를 등록하면',answer:'답변을 등록하면',weekly:'주간 리포트'
 }
 type Props={dispatch?:DispatchMap;fallback?:boolean;incomplete?:boolean;until?:string;lessonsEnabled?:boolean;showHistory?:boolean;smsError?:boolean;canRead?:boolean;reviews?:Reviews;reviewEnabled?:boolean;reportStudents?:{id:string;name:string}[];overrides?:Record<string,Config>;classId:string;classes:{id:string;name:string}[];base:Config;history:Held[];connected:boolean}
@@ -201,7 +201,7 @@ export function NoticeCenter({dispatch={},fallback=false,incomplete,until,showHi
       <p className={muted}>시뮬레이션 전용 · 실제 예약은 없습니다. 수신자와 야간 설정은 예상 일정에만 적용돼요.</p>
     </div>}
     {tab===5&&JSON.stringify(draft)!==JSON.stringify(local??base)&&<p className={muted}>저장하지 않은 변경사항은 예상 일정에서 제외됩니다.</p>}
-    {tab===5&&<NoticeSchedule classes={classes} initialClass={classId} base={base} overrides={overrides} triggers={triggers}/>}
+    {tab===5&&<NoticeSchedule dispatch={dispatch} classes={classes} initialClass={classId} base={base} overrides={overrides} triggers={triggers}/>}
     {(tab===0||tab===1&&!selected)&&!editing&&<div className={'z-10 flex flex-wrap items-center gap-2 bg-background py-1 sm:sticky sm:top-0 '+(tab===0&&JSON.stringify(draft)!==JSON.stringify(local??base)?'max-sm:sticky max-sm:top-0':'')}>
       {Object.keys(overrides).length?<NativeSelect className={select} aria-label="기존 예외 설정 확인" value={scope} onChange={async e=>{
         const nextScope=e.target.value
@@ -245,7 +245,7 @@ export function NoticeCenter({dispatch={},fallback=false,incomplete,until,showHi
       <Link href="/students?view=accounts" className="flex min-h-11 items-center justify-self-start text-sm font-semibold text-primary">학생 관리에서 가입 안내 열기 →</Link>
     </section>}
     {tab===1&&!selected&&<div className="grid items-start gap-4 sm:grid-cols-2">
-      {([['가입 안내',['invite','guardian']],['출결',['attendance','correction']],['학습',['vocab','homework','online']],['추가 시안 · 자동 발송 없음',['check','again','overdue','absent','makeup','answer','weekly']]] as const).map(([title,items])=>
+      {([['가입 안내',['invite','guardian']],['출결',['attendance','correction']],['학습',['vocab','homework','online']],['재확인 시안 · 실제 발송은 숙제 문구 사용',['check','again']],['추가 시안 · 자동 발송 없음',['overdue','absent','makeup','answer','weekly']]] as const).map(([title,items])=>
         <section key={title} className={panel}><h2 className="mb-2 font-bold">{title}</h2>
           <div className="divide-y">{items.map(key=>{
             const external=key==='attendance'||key==='correction'||key==='online'
@@ -336,9 +336,9 @@ export function NoticeCenter({dispatch={},fallback=false,incomplete,until,showHi
           <p className={muted}>{triggers[kind]}</p>
 
           {(kind==='vocab')&&<>
-            <b className="mt-2">재시험 기본 기한</b>
+            <b className="mt-2">재시험 문구 예시 시각</b>
             <div className="flex flex-wrap items-center gap-2">수업일 기준 {deadline(kind)}</div>
-            <p className={muted}>실제 기한에 적용돼요. 한국 시간 · 주차별로 설정한 기한이 우선해요.</p>
+            <p className={muted}>제출과 복습에는 영향을 주지 않아요.</p>
           </>}
         </>}
       </section>
