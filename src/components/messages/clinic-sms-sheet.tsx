@@ -295,7 +295,7 @@ function ClinicDaySheet({children,date,classId,classNameLabel}: ClinicSmsProps) 
       const res = await fetch('/api/sms/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ targets, scheduledDate: buildScheduledDate() }),
+        body: JSON.stringify({ targets, clinic:true, scheduledDate: buildScheduledDate() }),
       })
       const results = await res.json()
       if (!res.ok || !Array.isArray(results) || results.length !== targets.length ||

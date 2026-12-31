@@ -101,6 +101,19 @@ beforeAll(async()=>{
 },90000)
 afterAll(async()=>db.close())
 
+it('delays only the chosen teacher channel and leaves the original event time unchanged',async()=>{
+  await db.exec('begin')
+  try{
+    await db.exec(`insert into course_notice_settings(teacher_id,scope,config) values
+      ('${teacher}','dispatch:absent','{"delay":30,"audience":"mother","paused":false}');
+      insert into lesson_notice_job(student_id,class_id,kind,source,event_key) values
+      ('${student}','${classId}','absent','${weekId}','test-delay'),
+      ('${student}','${classId}','makeup','${weekId}','test-delay');`)
+    const result=await db.query("select kind,extract(epoch from due_at-created_at)::int seconds from lesson_notice_job where event_key='test-delay' order by kind")
+    expect(result.rows).toEqual([{kind:'absent',seconds:1800},{kind:'makeup',seconds:0}])
+  }finally{await db.exec('rollback')}
+})
+
 it('applies every migration including both historical vocabulary changes, with no new version collisions',async()=>{
   const stamps=files.map(f=>f.split('_')[0])
   expect(stamps.filter((s,i)=>stamps.indexOf(s)!==i)).toEqual([])

@@ -33,21 +33,21 @@ const reasons:Record<string,string>={
   '3107':'카카오톡 미사용 또는 알림톡 차단',
   '3108':'발송 가능 시간 외 요청',
 }
-type Result = {status:string;reason?:string}
-type Receipt = {statusCode?:string}
+type Result = {status:string;reason?:string;deliveredAt?:string}
+type Receipt = {statusCode?:string;dateUpdated?:string}
 
 // Read only. Never alter the dispatch claim, even for a failed receipt.
-export async function signupReceipts(rows:Signup[],teacher:string){
+export async function signupReceipts(rows:Signup[],teacher:string,lookupDeliveryTime=false){
   const results=new Map<Signup,Result>()
   const lookup=new Map<string,Signup[]>()
   for(const row of rows){
     const [status,body]=row.detail.split('|')
     const mid=body?.split(' · ')[2]?.trim()
-    if(status==='delivered'||status==='failed'){
+    if(status==='delivered'&&(!lookupDeliveryTime||!mid)||status==='failed'){
       results.set(row,{status,...(status==='failed'?{reason:'접수 실패 · 솔라피 내역 확인'}:{})})
       continue
     }
-    results.set(row,{status:'unknown',reason:mid?'전달 결과 조회 불가':'메시지 ID 없음 · 솔라피 내역 확인'})
+    results.set(row,status==='delivered'?{status}:{status:'unknown',reason:mid?'전달 결과 조회 불가':'메시지 ID 없음 · 솔라피 내역 확인'})
     if(mid && /^[\w-]{1,100}$/.test(mid))lookup.set(mid,[...(lookup.get(mid)??[]),row])
   }
   const {SOLAPI_API_KEY:key,SOLAPI_API_SECRET:secret,VERCEL_ENV,COURSE_REVIEW_TEACHER_ID}=process.env
@@ -68,7 +68,7 @@ export async function signupReceipts(rows:Signup[],teacher:string){
         const status=solapiDeliveryStatus(code)
         if(!code || status==='unknown')continue
         for(const row of lookup.get(id)??[]){
-          results.set(row,status==='failed'?{status,reason:(reasons[code]??'솔라피 내역 확인')+' ('+code+')'}:{status})
+          results.set(row,status==='failed'?{status,reason:(reasons[code]??'솔라피 내역 확인')+' ('+code+')'}:status==='delivered'&&message?.dateUpdated?{status,deliveredAt:message.dateUpdated}:{status})
         }
       }
     }catch{
@@ -78,7 +78,7 @@ export async function signupReceipts(rows:Signup[],teacher:string){
   return results
 }
 
-export type SignupHistory = Record<string, {label:string; blocked:boolean; requestedAt:string}>
+export type SignupHistory = Record<string, {label:string; blocked:boolean; requestedAt:string;remind?:boolean;availableAt?:string}>
 
 export function currentSignupKey(row:Signup, person:Omit<Person,'id'>) {
   const [,role,suffix]=row.event_key.split(':')
