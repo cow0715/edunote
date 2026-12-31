@@ -3,7 +3,7 @@ import {sql} from 'drizzle-orm'
 import {koreanKakaoMobile} from '@/lib/course-kakao-phone'
 import {courseTransaction,rows,recordHold} from './course-transaction'
 
-type Kind='online'|'attendance'|'homework'|'vocab'
+type Kind='answer'|'attendance'|'homework'|'vocab'
 type Role='student'|'mother'|'father'
 type Candidate={
   sid:string;class_id:string;target:Role;lesson:string|null;joined_day:string|null;stage:number;archived_at:Date|null;end_date:string|null
@@ -45,9 +45,12 @@ export function resolveRecipients(teacher:string,kind:Kind,event:string,students
       join public.course_vocab_check q on q.test_id=n.test_id and q.student_id=n.student_id
       where n.test_id=${event} and t.is_active and n.delivery_status in ('pending','sending')
       and (n.delivery_status='pending' or jsonb_array_length(q.online_rounds)=n.round_number)`,
-    online:sql`select x.id student_id,w.class_id,w.start_date lesson,v.published_at happened,0 stage from public.course_online_vocab v
-      join public.vocab_test t on t.id=v.test_id join public.week w on w.id=t.week_id
-      cross join unnest(${ids}::uuid[]) x(id) where t.id=${event} and t.is_active and v.published_at is not null`,
+    answer:sql`select a.student_id,w.class_id,w.start_date lesson,h.created_at happened,0 stage
+      from public.course_activity a join public.week w on w.id=a.week_id
+      join public.course_notice_hold h on h.class_id=w.class_id and h.student_id=a.student_id
+        and h.kind='answer' and h.event_key=a.id::text and h.answer_status='sending'
+      where a.id=${event} and a.kind='question' and a.state='confirmed'
+        and nullif(btrim(a.staff_note),'') is not null and h.answer_version=a.updated_at`,
   }[kind]
   return courseTransaction({teacher},async ctx=>{
     const candidates=await rows<Candidate & {now:Date;instant:string}>(ctx,sql`
@@ -68,9 +71,9 @@ export function resolveRecipients(teacher:string,kind:Kind,event:string,students
     for(const r of candidates){
       const reason=eligibility(r,r.now,r.instant)
       if(record&&reason&&(r.target==='student'||r.phone?.trim())){
-        const channel=kind==='vocab'?'vocab':kind==='homework'?['homework','check','again'][r.stage]:'blocked'
-        const key=kind==='vocab'?event+':'+r.stage:kind==='homework'?event:[kind,event,revision,r.target].join(':')
-        const label=kind==='online'?'온라인 단어시험':kind==='vocab'?'단어 재시험':kind==='homework'?'숙제 확인':
+        const channel=kind==='answer'?'answer':kind==='vocab'?'vocab':kind==='homework'?['homework','check','again'][r.stage]:'blocked'
+        const key=kind==='answer'?event:kind==='vocab'?event+':'+r.stage:kind==='homework'?event:[kind,event,revision,r.target].join(':')
+        const label=kind==='answer'?'질문 답변':kind==='vocab'?'단어 재시험':kind==='homework'?'숙제 확인':
           (revision?'출결 정정':'등원')+' · '+(r.target==='mother'?'어머니':'아버지')
         await recordHold(ctx,r.class_id,r.sid,channel,key,label,reason)
       }

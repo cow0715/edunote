@@ -2,6 +2,7 @@
 import {afterEach,it,expect,vi} from 'vitest'
 import {cleanup,render,screen,fireEvent,waitFor} from '@testing-library/react'
 import {NoticeCenter} from '@/components/course/notice-center'
+import {copyFor,type Version} from '@/lib/talk-review'
 import {defaults} from '@/lib/notice-center'
 vi.mock('next/navigation',()=>({useRouter:()=>({refresh:vi.fn()})}))
 afterEach(cleanup)
@@ -118,4 +119,30 @@ it('refreshes dispatch independently from roster errors, retry and search',async
  expect(screen.getByText(/주간 학습 리포트 시뮬레이션/)).toBeTruthy()
  expect(screen.queryByText(/수신 확정|발송 확정/)).toBeNull()
  expect((await import('@/components/course/notice-actions')).setNoticePaused).not.toHaveBeenCalled()
+})
+
+it('edits attendance without leaving the gallery and keeps the existing sender visible',async()=>{
+  render(<NoticeCenter classes={[]} classId="all" base={defaults()} history={[]} connected canRead reviewEnabled dispatch={{attendance:{paused:false,configured:true}}}/>)
+  fireEvent.click(screen.getByRole('button',{name:'메시지 관리'}))
+  fireEvent.click(screen.getByRole('button',{name:/등원 안내.*기존 발송본/}))
+  expect(screen.getByText('발송 가능 · 기존 발송본')).toBeTruthy()
+  expect(screen.getByText('솔라피에서 기존 문구 찾기')).toBeTruthy()
+  const body=screen.getByLabelText('메시지 본문')
+  fireEvent.change(body,{target:{value:'#{학생명} 학생'}})
+  expect(await screen.findByText(/필수 변수를 넣어 주세요/)).toBeTruthy()
+  expect(screen.getByText('김민수 학생')).toBeTruthy()
+  expect(screen.getByRole('button',{name:'카카오 검수 요청'}).hasAttribute('disabled')).toBe(true)
+})
+
+it.each(['invite','guardian','homework','vocab'] as const)('offers previous versions without a manual apply button for %s',key=>{
+  const latest:Version={n:3,id:'T3',status:'APPROVED',copy:copyFor(defaults(),key),category:'003001',image:''}
+  const live={...latest,n:2,id:'T2',copy:{...latest.copy,content:'이전 발송 문구'}}
+  render(<NoticeCenter classes={[]} classId="all" base={defaults()} history={[]} connected canRead reviewEnabled
+    dispatch={{[key]:{paused:true}}} reviews={{[key]:{latest,approved:latest,live:latest,history:[live]}}}/>)
+  fireEvent.click(screen.getByRole('button',{name:'메시지 관리'}))
+  fireEvent.click(screen.getByRole('button',{name:/승인 완료/}))
+  expect(screen.getByText('발송 중지 · 적용본 v3')).toBeTruthy()
+  fireEvent.click(screen.getByText('이전 승인본으로 되돌리기'))
+  expect(screen.getByRole('button',{name:'v2로 되돌리기'})).toBeTruthy()
+  expect(screen.queryByRole('button',{name:'발송에 적용'})).toBeNull()
 })

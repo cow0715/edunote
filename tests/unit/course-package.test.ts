@@ -12,6 +12,27 @@ function fixture(size = 12) {
       layout:[{t:'stem',html:'<u>example</u>'}],explanation:{unit:String(i+1),answer:['②'],text:'해설'}}))}
 }
 describe('주차 모의고사 패키지',()=>{
+  it('선지판단의 번호 없는 풀이 단계와 번호가 있는 정답을 순서대로 표시한다',()=>{
+    const sample=fixture()
+    const rows=[
+      {no:null,role:'step',ko:{text:'주어진 글 → (C)'},why:{text:'대조 관계'}},
+      {role:'step',ko:{text:'(C) → (B) → (A)'},why:{text:'연결 근거'}},
+      {no:'②',correct:true,ko:{text:'(C) － (B) － (A)'}},
+    ]
+    Object.assign(sample.items[8].explanation,{reading_order:[
+      {id:'section',type:'section',page:19,questions:[9],title:'선지판단',children:[
+        {id:'judge',type:'judge',page:19,questions:[9],rows},
+      ]},
+    ]})
+    const pkg=parseCoursePackage(sample)
+    const html=renderToStaticMarkup(createElement(PackageReview,{question:pkg.items[8],tokens:pkg.tokens,assets:{},mine:1}))
+    expect(html).toContain('<h4>주어진 글 → (C)</h4><p>대조 관계</p>')
+    expect(html).toContain('<h4>(C) → (B) → (A)</h4><p>연결 근거</p>')
+    expect(html).toContain('data-correct="true"><b>②</b>')
+    expect(html).not.toMatch(/data-picked|null|<b>①/)
+    Object.assign(rows[0],{no:1})
+    expect(()=>parseCoursePackage(sample)).toThrow('rows.0')
+  })
   it.each([12,45])('%i문항의 OMR 자리 순서로 채점한다',size=>{
     const sample = fixture(size)
     sample.items.reverse()

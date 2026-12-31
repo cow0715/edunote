@@ -25,7 +25,7 @@ import {LessonGuide} from './lesson-guide'
 export type Student = {
   id:string; assignedTasks?:boolean; historical?:boolean; token?:string; homework:string; name:string; arrival?:Arrival; attendance:string; note:string|null
   mock:{title:string;assigned:boolean;score:string|null;retry:ReturnType<typeof mockRetryProgress>;answers:{answer:number;selected:number;type:string}[]}[]
-  vocab:{online?:boolean;active?:boolean;title:string;score:string|null;state:string;retry:boolean;missed:number[]
+  vocab:{active?:boolean;title:string;score:string|null;state:string;retry:boolean;missed:number[]
     rounds:{paper:boolean;total:number;correct:number;wrong:string[];pending:number}[]}[]
 }
 type Part='mock'|'vocab'|'attendance'
@@ -89,10 +89,10 @@ function Scores({row,part}:{row:Student;part:'mock'|'vocab'}){
   if(!row[part].length) return <ViewStatus>등록된 시험이 없습니다.</ViewStatus>
   if(part==='vocab') return <>{row.vocab.map((test,i)=><article className="grid min-w-0 gap-3 border-b border-[var(--share-line)] py-4 first:pt-0 last:border-0 [overflow-wrap:anywhere]" key={i}>
     <h3 className="font-semibold">{test.title}</h3>
-    <p>{test.score && (test.online?'최초 점수 ':'자가채점 ')+test.score+' · '}{test.state}</p>
+    <p>{test.score && '최초 점수 '+test.score+' · '}{test.state}</p>
     {!!test.missed.length&&<p>틀린 문항 · {test.missed.join(', ')}번</p>}
     {test.rounds.map((round,j)=><div key={j} className="border-t pt-2">
-      <p>{round.paper?'첫 시험':j?'재시험 '+j+'회':'온라인 시험'} · {round.correct} / {round.total}{round.pending>0&&' · 확인 중 '+round.pending+'개'}</p>
+      <p>{round.paper?'첫 시험':j?'재시험 '+j+'회':'확인시험'} · {round.correct} / {round.total}{round.pending>0&&' · 확인 중 '+round.pending+'개'}</p>
       {!!round.wrong.length&&<p className="text-muted-foreground">오답 · {round.wrong.join(', ')}</p>}
     </div>)}
   </article>)}</>

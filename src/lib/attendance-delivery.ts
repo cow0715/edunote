@@ -1,4 +1,5 @@
 import {finishAttendance} from './services/lesson-receipts'
+import {operationalTemplate} from './operational-delivery'
 import 'server-only'
 import { noticeRecipients } from './notice-recipients'
 import { after } from 'next/server'
@@ -37,9 +38,11 @@ export async function dispatchAttendance({id,revision,previous}:Event){
   let outcome='unknown'
   try{
     const {SOLAPI_API_KEY:key,SOLAPI_API_SECRET:secret,SOLAPI_KAKAO_PF_ID:pfId,COURSE_REVIEW_TEACHER_ID:teacher}=process.env
-    const templateId=revision?process.env.SOLAPI_ATTENDANCE_CORRECTION_TEMPLATE_ID:process.env.SOLAPI_ATTENDANCE_TEMPLATE_ID
+    const legacy=revision?process.env.SOLAPI_ATTENDANCE_CORRECTION_TEMPLATE_ID:process.env.SOLAPI_ATTENDANCE_TEMPLATE_ID
     if(!lessonDispatchEnabled()||process.env.VERCEL_ENV!=='production'||process.env.COURSE_ATTENDANCE_RELEASE!=='approved'||
-      !key||!secret||!pfId||!templateId||!teacher){outcome='disabled';return}
+      !key||!secret||!pfId||!teacher){outcome='disabled';return}
+    const templateId=await operationalTemplate(revision?'correction':'attendance',legacy)
+    if(!templateId){outcome='disabled';return}
     const [group,person]=await Promise.all([
       db.from('class').select('name').eq('id',row.class_id).eq('teacher_id',teacher).is('archived_at',null).maybeSingle(),
       db.from('student').select('name,phone,mother_phone,father_phone').eq('id',row.student_id).eq('teacher_id',teacher).maybeSingle(),

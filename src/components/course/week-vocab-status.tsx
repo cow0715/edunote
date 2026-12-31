@@ -9,7 +9,7 @@ import { retryDeliveryLabels } from '@/lib/course-retry-delivery'
 
 export const labels = {
   review:'조교 확인 중', retry:'재시험 대상', retryOpen:'재시험 응시 중',
-  open:'온라인시험 응시 중', ready:'온라인시험 대기', absent:'자가채점 미입력', passed:'통과',
+  open:'응시 중', ready:'응시 대기', absent:'자가채점 미입력', passed:'통과',
 } as const
 
 export function stage(saved:boolean, rounds:QuizRound[], marks:SelfMark[]):keyof typeof labels {
@@ -66,7 +66,7 @@ export async function WeekVocabStatus({classId,weekId,assistant=false,archived=f
           return <li key={id} className="py-4">
             <div className="flex items-center justify-between gap-2"><b>{name}</b><strong className="rounded-full bg-secondary px-2.5 py-1 text-xs">{labels[state]}</strong></div>
             {marks && <p className="mt-1 text-xs text-muted-foreground">자가채점 {marks.filter(m=>!m.missed).length}/{marks.length}
-              {round && ' · '+(rounds.length===1?(round[0]?.paper?'첫 시험':'온라인시험'):'재시험 '+(rounds.length-1)+'회')}
+              {round && ' · '+(rounds.length===1?(round[0]?.paper?'첫 시험':'확인시험'):'재시험 '+(rounds.length-1)+'회')}
               {state==='review' && ' · 판정 대기 '+round?.filter(item=>item.verdict==='review').length+'개'}</p>}
             {notice && <details className="mt-2 rounded-xl bg-muted px-3 text-sm">
               <summary className="min-h-11 cursor-pointer content-center font-semibold">재시험 알림톡 · {retryDeliveryLabels[notice.delivery_status as keyof typeof retryDeliveryLabels] ?? retryDeliveryLabels.preview}</summary>

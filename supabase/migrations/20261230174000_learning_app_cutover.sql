@@ -5,6 +5,8 @@ begin;
 do $$
 begin
   if not has_column_privilege('edunote_app','public.course_homework_sheet','completed','UPDATE')
+    or not exists (select 1 from information_schema.columns where table_schema='public'
+      and table_name='course_notice_hold' and column_name='answer_version' and data_type='timestamp with time zone')
     or not has_column_privilege('edunote_app','public.course_attempt','answers','INSERT')
     or not has_column_privilege('edunote_app','public.course_vocab_retry_notice','delivery_status','UPDATE')
     or not exists (select 1 from pg_policies where schemaname='public'
@@ -54,6 +56,10 @@ $$;
 revoke all on function public.authenticate_student_qr(uuid,text,text,text,text,text)
   from public,anon,authenticated,service_role;
 grant execute on function public.authenticate_student_qr(uuid,text,text,text,text,text) to edunote_app;
+drop trigger if exists capture_answer_version on public.course_notice_hold;
+drop function if exists public.capture_answer_version();
+drop trigger if exists paper_vocab_submission_guard on public.course_vocab_check;
+drop function if exists public.guard_paper_vocab_submission();
 drop trigger if exists online_vocab_finish on public.course_online_attempt;
 drop trigger if exists online_vocab_guard on public.course_online_vocab;
 drop trigger if exists online_vocab_check_guard on public.course_vocab_check;

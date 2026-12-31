@@ -1,3 +1,5 @@
+import {awaitingApplication,compatibleVersion,liveVersion} from '@/lib/talk-application'
+import {appliedTemplate,isOperational,type DraftMap} from '@/lib/operational-talk'
 import {createHash} from 'node:crypto'
 import {channelKeys,dispatchKey,type DispatchMap} from '@/lib/notice-dashboard'
 import {directPortalEnabled} from '@/lib/direct-portal'
@@ -14,9 +16,8 @@ export async function NoticePage({requested,showHistory,until}:{requested?:strin
   const classId=classes.find(c=>c.id===requested)?.id??'all'
   const ids=classes.filter(c=>classId==='all'||classId===c.id).map(c=>c.id)
   const cutoff=until&&/^\d{4}-\d{2}-\d{2}$/.test(until)&&Number.isFinite(Date.parse(until))?until+'T23:59:59.999999+09:00':null
-  const holds=db.from('course_notice_hold').select('id,class_id,student_id,kind,event_key,detail,created_at,blocked_reason').in('class_id',ids).order('created_at',{ascending:false}).limit(300)
+  const holds=db.from('course_notice_hold').select('id,class_id,student_id,kind,event_key,detail,created_at,blocked_reason,answer_status').in('class_id',ids).order('created_at',{ascending:false}).limit(300)
   const arrivals=db.from('attendance_delivery').select('attendance_id,revision,recipient,state,created_at,attendance!inner(class_id,student_id)').in('attendance.class_id',ids).order('created_at',{ascending:false}).limit(300)
-  const online=db.from('course_online_notice').select('student_id,test_id,status,updated_at,course_online_vocab!inner(vocab_test!inner(title,week!inner(class_id)))').in('course_online_vocab.vocab_test.week.class_id',ids).order('updated_at',{ascending:false}).limit(300)
   const sms=db.from('message_log')
     .select('id,student_id,week_id,sent_at,status,message_type,student!inner(teacher_id),'+(classId==='all'?'week(class_id)':'week!inner(class_id)'))
     .eq('student.teacher_id',teacher).order('sent_at',{ascending:false}).limit(300)
@@ -25,16 +26,14 @@ export async function NoticePage({requested,showHistory,until}:{requested?:strin
     sms.lte('sent_at',cutoff)
     holds.lte('created_at',cutoff)
     arrivals.lte('created_at',cutoff)
-    online.lte('updated_at',cutoff)
   }
-  const [students,settings,logs,weeks,texts,arrivalRows,onlineRows]=await Promise.all([
+  const [students,settings,logs,weeks,texts,arrivalRows]=await Promise.all([
     db.from('student').select('id,name,phone,mother_phone,father_phone').eq('teacher_id',teacher),
     db.from('course_notice_settings').select('scope,config').eq('teacher_id',teacher).not('scope','like','asset:%'),
     ids.length?holds:{data:[],error:null},
     ids.length?db.from('week').select('id,class_id').in('class_id',ids):{data:[],error:null},
     sms.returns<{id:string;student_id:string;sent_at:string;status:string;message_type:string|null;week:{class_id:string}|null}[]>(),
     ids.length?arrivals:{data:[],error:null},
-    ids.length?online:{data:[],error:null},
   ])
   if(students.error||settings.error||logs.error||weeks.error)throw students.error||settings.error||logs.error||weeks.error
   const base=settings.data.find(r=>r.scope==='all')?.config??defaults()
@@ -68,6 +67,7 @@ export async function NoticePage({requested,showHistory,until}:{requested?:strin
   ])
   const history:Held[]=logs.data.map(r=>{
     const entry:Held={classId:r.class_id,id:r.id,name:name(r.student_id),kind:r.kind,detail:r.detail,date:r.created_at,status:'승인 대기'}
+    if(r.kind==='answer'&&r.answer_status)entry.status=r.answer_status
     if(r.kind==='invite'&&r.event_key.startsWith('signup-v1:')){
       const result=receipts.get(r)
       entry.status=result?.status??'unknown'
@@ -103,13 +103,6 @@ export async function NoticePage({requested,showHistory,until}:{requested?:strin
     history.push({id:group+':'+history.length,group,studentId:a.student_id,classId:a.class_id,name:name(a.student_id),
       kind:row.revision?'correction':'arrival',detail,status:row.state,date:row.created_at})
   }
-  for(const row of onlineRows.data??[]){
-    const test=(row.course_online_vocab as unknown as {vocab_test:{title:string;week:{class_id:string}}})?.vocab_test
-    if(!test?.week||!ids.includes(test.week.class_id))continue
-    if(row.status==='skipped'&&logs.data.some(l=>l.student_id===row.student_id&&l.event_key==='online:'+row.test_id+':0:student'))continue
-    history.push({id:'online:'+row.test_id+':'+row.student_id,studentId:row.student_id,classId:test.week.class_id,
-      name:name(row.student_id),kind:'online',detail:test.title,date:row.updated_at,status:row.status})
-  }
   for(const row of texts.data??[]){
     const detail=row.message_type==='mock_exam_report'?'모의고사 리포트':row.message_type==='report_card'?'성적표':'일반·클리닉 문자'
     const group=classes.find(g=>g.id===row.week?.class_id)
@@ -142,6 +135,7 @@ export async function NoticePage({requested,showHistory,until}:{requested?:strin
   }
   history.sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))
   const reviews:Reviews=Object.fromEntries(settings.data.filter(r=>r.scope.startsWith('review:')).map(r=>[r.scope.slice(7),r.config]))
+  const drafts:DraftMap=Object.fromEntries(settings.data.filter(r=>r.scope.startsWith('draft:')).map(r=>[r.scope.slice(6),r.config]))
   const canRead=teacher===process.env.COURSE_REVIEW_TEACHER_ID
   const reviewEnabled=process.env.COURSE_ALIMTALK_REVIEW_RELEASE==='approved'&&canRead
   const env=process.env
@@ -149,28 +143,25 @@ export async function NoticePage({requested,showHistory,until}:{requested?:strin
   const dispatch:DispatchMap={}
   for(const key of channelKeys){
     const paused=settings.data.find(r=>r.scope===dispatchKey(key))?.config?.paused===true
-    const external=key==='online'?env.SOLAPI_ONLINE_VOCAB_TEMPLATE_ID:key==='attendance'?env.SOLAPI_ATTENDANCE_TEMPLATE_ID:key==='correction'?env.SOLAPI_ATTENDANCE_CORRECTION_TEMPLATE_ID:undefined
+    const legacy=key==='attendance'?env.SOLAPI_ATTENDANCE_TEMPLATE_ID:key==='correction'?env.SOLAPI_ATTENDANCE_CORRECTION_TEMPLATE_ID:undefined
+    const external=isOperational(key)?appliedTemplate(key,reviews[key],env.SOLAPI_KAKAO_PF_ID,legacy):undefined
     let unavailable:string|undefined
     if(!canRead||!connected)unavailable='채널 연결 필요'
     else if(env.VERCEL_ENV!=='production')unavailable='운영 전용'
-    else if(key==='attendance'||key==='correction'||key==='online'){
+    else if(isOperational(key)){
       if(!external)unavailable='템플릿 연결 필요'
-      else if(key==='online'?env.ONLINE_VOCAB_RELEASE!=='approved'||env.COURSE_ALIMTALK_RELEASE!=='approved':
-        env.COURSE_ATTENDANCE_RELEASE!=='approved'||!lessonDispatchEnabled())unavailable='운영 승인 필요'
+      else if((key!=='answer'&&env.COURSE_ATTENDANCE_RELEASE!=='approved')||!lessonDispatchEnabled())unavailable='운영 승인 필요'
     }else{
       const signup=key==='invite'||key==='guardian'
-      const v=reviews[key]?.latest
-      const origin=key==='guardian'?'https://parent.chujihye.com':'https://student.chujihye.com'
-      if(!v?.id||v.status!=='APPROVED'||reviews[key]?.approved?.id!==v.id)unavailable='검수 확인 필요'
-      else if(v.channel!==env.SOLAPI_KAKAO_PF_ID||v.origin!==origin||(signup?
-        v.copy.url!==origin+'/login'||v.copy.format!=='plain'||v.copy.content.includes('#{'):
-        v.n<2||v.copy.url!=='#{이동경로}'))unavailable='템플릿 확인 필요'
+      const v=liveVersion(key,reviews[key])
+      if(!v)unavailable=awaitingApplication(key,reviews[key])?'승인본 확인 중':'검수 확인 필요'
+      else if(!compatibleVersion(key,v,env.SOLAPI_KAKAO_PF_ID))unavailable='템플릿 확인 필요'
       else if(signup?!directPortalEnabled||env.COURSE_SIGNUP_ALIMTALK_RELEASE!=='approved':!lessonDispatchEnabled())unavailable='운영 승인 필요'
     }
-    dispatch[key]={paused,unavailable,configured:!!external}
+    dispatch[key]={paused,unavailable,configured:isOperational(key)?!!external:!!liveVersion(key,reviews[key])}
   }
-  return <NoticeCenter dispatch={dispatch} until={cutoff?until:undefined} fallback={env.COURSE_ATTENDANCE_SMS_RELEASE==='approved'&&!!env.SOLAPI_SENDER}
-    incomplete={!!arrivalRows.error||!!onlineRows.error} lessonsEnabled={canRead&&lessonDispatchEnabled()} showHistory={showHistory} reviews={reviews} canRead={canRead} reviewEnabled={reviewEnabled} smsError={!!texts.error} classId={classId} classes={classes} overrides={overrides}
+  return <NoticeCenter drafts={drafts} dispatch={dispatch} until={cutoff?until:undefined} fallback={env.COURSE_ATTENDANCE_SMS_RELEASE==='approved'&&!!env.SOLAPI_SENDER}
+    incomplete={!!arrivalRows.error} lessonsEnabled={canRead&&lessonDispatchEnabled()} showHistory={showHistory} reviews={reviews} canRead={canRead} reviewEnabled={reviewEnabled} smsError={!!texts.error} classId={classId} classes={classes} overrides={overrides}
     reportStudents={students.data.map(s=>({id:s.id,name:s.name})).sort((a,b)=>a.name.localeCompare(b.name,'ko'))} base={base} history={history.slice(0,300)}
     connected={connected}/>
 }

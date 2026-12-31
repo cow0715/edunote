@@ -1,7 +1,8 @@
 import 'server-only'
 import {savePaper} from '@/lib/services/learning-grade'
 import { createServiceClient } from '@/lib/supabase/service'
-import { confirmationRound, sourceWords, type SourceItem } from '@/lib/course-vocab-quiz'
+import { notifyVocabRetry } from './vocab-quiz'
+import { paperResult, sourceWords, type SourceItem } from '@/lib/course-vocab-quiz'
 import { prepareVocabPhoto, type VocabTestItemForGrading } from '@/lib/vocab-photo'
 import { gradeVocabResponses } from '@/lib/llm/vocab'
 
@@ -63,9 +64,13 @@ async function submit(form: FormData, student: string, week: string, test: strin
   // The composite primary key also protects simultaneous submissions on different instances.
   const saved = await savePaper({
     test_id: test, student_id: student, marked_items: marked,
-    online_rounds: [confirmationRound(sourceWords(items as unknown as SourceItem[]), marked)],
+    online_rounds: [paperResult(sourceWords(items as unknown as SourceItem[]), marked)],
   })
   if (saved.error?.code === '23505') throw Error(submitted)
   if (saved.error) throw Error('결과 저장을 확인하지 못했어요. 시험 화면에서 제출 상태를 확인해 주세요.')
-  return '채점이 끝났어요. 이어서 확인시험을 풀어 주세요.'
+  if(marked.some(item=>item.missed)){
+    notifyVocabRetry(test,student)
+    return '채점이 끝났어요. 틀린 단어만 다시 풀어 주세요.'
+  }
+  return '모두 맞혔어요. 단어시험을 통과했습니다.'
 }

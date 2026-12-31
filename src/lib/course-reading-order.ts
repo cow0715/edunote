@@ -18,10 +18,12 @@ const rich = z.object({text:z.string().optional(),segments:segments.optional()})
 const entry = rich.extend({ no:z.string().optional(), question:z.number().optional(),answer:z.string().optional(),
   box:box.optional(),key:z.string().optional(),correct:z.boolean().optional(),en:rich.optional(),ko:rich.optional(),why:rich.optional(),
 }).catchall(z.json())
+// 풀이 단계는 선지 번호가 없어 조판기가 no를 null로 내보낼 수 있다.
+const rowEntry = entry.extend({ no:z.string().nullish().transform(no => no ?? undefined) })
 const base = rich.extend({id:z.string(),type:z.enum(['heading','stem','paragraph','section','box','footnote','choices','answer','table','chips','fx_table','judge','solution']),
   page:z.number().int().positive(),questions:z.array(z.number().int()),role:z.string().optional(),title:z.string().optional(),
   layout:z.string().optional(),marker:z.string().optional(),box:box.optional(),items:z.array(entry).optional(),
-  columns:z.array(z.string()).optional(),rows:z.array(z.union([z.array(rich),entry])).optional(),
+  columns:z.array(z.string()).optional(),rows:z.array(z.union([z.array(rich),rowEntry])).optional(),
   fx_line:z.object({formula:rich,arrow:z.string(),answer:z.string()}).optional(),
   head:rich.optional(),reasons:z.array(rich).optional(),
 }).catchall(z.json())

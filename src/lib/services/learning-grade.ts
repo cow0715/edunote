@@ -5,19 +5,9 @@ import {SaveError} from '@/lib/db/errors'
 import type {TeacherTransaction} from '@/lib/db/transaction'
 import {roundStatus,type QuizRound} from '@/lib/course-vocab-quiz'
 import type {CourseItem} from '@/lib/course-exam'
-import {displayed,type Item} from '@/app/course/online/model'
 import {courseTransaction,recordHold,rows} from './course-transaction'
 import {allowed,type WeekPolicy} from '@/lib/week-policy'
 import {lockWeek} from './week-save'
-
-export function onlineResult(items:Item[],answers:string[],verdicts:boolean[]){
-  if(!items.length||items.length!==answers.length||items.length!==verdicts.length||
-    verdicts.some(v=>typeof v!=='boolean'))throw new SaveError('채점 결과를 확인해 주세요.')
-  const marks=items.map(({id},i)=>({id,number:i+1,missed:!verdicts[i]}))
-  const round:QuizRound=items.map((item,i)=>({id:item.id,word:item.retryWord,meaning:item.retryMeaning,
-    answer:displayed(item,answers[i]),verdict:verdicts[i]?'correct':'wrong'}))
-  return {marks,round}
-}
 
 async function recordRetry(ctx:TeacherTransaction,test:string,student:string,round:QuizRound){
   if(roundStatus(round,0)!=='retry')return false
@@ -35,22 +25,6 @@ async function recordRetry(ctx:TeacherTransaction,test:string,student:string,rou
   if(!result.rows.length)return false
   await recordHold(ctx,source.class_id,student,'vocab',test+':1',source.title+' · 오답 '+wrong+'개')
   return true
-}
-
-export function finishOnline(test:string,student:string,lease:string,verdicts:boolean[]){
-  return courseTransaction({student},async ctx=>{
-    const [paper]=await rows<{items:Item[];answers:string[]}>(ctx,sql`
-      select p.items,a.answers from public.course_online_attempt a join public.course_online_vocab p using(test_id)
-      where a.test_id=${test} and a.student_id=${student} and a.lease=${lease} and a.status='grading'
-      and p.published_at is not null for update of a`)
-    if(!paper)return false
-    const {marks,round}=onlineResult(paper.items,paper.answers,verdicts)
-    await ctx.tx.execute(sql`update public.course_online_attempt set status='graded',updated_at=now(),lease=null,
-      verdicts=${JSON.stringify(verdicts)}::jsonb where test_id=${test} and student_id=${student} and lease=${lease}`)
-    await ctx.tx.execute(sql`insert into public.course_vocab_check(test_id,student_id,marked_items,online_rounds)
-      values(${test},${student},${JSON.stringify(marks)}::jsonb,${JSON.stringify([round])}::jsonb)`)
-    return recordRetry(ctx,test,student,round)
-  })
 }
 
 export function finishFailedQuiz(test:string,student:string,revision:number,round:QuizRound){
@@ -93,7 +67,7 @@ export function correctKey(classId:string,week:string,exam:string,before:CourseI
   })
 }
 
-// Serialise paper submission, publication and replacement on the same test row.
+// Serialise paper submission and replacement on the same test row.
 async function lockTest(ctx:TeacherTransaction,test:string){
   const result=await ctx.tx.execute(sql`select id from public.vocab_test where id=${test} and is_active for update`)
   if(!result.rows.length)throw new SaveError('현재 시험을 다시 확인해 주세요.',409)
@@ -111,25 +85,10 @@ export function savePaper(row:{test_id:string;student_id:string;marked_items:unk
       and c.archived_at is null and cs.student_id=${student} and cs.left_at is null and cs.joined_at<=now()
       and w.start_date between (cs.joined_at at time zone 'Asia/Seoul')::date and (now() at time zone 'Asia/Seoul')::date for share of cs`)
     if(!lesson||!allowed(lesson.course_policy,'vocab'))throw new SaveError('입력 설정과 수강 상태를 확인해 주세요.',409)
-    if((await rows(ctx,sql`select test_id from public.course_online_vocab where test_id=${test}`)).length)
-      throw new SaveError('온라인 시험 설정을 확인해 주세요.',409)
     const marks=JSON.stringify(row.marked_items),rounds=JSON.stringify(row.online_rounds)
     const result=await ctx.tx.execute(sql`insert into public.course_vocab_check(test_id,student_id,marked_items,online_rounds)
       values(${test},${student},${marks}::jsonb,${rounds}::jsonb) on conflict do nothing returning test_id`)
+    if(result.rows.length&&row.online_rounds.length)await recordRetry(ctx,test,student,row.online_rounds[0])
     return {error:result.rows.length?null:{code:'23505',message:'이미 제출했습니다.'}}
-  })
-}
-export function saveOnlinePaper(classId:string,test:string,revision:string|null,change:{mode:string;items:Item[]}|{rules:string|null}){
-  return courseTransaction({classId},async ctx=>{
-    await lockTest(ctx,test)
-    if((await rows(ctx,sql`select test_id from public.course_vocab_check where test_id=${test} limit 1`)).length)return false
-    const result=await ctx.tx.execute('rules' in change?sql`update public.course_online_vocab set
-      published_at=now(),revision=gen_random_uuid(),grading_rules=${change.rules}
-      where test_id=${test} and revision=${revision} and published_at is null returning test_id`:
-      revision?sql`update public.course_online_vocab set mode=${change.mode},items=${JSON.stringify(change.items)}::jsonb,revision=gen_random_uuid()
-      where test_id=${test} and revision=${revision} and published_at is null returning test_id`:
-      sql`insert into public.course_online_vocab(test_id,mode,items) values(${test},${change.mode},${JSON.stringify(change.items)}::jsonb)
-      on conflict do nothing returning test_id`)
-    return result.rows.length===1
   })
 }

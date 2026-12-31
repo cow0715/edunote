@@ -5,9 +5,9 @@ export const channels={
   guardian:['보호자 가입 안내','미가입 보호자 · 직접 발송'],
   attendance:['등원 안내','인증한 보호자 · QR 출석 또는 수동 요청'],
   correction:['출결 정정','기존 안내 대상 보호자 · 직접 요청'],
+  answer:['질문 답변','학생 · 강사가 첫 답변을 등록하면'],
   vocab:['단어 재시험','학생 · 재시험 확정 시'],
   homework:['숙제 미완료','학생 · 최초 확인 및 재확인 시'],
-  online:['온라인 단어시험','학생 · 시험 공개 후 직접 요청'],
 } as const
 export type Channel=keyof typeof channels
 export type DispatchInfo={paused:boolean;unavailable?:string;configured?:boolean}
@@ -20,7 +20,6 @@ export function noticeTitle(h:Held){
   if(h.kind==='blocked')return h.detail.split(' · ')[0]
   if(h.kind==='arrival')return '등원 안내'
   if(h.kind==='correction')return '출결 정정'
-  if(h.kind==='online')return '온라인 단어시험'
   return events[h.kind][0]
 }
 export const isHeld=(h:Held)=>['승인 대기','blocked','skipped','no_phone','no_config','superseded','paused'].includes(h.status)

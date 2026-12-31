@@ -46,6 +46,41 @@ function selectTab(name: string) {
 }
 
 describe('학생과 학부모 메뉴',()=>{
+  it('숙제만 있는 최신 주차를 건너뛰고 단어 0점도 성적으로 선택하며 직접 선택을 유지한다',()=>{
+    const weeks=[3,2,1].map(n=>({value:String(n),label:n+'주차 · 2026-10-0'+n,resources:false}))
+    const metric={correct:0,total:5,classRate:null}
+    setup({audience:'student',initialTab:'score',courseExam:{weekIds:[],wrong:0},portalHome:{
+      weeks,readerKey:'test',allowAuto:false,secondary:null,footer:null,
+      metrics:[{weekId:'1',mock:metric},{weekId:'2',vocab:metric},{weekId:'3',homework:metric}]}})
+    const week=(n:number)=>screen.getByRole('button',{name:n+'주차 · 2026-10-0'+n})
+    expect(week(2).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(week(3))
+    expect(week(3).getAttribute('aria-pressed')).toBe('true')
+  })
+  it('단어 추이에 최초 성적과 해당 주차의 마지막 통과 결과를 함께 표시한다',()=>{
+    const data=getShareDesignSample('october')
+    const weekId=data.weeks[0].id
+    const metrics=[{weekId,vocab:{correct:0,total:5,classRate:null},vocabResult:'온라인 확인시험 통과 · 5 / 5'}]
+    setup({data,audience:'student',initialTab:'analysis',courseExam:{weekIds:[weekId],wrong:0},portalHome:{
+      weeks:[{value:weekId,label:'1주차',resources:false}],metrics,readerKey:'test',allowAuto:false,secondary:null,footer:null}})
+    screen.getByText(/온라인 확인시험 통과 · 5 \/ 5/)
+    screen.getByText('0%')
+  })
+  it('성적이 없는 학생은 기록에서 최근 출결을 먼저 확인하고 출결 전체를 연다',()=>{
+    const data=getShareDesignSample('october')
+    data.attendance=[{id:'a',class_id:'c',date:'2026-12-30',scanned_at:'2026-12-30T04:40:00Z',status:'present'}]
+    setup({data,audience:'student',initialTab:'analysis',courseExam:{wrong:0,weekIds:[],hasResults:false},
+      coursePanels:{analysis:<p>첫 답안 안내</p>}})
+    const recent=screen.getByRole('region',{name:'최근 출결'})
+    expect(recent.textContent).toContain('등원 13:40')
+    expect(recent.compareDocumentPosition(screen.getByText('첫 답안 안내')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(within(recent).getByRole('button',{name:'출결 전체 보기'}))
+    expect(screen.getByText('날짜별 기록')).toBeTruthy()
+  })
+  it('성적이 있는 학생은 기존 분석 화면을 유지한다',()=>{
+    setup({audience:'student',initialTab:'analysis',courseExam:{wrong:0,weekIds:[],hasResults:true}})
+    expect(screen.queryByRole('region',{name:'최근 출결'})).toBeNull()
+  })
   it('학생은 전체에서 출결을 확인하고 전체로 돌아가며 질문과 자료실도 연다',()=>{
     const onResources=vi.fn()
     setup({audience:'student',initialTab:'menu',onResources,portalHome:{
@@ -62,6 +97,8 @@ describe('학생과 학부모 메뉴',()=>{
     expect(screen.getByText('클리닉 신청')).toBeTruthy()
     fireEvent.click(screen.getByRole('button',{name:'시험'}))
     expect(screen.getByRole('heading',{level:1,name:'시험'})).toBeTruthy()
+    fireEvent.click(screen.getByRole('button',{name:'전체로 돌아가기'}))
+    expect(screen.getByText('클리닉 신청')).toBeTruthy()
   })
   it('학부모 홈에서 주간기록과 출결로 바로 이동한다',()=>{
     setup({audience:'parent',portalHome:{readerKey:'',allowAuto:false,secondary:null,footer:null,

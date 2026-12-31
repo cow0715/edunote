@@ -199,7 +199,7 @@ export const QuestionCard = memo(function QuestionCard({
   const hasChoiceRates = q.choice_rates && q.choice_rates.some((r) => r != null)
 
   return (
-    <div className="rounded-panel bg-card overflow-hidden">
+    <div className="min-w-0 rounded-panel bg-card overflow-hidden [overflow-wrap:anywhere]">
       {/* 헤더 */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3 pb-2">
         <div className="flex min-w-0 flex-1 basis-44 flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
@@ -301,14 +301,15 @@ export const QuestionCard = memo(function QuestionCard({
               return (
                 <div
                   key={i}
-                  className={`flex items-start gap-2 rounded-xl px-3 py-1.5 text-sm transition-colors ${
+                  data-bank-choice=""
+                  className={`flex min-w-0 items-start gap-2 rounded-xl px-3 py-1.5 text-sm transition-colors ${
                     isAnswer ? 'bg-blue-50 text-blue-700 font-medium' : 'text-gray-600'
                   }`}
                 >
-                  <span className="shrink-0 break-words">{bankChoiceText(c)}</span>
+                  <span className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{bankChoiceText(c).replace(/^([①-⑤]) +/, '$1\u00a0')}</span>
                   {/* 선지별 선택률 */}
                   {hasChoiceRates && q.choice_rates?.[i] != null && (
-                    <span className={`ml-auto text-[11px] shrink-0 ${isAnswer ? 'text-[var(--share-blue-deep)] font-semibold' : 'text-muted-foreground'}`}>
+                    <span data-choice-rate="" className={`shrink-0 text-xs tabular-nums ${isAnswer ? 'text-[var(--share-blue-deep)] font-semibold' : 'text-muted-foreground'}`}>
                       {q.choice_rates[i]}%
                     </span>
                   )}

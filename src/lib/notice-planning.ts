@@ -51,7 +51,7 @@ export function validOrigin(value:string){
 
 export type PlanMember=Pick<Member,'id'|'name'|'classIds'|'phone'|'status'|'guardians'>
 export function noticePlan(classes:{id:string;name:string}[],members:PlanMember[],base:Config,overrides:Record<string,Config>,now:Date,dispatch:DispatchMap={}){
-  const channels=(['homework','vocab'] as const).map(key=>{
+  const channels=(['homework','vocab','answer'] as const).map(key=>{
     const info=dispatch[key]
     const status=!info?'설정 확인 필요':info.paused?'중지됨'+(info.unavailable?' · '+info.unavailable:''):
       info.unavailable?'발송 불가 · '+info.unavailable:'사용 중 · 발생 시 자격 확인'
@@ -67,7 +67,7 @@ export function noticePlan(classes:{id:string;name:string}[],members:PlanMember[
       const r=cfg.rules[kind]
       if(kind==='invite'||(!r.parent&&!r.student))continue
       if(kind!=='weekly'){
-        const channel=kind==='vocab'?channels[1]:['homework','check','again'].includes(kind)?channels[0]:null
+        const channel=kind==='answer'?channels[2]:kind==='vocab'?channels[1]:['homework','check','again'].includes(kind)?channels[0]:null
         const actual=channel?'학생만 · '+channel.status:'시뮬레이션 전용 · 자동 발송 미구현'
         conditional.push({actual,classId:group.id,group:group.name,kind,audience:[r.student?'학생':'',r.parent?'학부모':''].filter(Boolean).join(' · '),
           timing:(r.time?'발생 후 첫 '+r.time:'발생 즉시')+(cfg.quiet?' · 야간은 오전 8시':'')})

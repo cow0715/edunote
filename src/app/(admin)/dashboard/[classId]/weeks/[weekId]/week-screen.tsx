@@ -173,12 +173,12 @@ export default function WeekDetailPage({ params, view = 'home' }: { view?: 'home
               <CoursePanel classId={classId} weekId={weekId} tab="work" />
             </div>}
             {!recording && <TabsContent value="basic" forceMount className="data-[state=inactive]:hidden mx-auto max-w-3xl space-y-2">
-              {!legacy&&activeTab==='basic'&&<section className="grid gap-3 rounded-panel bg-card p-5 text-sm">
-                <h2 className="font-semibold">이번 주 준비 현황</h2>
+              {!legacy&&activeTab==='basic'&&<details className="rounded-panel bg-card px-5 py-2 text-sm open:space-y-3 open:pb-5">
+                <summary className="min-h-12 cursor-pointer content-center text-base font-bold">이번 주 준비 현황</summary>
                 <CoursePanel classId={classId} weekId={weekId} tab="prep"/>
                 <p>숙제 · {editedTasks?'변경사항 미저장':taskList(week)?taskList(week).split('\n').length+'개 항목 설정 완료':'기본 5일 기록지'}</p>
                 <Button variant="secondary" className="min-h-11" onClick={()=>document.getElementById("weekly-tasks")?.focus()}>숙제 설정</Button>
-              </section>}
+              </details>}
               <form onSubmit={handleSubmit(onSubmit)}>
                 <fieldset className="min-w-0 space-y-3" disabled={updateWeek.isPending}>
                 {basicError && <AlertMessage className="text-sm text-[var(--share-red-deep)]">{basicError} · 입력은 유지됩니다.</AlertMessage>}

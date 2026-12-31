@@ -29,12 +29,7 @@ export async function replaceVocabTest(context: TeacherTransaction, weekId: stri
   const sameSelection=previous.length===items.length && previous.every((item,index)=>
     item.vocab_word_id===items[index].wordId && (item.vocab_word_variant_id??null)===(items[index].variantId??null)
     && (item.prompt_source??'word')===items[index].promptSource && (item.prompt_text??'')===items[index].promptText)
-  if((await tx.execute(sql`select to_regclass('public.course_online_vocab') as name`)).rows[0]?.name){
-    await tx.execute(sql`select id from public.vocab_test where week_id=${weekId} and is_active order by id for update`)
-    if((await tx.execute(sql`select t.id from public.vocab_test t join public.course_online_vocab p on p.test_id=t.id
-      where t.week_id=${weekId} and t.is_active and p.published_at is not null`)).rows.length)
-      throw new SaveError('공개된 온라인 시험은 교체할 수 없습니다.',409)
-  }
+  await tx.execute(sql`select id from public.vocab_test where week_id=${weekId} and is_active order by id for update`)
   const id = randomUUID()
   await executeStatements(tx, [
     // A manually entered numeric score may exist without answer rows. Clear it

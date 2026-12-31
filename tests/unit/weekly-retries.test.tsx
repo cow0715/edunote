@@ -25,6 +25,13 @@ it('keeps the original mark and collapses repeated attempts into one history',()
   expect(summary.closest('details')?.open).toBe(true)
   screen.getByText('2차 재시험')
 })
+it('기존 온라인 확인시험 통과를 첫 시험 통과와 구분한다',()=>{
+  show([[{...word,verdict:'correct'}]])
+  screen.getByText('0 / 1')
+  screen.getByText('온라인 확인시험 통과')
+  screen.getByText('1 / 1개 정답')
+  expect(screen.queryByText('첫 시험 통과')).toBeNull()
+})
 it('keeps a passed retry distinct from the original result',()=>{
   show([paper,wrong,[{...word,verdict:'correct'}]])
   screen.getByText('0 / 1')

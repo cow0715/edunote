@@ -9,13 +9,15 @@ vi.mock('@/lib/direct-portal',()=>({directPortalEnabled:true}))
 vi.mock('@/lib/course-retry-delivery',()=>({submitCourseAlimtalk:mocks.send,solapiDeliveryStatus:()=> 'accepted'}))
 afterEach(()=>{vi.unstubAllEnvs();vi.resetAllMocks()})
 
-function setup(status='APPROVED'){
+function setup(status='APPROVED',applied?:string|null){
   for(const [key,value] of Object.entries({NODE_ENV:'production',VERCEL_ENV:'production',COURSE_SIGNUP_ALIMTALK_RELEASE:'approved',
     SOLAPI_API_KEY:'k',SOLAPI_API_SECRET:'s',SOLAPI_KAKAO_PF_ID:'channel',COURSE_REVIEW_TEACHER_ID:'teacher'}))vi.stubEnv(key,value)
   const origin='https://student.chujihye.com'
   const latest={id:'id',status,origin,channel:'channel',copy:{format:'plain',url:origin+'/login',content:'수강 등록이 완료되었습니다.'}}
+  const live=applied?{...latest,status:'APPROVED',id:applied}:null
+  if(applied)latest.copy={...latest.copy,content:'새 초안'}
   const records:Record<string,unknown>={student:{phone:'01012345678',mother_phone:'01011112222'},class_student:{class_id:'c'},
-    course_membership:{kakao_id:'42'},course_contact_link:[],course_notice_settings:[{scope:'review:invite',config:{latest,approved:latest}}],course_notice_hold:[]}
+    course_membership:{kakao_id:'42'},course_contact_link:[],course_notice_settings:[{scope:'review:invite',config:{latest,approved:latest,...(applied===undefined?{}:{live})}}],course_notice_hold:[]}
   const keys=new Set<string>()
   mocks.from.mockImplementation((table:string)=>{
     const chain=()=>vi.fn().mockReturnThis()
@@ -50,4 +52,13 @@ it('rejects a different phone, account or unapproved template',async()=>{
   setup('PENDING')
   await send()
   expect(mocks.send).not.toHaveBeenCalled()
+})
+
+it('uses both the applied text and ID for QR registration until a replacement is applied',async()=>{
+  setup('APPROVED',null)
+  await send()
+  expect(mocks.send).not.toHaveBeenCalled()
+  setup('APPROVED','previous')
+  await send()
+  expect(mocks.send).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({templateId:'previous'}),'01012345678',{})
 })

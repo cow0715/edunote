@@ -16,7 +16,7 @@ export function StudentVocabQuiz({rounds,fields,submitAction,dedicated=false}:Pr
     <p>첫 시험에서 체크한 오답만 4지선다로 다시 풉니다.</p>
   </ActionForm>
   const status = roundStatus(round,index)
-  const title = index === 0 ? (round[0]?.paper?'첫 시험':'온라인시험') : index+'차 재시험'
+  const title = index === 0 ? (round[0]?.paper?'첫 시험':'확인시험') : index+'차 재시험'
   const cards = status==='open' && <WordCards key={index} title={title} fields={{...fields,op:'vocabSubmit'}} submitAction={submitAction}
     words={round.map(item=>({id:item.id,word:item.word,choices:retryChoices(item,rounds[0],index)}))}/>
   if (dedicated && status==='open') return cards

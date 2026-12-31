@@ -97,6 +97,7 @@ export async function proxy(request: NextRequest) {
       (pathname === '/api/cron/kakao-unlink' && request.method === 'GET')) {
     return NextResponse.next({ request })
   }
+  if (pathname === '/api/cron/talk-reviews' && request.method==='POST')return NextResponse.next({request})
   if (pathname === '/api/webhooks/sentry-alert' || pathname === '/api/cron/kakao-alerts') {
     return NextResponse.next({ request })
   }

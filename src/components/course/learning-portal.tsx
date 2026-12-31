@@ -15,9 +15,8 @@ import ShareClient from '@/app/share/[token]/share-client'
 import { Card } from '@/app/share/[token]/share-components'
 import { HomeworkRecords } from './homework-records'
 import { CourseSummary, courseExamOverview, courseVocabHistory, loadCourse } from './course-summary'
-import { roundStatus } from '@/lib/course-vocab-quiz'
 import { createServiceClient } from '@/lib/supabase/service'
-import { VocabHistory } from './vocab-history'
+import { VocabHistory, vocabProgress } from './vocab-history'
 import { courseReportMetrics } from './course-report-metrics'
 
 async function EarlierHomework({id,visible,preview}:{preview:boolean;id:string;visible:string[]}) {
@@ -86,9 +85,11 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
   for (const entry of history) for (const item of entry.reviews ?? []) {
     if (item.wordId) reviewByWord[item.wordId] = item.completed && reviewByWord[item.wordId] !== false
   }
-  const status=history.map(entry=>{
-    const last=entry.rounds.at(-1)
-    return last?roundStatus(last,entry.rounds.length-1):entry.marks.some(m=>m.missed)?'retry':'passed'
+  const progress=new Map(history.map(entry=>[entry.id,vocabProgress(entry)]))
+  const status=Array.from(progress.values(),result=>result.status)
+  const reportMetrics=metrics.map(row=>{
+    const result=student && row.vocab?.recordId ? progress.get(row.vocab.recordId) : undefined
+    return result ? {...row,vocabResult:[result.label,result.score].filter(Boolean).join(' · ')} : row
   })
   const props={studentId:id??'',periodId,parent,preview}
   const questions=student?course?.activities.filter(item=>item.kind==='question')??[]:[]
@@ -103,7 +104,7 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
       canSubmit={student&&!preview} courseExam={overview}
       courseVocab={student&&history.length?{reviewByWord,count:history.reduce((n,h)=>n+h.mistakes.length,0),panel:<VocabHistory entries={history} notes/>}:undefined}
       portalHome={id?{
-        metrics,cleanUrls,startTab,switchChild,authenticatedParent,
+        metrics:reportMetrics,cleanUrls,startTab,switchChild,authenticatedParent,
         weeks:course?.weeks.filter(w=>w.start_date<=course.today || upcoming.has(w.id) || course.activities.some(t=>t.week_id===w.id&&t.kind!=='question') || metrics.some(row=>row.weekId===w.id)).map(w=>({
           value:w.id,label:w.week_number+'주차 · '+w.start_date,
           date:w.start_date,upcoming:w.start_date>course.today,

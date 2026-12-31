@@ -1,7 +1,7 @@
 -- Prepare access for the scoped server transaction role. No client or service-role grants.
 begin;
 grant insert (exam_id,student_id,answers),update (retry_notice,retry_message_id) on public.course_attempt to edunote_app;
-grant select (id,student_id,week_id,kind,updated_at),insert (url),update (state,staff_note,updated_at)
+grant select (id,student_id,week_id,kind,state,staff_note,updated_at),insert (url),update (state,staff_note,updated_at)
   on public.course_activity to edunote_app;
 create policy learning_activity_read on public.course_activity for select to edunote_app
   using (kind in ('makeup','question') and week_id in (select id from public.week) and student_id in (select id from public.student));
@@ -19,18 +19,6 @@ alter table public.course_vocab_check enable row level security;
 grant select,insert,update (revision,online_rounds,updated_at) on public.course_vocab_check to edunote_app;
 create policy learning_allow on public.course_vocab_check to edunote_app using (true) with check (true);
 create policy learning_scope on public.course_vocab_check as restrictive to edunote_app
-  using (test_id in (select id from public.vocab_test) and student_id in (select id from public.student)) with check (test_id in (select id from public.vocab_test) and student_id in (select id from public.student));
-
-alter table public.course_online_vocab enable row level security;
-grant select,insert,update (mode,items,revision,published_at,grading_rules) on public.course_online_vocab to edunote_app;
-create policy learning_allow on public.course_online_vocab to edunote_app using (true) with check (true);
-create policy learning_scope on public.course_online_vocab as restrictive to edunote_app
-  using (test_id in (select id from public.vocab_test)) with check (test_id in (select id from public.vocab_test));
-
-alter table public.course_online_attempt enable row level security;
-grant select,update (status,verdicts,lease,updated_at) on public.course_online_attempt to edunote_app;
-create policy learning_allow on public.course_online_attempt to edunote_app using (true) with check (true);
-create policy learning_scope on public.course_online_attempt as restrictive to edunote_app
   using (test_id in (select id from public.vocab_test) and student_id in (select id from public.student)) with check (test_id in (select id from public.vocab_test) and student_id in (select id from public.student));
 
 alter table public.course_vocab_retry_notice enable row level security;

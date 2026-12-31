@@ -4,7 +4,7 @@ import {PGlite} from '@electric-sql/pglite'
 import {drizzle} from 'drizzle-orm/pglite'
 import {sql} from 'drizzle-orm'
 import type {TeacherTransaction} from '@/lib/db/transaction'
-import {finishOnline,saveOnlinePaper,savePaper,finishFailedQuiz,correctKey} from '@/lib/services/learning-grade'
+import {savePaper,finishFailedQuiz,correctKey} from '@/lib/services/learning-grade'
 import {claimRetry,resolveRecipients} from '@/lib/services/learning-notices'
 import {saveAttempt,saveActivity} from '@/lib/services/course-events'
 import {addExam,syncClassExams,registerAndScan,loginAndScan} from '@/lib/services/course-roster'
@@ -41,7 +41,7 @@ beforeAll(async()=>{
   for(const file of ['20261210114804_course_exam_package','20261210140000_course_vocab_online',
     '20261211160000_course_vocab_retry_notice','20261211170001_course_kakao_retry_delivery','20261211180000_course_homework_sheet',
     '20261213160000_course_mock_retries','20261216190000_course_exam_join_day','20261222183000_online_vocabulary',
-    '20261230131000_homework_app_access'])await db.exec(migration(file))
+    '20261230171000_homework_app_access'])await db.exec(migration(file))
   await db.exec(migration('20261022000001_question_pdf_presentation'))
   await db.exec(readFileSync('tests/fixtures/learning-tables.sql','utf8'))
   await db.exec(migration('20261217084000_course_week_extra').split('insert into storage')[0])
@@ -50,9 +50,11 @@ beforeAll(async()=>{
   await db.exec(migration('20261221090000_portal_direct_login'))
   await db.exec(migration('20261225160000_qr_sibling_review').split('create or replace function')[0])
   await db.exec(migration('20261230120000_class_qr_signup_arrival'))
-  await db.exec(migration('20261230132000_learning_app_access'))
+  await db.exec(migration('20261230140000_retire_online_first_exam'))
+  await db.exec(migration('20261230160000_question_answer_notice'))
+  await db.exec(migration('20261230172000_learning_app_access'))
   await db.exec(migration('20261230130000_class_qr_login_arrival'))
-  await db.exec(migration('20261230140000_learning_app_cutover'))
+  await db.exec(migration('20261230174000_learning_app_cutover'))
   await db.exec(`update class set end_date='2099-01-01',learning_mode='csat' where id='${classId}';
     insert into week(id,class_id,week_number,start_date) values('${weekId}','${classId}',1,(now() at time zone 'Asia/Seoul')::date);
     insert into student(id,teacher_id,name,phone) values('${student}','${teacher}','test','01012345678');
@@ -62,17 +64,15 @@ beforeAll(async()=>{
 },60000)
 afterAll(async()=>db.close())
 const item={id:id(80),answer:'a',word:'a',why:'',issue:'',original:'a',prompt:'a',source:'word',retryWord:'a',retryMeaning:'A',options:['A','B']}
-it('atomically publishes, rejects mixed paper input, grades once and claims only one eligible event',async()=>{
-  const test=id(50),lease=id(52)
-  expect(await saveOnlinePaper(classId,test,null,{mode:'choice',items:[item]})).toBe(true)
-  const {revision}=(await db.query<{revision:string}>('select revision from course_online_vocab')).rows[0]
-  expect(await saveOnlinePaper(classId,test,revision,{rules:null})).toBe(true)
-  await expect(savePaper({test_id:test,student_id:student,marked_items:[],online_rounds:[]})).rejects.toThrow()
-  await db.exec(`insert into course_online_attempt(test_id,student_id,lease,status,answers) values('${test}','${student}','${lease}','grading','["2"]')`)
-  expect(await finishOnline(test,student,id(99),[false])).toBe(false)
-  await expect(finishOnline(test,student,lease,[])).rejects.toThrow()
-  expect(await finishOnline(test,student,lease,[false])).toBe(true)
-  expect(await finishOnline(test,student,lease,[false])).toBe(false)
+it('grades paper once, rejects inactive submissions and claims only one eligible event',async()=>{
+  const test=id(50)
+  const submit=()=>savePaper({test_id:test,student_id:student,marked_items:[{id:item.id,missed:true}],
+    online_rounds:[[{id:item.id,word:'a',meaning:'A',answer:'B',paper:true,verdict:'wrong'}]]})
+  await db.exec(`update vocab_test set is_active=false where id='${test}'`)
+  await expect(submit()).rejects.toThrow()
+  await db.exec(`update vocab_test set is_active=true where id='${test}'`)
+  expect(await submit()).toEqual({error:null})
+  expect((await submit()).error?.code).toBe('23505')
   expect((await db.query('select online_rounds from course_vocab_check')).rows).toMatchObject([{online_rounds:[[{answer:'B',verdict:'wrong'}]]}])
   expect(await claimRetry(test,student)).toMatchObject({phone:'01012345678',mistakes:1})
   expect(await claimRetry(test,student)).toBeNull()
@@ -243,7 +243,14 @@ it('rolls back makeup and question confirmation when the forecast cannot be reco
   expect((await db.query("select kind,state from course_activity")).rows).toEqual([{kind:'question',state:'open'}])
   await db.exec('alter table course_notice_hold drop constraint reject_activity')
   await saveActivity(classId,weekId,makeup)
-  await saveActivity(classId,weekId,answer)
+  const first=await saveActivity(classId,weekId,answer)
+  expect(first?.student_id).toBe(student)
+  const eligible=()=>resolveRecipients(teacher,'answer',answer.id,[student],true,0)
+  expect(await eligible()).toEqual([])
+  await db.exec("update course_notice_hold set answer_status='sending' where kind='answer'")
+  expect(await eligible()).toMatchObject([{sid:student}])
+  expect(await saveActivity(classId,weekId,{...answer,version:first!.version,note:'수정'})).toBeUndefined()
+  expect(await eligible()).toEqual([])
   await expect(saveActivity(classId,weekId,answer)).rejects.toThrow()
   expect((await db.query("select 1 from course_notice_hold where kind in ('answer','makeup')")).rows).toHaveLength(2)
 })

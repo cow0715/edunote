@@ -40,7 +40,7 @@ beforeAll(async()=>{
   for(const file of ['tests/fixtures/transaction-schema','tests/fixtures/compound-transaction-schema',
     ...['20260929101449_server_transaction_role','20261019000002_expand_transaction_writes',
       '20261210085901_course_portal_records','20261211180000_course_homework_sheet',
-      '20261217090000_course_week_tasks','20261230131000_homework_app_access'].map(f=>'supabase/migrations/'+f)])
+      '20261217090000_course_week_tasks','20261230171000_homework_app_access'].map(f=>'supabase/migrations/'+f)])
     await db.exec(readFileSync(file+'.sql','utf8'))
   await db.exec(`create table course_notice_hold(class_id uuid,student_id uuid,kind text,event_key text,detail text,blocked_reason text,unique(class_id,student_id,kind,event_key)); grant select,insert,update on course_notice_hold to edunote_app;
     insert into week(id,class_id,week_number,start_date) values('${weekId}','${classId}',1,'2025-01-01');

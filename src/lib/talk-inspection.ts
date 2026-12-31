@@ -29,8 +29,9 @@ export function inspectionIssues(key:TalkKey,copy:Version['copy'],origin?:string
   if(key==='check'||key==='again')return ['재확인과 재재확인은 숙제 미완료 템플릿의 확인 단계로 구분해요. 숙제 미완료에서 검수를 요청하세요.']
   if(!Object.hasOwn(reasons,key))return []
   if((key==='invite'||key==='guardian')&&copy.button&&copy.url!==autoLink){
-    try{if(origin&&new URL(copy.url).origin===origin)return []}catch{/* report below */}
-    return ['가입 버튼은 해당 학생용 또는 학부모용 서비스의 HTTPS 주소를 사용하세요.']
+    if(copy.content.includes('#{')||copy.format!=='plain')return ['로그인 안내는 변수 없이 기본형으로 작성해 주세요.']
+    if(origin&&copy.url===origin+'/login')return []
+    return ['가입 버튼은 해당 학생용 또는 학부모용 서비스의 /login 주소를 사용하세요.']
   }
   if(!copy.button||copy.url!==autoLink)return ['개인별 화면으로 연결하려면 버튼 설정에서 자동 연결을 선택하세요.']
   return []

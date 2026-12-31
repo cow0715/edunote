@@ -37,12 +37,8 @@ export async function WeekStudentTable({classId,weekId,date,exams,recipients,att
   const checks = tests.data.length ? await db.from('course_vocab_check')
     .select('student_id,test_id,marked_items,online_rounds').in('test_id',tests.data.map(t=>t.id)) : {data:[],error:null}
   if (checks.error) throw checks.error
-  const activeIds=tests.data.filter(t=>t.is_active).map(t=>t.id)
-  const online=activeIds.length?await db.from('course_online_vocab').select('test_id,published_at,course_online_attempt(student_id,status)').in('test_id',activeIds):{data:[],error:null}
-  if(online.error)throw new Error('온라인 시험 현황 조회 실패')
   const late=members.data.filter(m=>!m.left_at&&date&&new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date(m.joined_at))>date)
-  const onlineAttempts=online.data.flatMap(paper=>paper.course_online_attempt??[])
-  const recorded = [...onlineAttempts,...attendance.data,...scores.data,...recipients,...attempts,...checks.data,...sheets.data].map(row=>row.student_id)
+  const recorded = [...attendance.data,...scores.data,...recipients,...attempts,...checks.data,...sheets.data].map(row=>row.student_id)
   const names = new Map(rosterAtDate(members.data,date,recorded).map(row=>
     [row.student_id,(row.student as unknown as {name:string}).name] as const))
   const unmatchedAttendance=attendance.data.filter(record=>!names.has(record.student_id)).length
@@ -70,11 +66,8 @@ export async function WeekStudentTable({classId,weekId,date,exams,recipients,att
       const items=(row?.marked_items??[]) as (SelfMark & {number?:number})[]
       const rounds=(row?.online_rounds??[]) as QuizRound[]
       const state=stage(!!row,rounds,items)
-      const paper=online.data.find(p=>p.test_id===test.id)
-      const attempt=paper?.course_online_attempt?.find((a:{student_id:string})=>a.student_id===id)
-      const onlineLabel=attempt?.status==='failed'?'채점 확인 필요':attempt?.status==='draft'?'응시 중':attempt?'채점 중':paper&&!paper.published_at?'공개 전':'미입력'
-      return {title:test.title,active:test.is_active,online:!!paper,score:row?items.filter(item=>!item.missed).length+' / '+items.length:null,
-        state:row?labels[state]:!test.is_active?'종료':prior?'미배정':onlineLabel,retry:state==='retry'||state==='retryOpen',
+      return {title:test.title,active:test.is_active,score:row?items.filter(item=>!item.missed).length+' / '+items.length:null,
+        state:row?labels[state]:!test.is_active?'종료':prior?'미배정':'미입력',retry:state==='retry'||state==='retryOpen',
         missed:items.flatMap((item,i)=>item.missed?[item.number??i+1]:[]),
         rounds:rounds.map(round=>({paper:!!round[0]?.paper,total:round.length,
           correct:round.filter(item=>item.verdict==='correct').length,

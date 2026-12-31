@@ -1,11 +1,12 @@
 import { createHmac } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { koreanKakaoMobile } from '@/lib/course-kakao-phone'
-import {courseTemplate} from '@/lib/course-retry-delivery'
+import {dispatchAnswerNotice,courseTemplate} from '@/lib/course-retry-delivery'
 
 const mocks = vi.hoisted(() => ({
-  recipients:vi.fn(),allowed:vi.fn(),fetch: vi.fn(), getMessages: vi.fn(), claim: vi.fn(), update: vi.fn(), recordUsage: vi.fn(), from: vi.fn(),
+  template:vi.fn(),recipients:vi.fn(),allowed:vi.fn(),fetch: vi.fn(), getMessages: vi.fn(), claim: vi.fn(), update: vi.fn(), recordUsage: vi.fn(), from: vi.fn(),
 }))
+vi.mock('@/lib/operational-delivery',()=>({operationalTemplate:mocks.template}))
 vi.mock('@/lib/notice-recipients',()=>({noticeRecipients:mocks.recipients,studentNoticeAllowed:mocks.allowed}))
 vi.mock('solapi', async (load) => ({
   ...await load<typeof import('solapi')>(),
@@ -60,6 +61,13 @@ describe('course retry Alimtalk', () => {
     expect(await choose()).toBeUndefined()
     latest.status='REJECTED'
     expect(await choose()).toBeUndefined()
+    if(kind!=='mock'){
+      Object.assign(config,{live:{...latest,n:2,id:'applied',status:'APPROVED'}})
+      expect(await choose()).toBe('applied')
+      latest.status='APPROVED'
+      expect(await choose()).toBe('applied')
+      expect(await choose('student','other')).toBeUndefined()
+    }
     expect(mocks.fetch).not.toHaveBeenCalled()
   })
   it('never triggers real notices in a preview deployment',async()=>{
@@ -194,6 +202,25 @@ describe('course retry Alimtalk', () => {
     await dispatchCourseRetryNotice('01234567-1234-1234-1234-123456789abc','b')
     expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ delivery_status: 'unknown' }))
     expect(mocks.fetch).toHaveBeenCalledTimes(1)
+  })
+  it.each(['ready','paused','unapproved','changed'])('uses only the first claim and verified question owner (%s)',async mode=>{
+    vi.stubEnv('COURSE_REVIEW_TEACHER_ID','owner')
+    mocks.template.mockResolvedValue(mode==='unapproved'?undefined:'answer-v1')
+    mocks.recipients.mockResolvedValue([mode==='paused'?{reason:'paused'}:{mobile:'01012345678',recipient_role:'student'}])
+    mocks.allowed.mockResolvedValue(mode!=='changed')
+    const maybeSingle=vi.fn().mockResolvedValueOnce({data:{id:'hold'}}).mockResolvedValue({data:null})
+    const q={match:()=>q,is:()=>q,select:()=>q,maybeSingle,eq:()=>q}
+    mocks.update.mockReturnValue(q)
+    mocks.fetch.mockResolvedValue(Response.json({messageId:'receipt',statusCode:'4000'}))
+    for(let i=0;i<2;i++)await dispatchAnswerNotice('question','student','class','version')
+    expect(mocks.fetch).toHaveBeenCalledTimes(mode==='ready'?1:0)
+    if(mode==='ready'){
+      expect(mocks.allowed).toHaveBeenCalledWith('answer','question','student','01012345678')
+      expect(JSON.parse(mocks.fetch.mock.calls[0][1].body).message.kakaoOptions).toMatchObject({
+        variables:{'#{이동경로}':'questions?question=question'},templateId:'answer-v1',disableSms:true,
+      })
+      expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({answer_status:'delivered',answer_message_id:'receipt'}))
+    }
   })
   it('reconciles accepted messages with final SOLAPI results without sending them again', async () => {
     const checkStatus = vi.fn().mockReturnValue({ error:null })

@@ -39,3 +39,11 @@ it('keeps historic deadline lists editable but blocks review with missing values
   expect(inspectionIssues('vocab',{...copy,url:'https://other.example.org'})).not.toEqual([])
   expect(inspectionIssues('again',copy)).not.toEqual([])
 })
+
+it('only accepts a static role login button and variable-free direct signup copy',()=>{
+  const origin=env.student
+  const login={...copyFor(defaults(),'invite'),content:'수강 등록이 완료되었습니다.',url:origin+'/login'}
+  expect(inspectionIssues('invite',login,origin)).toEqual([])
+  expect(inspectionIssues('invite',{...login,content:'#{학생명} 학생'},origin)).not.toEqual([])
+  expect(inspectionIssues('invite',{...login,url:origin+'/course'},origin)).not.toEqual([])
+})

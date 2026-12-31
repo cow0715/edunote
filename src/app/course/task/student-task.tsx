@@ -1,8 +1,5 @@
 import 'server-only'
 import {allowed,dueLabel} from '@/lib/week-policy'
-import { paper,myAttempt } from '@/app/course/online/service'
-import { OnlineTest,Waiting } from '@/app/course/online/student'
-import { displayed } from '@/app/course/online/model'
 import { classifyCourseItems } from '@/lib/course-taxonomy'
 import { loadClassTags } from '@/lib/course-taxonomy-server'
 import { PackagePractice } from '@/components/course/package-practice'
@@ -97,17 +94,7 @@ export async function StudentTask({kind,id,studentId}:{kind:string;id:string;stu
   if(!await canStartExam(studentId,week.class_id,week.start_date)) notFound()
   const check=test.course_vocab_check[0]
   if(!test.is_active&&!check)notFound()
-  const online=await paper(id,true)
-  if(online&&!online.published_at&&!check)return <TaskScreen title={test.title} week={week.week_number} kind="단어시험"><p>선생님이 시험을 준비하고 있어요.</p></TaskScreen>
-  const response=online?.published_at?await myAttempt(id,studentId):null
-  if(response&&response.status!=='draft'&&response.status!=='graded')return <Waiting id={id} failed={response.status==='failed'}/>
   if(!check&&!allowed(week.course_policy,'vocab'))return <TaskScreen title={test.title} week={week.week_number} kind="답안 입력 불가"><p>단어시험 응시 기간이 아닙니다.</p></TaskScreen>
-  if(online?.published_at&&!check){
-    if(response?.status==='graded')return <Waiting id={id} failed={false}/>
-    return <OnlineTest due={dueLabel(week.course_policy)} key={id} id={id} title={test.title}
-      items={online.items.map(({prompt,source,options})=>({prompt,source,options}))}
-      initial={response?{revision:response.revision,answers:response.answers}:null}/>
-  }
   const fields={classId:week.class_id,weekId:week.id,testId:id,revision:String(check?.revision ?? '')}
   const rounds=(check?.online_rounds ?? []) as QuizRound[]
   const items=[...test.vocab_test_item].sort((a,b)=>a.test_number-b.test_number)
@@ -115,7 +102,7 @@ export async function StudentTask({kind,id,studentId}:{kind:string;id:string;stu
   return <TaskScreen title={test.title} week={week.week_number} kind={!check?'단어시험 답안 제출':rounds.length>1?'단어 재시험':'단어시험'}>
     <p className="text-sm text-muted-foreground">{dueLabel(week.course_policy)}</p>
     {check ? <>
-      {!online && marks.length>0 && <details className="mb-4 rounded-panel bg-card px-4">
+      {marks.length>0 && <details className="mb-4 rounded-panel bg-card px-4">
         <summary className="cursor-pointer py-4 font-semibold">첫 시험 결과 · 정답 {marks.filter(m=>!m.missed).length} / {marks.length}개</summary>
         <ol className="divide-y">{items.map(item=>{
           const mark=marks.find(m=>m.id===item.id)
@@ -128,15 +115,5 @@ export async function StudentTask({kind,id,studentId}:{kind:string;id:string;stu
       </details>}
       <StudentVocabQuiz dedicated rounds={rounds} fields={fields}/>
     </> : <VocabPaper studentId={studentId} fields={fields} items={items}/>}
-    {online?.published_at&&response?.status==='graded'&&response.verdicts&&
-      <details className="my-4 rounded-panel bg-card px-4">
-        <summary className="cursor-pointer py-4 font-semibold">첫 시험 결과 · {response.verdicts.filter(Boolean).length} / {online.items.length}개</summary>
-        <ol className="divide-y">{online.items.map((q,i)=><li key={q.id} className="grid gap-1 break-words py-4 text-sm">
-          <p className="font-semibold">{i+1}. {q.prompt}</p>
-          <p className={response.verdicts?.[i]?'text-primary':'text-destructive'}>{response.verdicts?.[i]?'정답':'오답'} · 내 답 {displayed(q,response.answers[i])||'미응답'}</p>
-          {!response.verdicts?.[i]&&<p>정답 · {q.answer}</p>}
-          {q.why&&<p className="text-muted-foreground">{q.why}</p>}
-        </li>)}</ol>
-      </details>}
   </TaskScreen>
 }

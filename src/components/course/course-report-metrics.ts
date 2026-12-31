@@ -10,6 +10,7 @@ export type CourseReportWeek = {
   weekId: string
   mock?: CourseReportMetric
   vocab?: CourseReportMetric
+  vocabResult?: string
   homework?: CourseReportMetric
 }
 

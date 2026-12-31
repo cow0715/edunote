@@ -299,6 +299,7 @@ it('shows all unregistered contacts without a hold list',()=>{
     {id:'a',name:'가상',classIds:['c'],guardians:[{label:'어머니',phone:'010-****-1111',role:'mother',linked:false,verified:''}],linked:false,phone:'010-****-2222',verified:'',parents:[],status:'미가입',invited:false,confirmed:false}
   ]} editMember={vi.fn()} refreshAccounts={vi.fn()}/>)
   expect(screen.queryByText(/보관 명단/)).toBeNull()
+  expect(screen.getAllByText('가입 안내 미발송')).toHaveLength(2)
   fireEvent.click(screen.getByRole('button',{name:'가입 안내'}))
   const panel=within(screen.getByRole('dialog'))
   expect((panel.getByRole('checkbox',{name:/학생/}) as HTMLInputElement).checked).toBe(true)

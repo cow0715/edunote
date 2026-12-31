@@ -45,17 +45,28 @@ type Activity={kind:'makeup';student:string;title:string;url:string}|
 export function saveActivity(classId:string,weekId:string,event:Activity){
   return courseTransaction({classId},async ctx=>{
     if(await lockWeek(ctx,weekId)!==classId)throw new SaveError('주차를 확인해 주세요.')
-    const [item]=await rows<{id:string;student_id:string}>(ctx,event.kind==='makeup'?sql`
+    const [item]=await rows<{id:string;student_id:string;version:string;previous:string}>(ctx,event.kind==='makeup'?sql`
       insert into public.course_activity(week_id,student_id,kind,title,url)
       select ${weekId}::uuid,student_id,'makeup',${event.title},${event.url} from public.class_student
         where class_id=${classId} and student_id=${event.student} and left_at is null and joined_at<=now()
       returning id,student_id`:sql`
-      update public.course_activity set state=${event.state},staff_note=${event.note},updated_at=clock_timestamp()
-        where id=${event.id} and week_id=${weekId} and kind='question' and updated_at=${event.version}
-      returning id,student_id`)
+      with prior as (
+        select id,state from public.course_activity where id=${event.id} and week_id=${weekId}
+          and kind='question' and updated_at=${event.version} for update
+      )
+      update public.course_activity a set state=${event.state},staff_note=${event.note},updated_at=clock_timestamp()
+        from prior where a.id=prior.id
+      returning a.id,a.student_id,a.updated_at::text version,prior.state previous`)
     if(!item)throw new SaveError('기록이 변경되었습니다. 새로고침해 주세요.',409)
-    if(event.kind==='makeup'||event.state==='confirmed'){
-      await recordHold(ctx,classId,item.student_id,event.kind==='makeup'?'makeup':'answer',item.id,'')
+    if(event.kind==='makeup'){
+      await recordHold(ctx,classId,item.student_id,'makeup',item.id,'')
+    }else if(event.state==='confirmed'&&item.previous!=='confirmed'){
+      const hold=await ctx.tx.execute(sql`insert into public.course_notice_hold
+          (class_id,student_id,kind,event_key,detail,answer_version)
+        select ${classId}::uuid,${item.student_id}::uuid,'answer',${item.id},'',${item.version}::timestamptz
+        where exists(select 1 from public.class_student where class_id=${classId} and student_id=${item.student_id} and left_at is null)
+        on conflict(class_id,student_id,kind,event_key) do nothing returning id`)
+      if(hold.rows.length)return item
     }
   })
 }

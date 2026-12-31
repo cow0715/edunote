@@ -5,8 +5,7 @@ import { NativeSelect } from '@/components/ui/native-select'
 
 import { canUseExamExample, needsExampleReview } from '@/lib/vocab-examples'
 import { FileUpload } from '@/components/ui/file-upload'
-import { OnlinePanel } from '@/app/course/online/panel'
-import { family } from '@/app/course/online/model'
+import { family } from '@/lib/vocab-word-family'
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -561,8 +560,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
   const [activeTest, setActiveTest] = useState<VocabTest | null>(null)
   // 채점된 답안 수. 0보다 크면 시험지 변경(저장·랜덤)을 잠근다 — 정답 역산이 어긋나는 걸 원천 차단
   const [gradedCount, setGradedCount] = useState(0)
-  const [published,setPublished]=useState(false)
-  const testLocked = gradedCount > 0 || published
+  const testLocked = gradedCount > 0
   const [selectedWordIds, setSelectedWordIds] = useState<string[]>([])
   const [selectedPrompts, setSelectedPrompts] = useState<Record<string, SelectedPrompt>>({})
   const [testSearch, setTestSearch] = useState('')
@@ -643,8 +641,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
   const loadActiveTest = useCallback(async () => {
     const res = await fetch(`/api/weeks/${weekId}/vocab-tests`)
     if (!res.ok) return
-    const data = await res.json() as { activeTest: VocabTest | null; gradedCount?: number; onlinePublished?: boolean }
-    setPublished(!!data.onlinePublished)
+    const data = await res.json() as { activeTest: VocabTest | null; gradedCount?: number }
     const test = data.activeTest ?? null
     const sortedItems = (test?.items ?? []).slice().sort((a, b) => a.sort_order - b.sort_order)
     setActiveTest(test)
@@ -1320,7 +1317,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
           <div className="flex items-start gap-2.5 border-b border-amber-100 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
             <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
             <p>
-              <span className="font-bold">시험지 잠김</span> · {published?'온라인으로 공개된 시험입니다.':'채점된 답안이 '+gradedCount+'개 있어 문항 구성을 바꿀 수 없습니다.'}
+              <span className="font-bold">시험지 잠김</span> · {'채점된 답안이 '+gradedCount+'개 있어 문항 구성을 바꿀 수 없습니다.'}
               <span className="text-amber-700"> 인쇄는 그대로 가능합니다.</span>
             </p>
           </div>
@@ -1332,11 +1329,10 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
               단어 시험 구성
               {activeTest && <span className="ml-1.5 text-xs font-semibold text-blue-600">{activeTest.item_count}문항 저장됨</span>}
             </p>
-            <p className="mt-1 text-sm text-muted-foreground">{published?'온라인 시험에서 제출 현황과 알림톡 내역을 확인하세요.':testLocked?'채점이 시작되어 인쇄만 가능합니다.':testDirty?'구성을 저장하면 인쇄하거나 온라인 시험을 설정할 수 있어요.':activeTest?'시험지를 인쇄하거나 온라인 시험을 설정하세요.':'단어를 직접 고르거나 자동 출제한 뒤 시험지를 저장하세요.'}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{testLocked?'채점이 시작되어 인쇄만 가능합니다.':testDirty?'구성을 저장하면 시험지를 인쇄할 수 있어요.':activeTest?'시험지를 인쇄하세요.':'단어를 직접 고르거나 자동 출제한 뒤 시험지를 저장하세요.'}</p>
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {activeTest?.is_active&&!testDirty&&!testSaving&&(!gradedCount||published)&&<OnlinePanel key={activeTest.id} id={activeTest.id} onPublished={()=>setPublished(true)}/>}
             <Button variant="outline" className="hidden min-h-11 lg:inline-flex" onClick={()=>step(true)}>구성 확인 · {selectedWordIds.length}문항</Button>
             {activeTest&&!testDirty&&<Button className="min-h-11" variant="action" disabled={testSaving} onClick={()=>void printVocabTest()}><Printer className="size-4"/>바로 인쇄</Button>}
           </div>

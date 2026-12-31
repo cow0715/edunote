@@ -31,10 +31,10 @@ body:has(.learner-app), .learner-app {
 .learner-app .student-task-card {flex-wrap:wrap;border:0;background:transparent;padding:4px 0}
 .learner-app .student-task-card > span:nth-child(2) {min-width:55%}
 .learner-app .student-task-card:active {background:transparent}
-.learner-app [data-past-lesson] .student-task-card {flex-wrap:nowrap}
-.learner-app [data-past-lesson] .student-task-card > span:nth-child(2) {min-width:0}
-.learner-app [data-past-lesson] .student-task-card > span:last-child {width:auto;padding:0;background:transparent;color:var(--share-muted)}
-.learner-app [data-past-lesson] .student-task-card > span:last-child > span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.learner-app [data-compact-tasks] .student-task-card {flex-wrap:nowrap}
+.learner-app [data-compact-tasks] .student-task-card > span:nth-child(2) {min-width:0}
+.learner-app [data-compact-tasks] .student-task-card > span:last-child {width:auto;padding:0;background:transparent;color:var(--share-muted)}
+.learner-app [data-compact-tasks] .student-task-card > span:last-child > span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .learner-app [data-next-task] ~ div .student-task-card > span:last-child {background:var(--share-blue-bg);color:var(--share-blue-deep)}
 .learner-app > nav[aria-label="주요 메뉴"] {background:var(--share-card);border-radius:22px 22px 0 0;border:0;box-shadow:0 -3px 18px #191f2809}
 .learner-app > nav[aria-label="주요 메뉴"] svg {width:23px;height:23px}
@@ -107,4 +107,18 @@ body:has(.learner-app) [data-slot=sheet-content][data-side=bottom] {border-radiu
 @media screen and (max-width:359px) {
   .learner-app > header {padding-inline:16px}
   .learner-app [aria-label="주차별 탐색"] > div:first-child {flex-wrap:wrap}
+}
+
+.learner-app[data-screen="home"] .learner-summary[data-lesson-date] {
+  font-size: clamp(20px, 6.5vw, 26px);
+  word-break: keep-all;
+}
+
+.attendance-month { container-type: inline-size; }
+.attendance-weekday { display: none; }
+@container (width < 320px) {
+  .attendance-days { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .attendance-days > :not([data-record]) { display: none; }
+  .attendance-days > [data-record] { grid-column-start: auto !important; }
+  .attendance-weekday { display: inline; }
 }

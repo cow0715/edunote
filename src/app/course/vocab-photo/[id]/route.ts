@@ -1,4 +1,4 @@
-import { exam, isOpen, paper } from '../../online/service'
+import { exam, isOpen } from '../access'
 import { studentAccount, canStartExam } from '@/lib/course-access'
 import { createServiceClient } from '@/lib/supabase/service'
 import { readVocabPhoto } from '@/lib/llm/vocab'
@@ -27,8 +27,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!student) return fail('학생 계정으로 로그인해 주세요.', 401)
   const { id } = await params
   const test = await exam(id, student).catch(() => null)
-  if (!test || !isOpen(test) || !await canStartExam(student, test.week.class_id, test.week.start_date)
-      || await paper(id, true)) return fail('지금은 이 시험을 사진으로 인식할 수 없어요.', 403)
+  if (!test || !isOpen(test) || !await canStartExam(student, test.week.class_id, test.week.start_date)) return fail('지금은 이 시험을 사진으로 인식할 수 없어요.', 403)
 
   const db = createServiceClient()
   const check = await db.from('course_vocab_check').select('test_id')

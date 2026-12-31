@@ -5,14 +5,13 @@ import {correctKey} from '@/lib/services/learning-grade'
 import {addExam} from '@/lib/services/course-roster'
 import {editAttendance} from '@/lib/services/lesson-attendance'
 import { allowed,readPolicy } from '@/lib/week-policy'
-import { paper as onlinePaper } from './online/service'
 import { gradePaper } from './grade-paper'
 import { assignHomework,saveHomework } from '@/lib/services/homework-save'
 import { changeVocabQuiz, readQuiz } from './vocab-quiz'
 import { scheduleAttendance } from '@/lib/attendance-delivery'
 import { after } from 'next/server'
 import { nextMockRound, pendingMock } from '@/lib/mock-retries'
-import { dispatchHomeworkNotice } from '@/lib/course-retry-delivery'
+import { dispatchAnswerNotice, dispatchHomeworkNotice } from '@/lib/course-retry-delivery'
 import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
 import { submittedProblem } from './questions/problem'
@@ -207,7 +206,6 @@ async function mutate(f:FormData) {
   }
   if (op === 'vocabCheck') {
     const testId = required(f, 'testId', 40)
-    if(await onlinePaper(testId,true))throw Error('온라인 시험은 학생 앱에서 직접 응시해 주세요.')
     if(!ownStudent)throw Error('학생 계정으로 로그인해 주세요.')
     return gradePaper(f,ownStudent,weekId,testId)
   }
@@ -303,7 +301,13 @@ async function mutate(f:FormData) {
     const id=field(f,'activity')
     const state=field(f,'state')
     if(state!=='confirmed'&&state!=='revise')throw new Error('확인할 질문이 없습니다.')
-    await saveActivity(classId,weekId,{kind:'question',id,version:field(f,'version'),state,note:required(f,'staff_note',3000)})
+    const first=await saveActivity(classId,weekId,{kind:'question',id,version:field(f,'version'),state,note:required(f,'staff_note',3000)})
+    if(teacher&&first){
+      after(async()=>{
+        try{await dispatchAnswerNotice(id,first.student_id,classId,first.version)}
+        catch{console.error('질문 답변 알림 처리 실패')}
+      })
+    }
     return '반영했습니다.'
   }
   throw new Error('지원하지 않는 요청입니다.')

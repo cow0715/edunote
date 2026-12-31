@@ -42,12 +42,12 @@ export function NoticeSchedule({dispatch,classes,base,overrides,triggers,initial
     <div className="rounded-panel bg-card p-5">
       <h3 className="text-lg font-semibold">전체 수업 학습 알림 · 사용 중 {plan.active}개</h3>
       {plan.channels.map(c=><div key={c.key} className="mt-3 grid items-center gap-1 border-t pt-3 md:grid-cols-2">
-        <div><b>{c.key==='homework'?'숙제 미완료':'단어 재시험'}</b>
-        <p className="text-muted-foreground">{c.key==='homework'?'최초·재확인·재재확인 시 미완료 항목이 남으면 숙제 문구 사용 · 재확인별 문구는 시안':'재시험 대상 확정 시'} · 학생만</p></div>
+        <div><b>{c.key==='homework'?'숙제 미완료':c.key==='answer'?'질문 답변':'단어 재시험'}</b>
+        <p className="text-muted-foreground">{c.key==='homework'?'최초·재확인·재재확인 시 미완료 항목이 남으면 숙제 문구 사용 · 재확인별 문구는 시안':c.key==='answer'?'강사가 첫 답변을 등록하면':'재시험 대상 확정 시'} · 학생만</p></div>
         <span className={c.active?'font-medium text-primary':'font-medium'}>{c.status}</span></div>)}
       <p className="mt-4 text-muted-foreground">이 화면에서 실제 예약이나 발송은 없어요. 발생 시 수강·인증 상태를 다시 확인해요. 가입·재인증 전 기록은 제외해요. 반별 수신자와 시간은 시뮬레이션에만 적용돼요. 보호자 설정은 실제 발송에 적용되지 않아요.</p>
-      <details><summary className="cursor-pointer py-3 font-medium">별도 요청과 출결 안내 기준</summary>
-        온라인 시험은 공개 후 응시·기발송 여부를 확인해 학생에게 직접 요청해요. 등원은 인증된 보호자별로 학생 번호와 중복 번호를 제외해요. 정정은 기존 안내 대상 중 같은 번호로 자격이 유지된 보호자에게만 가능해요. 각 상태는 발송 설정에서 확인하세요.
+      <details><summary className="cursor-pointer py-3 font-medium">출결 안내 기준</summary>
+        등원은 인증된 보호자별로 학생 번호와 중복 번호를 제외해요. 정정은 기존 안내 대상 중 같은 번호로 자격이 유지된 보호자에게만 가능해요. 각 상태는 발송 설정에서 확인하세요.
       </details>
     </div>
     {!members?<div role="status">{members===null?'명부를 불러오지 못했어요.':'명부 확인 중…'} {members===null&&<Button variant="outline" onClick={()=>{setMembers(undefined);setReload(v=>v+1)}}>다시 시도</Button>}</div>:<>

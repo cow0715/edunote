@@ -27,16 +27,6 @@ export function paperResult(words: QuizWord[], marks: SelfMark[]): QuizRound {
   return words.map(w=>({...w,paper:true,verdict:missed.get(w.id)?'wrong':'correct'}))
 }
 
-// Store the sampled set once so refreshing or resuming cannot change the questions.
-export function confirmationRound(words: QuizWord[], marks: SelfMark[]): QuizRound {
-  const paper = paperResult(words, marks)
-  const wrong = paper.filter(item => item.verdict === 'wrong')
-  const correct = paper.filter(item => item.verdict === 'correct' && item.meaning.trim())
-  const sample = shuffle(correct).slice(0, Math.ceil(correct.length / 5))
-  if (!wrong.length && !sample.length) throw new Error('온라인시험에 필요한 단어 뜻을 확인해 주세요.')
-  return shuffle([...wrong, ...sample]).map(({id,word,meaning}) => ({id,word,meaning}))
-}
-
 export function sourceWords(rows: SourceItem[]): QuizWord[] {
   return rows.map(({id,vocab_word,vocab_word_variant})=>({
     id,word:(vocab_word_variant?vocab_word_variant.word:vocab_word?.english_word)??'',

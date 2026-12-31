@@ -29,7 +29,7 @@ const root='supabase/migrations/'
 const files=readdirSync(root).filter(f=>f.endsWith('.sql')).sort()
 const qr='r'.repeat(32)
 const identity={draft:'a'.repeat(64),kakao:'481',phone:'01012341111',session:'b'.repeat(64)}
-const cutover=readFileSync(root+'20261230140000_learning_app_cutover.sql','utf8')
+const cutover=readFileSync(root+'20261230174000_learning_app_cutover.sql','utf8')
 const legacyId=id(101)
 async function verifyBeforeUpgrade(){
   // With either preparation file missing, legacy writers must remain available.
@@ -69,12 +69,12 @@ beforeAll(async()=>{
   await db.exec(readFileSync('tests/fixtures/isolated-supabase.sql','utf8'))
   let before:Awaited<ReturnType<typeof legacySnapshot>>|undefined
   for(const file of files){
-    if(file.startsWith('20261230131000')){
+    if(file.startsWith('20261230171000')){
       await seedLegacy()
       before=await legacySnapshot()
       await verifyBeforeUpgrade()
     }
-    if(file.startsWith('20261230132000')||file.startsWith('20261230133000'))await verifyBeforeUpgrade()
+    if(file.startsWith('20261230172000')||file.startsWith('20261230173000'))await verifyBeforeUpgrade()
     try{await db.exec(readFileSync(root+file,'utf8'))}
     catch(error){throw new Error(file,{cause:error})}
   }
@@ -107,7 +107,8 @@ it('applies every migration including both historical vocabulary changes, with n
     ('exam_photo_job_item','finalized_grade_version'),('week_score','vocab_retake_correct'),
     ('vocab_word','example_translation'),('student_vocab_answer','retake_is_correct'))`)).rows).toHaveLength(6)
   const removed=[...cutover.matchAll(/drop (?:function|trigger) if exists (?:public\.)?(\w+)/g)].map(m=>m[1])
-  expect(removed).toHaveLength(38)
+  expect(removed).toHaveLength(42)
+  expect(removed).toEqual(expect.arrayContaining(["capture_answer_version","guard_paper_vocab_submission","paper_vocab_submission_guard"]))
   expect((await db.query(`select proname from pg_proc where pronamespace='public'::regnamespace and proname=any($1::text[])
     union all select tgname from pg_trigger where tgname=any($1::text[])`,[removed])).rows).toEqual([])
 })

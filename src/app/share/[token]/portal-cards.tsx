@@ -11,15 +11,41 @@ import type {ShareData} from './share-types'
 const status={present:'출석',late:'지각',absent:'결석'}
 const monthName=(m:string)=>m.slice(0,4)+'년 '+Number(m.slice(5))+'월'
 
+function attendanceRows(data:ShareData){
+  return [
+    ...data.attendance.map(r=>({...r,kind:'수업'})),
+    ...(data.clinicAttendance??[]).map(r=>({...r,kind:'클리닉'})),
+  ].sort((a,b)=>b.date.localeCompare(a.date))
+}
+
+function AttendanceRow({r}:{r:ReturnType<typeof attendanceRows>[number]}){
+  return <div className="flex min-h-16 flex-wrap items-center gap-2 border-b border-[var(--share-line)] py-3 text-sm last:border-0">
+        <time className="tabular-nums" dateTime={r.date}>{r.date}</time><span className="text-[var(--share-muted)]">{r.kind}{'clinic_slot' in r&&r.clinic_slot?' · '+r.clinic_slot.starts_at.slice(0,5):''}</span>
+        {'scanned_at' in r&&r.scanned_at&&r.status!=='absent'&&<time dateTime={r.scanned_at} className="whitespace-nowrap text-[13px] tabular-nums text-[var(--share-body2)]">
+          등원 {new Date(r.scanned_at).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hour12:false})}
+        </time>}
+        <b className="ml-auto" style={{color:r.status==='absent'?'var(--share-red-deep)':undefined}}>{status[r.status]}</b>
+      </div>
+}
+
+export function RecentAttendance({data,onOpen}:{data:ShareData;onOpen:()=>void}){
+  const recent=attendanceRows(data).slice(0,3)
+  if(!recent.length)return null
+  return <section aria-label="최근 출결" className="learner-surface">
+    <div className="flex flex-wrap items-center justify-between gap-x-2">
+      <h2 className="text-lg font-bold">최근 출결</h2>
+      <ActionControl type="button" className="min-h-11 text-sm font-semibold text-[var(--share-blue-deep)]" onClick={onOpen}>출결 전체 보기</ActionControl>
+    </div>
+    {recent.map(r=><AttendanceRow key={r.kind+r.id} r={r}/>)}
+  </section>
+}
+
 export function PortalAttendance({data,parent,onPeriod}:{onPeriod?:()=>void;data:ShareData;parent?:boolean}){
   const [scope,setScope]=useState('전체')
   const [selected,setSelected]=useState('')
   const [dayFilter,setDayFilter]=useState('')
   const [onlyIssues,setOnlyIssues]=useState(false)
-  const all=[
-    ...data.attendance.map(r=>({...r,kind:'수업'})),
-    ...(data.clinicAttendance??[]).map(r=>({...r,kind:'클리닉'})),
-  ].sort((a,b)=>b.date.localeCompare(a.date))
+  const all=attendanceRows(data)
   const records=all.filter(r=>scope==='전체'||scope===r.kind)
   const months=[...new Set(records.map(r=>r.date.slice(0,7)))]
   const month=months.includes(selected)?selected:months[0]
@@ -58,17 +84,17 @@ export function PortalAttendance({data,parent,onPeriod}:{onPeriod?:()=>void;data
       <strong>최근 {latestIssue.kind} {status[latestIssue.status]} · {latestIssue.date}</strong>
       <span className="font-semibold text-[var(--share-blue-deep)]">해당 월 지각·결석 확인하기 →</span>
     </ActionControl>}
-    <div className="rounded-panel bg-[var(--share-card)] px-3 py-5" role="group" aria-label={title+' 달력 · '+monthName(month)}>
+    <div className="attendance-month rounded-panel bg-[var(--share-card)] px-3 py-5" role="group" aria-label={title+' 달력 · '+monthName(month)}>
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-1">
         {months.length>1?<ReportPicker title="월별 출결 선택" value={month} options={months.map(m=>({value:m,label:monthName(m)}))} className="bg-[var(--share-box)]" onPick={m=>{setSelected(m);setOnlyIssues(false);setDayFilter('')}}/>:<h3 className="font-bold">{monthName(month)}</h3>}
         <span className="text-[13px] font-semibold text-[var(--share-body2)]">출석 {rows.length-issues.length} · 지각 {rows.filter(r=>r.status==='late').length} · 결석 {rows.filter(r=>r.status==='absent').length}</span>
       </div>
-      <div className="mt-2 grid grid-cols-7 gap-x-0.5 text-center text-[13px] tabular-nums">
+      <div className="attendance-days mt-2 grid grid-cols-7 gap-x-0.5 text-center text-[13px] tabular-nums">
         {Array.from('일월화수목금토',d=><span className="py-2 text-xs font-bold text-[var(--share-muted)]" key={d}>{d}</span>)}
         {Array.from({length},(_,i)=>{
           const day=rows.filter(r=>Number(r.date.slice(8))===i+1)
           const date=day[0]?.date
-          return <div key={i} style={i===0?{gridColumnStart:first+1}:undefined} className="grid min-h-11 place-items-center py-0.5">
+          return <div key={i} data-record={date} style={i===0?{gridColumnStart:first+1}:undefined} className="grid min-h-11 place-items-center py-0.5">
             {date?<ActionControl type="button" aria-label={date+' · '+day.map(r=>r.kind+' '+status[r.status]).join(', ')}
               aria-pressed={dayFilter===date} aria-controls="attendance-list"
               onClick={()=>{
@@ -77,7 +103,7 @@ export function PortalAttendance({data,parent,onPeriod}:{onPeriod?:()=>void;data
                 document.getElementById('attendance-list')?.scrollIntoView?.({block:'nearest'})
               }}
               className="grid min-h-11 w-full content-center gap-1 rounded-2xl bg-[var(--share-blue-bg)] font-bold aria-pressed:ring-2 aria-pressed:ring-inset aria-pressed:ring-[var(--share-blue-deep)]">
-              {i+1}
+              <span>{i+1}<span className="attendance-weekday">일 ({'일월화수목금토'[(first+i)%7]})</span></span>
               <span aria-hidden className="flex flex-wrap justify-center gap-1">{day.map(r=><span key={r.kind+r.id} className={'size-1.5 '+(r.kind==='수업'?'rounded-full':'rounded-[1px]')} style={{background:ATT_DOT[r.status]}}/>)}</span>
             </ActionControl>:<span className="text-[var(--share-muted)]">{i+1}</span>}
           </div>
@@ -93,13 +119,7 @@ export function PortalAttendance({data,parent,onPeriod}:{onPeriod?:()=>void;data
         <h3 className="text-[15px] font-bold">날짜별 기록</h3>
         {filteredDay.length>0?<ActionControl type="button" className="min-h-11 text-sm font-semibold text-[var(--share-blue-deep)]" onClick={()=>setDayFilter('')}>한 달 전체 보기</ActionControl>:!!issues.length&&<ActionControl type="button" className="min-h-11 text-[13px] font-bold text-[var(--share-blue-deep)]" aria-pressed={onlyIssues} onClick={()=>setOnlyIssues(!onlyIssues)}>{onlyIssues?'전체 보기':'지각·결석만 보기'}</ActionControl>}
       </div>
-      {(filteredDay.length?filteredDay:onlyIssues&&issues.length?issues:rows).map(r=><div key={r.kind+r.id} className="flex min-h-16 flex-wrap items-center gap-2 border-b border-[var(--share-line)] py-3 text-sm last:border-0">
-        <time className="tabular-nums" dateTime={r.date}>{r.date}</time><span className="text-[var(--share-muted)]">{r.kind}{'clinic_slot' in r&&r.clinic_slot?' · '+r.clinic_slot.starts_at.slice(0,5):''}</span>
-        {'scanned_at' in r&&r.scanned_at&&r.status!=='absent'&&<time dateTime={r.scanned_at} className="whitespace-nowrap text-[13px] tabular-nums text-[var(--share-body2)]">
-          등원 {new Date(r.scanned_at).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hour12:false})}
-        </time>}
-        <b className="ml-auto" style={{color:r.status==='absent'?'var(--share-red-deep)':undefined}}>{status[r.status]}</b>
-      </div>)}
+      {(filteredDay.length?filteredDay:onlyIssues&&issues.length?issues:rows).map(r=><AttendanceRow key={r.kind+r.id} r={r}/>)}
     </div>
   </section>
 }

@@ -88,12 +88,12 @@ export function LessonGuide({base,classId,weekId,date,policy,titles,rows,legacyM
         </div>
         {guide.action}
       </div>
-      <nav aria-label="수업 바로가기" className="flex flex-wrap gap-x-4 border-t pt-1 text-sm font-medium">
+      <nav aria-label="수업 바로가기" className="grid grid-cols-[repeat(auto-fit,minmax(88px,1fr))] gap-2 border-t py-3 text-sm font-semibold [&_a]:justify-center [&_a]:rounded-control [&_a]:bg-muted">
         {qr&&<Link className="inline-flex min-h-11 items-center" href={join}>반 QR 보기</Link>}
         <Link className="inline-flex min-h-11 items-center" data-admin-tour="attendance" href={attendance}>출석 체크</Link>
         <Link className="inline-flex min-h-11 items-center" href="/notifications">알림 관리</Link>
       </nav>
-    <ActionControl type="button" className="min-h-11 rounded-control bg-muted px-3 text-sm font-semibold" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+    <ActionControl type="button" className="min-h-12 w-full border-t px-2 text-sm font-semibold text-primary" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
       전체 진행 단계와 공개 설정 {expanded?'접기':'보기'}
     </ActionControl>
     <p className="text-xs leading-5 text-muted-foreground">{titles[0]&&'모의고사는 제출 즉시 자동채점 · 학생 본인에게 공개 · '}학부모 성적 {parent}{live&&' · 15초마다 현황 갱신'}</p>
