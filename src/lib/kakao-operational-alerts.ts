@@ -1,3 +1,4 @@
+import { schedules } from './schedule-names'
 import { operationLabel } from './operational-diagnostics'
 import { randomUUID, createHmac, timingSafeEqual } from 'node:crypto'
 import { isOperationalArea, isPdfWorkerFailure, isPdfWorkerFailureStage, operationalAreas, pdfWorkerFailureStages } from './operational-alerts'
@@ -7,6 +8,7 @@ const TOKEN_TABLE = 'kakao_operational_token'
 const DELIVERY_TABLE = 'kakao_operational_delivery'
 const DAY_MS = 86_400_000
 const failureStages = new Map([
+  ['record-failed', '예약 상태 기록 실패'],
   ['manual', '테스트 메시지'],
   ['exam-lookup', '시험지 조회 실패'],
   ['questions-lookup', '문항 조회 실패'],
@@ -45,6 +47,10 @@ const failureStages = new Map([
 
 function failureStageLabel(code: unknown) {
   if (typeof code !== 'string') return '실패 단계 미확인'
+  for (const [key, label] of Object.entries(schedules)) {
+    if (code === key + '-failed') return label + ' 실패'
+    if (code === key + '-overdue') return label + ' 실행 기록 지연'
+  }
   const knownStage = operationLabel(code) ?? failureStages.get(code)
   if (knownStage) return knownStage
 

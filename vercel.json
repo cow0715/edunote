@@ -11,6 +11,10 @@
   ],
   "crons": [
     {
+      "path": "/api/cron/schedule-health",
+      "schedule": "10 10 * * *"
+    },
+    {
       "path": "/api/cron/kakao-unlink",
       "schedule": "45 18 * * *"
     },

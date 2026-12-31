@@ -1,6 +1,7 @@
 import type { PdfImportKind } from './pdf-import/types'
 
 export const operationalAreas = {
+  schedule: '예약 작업',
   'grade-save': '채점 저장',
   'grade-confirm': '서술형 채점 확정',
   'exam-photo': '답안지 사진 저장·판독',

@@ -1,3 +1,4 @@
+import { watchCron } from '@/lib/schedule-health'
 import {directPortalEnabled} from '@/lib/direct-portal'
 import { timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
@@ -14,7 +15,9 @@ import { ROTATION_GRACE_DAYS, isRotationDue } from '@/lib/share-access'
 // 유예가 남은 학생은 SQL 함수가 건너뛰므로 두 번 불려도 방금 발급한 링크가 죽지 않는다.
 //
 // force=1 은 손으로 즉시 돌릴 때만. 유예가 안 끝난 학생은 그래도 건너뛴다.
-export async function GET(request: Request) {
+export const GET = watchCron('rotate-share-tokens', run)
+
+async function run(request: Request) {
   const secret = process.env.CRON_SECRET
   const expected = Buffer.from(`Bearer ${secret ?? ''}`)
   const supplied = Buffer.from(request.headers.get('authorization') ?? '')

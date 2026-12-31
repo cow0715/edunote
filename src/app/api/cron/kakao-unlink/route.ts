@@ -1,8 +1,11 @@
+import { watchCron } from '@/lib/schedule-health'
 import { authorized, processUnlink, unlinkSettings } from '@/lib/kakao-unlink'
 
 export const maxDuration = 60
 
-export async function GET(request: Request) {
+export const GET = watchCron('kakao-unlink', run)
+
+async function run(request: Request) {
   if (request.method !== 'GET') return new Response(null, { status: 405 })
   const settings = unlinkSettings()
   if (!settings) return new Response(null, { status: 404 })
