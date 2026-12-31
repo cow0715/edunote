@@ -154,6 +154,8 @@ describe('Sentry operational alerts', () => {
     ['exam-photo', 'ocr-json', '답안지 사진 저장·판독', '답안지 판독 응답 해석 실패'],
     ['grade-save', 'initial-grade-timeout', '채점 저장', '1차 채점 결과 저장 시간 초과'],
     ['grade-save', 'patch-503', '채점 저장', 'API 서버 오류 (HTTP 503)'],
+    ['schedule', 'talk-reviews-overdue', '예약 작업', '알림톡 승인 동기화 실행 기록 지연'],
+    ['schedule', 'sync-costs-failed', '예약 작업', '비용 집계 실패'],
     ['alert-test', 'manual', '운영 알림 테스트', '테스트 메시지'],
   ])('formats %s / %s for KakaoTalk', (area, failure, feature, stage) => {
     const body = eventBody(area, 'production', new Date(now).toISOString(), failure)

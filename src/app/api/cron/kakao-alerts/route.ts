@@ -1,3 +1,4 @@
+import { watchCron } from '@/lib/schedule-health'
 import { maintainKakaoAlerts } from '@/lib/kakao-operational-alerts'
 import { isProductionDeployment } from '@/lib/operational-alerts'
 import { reportOperationalFailure } from '@/lib/report-operational-failure'
@@ -14,7 +15,9 @@ function authorize(request: Request) {
   }
 }
 
-export async function GET(request: Request) {
+export const GET = watchCron('kakao-alerts', run)
+
+async function run(request: Request) {
   const rejected = authorize(request)
   if (rejected) return rejected
   try {

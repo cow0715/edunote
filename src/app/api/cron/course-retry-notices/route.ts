@@ -1,10 +1,13 @@
+import { watchCron } from '@/lib/schedule-health'
 import { syncAttendanceReceipts } from '@/lib/attendance-receipts'
 import { removeExpiredClassSignup } from '@/lib/course-class-signup'
 import { maintainCourseRetryDelivery } from '@/lib/course-retry-delivery'
 
 export const maxDuration=300
 
-export async function GET(request: Request) {
+export const GET = watchCron('course-retry-notices', run)
+
+async function run(request: Request) {
   const secret = process.env.CRON_SECRET
   if (!secret || request.headers.get('authorization') !== 'Bearer ' + secret) {
     return new Response(null, { status: 401 })

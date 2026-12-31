@@ -1,3 +1,4 @@
+import { watchCron } from '@/lib/schedule-health'
 import { timingSafeEqual } from 'node:crypto'
 import { koreanMonth } from '@/lib/costs/model'
 import { syncCostMonth } from '@/lib/costs/sync'
@@ -5,7 +6,9 @@ import { syncCostMonth } from '@/lib/costs/sync'
 export const maxDuration = 180
 export const dynamic = 'force-dynamic'
 
-export async function GET(request: Request) {
+export const GET = watchCron('sync-costs', run)
+
+async function run(request: Request) {
   const secret = process.env.CRON_SECRET
   const expected = Buffer.from(`Bearer ${secret ?? ''}`)
   const supplied = Buffer.from(request.headers.get('authorization') ?? '')

@@ -1,3 +1,4 @@
+import { watchCron } from '@/lib/schedule-health'
 import { timingSafeEqual } from 'node:crypto'
 import { createServiceClient } from '@/lib/supabase/service'
 
@@ -5,7 +6,9 @@ type Task = {id:string; photo:string|null}
 const noStore = { 'Cache-Control':'no-store' }
 const done = (status:number) => new Response(null,{status,headers:noStore})
 
-export async function GET(req:Request) {
+export const GET = watchCron('maintenance', run)
+
+async function run(req:Request) {
   // Enabling the board must never start a destructive process by itself.
   if (process.env.HOMEPAGE_ASK_PURGE_ENABLED!=='true') return done(204)
   const secret=process.env.CRON_SECRET
