@@ -3,8 +3,8 @@ on:
   push:
     branches: [main]
     paths: ['.github/workflows/talk-reviews.yml']
-  schedule:
-    - cron: '12,42 * * * *'
+  # Production pg_cron owns the half-hour schedule. This workflow verifies
+  # deployment settings on push and keeps explicit operator actions separate.
   workflow_dispatch:
     inputs:
       submit_answer:
@@ -52,15 +52,13 @@ jobs:
           token=$(curl -fsS --max-time 15 -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=edunote-talk-reviews" | jq -er '.value')
           echo "::add-mask::$token"
-          if [[ "$GITHUB_EVENT_NAME" != schedule ]]; then
-            result=$(curl -sS --max-time 65 -X POST -H "Authorization: Bearer $token" "$url?verify=1" | jq -er '.status')
-            case "$result" in
-              ready) echo 'SOLAPI channel, template API and review settings verified' ;;
-              configuration|settings|channel|templates|review-locked|origins) echo "Check failed at $result"; exit 1 ;;
-              *) exit 1 ;;
-            esac
-            if [[ "$GITHUB_EVENT_NAME" == push ]]; then exit 0; fi
-          fi
+          result=$(curl -sS --max-time 65 -X POST -H "Authorization: Bearer $token" "$url?verify=1" | jq -er '.status')
+          case "$result" in
+            ready) echo 'SOLAPI channel, template API and review settings verified' ;;
+            configuration|settings|channel|templates|review-locked|origins) echo "Check failed at $result"; exit 1 ;;
+            *) exit 1 ;;
+          esac
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then exit 0; fi
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$SUBMIT_ANSWER" == true ]]; then
             curl -fsS --max-time 65 -X POST -H "Authorization: Bearer $token" "$url?submit=answer-v1" |
               jq -ec '.report | select(type=="object") | {answer}' |

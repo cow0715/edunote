@@ -36,8 +36,9 @@
 
 ## 백그라운드 확인과 복구
 
-- GitHub Actions의 `talk-reviews.yml`이 매시 12분과 42분에 운영 도메인의 `POST /api/cron/talk-reviews`를 호출한다. 실행 대기열에 따라 늦어질 수 있다. 기본 브랜치 main에서 Actions와 OIDC 토큰 발급이 허용되어야 한다. 저장소에 솔라피 키를 복사하지 않는다. 서버에서 GitHub 서명, 대상, 저장소, 브랜치, 워크플로와 실행 원인을 검사한다.
-- GitHub Actions 실행 시간을 사용한다. 예약 실행 기록과 HTTP 204 응답을 확인한다. 401이면 워크플로 경로와 권한을, 503이면 솔라피 및 DB 상태를 점검한다. 같은 워크플로를 main에서 수동 실행해 재확인할 수 있다.
+- 운영 Supabase의 pg_cron 작업 `edunote-talk-reviews`가 매시 12분과 42분에 `public.dispatch_talk_review_tick()`을 실행한다. pg_net이 운영 서버의 `POST /api/cron/talk-reviews`로 요청한다. 마이그레이션은 예약을 생성하지 않는다. 운영 배포를 확인한 뒤 운영 DB에서만 예약한다. 개발 DB에서는 예약하지 않는다.
+- 2분 내 한 번만 사용할 수 있는 인증값은 일반 동기화에 한정한다. 25분 내 중복 예약 요청을 억제한다. GitHub Actions의 `talk-reviews.yml`은 기본 브랜치의 수동 관리와 워크플로 변경 시 연결 확인만 담당한다. 서버에서 GitHub 서명, 대상, 저장소, 브랜치, 워크플로와 실행 원인을 검사한다.
+- 실행 여부는 cron.job_run_details의 작업 결과, talk_review_tick의 issued_at과 claimed_at, request_id에 대응하는 net._http_response의 상태 코드, schedule_health의 talk-reviews 결과 순으로 확인한다. SQL 성공만으로 HTTP 처리 성공을 판단하지 않는다. HTTP 204에서도 설정에 따라 skipped일 수 있다. 인증값이나 요청 헤더를 로그에 남기지 않는다.
 - 운영 서버에 기존 강사 ID, 솔라피 인증 정보, 채널, 역할별 연결 주소와 `COURSE_ALIMTALK_REVIEW_RELEASE=approved` 설정이 필요하다. 검수 연동이 잠겨 있으면 자동 적용을 보류한다. 조회는 검수 중, 등록 완료 또는 승인 후 적용 확인이 필요한 항목만 처리한다.
 - 메시지 상세에서 ‘이전 승인본으로 되돌리기’를 열고 버전을 선택한다. 저장된 이전 적용본 최대 10개를 제공한다. 기존 환경변수 발송본은 같은 채널에서 승인 및 형식이 확인되면 기록한다. 기록이 없는 과거 버전은 표시되지 않는다.
 - 복구도 솔라피에서 유효성을 확인한다. 복구 후에도 최근 검수 결과와 이미 처리한 승인 ID를 유지한다. 같은 승인 결과로 복구본을 덮어쓰지 않으며 이후 새로 승인된 버전은 다시 자동 적용한다. 변경 중에는 기존 수정 시각을 비교해 동시 작업의 결과를 보호한다.

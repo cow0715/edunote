@@ -1,3 +1,4 @@
+import {createServiceClient} from '@/lib/supabase/service'
 import {observeSchedule} from '@/lib/schedule-health'
 import {createRemoteJWKSet,jwtVerify} from 'jose'
 import {checkTalkConnection,submitInitialReviews,syncTalkReviews} from '@/lib/talk-sync'
@@ -12,6 +13,13 @@ const ref='refs/heads/main'
 async function authorized(request:Request,verify:boolean,discover:boolean){
   const header=request.headers.get('authorization')
   if(!header?.startsWith('Bearer '))return false
+  const ticket=/^Bearer tick\.([a-f0-9]{64})$/.exec(header)
+  if(ticket){
+    if(new URL(request.url).search)return false
+    const {data,error}=await createServiceClient().rpc('claim_talk_review_tick',{p_ticket:ticket[1]})
+    if(error)throw Error('Schedule authorization unavailable')
+    return data===true?'db_schedule':false
+  }
   try{
     const {payload}=await jwtVerify(header.slice(7),keys,{
       issuer,audience:'edunote-talk-reviews',algorithms:['RS256'],maxTokenAge:'5m',requiredClaims:['exp'],
@@ -19,7 +27,7 @@ async function authorized(request:Request,verify:boolean,discover:boolean){
     if(discover&&payload.event_name!=='workflow_dispatch')return false
     const valid=payload.repository===repository&&payload.ref===ref&&
       payload.workflow_ref===repository+'/.github/workflows/talk-reviews.yml@'+ref&&
-      (payload.event_name==='schedule'||payload.event_name==='workflow_dispatch'||(verify&&payload.event_name==='push'))
+      (payload.event_name==='workflow_dispatch'||(verify&&payload.event_name==='push'))
     return valid ? payload.event_name : false
   }catch{return false}
 }
@@ -30,9 +38,10 @@ export async function POST(request:Request){
   const discover=new URL(request.url).searchParams.get('import')==='1'
   const group=new URL(request.url).searchParams.get('submit')
   const submit=group==='attendance-v1'||group==='answer-v1'
-  const event=await authorized(request,verify,discover||submit)
+  const event=await authorized(request,verify,discover||submit).catch(()=>null)
+  if(event===null)return new Response(null,{status:503})
   if(!event)return new Response(null,{status:401})
-  const scheduled=event==='schedule'&&!verify&&!discover&&!submit
+  const scheduled=event==='db_schedule'
   try{
     if(verify){
       const status=await checkTalkConnection()

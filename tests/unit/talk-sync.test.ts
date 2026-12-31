@@ -8,9 +8,9 @@ import {isOperational} from '@/lib/operational-talk'
 import {switchVersion} from '@/lib/talk-application'
 import {POST} from '@/app/api/cron/talk-reviews/route'
 
-const mocks=vi.hoisted(()=>({from:vi.fn(),verify:vi.fn()}))
+const mocks=vi.hoisted(()=>({from:vi.fn(),verify:vi.fn(),rpc:vi.fn()}))
 vi.mock('server-only',()=>({}))
-vi.mock('@/lib/supabase/service',()=>({createServiceClient:()=>({from:mocks.from})}))
+vi.mock('@/lib/supabase/service',()=>({createServiceClient:()=>({from:mocks.from,rpc:mocks.rpc})}))
 vi.mock('jose',()=>({createRemoteJWKSet:vi.fn(),jwtVerify:mocks.verify}))
 
 const parent='https://parent.chujihye.com'
@@ -84,12 +84,38 @@ it('checks workflow identity and ignores previews',async()=>{
   const {api}=setup()
   const req=new Request('https://admin.chujihye.com/api/cron/talk-reviews',{method:'POST',headers:{authorization:'Bearer token'}})
   const payload={repository:'cow0715/edunote',ref:'refs/heads/main',workflow_ref:'cow0715/edunote/.github/workflows/talk-reviews.yml@refs/heads/main',event_name:'schedule'}
-  mocks.verify.mockResolvedValueOnce({payload:{...payload,ref:'refs/heads/other'}}).mockResolvedValue({payload})
+  mocks.verify.mockResolvedValueOnce({payload:{...payload,ref:'refs/heads/other'}})
+    .mockResolvedValueOnce({payload}).mockResolvedValue({payload:{...payload,event_name:'workflow_dispatch'}})
+  expect((await POST(req)).status).toBe(401)
   expect((await POST(req)).status).toBe(401)
   expect(api).not.toHaveBeenCalled()
   expect((await POST(req)).status).toBe(204)
   vi.stubEnv('VERCEL_ENV','preview')
   expect((await POST(req)).status).toBe(404)
+})
+
+it('only accepts a fresh DB ticket for ordinary scheduled sync',async()=>{
+  const {api}=setup()
+  const ticket='a'.repeat(64)
+  const req=(suffix='')=>new Request('https://admin.chujihye.com/api/cron/talk-reviews'+suffix,
+    {method:'POST',headers:{authorization:'Bearer tick.'+ticket}})
+  for(const q of ['?import=1','?verify=1','?submit=answer-v1','?submit=attendance-v1']){
+    expect((await POST(req(q))).status).toBe(401)
+  }
+  vi.stubEnv('VERCEL_ENV','preview')
+  expect((await POST(req())).status).toBe(404)
+  expect(mocks.rpc).not.toHaveBeenCalled()
+  vi.stubEnv('VERCEL_ENV','production')
+  mocks.rpc.mockResolvedValueOnce({error:{}}).mockResolvedValueOnce({data:true}).mockResolvedValue({data:false})
+  expect((await POST(req())).status).toBe(503)
+  expect(api).not.toHaveBeenCalled()
+  expect((await POST(req())).status).toBe(204)
+  expect(mocks.rpc).toHaveBeenCalledWith('claim_talk_review_tick',{p_ticket:ticket})
+  expect(api).toHaveBeenCalled()
+  api.mockClear()
+  expect((await POST(req())).status).toBe(401)
+  expect(api).not.toHaveBeenCalled()
+  expect(mocks.verify).not.toHaveBeenCalled()
 })
 
 it('checks the production channel and templates read-only even with no pending reviews',async()=>{
