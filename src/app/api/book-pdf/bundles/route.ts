@@ -1,6 +1,7 @@
 import { SaveError } from '@/lib/db/errors'
 import type { OperationStep } from '@/lib/operational-diagnostics'
 import { alreadyReported, reportOperationalFailure, reportServiceFailure } from '@/lib/report-operational-failure'
+import { listBookBundles } from '@/lib/book-pdf/bundle-queries'
 import { createHash, randomUUID } from 'node:crypto'
 import { ok, err } from '@/lib/api'
 import { bookTeacher } from '@/lib/book-pdf/server'
@@ -16,7 +17,7 @@ import type { BookDocument } from '@/lib/book-pdf/types'
 
 export async function GET() {
   const auth = await bookTeacher(); if (auth.response) return auth.response
-  const { data, error } = await createServiceClient().rpc('book_pdf_bundle_read', { p_teacher: auth.teacherId })
+  const { data, error } = await listBookBundles(createServiceClient(), auth.teacherId)
   if (error) {
     reportServiceFailure('book-pdf-upload', 'bundle-read', error)
     return err('묶음 등록 SQL 적용이 필요합니다.', 503)

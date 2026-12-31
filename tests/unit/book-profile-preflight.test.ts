@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+const readReview=vi.hoisted(()=>vi.fn())
+vi.mock('@/lib/book-pdf/bundle-queries',()=>({readPilotReview:readReview}))
 const m=vi.hoisted(()=>({slice:vi.fn(),read:vi.fn(),pdfium:vi.fn(),map:vi.fn()}))
 vi.mock('@/lib/book-pdf/pdf',()=>({bookPageSlice:m.slice}))
 vi.mock('@/lib/book-pdf/layout-source',()=>({readLayoutSource:m.read}))
@@ -104,12 +106,14 @@ describe('free whole-file preflight and pinned source snapshots',()=>{
    const bulk = { data: { phase: 'bulk', pilot_keys: plan.pilot_keys } }
    const approved = { phase: 'bulk', approved: true, review: { snapshot: 'checked' }, snapshot_current: 'checked' }
    for (const info of [null, { ...approved, approved: false }, { ...approved, snapshot_current: 'changed' }]) {
-     rpc.mockResolvedValueOnce(bulk).mockResolvedValueOnce({ data: info })
+     rpc.mockResolvedValueOnce(bulk)
+     readReview.mockResolvedValueOnce({ data: info })
      await expect(run()).rejects.toThrow('승인 기록')
    }
-   rpc.mockResolvedValueOnce(bulk).mockResolvedValueOnce({ data: approved })
+   rpc.mockResolvedValueOnce(bulk)
+   readReview.mockResolvedValueOnce({ data: approved })
    expect((await run()).phase).toBe('bulk')
-   expect(rpc).toHaveBeenLastCalledWith('book_pdf_pilot_review_info', { p_doc: 'document', p_teacher: 'teacher' })
+   expect(readReview).toHaveBeenLastCalledWith(db, 'document', 'teacher')
  })
  it('feeds PDFium pages into the same profile mapper and keeps PDF.js checkpoints separate', async () => {
    const f = fixture()

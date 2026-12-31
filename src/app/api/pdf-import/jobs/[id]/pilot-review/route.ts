@@ -1,3 +1,4 @@
+import { readPilotReview } from '@/lib/book-pdf/bundle-queries'
 import { z } from 'zod'
 import { getAuth, getTeacherId, err, ok } from '@/lib/api'
 import { createServiceClient } from '@/lib/supabase/service'
@@ -19,7 +20,7 @@ async function ownedBook(id: string) {
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const owned = await ownedBook((await params).id)
   if (owned.response) return owned.response
-  const { data, error } = await createServiceClient().rpc('book_pdf_pilot_review_info', { p_doc: owned.job!.target_id, p_teacher: owned.teacherId })
+  const { data, error } = await readPilotReview(createServiceClient(), owned.job!.target_id, owned.teacherId)
   if (error || !data) return err('대표 구간 검토 정보를 불러오지 못했습니다.', 503)
   return ok(data)
 }

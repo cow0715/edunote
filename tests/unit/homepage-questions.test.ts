@@ -7,6 +7,8 @@ import { POST as withdraw } from '@/app/api/homepage/questions/[id]/withdraw/rou
 import { DELETE as erase } from '@/app/api/homepage/questions/[id]/route'
 import { POST as logout } from '@/app/api/homepage/logout/route'
 
+const changeState = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/services/question-state', () => ({ changeQuestionState: changeState }))
 const service = vi.hoisted(() => vi.fn())
 const jar = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn() }))
 vi.mock('server-only', () => ({}))
@@ -195,6 +197,7 @@ it('paginates ties at microsecond precision and scopes every read to a live owne
 it.each([['withdraw',withdraw,204],['delete',erase,202]] as const)(
   'keeps %s available to the owner during an intake pause', async (operation, handler, status) => {
     const {rpc}=dbMock()
+    changeState.mockReset().mockResolvedValue(true)
     vi.stubEnv('HOMEPAGE_ASK_SUBMISSIONS_ENABLED','false')
     const {nonce}=await (await get()).json()
     expect((await handler(request('stale'),context)).status).toBe(403)
@@ -203,9 +206,10 @@ it.each([['withdraw',withdraw,204],['delete',erase,202]] as const)(
     crossSite.headers.set('origin','https://elsewhere.com')
     expect((await handler(crossSite,context)).status).toBe(403)
     expect(rpc).not.toHaveBeenCalled()
+    expect(changeState).not.toHaveBeenCalled()
     expect((await handler(request(nonce),context)).status).toBe(status)
-    expect(rpc).toHaveBeenCalledWith('homepage_'+operation+'_question',{p_id:id,p_owner:owner})
-    rpc.mockResolvedValueOnce({data:false})
+    expect(changeState).toHaveBeenCalledWith(id,{action:operation,owner})
+    changeState.mockResolvedValueOnce(false)
     expect((await handler(request(nonce),context)).status).toBe(404)
     vi.stubEnv('HOMEPAGE_ASK_ENABLED','false')
     expect((await handler(request(nonce),context)).status).toBe(503)
