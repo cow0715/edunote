@@ -5,7 +5,7 @@ import { WeeklyCard, mockWorkRow, type WorkRow } from '@/components/course/cours
 const week = {id:'w',week_number:2,class_id:'class',start_date:'2026-12-21'}
 function home(rows:WorkRow[], parent=false, absent=false) {
   return renderToStaticMarkup(<WeeklyCard thisWeek={rows} past={[]} started={[week]}
-    own={!parent} studentHome={!parent} guardianHome={parent} all={false} extra={false}
+    own={!parent} studentHome={!parent} guardianHome={parent} all={false}
     overview={{attendance:absent?[{class_id:'class',date:week.start_date,status:'absent'}]:[]}}/>)
 }
 const mock = (own:boolean,attempted:boolean,visible=true)=>mockWorkRow({
@@ -17,7 +17,7 @@ describe('역할별 홈',()=>{
   it('같은 날 수업은 반별로 출결을 구분하고 결석 처리한 등원 시각은 숨긴다',()=>{
     const html=renderToStaticMarkup(<WeeklyCard thisWeek={[]} past={[]}
       started={[week,{...week,id:'other',class_id:'other',week_number:3}]}
-      own studentHome guardianHome={false} all={false} extra={false}
+      own studentHome guardianHome={false} all={false}
       homeDate={week.start_date} today={week.start_date}
       overview={{attendance:[
         {class_id:'other',date:week.start_date,status:'absent',scanned_at:'2026-12-21T03:00:00Z'},
@@ -28,10 +28,16 @@ describe('역할별 홈',()=>{
   })
   it('완료된 결과는 접고 남은 복습 동작만 한 번 표시한다',()=>{
     const html=home([mock(true,true)])
-    expect(html).toContain('이번 주 학습 완료')
-    expect(html).toMatch(/남은 오답 1문제 다시 풀기.*<details.*완료 내역.*0 \/ 10점/)
+    expect(html).toContain('오답 복습이 남았어요')
+    expect(html).toMatch(/남은 오답 1문제 다시 풀기.*<details.*제출 내역.*0 \/ 10점/)
     expect(html.match(/href="#review"/g)).toHaveLength(1)
     expect(html).not.toContain('<details open')
+  })
+  it('확인 대기 중인 미제출은 완료로 세지 않는다',()=>{
+    const html=home([{id:'h',week:'w',status:'review',pending:false,name:'과제',body:'제출 확인 필요'}])
+    expect(html).toContain('결과 확인 대기 중')
+    expect(html).toContain('0 / 1 완료')
+    expect(html).not.toContain('data-next-task')
   })
   it('미응시 시험을 숙제와 완료 내역보다 앞에 둔다',()=>{
     const html=home([{id:'h',week:'w',status:'homework',pending:true,name:'숙제',body:'남은 범위'},mock(true,false)])
@@ -50,5 +56,6 @@ describe('역할별 홈',()=>{
     expect(html).toContain('공개 대기')
     expect(html).not.toMatch(/href=|<form|10점|다시 풀기/)
     expect(home([mock(false,true)],true)).toContain('0 / 10점')
+    expect(home([mock(false,true)],true)).toContain('오답 복습이 남았어요')
   })
 })

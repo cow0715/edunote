@@ -1,3 +1,22 @@
+-- Empty-database bootstrap before 20260831000001. Installed UUID schemas
+-- need no change. Never rewrite a populated legacy share link automatically.
+do $$
+declare
+  token_type regtype;
+begin
+  select atttypid into token_type from pg_attribute
+    where attrelid='public.student'::regclass and attname='share_token' and not attisdropped;
+  if token_type = 'uuid'::regtype then return; end if;
+  if token_type is distinct from 'text'::regtype then raise exception 'Unexpected student.share_token type'; end if;
+  lock table public.student in access exclusive mode;
+  if exists(select 1 from public.student) then
+    raise exception 'Populated text share tokens require a separate compatibility review';
+  end if;
+  alter table public.student alter column share_token drop default,
+    alter column share_token type uuid using share_token::uuid,
+    alter column share_token set default gen_random_uuid();
+end $$;
+
 -- 학부모 공유 링크(student.share_token) 정기 회전 + 유예 기간
 --
 -- share_token 은 학생당 하나뿐이고 만료가 없어서 한 번 나간 링크가 영구히 살아 있었다.

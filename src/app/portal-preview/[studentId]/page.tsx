@@ -45,7 +45,7 @@ export default async function PreviewPage({params,searchParams}:{
     </PortalPreview>
   }
   const [response,posts,clinic]=await Promise.all([
-    buildReport(student,access,periodId??null),
+    buildReport(student,access,periodId??null,false,role==='student'),
     previewPosts(student,role==='parent'),
     role==='student'&&!periodId?withTeacherTransaction(user.id,ctx=>studentClinic(ctx,student.id)).catch(()=>null):undefined,
   ])

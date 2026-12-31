@@ -1,5 +1,5 @@
 import 'server-only'
-import {allowed} from '@/lib/week-policy'
+import {allowed,dueLabel} from '@/lib/week-policy'
 import { classifyCourseItems } from '@/lib/course-taxonomy'
 import { loadClassTags } from '@/lib/course-taxonomy-server'
 import { PackagePractice } from '@/components/course/package-practice'
@@ -24,16 +24,17 @@ export async function StudentTask({kind,id,studentId}:{kind:string;id:string;stu
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
   if(kind==='homework'){
     const {data:week,error}=await db.from('week')
-      .select('id,class_id,week_number,start_date,course_tasks,class!inner(learning_mode),course_homework_sheet(id,revision,submitted,completed,remaining)')
+      .select('id,class_id,week_number,start_date,course_policy,course_tasks,course_homework_sheet(id,revision,checks,submitted,completed,remaining)')
       .eq('id',id).in('class_id',classes).lte('start_date',today)
       .eq('course_homework_sheet.student_id',studentId).maybeSingle()
     if(error) throw error
     const since=week?(await enrollmentStarts(studentId)).get(week.class_id):undefined
-    if(!week||(week.class as unknown as {learning_mode:string}|undefined)?.learning_mode!=='csat'||!week.course_tasks?.length||!since||week.start_date<since) notFound()
+    if(!week||!week.course_tasks?.length||!since||week.start_date<since) notFound()
     const tasks: string[]=week.course_tasks
     const sheet=week.course_homework_sheet[0]
     return <TaskScreen title="이번 주 숙제" week={week.week_number} kind="숙제 체크">
-      {sheet && (!sheet.submitted||!sheet.remaining.length) ? <>
+      <p className="text-sm text-muted-foreground">{dueLabel(week.course_policy)}</p>
+      {sheet && (sheet.submitted?!sheet.remaining.length:!!(sheet.checks||sheet.remaining.length||sheet.completed.length)) ? <>
         <p role="status">{sheet.submitted?'모든 숙제를 완료했어요.':'선생님이 숙제 기록을 확인하고 있어요.'}</p>
         <ul className="my-3 divide-y rounded-xl border px-4">
           {[...sheet.completed,...sheet.remaining].map(item=><li key={item} className="flex min-h-11 items-center justify-between gap-3 py-2">
@@ -41,7 +42,7 @@ export async function StudentTask({kind,id,studentId}:{kind:string;id:string;stu
           </li>)}
         </ul>
       </> : <HomeworkChecklist key={week.id+':'+(sheet?.revision??-1)} tasks={tasks} completed={sheet?.completed??[]}
-        fields={{classId:week.class_id,weekId:week.id,...(sheet?{revision:String(sheet.revision)}:{})}}/>}
+        fields={{classId:week.class_id,weekId:week.id,...(sheet?.submitted?{revision:String(sheet.revision)}:sheet?{missingRevision:String(sheet.revision)}:{})}}/>}
     </TaskScreen>
   }
   // Filter joined rows on the server. No other student's answers leave the database.
@@ -57,6 +58,7 @@ export async function StudentTask({kind,id,studentId}:{kind:string;id:string;stu
     const attempt=exam.course_attempt[0]
     if(!attempt&&!allowed(week.course_policy,'mock'))return <TaskScreen title={exam.title} week={week.week_number} kind="답안 입력 불가"><p>모의고사 답안 입력 기간이 아닙니다.</p></TaskScreen>
     if(!attempt) return <TaskScreen title={exam.title} week={week.week_number} kind="모의고사 답안지" omrSize={exam.items.length}>
+      <p className="text-sm text-muted-foreground">{dueLabel(week.course_policy)}</p>
       <StudentOmr classId={week.class_id} weekId={week.id} id={studentId} exam={id} size={exam.items.length}/>
     </TaskScreen>
     const rounds=attempt.retry_rounds
@@ -77,25 +79,28 @@ export async function StudentTask({kind,id,studentId}:{kind:string;id:string;stu
         textStyles={paper.text_styles} wrong={wrong} fallback="/course"/>
     }
     return <TaskScreen title={exam.title} week={week.week_number} kind="모의고사 오답 복습">
+      <p className="text-sm text-muted-foreground">{dueLabel(week.course_policy)}</p>
       <MockRetryFields classId={week.class_id} weekId={week.id} exam={id} revision={rounds.length}
         left={left} items={items} paperFor={n=>paper?.items?.[n-1]?.seat===n?<PackageReview question={paper.items[n-1]} part="paper" tokens={paper.tokens} assets={paper.assets} textStyles={paper.text_styles}/>:null}/>
     </TaskScreen>
   }
   const {data:test,error}=await db.from('vocab_test')
-    .select('title,week!inner(id,class_id,week_number,start_date,course_policy),vocab_test_item(id,test_number,prompt_text,prompt_source),course_vocab_check(revision,online_rounds,marked_items)')
-    .eq('id',id).eq('is_active',true).in('week.class_id',classes).lte('week.start_date',today)
+    .select('is_active,title,week!inner(id,class_id,week_number,start_date,course_policy),vocab_test_item(id,test_number,prompt_text,prompt_source),course_vocab_check(revision,online_rounds,marked_items)')
+    .eq('id',id).in('week.class_id',classes).lte('week.start_date',today)
     .eq('course_vocab_check.student_id',studentId).maybeSingle()
   if (error) throw error
   if (!test || !test.vocab_test_item.length) notFound()
   const week=test.week as unknown as {id:string;class_id:string;week_number:number;start_date:string;course_policy:import('@/lib/week-policy').WeekPolicy|null}
   if(!await canStartExam(studentId,week.class_id,week.start_date)) notFound()
   const check=test.course_vocab_check[0]
+  if(!test.is_active&&!check)notFound()
   if(!check&&!allowed(week.course_policy,'vocab'))return <TaskScreen title={test.title} week={week.week_number} kind="답안 입력 불가"><p>단어시험 응시 기간이 아닙니다.</p></TaskScreen>
   const fields={classId:week.class_id,weekId:week.id,testId:id,revision:String(check?.revision ?? '')}
   const rounds=(check?.online_rounds ?? []) as QuizRound[]
   const items=[...test.vocab_test_item].sort((a,b)=>a.test_number-b.test_number)
   const marks=(check?.marked_items ?? []) as (SelfMark & {answer?:string})[]
   return <TaskScreen title={test.title} week={week.week_number} kind={!check?'단어시험 답안 제출':rounds.length>1?'단어 재시험':'단어시험'}>
+    <p className="text-sm text-muted-foreground">{dueLabel(week.course_policy)}</p>
     {check ? <>
       {marks.length>0 && <details className="mb-4 rounded-panel bg-card px-4">
         <summary className="cursor-pointer py-4 font-semibold">첫 시험 결과 · 정답 {marks.filter(m=>!m.missed).length} / {marks.length}개</summary>

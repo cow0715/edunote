@@ -1,4 +1,5 @@
 import 'server-only'
+import {savePaper} from '@/lib/services/learning-grade'
 import { createServiceClient } from '@/lib/supabase/service'
 import { notifyVocabRetry } from './vocab-quiz'
 import { paperResult, sourceWords, type SourceItem } from '@/lib/course-vocab-quiz'
@@ -61,10 +62,9 @@ async function submit(form: FormData, student: string, week: string, test: strin
     missed: verdicts.get(item.test_number) !== true,
   }))
   // The composite primary key also protects simultaneous submissions on different instances.
-  const saved = await db.from('course_vocab_check').insert({
+  const saved = await savePaper({
     test_id: test, student_id: student, marked_items: marked,
     online_rounds: [paperResult(sourceWords(items as unknown as SourceItem[]), marked)],
-    updated_at: new Date().toISOString(),
   })
   if (saved.error?.code === '23505') throw Error(submitted)
   if (saved.error) throw Error('결과 저장을 확인하지 못했어요. 시험 화면에서 제출 상태를 확인해 주세요.')

@@ -29,6 +29,7 @@ export async function replaceVocabTest(context: TeacherTransaction, weekId: stri
   const sameSelection=previous.length===items.length && previous.every((item,index)=>
     item.vocab_word_id===items[index].wordId && (item.vocab_word_variant_id??null)===(items[index].variantId??null)
     && (item.prompt_source??'word')===items[index].promptSource && (item.prompt_text??'')===items[index].promptText)
+  await tx.execute(sql`select id from public.vocab_test where week_id=${weekId} and is_active order by id for update`)
   const id = randomUUID()
   await executeStatements(tx, [
     // A manually entered numeric score may exist without answer rows. Clear it

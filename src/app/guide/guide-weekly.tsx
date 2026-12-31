@@ -20,7 +20,7 @@ function homeworkRow(index: number, own: boolean): WorkRow {
       <TaskLine name="숙제" indicator={own ? complete : undefined} value={done + ' / 5 완료'}
         detail={complete ? undefined : '남은 범위 · 독해 워크북 12쪽'}
         note={complete ? '' : '미완료 ' + remaining + '개'} warn={!complete}/>
-      {!complete && own && <p className="mt-1 pl-[25px] text-xs text-[var(--share-muted)]">마친 뒤 조교에게 확인받으세요.</p>}
+      {!complete && own && <p className="mt-1 pl-[25px] text-xs text-[var(--share-muted)]">남은 과제를 마치면 직접 체크해 저장하세요.</p>}
     </>,
   }
 }
@@ -54,5 +54,5 @@ export function GuideWeekly({ parent, left, all = false, roundCount = left ? 0 :
     entry.homework < 5 ? [homeworkRow(i, own)] : [])
   return <WeeklyCard thisWeek={thisWeek} past={past} started={started}
     own={own} all={all} overview={all ? undefined : { attendance }}
-    studentHome={studentHome} guardianHome={parent && !all} extra={false}/>
+    studentHome={studentHome} guardianHome={parent && !all}/>
 }

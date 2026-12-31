@@ -1,3 +1,5 @@
+import {startPhotoJob} from '@/lib/services/assessment-save'
+import {databaseErrorCode} from '@/lib/db/errors'
 import { monitorApi } from '@/lib/report-operational-failure'
 import { assertWeekOwner, err, getAuth, getTeacherId, ok } from '@/lib/api'
 import { createServiceClient } from '@/lib/supabase/service'
@@ -12,7 +14,7 @@ async function authorize(context: Context) {
   if (!user) return err('인증 필요', 401)
   const teacherId = await getTeacherId(supabase, user.id)
   if (!teacherId || !await assertWeekOwner(supabase, weekId, teacherId)) return err('접근 권한 없음', 403)
-  return { weekId, teacherId, db: createServiceClient() }
+  return { userId:user.id,weekId, teacherId, db: createServiceClient() }
 }
 
 export async function GET(_request: Request, context: Context) {
@@ -99,10 +101,12 @@ async function monitoredPOST(request: Request, context: Context) {
   const students: unknown = body?.studentIds
   if (!Array.isArray(students) || !students.length || students.some((id) => typeof id !== 'string') ||
       new Set(students).size !== students.length) return err('학생 연결을 확인해 주세요.')
-  const { data: id, error } = await db.rpc('start_exam_photo_job', { p_week_id: weekId, p_teacher_id: teacherId, p_students: students })
-  if (error?.code === '23505') return err('진행 중인 채점 작업을 먼저 이어서 처리해 주세요.', 409)
-  if (error) return err('채점 작업을 시작하지 못했습니다. 학생 연결을 확인해 주세요.', 503)
-  return ok({ id })
+  try{
+    return ok({id:await startPhotoJob(auth.userId,weekId,students)})
+  }catch(error){
+    if(databaseErrorCode(error)==='23505')return err('진행 중인 채점 작업을 먼저 이어서 처리해 주세요.',409)
+    return err('채점 작업을 시작하지 못했습니다. 학생 연결을 확인해 주세요.',503)
+  }
 }
 
 export const PATCH = monitorApi('exam-photo-job', monitoredPATCH, 'patch')

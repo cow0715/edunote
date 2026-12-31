@@ -1,3 +1,4 @@
+import {addExam} from '@/lib/services/course-roster'
 import { NextResponse } from 'next/server'
 import { createHash } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
@@ -52,7 +53,7 @@ export async function POST(request: Request, {params}: {params:Promise<{classId:
     const tagId = courseItemTag(item, tags, course.keys.length, index)
     return {...item, ...(tagId && {tagId})}
   })
-  const saved = await db.from('course_exam').insert({week_id:weekId,title:course.material.title,items,
+  const saved = await addExam(classId,{week_id:weekId,title:course.material.title,items,
     package_name:key,package_digest:digest,package_review:review})
   if (saved.error?.code === '23505') {
     const previous = await db.from('course_exam').select('package_digest').eq('week_id',weekId).eq('package_name',key).maybeSingle()

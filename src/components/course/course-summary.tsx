@@ -3,7 +3,7 @@ import { RecordEmpty } from '@/components/course/record-empty'
 import { courseWeekScope } from '@/lib/course-week-access'
 import { ViewStatus } from '@/components/ui/view-status'
 import {examState} from './learning-status'
-import {allowed} from '@/lib/week-policy'
+import {allowed,dueLabel} from '@/lib/week-policy'
 import { classifyCourseItems } from '@/lib/course-taxonomy'
 import { loadCourseTags } from '@/lib/course-taxonomy-server'
 import { CourseExamRecords } from './course-exam-records'
@@ -51,8 +51,7 @@ const loadWeeks = cache(async (studentId: string, periodId?: string, parent=fals
   const scope=courseWeekScope(lessons,starts)
   if(!scope.weekIds.length)return null
   const teachers = new Map<string,string>(classRows.data.map(row=>[row.id,row.teacher_id]))
-  const studentHomeworkClasses=new Set(classRows.data.filter(row=>row.learning_mode==='csat').map(row=>row.id))
-  return {...scope,own,teachers,studentHomeworkClasses}
+  return {...scope,own,teachers}
 })
 
 export const loadCourse = cache(async (studentId:string,periodId?:string,parent=false,preview=false)=>{
@@ -174,16 +173,16 @@ export const weeklyModel = cache(async (course:Course,studentId:string,all=false
     : Date.parse(today)-Date.parse(w.start_date)<7*86400000).map(w=>w.id))
   const db = createServiceClient()
   const vocabIds=started.map(w=>w.id)
-  const tests = vocabIds.length ? await db.from('vocab_test').select('id,title,week_id,vocab_test_item(id,test_number)')
-    .in('week_id',vocabIds).eq('is_active',true).order('created_at',{ascending:false}) : {data:[],error:null}
+  const tests = vocabIds.length ? await db.from('vocab_test').select('id,title,week_id,is_active,vocab_test_item(id,test_number)')
+    .in('week_id',vocabIds).order('created_at',{ascending:false}) : {data:[],error:null}
   if (tests.error) throw tests.error
   const checks = tests.data.length ? await db.from('course_vocab_check').select('test_id,marked_items,revision,online_rounds')
     .eq('student_id',studentId).in('test_id',tests.data.map(t=>t.id)) : {data:[],error:null}
   if (checks.error) throw checks.error
   const recorded=new Set(checks.data.map(row=>row.test_id))
-  const availableTests=tests.data
+  const availableTests=tests.data.filter(t=>t.is_active!==false||recorded.has(t.id))
   const activeSheets = studentHome ? sheets : guardianHome ? overview?.familySheets : undefined
-  if (!homeDate && !guardianHome && !availableTests.length && !course.courseWeeks.length && !activeSheets?.length && !(studentHome&&started.some(week=>course.studentHomeworkClasses.has(week.class_id)&&week.course_tasks?.length))) return null
+  if (!homeDate && !guardianHome && !availableTests.length && !course.courseWeeks.length && !activeSheets?.length && !((studentHome||guardianHome)&&started.some(week=>week.course_tasks?.length))) return null
   const studentExamCards = studentHome || (own && all)
   const states=new Map<string,string[]>()
   const tasks = started.flatMap(week => {
@@ -240,7 +239,7 @@ export const weeklyModel = cache(async (course:Course,studentId:string,all=false
     const counts=new Map<string,number>()
     for(const label of labels)counts.set(label,(counts.get(label)??0)+1)
     states.set(week.id,Array.from(counts,([label,n])=>n>1?label+' '+n+'건':label))
-    if((studentHome||guardianHome)&&course.studentHomeworkClasses.has(week.class_id)&&week.course_tasks?.length){
+    if((studentHome||guardianHome)&&week.course_tasks?.length){
       const checklist=checklistStatus(week.course_tasks.length,sheet)
       const {state,remaining,label}=checklist
       const actionable=state==='pending'||state==='partial'
@@ -262,7 +261,7 @@ export const weeklyModel = cache(async (course:Course,studentId:string,all=false
           <TaskLine name="숙제" indicator={studentHome && sheet.submitted ? complete : undefined}
             detail={showItems && direct ? '남은 범위 · '+sheet.remaining[0] : undefined}
             value={sheet.submitted && total ? done+' / '+total+' 완료' : undefined}
-            note={!sheet.submitted?'미제출 · 마감':remaining?'미완료 '+remaining+'개':complete?'':status}
+            note={!sheet.submitted?'미제출 · 선생님께 제출':remaining?'미완료 '+remaining+'개':complete?'':status}
             warn={!complete}/>
           {showItems && direct && studentHome && <p className="mt-1 pl-[25px] text-xs text-[var(--share-muted)]">마친 뒤 조교에게 확인받으세요.</p>}
           {showItems && !direct && <details className="mt-2 rounded-xl bg-[var(--share-box)] px-3 text-sm">
@@ -272,18 +271,24 @@ export const weeklyModel = cache(async (course:Course,studentId:string,all=false
           </details>}
         </>})
     }
+    if(own)for(const row of rows){
+      if(row.name==='숙제'||(!row.pending&&!row.review?.left)||row.status==='review'||row.status==='missing')continue
+      const label=dueLabel(week.course_policy)
+      if(row.review)row.review.due=label
+      else if(label)row.body=<div className="grid gap-1">{row.body}<p className="text-sm text-muted-foreground">{label}</p></div>
+    }
     return rows
   })
-  const thisWeek = tasks.filter(t=>current.has(t.week) && (!all || !own || t.pending))
+  const thisWeek = tasks.filter(t=>current.has(t.week) && (!all || !own || t.pending || t.status==='review' || !!t.reviewLeft))
   const past = tasks.filter(row => {
     if (current.has(row.week)) return false
     if (guardianHome) return row.status!=='done'
-    return !own || row.pending || (homeDate && (row.review || row.status==='review'))
+    return !own || row.pending || !!row.reviewLeft || row.status==="review"
   })
   const extra=!all&&started.some(w=>exams.filter(e=>e.week_id===w.id).length>1||availableTests.filter(t=>t.week_id===w.id&&t.vocab_test_item.length).length>1)
   if (!homeDate && !guardianHome && !thisWeek.length && !past.length) {
     const currentTasks=tasks.filter(t=>current.has(t.week))
-    return all&&own&&currentTasks.length>0&&currentTasks.every(t=>t.status==='done')
+    return all&&own&&currentTasks.length>0&&currentTasks.every(t=>t.status==='done'&&!t.reviewLeft)
       ? {panel:<CompletedExams/>,tasks,states}:null
   }
   return {panel:<WeeklyCard {...{thisWeek,past,started,own,all,overview,studentHome,guardianHome,extra,homeDate,today}}/>,tasks,states}

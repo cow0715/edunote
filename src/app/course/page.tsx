@@ -83,7 +83,6 @@ export default async function CourseLogin({searchParams}:{searchParams:Promise<{
           let request=db.from(table).select(column+','+source+'!inner(week!inner(class_id,start_date))')
             .eq('student_id',id).in(source+'.week.class_id',classes)
           request=request.lte(source+'.week.start_date',new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date()))
-          if(vocab)request=request.eq('vocab_test.is_active',true)
           if(target)request=request.eq(column,target)
           const records=await request
           if(records.error)throw records.error

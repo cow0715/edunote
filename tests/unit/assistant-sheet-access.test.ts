@@ -39,14 +39,12 @@ it('blocks unenrolled students even when the week exists',async()=>{
   expect(result.message).toContain('수강 명단')
   expect(rpc).not.toHaveBeenCalled()
 })
-it('scopes the joined sheet to one student and saves the first submission once',async()=>{
+it('scopes the joined sheet and blocks staff first submissions in legacy classes too',async()=>{
   const {result,rpc,eq}=await submit(true,true)
   expect(eq).toHaveBeenCalledWith('course_homework_sheet.student_id','s')
-  expect(result.ok).toBe(true)
-  expect(rpc).toHaveBeenCalledTimes(1)
-  expect(rpc).toHaveBeenCalledWith('save_homework_sheet',expect.objectContaining({
-    p_student:'s',p_week:'w',p_revision:-1,p_completed:['reading']
-  }))
+  expect(result.ok).toBe(false)
+  expect(result.message).toContain('학생이 직접 제출')
+  expect(rpc).not.toHaveBeenCalled()
 })
 
 it('keeps a student-managed CSAT checklist read-only for staff',async()=>{

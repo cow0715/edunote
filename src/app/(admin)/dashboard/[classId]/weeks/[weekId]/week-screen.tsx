@@ -237,7 +237,7 @@ export default function WeekDetailPage({ params, view = 'home' }: { view?: 'home
                 <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">숙제 체크리스트{editedTasks&&<span className="ml-2 text-sm font-medium text-primary">미저장</span>}</h3>
                 {previousTasks&&<Button className="min-h-11" size="sm" variant="outline" disabled={panelStates.weekTasks?.busy || previousTasks===(taskText??taskList(week))} onClick={copyTasks}>이전 주차 불러오기</Button>}</div>
                 {editedTasks&&<div className="flex flex-wrap items-center justify-between gap-2"><p role="status" className="text-sm">저장 전 · {taskText?.split('\n').filter(t=>t.trim()).length}개 항목</p><Button className="min-h-11" variant="ghost" disabled={panelStates.weekTasks?.busy} onClick={()=>setTaskText(null)}>저장본으로 되돌리기</Button></div>}
-                <p className="text-sm text-muted-foreground">최대 20개까지 추가할 수 있어요. 모두 비우면 5일 학습 기록지를 사용해요. 접수 후에는 변경할 수 없어요.</p>
+                <p className="text-sm text-muted-foreground">한 칸에 하나씩 최대 20개까지 입력하세요. 학생이 직접 체크해 제출합니다. 모두 비우면 미배정으로 표시됩니다. 제출 후에는 목록을 바꿀 수 없습니다.</p>
                 {editedTasks&&isDirty&&<p role="status" className="text-sm text-muted-foreground">기본 정보를 먼저 저장해 주세요. 작성한 숙제는 그대로 유지돼요.</p>}
                 <ActionForm fields={{classId,weekId,op:'weekTasks'}} hideSubmit={!editedTasks} disabled={!editedTasks||updateWeek.isPending||isDirty} label="체크리스트 저장" onSaved={()=>{setTaskText(null);void refetch()}}>
                 <HomeworkTaskFields value={taskText??taskList(week)} onChange={setTaskText}/>

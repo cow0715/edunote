@@ -32,7 +32,7 @@ export function pastSummary(rows: Task[], family=false) {
   }
   return [tasks && '숙제 '+tasks+'개', exams && '시험 '+exams+'건',
     ...Array.from(counts,([label,n])=>label+' '+n+'건'),
-    mistakes && '오답 '+mistakes+'문제', missing && '마감 '+missing+'건', waiting && '대기 '+waiting+'건']
+    mistakes && '오답 '+mistakes+'문제', missing && '미제출 '+missing+'건', waiting && '대기 '+waiting+'건']
     .filter(Boolean).join(' · ')
 }
 

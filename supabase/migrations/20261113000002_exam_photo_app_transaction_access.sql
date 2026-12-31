@@ -1,3 +1,16 @@
+-- Required before the column-level grant in 20261113000002.
+-- A NULL receipt keeps an unfinished grade editable. Never infer prior grades.
+alter table public.exam_photo_job_item
+  add column if not exists finalized_grade_version jsonb;
+do $$
+begin
+  if not exists (select 1 from pg_attribute
+    where attrelid='public.exam_photo_job_item'::regclass and attname='finalized_grade_version'
+      and atttypid='jsonb'::regtype and not attisdropped and not attnotnull) then
+    raise exception 'Expected a nullable JSONB grade receipt';
+  end if;
+end $$;
+
 grant select on public.exam_photo_job, public.exam_photo_job_item to edunote_app;
 grant update (closed_at) on public.exam_photo_job to edunote_app;
 grant update (finalized_grade_version) on public.exam_photo_job_item to edunote_app;

@@ -1,7 +1,7 @@
 import { after } from 'next/server'
 import { refreshAttendanceReceipts } from '@/lib/attendance-receipts'
 import { scheduleAttendance } from '@/lib/attendance-delivery'
-import { createServiceClient } from '@/lib/supabase/service'
+import {editAttendance} from '@/lib/services/lesson-attendance'
 import { getAuth, getTeacherId, assertClassOwner, err, ok } from '@/lib/api'
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -30,8 +30,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!await assertClassOwner(supabase, classId, teacherId)) return err('접근 권한 없음', 403)
   const body: { date: string; records: { student_id: string; arrivalTime?:string; notify?:boolean; status: 'present' | 'late' | 'absent'; note?: string | null }[] } = await request.json()
   if (!body.date || !Array.isArray(body.records)) return err('잘못된 요청', 400)
-  const {data,error}=await createServiceClient().rpc('edit_class_attendance',{p_class:classId,p_date:body.date,p_rows:body.records})
-  if(error)return err('출결이 변경되었거나 저장할 수 없어요. 새로고침 후 확인해 주세요.',409)
-  scheduleAttendance(data)
+  try {
+    scheduleAttendance(await editAttendance(classId,body.date,body.records,user.id))
+  } catch {return err('출결이 변경되었거나 저장할 수 없어요. 새로고침 후 확인해 주세요.',409)}
   return ok({ok:true})
 }

@@ -1,5 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "codex/learning-policy-29": false
+    }
+  },
   "ignoreCommand": "node scripts/ignore-homepage-build.mjs",
   "regions": [
     "icn1"

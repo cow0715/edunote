@@ -1,3 +1,4 @@
+import {registerAndScan} from '@/lib/services/course-roster'
 import { cookies } from 'next/headers'
 import { notifyQrStudent } from '@/lib/course-signup-alimtalk'
 import { after, NextResponse } from 'next/server'
@@ -17,12 +18,13 @@ export async function finishClassSignup(draft: string, kakaoId: number, rawPhone
   const qr=(await classSignupDraft())?.qr_token
   if (!qr) return back('retry')
   const value = courseToken()
-  const { data, error } = await createServiceClient().rpc('finish_and_scan_course_class_qr', {
-    p_draft: hashToken(draft), p_kakao: String(kakaoId), p_phone: phone, p_session: hashToken(value),
-  })
-  if (error) return back('retry')
+  const {data:code,error}=await createServiceClient().from('course_class_qr').select('class_id').eq('token',qr).single()
+  if(error||!code)return back('retry')
+  const data=await registerAndScan(code.class_id,qr,{
+    draft:hashToken(draft),kakao:String(kakaoId),phone,session:hashToken(value),
+  }).catch(()=>null)
   if (data?.status !== 'linked' && data?.status !== 'existing') {
-    const status = data?.status
+    const status = data?.status ?? 'retry'
     return back(['guardian', 'guardian_mismatch', 'mismatch'].includes(status) ? status : 'retry')
   }
   jar.delete(classSignupCookie)
