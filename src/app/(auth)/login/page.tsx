@@ -106,10 +106,7 @@ export default function LoginPage() {
           <ActionControl type="button" disabled={loading} className="mt-3 min-h-12 w-full text-sm font-semibold text-[var(--share-blue-deep)]" onClick={()=>{setMessage('');setLink(!link)}}>{link?'로그인으로 돌아가기':'처음이신가요? 강사 계정에 카카오 연결'}</ActionControl>
           {!link&&<Link href="/course" className="flex min-h-11 items-center justify-center text-sm text-muted-foreground underline">학생 로그인</Link>}
           {!link&&<p className="mt-4 text-center text-sm text-muted-foreground">
-            계정이 없나요?{' '}
-            <Link href="/signup" className="text-[var(--share-blue-deep)] underline">
-              회원가입
-            </Link>
+            계정이 없으면 수업 관리자에게 문의해 주세요.
           </p>}
         </section>
     </div>

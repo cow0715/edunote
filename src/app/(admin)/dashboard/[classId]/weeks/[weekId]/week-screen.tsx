@@ -279,7 +279,7 @@ export default function WeekDetailPage({ params, view = 'home' }: { view?: 'home
 
             {!recording && <TabsContent value="vocab-words" forceMount className={`data-[state=inactive]:hidden pt-4 ${examTouchTargets}`}>
               <VocabControls classId={classId} weekId={weekId} visible={week.vocab_list_public} reload={refetch} />
-              <VocabWordSetup weekId={weekId} />
+              <VocabWordSetup weekPath={base} weekId={weekId} />
             </TabsContent>}
 
             {!legacy&&materialWeek===weekId&&<TabsContent value="materials" forceMount className="data-[state=inactive]:hidden grid max-w-3xl gap-5">

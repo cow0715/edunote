@@ -52,7 +52,7 @@ export async function WeekMockExams({classId,weekId,teacher,date,resultsOnly=fal
       <Policy scope={{classId,weekId}} value={policy??null} date={start} now={now.getTime()} legacyMock={exams.data.map(e=>!!e.results_public)}/>
     </div>}
     {teacher?(
-      <ExamSources classId={classId} weekId={weekId} count={exams.data.length} empty={!exams.data.length} library={process.env.COURSE_MATERIALS_ENABLED==='true'}>
+      <ExamSources classId={classId} weekId={weekId} count={exams.data.length} empty={!exams.data.length} library={process.env.COURSE_LIBRARY_INSTALLED==='true' && process.env.COURSE_MATERIALS_ENABLED==='true'}>
         <PackageUpload key={weekId} classId={classId} weekId={weekId}/>
         <ExamKeyForm key={'key-'+weekId} classId={classId} weekId={weekId} tags={tags}/>
       </ExamSources>

@@ -135,11 +135,10 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  // 공개 경로: /login, /signup, 학생/학부모 공유 링크
+  // 공개 경로: /login, 학생/학부모 공유 링크
   const isPublic =
     pathname === '/course' || pathname.startsWith('/course/') ||
     pathname.startsWith('/login') ||
-    pathname.startsWith('/signup') ||
     pathname.startsWith('/share') ||
     pathname.startsWith('/report-cards') ||
     pathname.startsWith('/mock-exam-reports') ||
@@ -156,7 +155,7 @@ export async function proxy(request: NextRequest) {
   if(user?.app_metadata?.assistant && !isPublic && !pathname.startsWith('/api/')){
     return NextResponse.redirect(new URL('/course/manage?role=assistant',requestOrigin(request)))
   }
-  if (user && (pathname === '/login' || pathname === '/signup')) {
+  if (user && pathname === '/login') {
     const url = request.nextUrl.clone()
     if(user.app_metadata?.assistant)return NextResponse.redirect(new URL('/course/manage?role=assistant',requestOrigin(request)))
     url.pathname = '/dashboard'

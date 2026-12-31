@@ -1,3 +1,4 @@
+import { vocabNoticeTarget } from './vocab-notice'
 import { AlertMessage } from '@/components/ui/interaction'
 import {directPortalEnabled} from '@/lib/direct-portal'
 import { AccountShell, KakaoLogin, quietLogout } from '@/components/course/account-shell'
@@ -71,25 +72,20 @@ export default async function CourseLogin({searchParams}:{searchParams:Promise<{
       if(classes.length&&destination){
         const {kind,target}=destination
         if(kind==='answer')redirect('/course/questions'+(target?'?question='+target:''))
-        if(kind==='mock'||kind==='vocab'){
-          const vocab=kind==='vocab'
-          if(vocab&&target){
-            const available=await db.from('vocab_test').select('id,week!inner(class_id)').eq('id',target).eq('is_active',true).in('week.class_id',classes).maybeSingle()
-            if(available.data)redirect('/course/task/vocab/'+target)
-          }
-          const table=vocab?'course_vocab_check':'course_attempt'
-          const column=vocab?'test_id':'exam_id'
-          const source=vocab?'vocab_test':'course_exam'
-          let request=db.from(table).select(column+','+source+'!inner(week!inner(class_id,start_date))')
-            .eq('student_id',id).in(source+'.week.class_id',classes)
-          request=request.lte(source+'.week.start_date',new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date()))
-          if(target)request=request.eq(column,target)
+        if(kind==='vocab'){
+          const testId=await vocabNoticeTarget(id,target)
+          if(testId)redirect('/course/task/vocab/'+testId)
+        }
+        if(kind==='mock'){
+          const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
+          let request=db.from('course_attempt').select('exam_id,course_exam!inner(week!inner(class_id,start_date))')
+            .eq('student_id',id).in('course_exam.week.class_id',classes).lte('course_exam.week.start_date',today)
+          if(target)request=request.eq('exam_id',target)
           const records=await request
           if(records.error)throw records.error
-          const rows=records.data as unknown as Record<string,string|{week:{start_date:string}}>[]
-          const date=(r:typeof rows[number])=>(r[source] as {week:{start_date:string}}).week.start_date
-          const match=rows.sort((a,b)=>date(b).localeCompare(date(a)))[0]
-          if(match)redirect('/course/task/'+(vocab?'vocab':'omr')+'/'+match[column])
+          const rows=records.data as unknown as {exam_id:string;course_exam:{week:{start_date:string}}}[]
+          const match=rows.sort((a,b)=>b.course_exam.week.start_date.localeCompare(a.course_exam.week.start_date))[0]
+          if(match)redirect('/course/task/omr/'+match.exam_id)
         }
       }
       if(classes.length)return <>

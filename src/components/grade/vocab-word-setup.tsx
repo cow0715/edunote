@@ -537,7 +537,7 @@ const WordRow = memo(function WordRow({ word, isSelected, selectedSource, orderN
   )
 })
 
-export function VocabWordSetup({ weekId }: { weekId: string }) {
+export function VocabWordSetup({ weekId, weekPath }: { weekId: string; weekPath: string }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const legacyInputRef = useRef<HTMLInputElement>(null)
   const [previewWords,setPreviewWords]=useState<VocabEntry[]>([])
@@ -993,7 +993,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
       printWindow?.close()
       return
     }
-    const url = window.location.pathname.replace(/\/$/, '') + `/vocab-test/${id}/print`
+    const url = weekPath + `/vocab-test/${id}/print`
     if (printWindow && !printWindow.closed) printWindow.location.href = url
     else if (!printWindow) { toast.error('팝업이 차단됐습니다. 팝업을 허용한 뒤 인쇄를 다시 눌러 주세요.') }
   }
@@ -1169,7 +1169,7 @@ export function VocabWordSetup({ weekId }: { weekId: string }) {
     }
     localStorage.setItem(key, JSON.stringify(payload))
     const path = mode === 'student' ? 'clinic-print' : 'clinic-grading-print'
-    const url = window.location.pathname.replace(/\/$/, '') + `/vocab-test/${path}?draft=${encodeURIComponent(key)}`
+    const url = weekPath + `/vocab-test/${path}?draft=${encodeURIComponent(key)}`
     window.open(url, '_blank')
   }
 
