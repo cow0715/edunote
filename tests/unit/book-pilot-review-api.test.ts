@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+const readReview=vi.hoisted(()=>vi.fn().mockResolvedValue({data:{phase:'pilot'}}))
+vi.mock('@/lib/book-pdf/bundle-queries',()=>({readPilotReview:readReview}))
 const m=vi.hoisted(()=>({user:true,job:null as null|Record<string,unknown>,rpc:vi.fn(),filters:[] as unknown[][]}))
 vi.mock('@/lib/api',()=>({getAuth:async()=>({user:m.user?{id:'owner'}:null,supabase:{from:()=>{const q={select:()=>q,eq:(...args:unknown[])=>{m.filters.push(args);return q},single:async()=>({data:m.job,error:null})};return q}}}),getTeacherId:async()=>'teacher',ok:(data:unknown)=>Response.json(data),err:(error:string,status=400)=>Response.json({error},{status})}))
 vi.mock('@/lib/supabase/service',()=>({createServiceClient:()=>({rpc:m.rpc})}))
@@ -10,7 +12,7 @@ describe('pilot approval is passive and owned',()=>{
   it('loads only owner-scoped book information',async()=>{
     expect((await GET(new Request('https://example.com'),params)).status).toBe(200)
     expect(m.filters).toContainEqual(['teacher_id','teacher'])
-    expect(m.rpc).toHaveBeenCalledExactlyOnceWith('book_pdf_pilot_review_info',{p_doc:'doc',p_teacher:'teacher'})
+    expect(readReview).toHaveBeenCalledExactlyOnceWith(expect.anything(),'doc','teacher')
   })
   it('stores explicit approval without dispatching or retrying',async()=>{
     const response=await POST(request({snapshot,confirm:true}),params)

@@ -1,3 +1,4 @@
+import { readPilotReview } from './bundle-queries'
 import { createCallLimiter, getPdfWorkerContext } from '../pdf-import/context'
 import { PdfBatchServiceFailure, PdfBatchStopped, PdfBundleDeferred } from '../pdf-import/batch-policy'
 import { bookPageSlice } from './pdf'
@@ -105,7 +106,7 @@ export async function saveBookProfilePlan(db: SupabaseClient, job: PdfImportJob,
       throw new PdfBatchStopped('대표 구간 범위를 확인하지 못해 새 요청을 중지했습니다.')
     }
     if (data.phase === 'bulk') {
-      const { data: info, error: reviewError } = await db.rpc('book_pdf_pilot_review_info', { p_doc: job.target_id, p_teacher: job.teacher_id })
+      const { data: info, error: reviewError } = await readPilotReview(db, job.target_id, job.teacher_id)
       if (reviewError || info?.phase !== 'bulk' || info.approved !== true || !info.review?.snapshot || info.review.snapshot !== info.snapshot_current) {
         throw new PdfBatchStopped('대표 구간과 전체 처리 승인 기록을 확인하지 못해 새 요청을 중지했습니다.')
       }

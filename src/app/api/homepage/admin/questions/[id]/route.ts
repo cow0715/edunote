@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server'
-import { createServiceClient } from '@/lib/supabase/service'
+import { changeQuestionState } from '@/lib/services/question-state'
 import { editorQuestion, privateHeaders, reject } from '../editor'
 
 export async function DELETE(req:NextRequest, {params}:{params:Promise<{id:string}>}) {
@@ -7,9 +7,8 @@ export async function DELETE(req:NextRequest, {params}:{params:Promise<{id:strin
   try {
     const {id}=await params
     if (!await editorQuestion(id)) return reject(404)
-    const {data,error}=await createServiceClient().rpc('homepage_delete_question',{p_id:id,p_owner:null})
-    if (error) throw error
-    return data===true ? new Response(null,{status:202,headers:privateHeaders}) : reject(404)
+    const changed=await changeQuestionState(id,{action:'editor-delete'})
+    return changed ? new Response(null,{status:202,headers:privateHeaders}) : reject(404)
   } catch {
     return reject(503)
   }

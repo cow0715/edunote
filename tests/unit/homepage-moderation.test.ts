@@ -4,6 +4,8 @@ import { GET as purge } from '@/app/api/homepage/maintenance/route'
 import { GET as photo } from '@/app/api/homepage/admin/questions/[id]/photo/route'
 import { DELETE as erase } from '@/app/api/homepage/admin/questions/[id]/route'
 
+const changeState=vi.hoisted(()=>vi.fn().mockResolvedValue(true))
+vi.mock('@/lib/services/question-state',()=>({changeQuestionState:changeState}))
 const clients=vi.hoisted(()=>({service:vi.fn(),browser:vi.fn()}))
 vi.mock('server-only',()=>({}))
 vi.mock('@/lib/supabase/service',()=>({createServiceClient:clients.service}))
@@ -67,9 +69,9 @@ describe('question inbox permissions',()=>{
   it('denies cross-site deletion and puts an approved request in the queue',async()=>{
     staff()
     expect((await erase(request('https://other.example'),ctx)).status).toBe(403)
-    expect(rpc).not.toHaveBeenCalled()
+    expect(changeState).not.toHaveBeenCalled()
     expect((await erase(request(),ctx)).status).toBe(202)
-    expect(rpc).toHaveBeenCalledWith('homepage_delete_question',{p_id:id,p_owner:null})
+    expect(changeState).toHaveBeenCalledWith(id,{action:'editor-delete'})
     expect(remove).not.toHaveBeenCalled()
   })
 })

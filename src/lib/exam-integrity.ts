@@ -2,11 +2,8 @@
 //
 // 판정 규칙은 전부 DB 뷰(exam_integrity_issue)에 있다. 여기서는 "무엇이 얼마나 심각한가" 만 정한다.
 //
-// 지금은 자동 호출하는 곳이 없다 — 과거 잔재 50건이 매일 로그에 찍혀 새 결함을 묻어버려서
-// cleanup cron 에서 뺐다. 뷰와 함수는 DB 에 그대로 있으니 필요할 때 직접 보면 된다:
-//   select * from exam_integrity_summary();
-//   select * from exam_integrity_issue;
-// 다시 자동 감시로 돌리려면 잔재를 정리하거나 기준선(확인 처리)을 먼저 잡아야 한다.
+// 수동 점검은 scripts/inspect-and-reconcile.sql의 첫 조회를 사용한다.
+// 재발 감시를 추가할 때는 기존 이슈와 새 이슈를 구분한다.
 
 
 export type IntegrityCount = { kind: string; count: number }

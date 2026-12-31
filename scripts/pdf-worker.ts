@@ -1,4 +1,5 @@
 import { readPdfRoute } from '../src/lib/pdf-import/routing'
+import { linkedBookProfile } from '../src/lib/book-pdf/bundle-queries'
 import { randomUUID } from 'node:crypto'
 import { createServiceClient } from '../src/lib/supabase/service'
 import { createCallLimiter, getPdfWorkerContext, withPdfWorkerContext, type PdfWorkerContext } from '../src/lib/pdf-import/context'
@@ -47,8 +48,8 @@ export async function main() {
     // later explicitly resumed/claimed worker adopts the bundle adapter. Old
     // paid checkpoints and the existing protocol/budget latch remain intact.
     try {
-      const linked = await client.rpc('book_pdf_bundle_job', { p_job: id, p_token: token })
-      if (!linked.error && linked.data?.bookProfile === 'jugis-two-column-v1') job = { ...job, payload: { ...job.payload, ...linked.data } }
+      const linked = await linkedBookProfile(client, id, token)
+      if (linked) job = { ...job, payload: { ...job.payload, ...linked } }
     } catch { /* A legacy single-file deployment need not have bundle SQL yet. */ }
   }
   process.once('SIGTERM', terminate)
