@@ -1,4 +1,5 @@
 'use server'
+import {policy,type AutoRule} from '@/lib/notification-policy'
 import {channels,dispatchKey,type Channel} from '@/lib/notice-dashboard'
 import {directPortalEnabled} from '@/lib/direct-portal'
 import {signupTestPhone,sendSignupTest} from '@/lib/signup-delivery'
@@ -19,8 +20,8 @@ export async function studentAccounts(){
 }
 
 export async function saveNotice(scope:string,config:Config|null){
-  const {db,teacher,classes}=await noticeOwner()
-  if(scope!=='all'&&!classes.some(c=>c.id===scope))throw Error('담당 수업을 확인해 주세요.')
+  const {db,teacher}=await noticeOwner()
+  if(scope!=='all')throw Error('담당 수업을 확인해 주세요.')
   if(config!==null&&!validConfig(config))return false
   const result=config===null?await db.from('course_notice_settings').delete().match({teacher_id:teacher,scope})
     :await db.from('course_notice_settings').upsert({teacher_id:teacher,scope,config,updated_at:new Date().toISOString()})
@@ -95,12 +96,13 @@ export async function testSignupText(classId:string,id:string,role:InviteRole) {
   return sendSignupTest(row,role,(role==='student'?invitation.student:invitation.parent)||'',path)
 }
 
-export async function setNoticePaused(key:Channel,paused:boolean){
+export async function saveAutoRule(key:Channel,input:AutoRule){
   const {db,teacher}=await noticeOwner()
-  if(teacher!==process.env.COURSE_REVIEW_TEACHER_ID||!Object.hasOwn(channels,key)||typeof paused!=='boolean')throw Error('권한을 확인하세요.')
-  const saved=await db.from('course_notice_settings').upsert({
-    teacher_id:teacher,scope:dispatchKey(key),config:{paused},updated_at:new Date().toISOString(),
-  })
-  if(saved.error)throw saved.error
+  if(teacher!==process.env.COURSE_REVIEW_TEACHER_ID||!Object.hasOwn(channels,key)||!input)throw Error('권한을 확인하세요.')
+  const config=policy(key,input)
+  if((Object.keys(config) as (keyof AutoRule)[]).some(k=>config[k]!==input[k]))throw Error('지원하지 않는 발송 조건이에요.')
+  const {error}=await db.from('course_notice_settings').upsert({teacher_id:teacher,scope:dispatchKey(key),
+    config,updated_at:new Date().toISOString()})
+  if(error)throw error
   revalidatePath('/notifications')
 }

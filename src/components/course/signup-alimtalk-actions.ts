@@ -1,5 +1,6 @@
 'use server'
 
+import {canRemind} from '@/lib/notification-policy'
 import { staffClasses } from '@/lib/course-access'
 import { createServiceClient } from '@/lib/supabase/service'
 import { classSignupDelivery } from '@/lib/course-signup-alimtalk'
@@ -9,10 +10,11 @@ import { currentSignupKey, signupRecord, signupReceipts, type SignupHistory } fr
 import { validSelection } from '@/lib/signup-dispatch'
 import type { InviteRole } from '@/lib/notice-center'
 
-async function delivery(classId: string, student: string, roles: InviteRole[], preview: boolean, expectedPhone?:string) {
+async function delivery(classId: string, student: string, roles: InviteRole[], preview: boolean, expectedPhone?:string, reminder=false,proof?:string) {
   if (!validSelection(roles)) return null
   const staff = await staffClasses()
   if ((!staff.teacher && classId === 'all') || (staff.teacher && staff.ownerId !== process.env.COURSE_REVIEW_TEACHER_ID)) return null
+  if(reminder&&!staff.teacher)return null
   if (!staff.teacher && roles.some(role => role !== 'student')) return null
   const classes = staff.classes.map(row => row.id).filter(id => classId === 'all' || classId === id)
   if (!classes.length) return null
@@ -21,7 +23,7 @@ async function delivery(classId: string, student: string, roles: InviteRole[], p
     .in('class_id', classes)
     .order('joined_at', { ascending: false }).limit(1).maybeSingle()
   if (error) throw error
-  return data ? classSignupDelivery(student, data.class_id, roles, { preview, retryFailed: !preview, ...(expectedPhone ? {expectedPhone} : {}) }) : null
+  return data ? classSignupDelivery(student, data.class_id, roles, { preview,...(reminder?{reminder}:{}),...(proof?{proof}:{}),retryFailed: !preview, ...(expectedPhone ? {expectedPhone} : {}) }) : null
 }
 
 export async function courseSignupReadiness(classId: string, student: string, roles: InviteRole[]) {
@@ -44,6 +46,7 @@ export async function sendSelectedGuardian(classId:string,student:string,role:'m
 export async function signupHistory():Promise<SignupHistory>{
   const {db,teacher}=await noticeOwner()
   const history:SignupHistory={}
+  const reminders=new Set<string>()
   const size=500
   for(let offset=0; ; offset+=size){
     const {data,error}=await db.from('course_notice_hold')
@@ -52,16 +55,30 @@ export async function signupHistory():Promise<SignupHistory>{
       .order('created_at',{ascending:false}).order('id').range(offset,offset+size-1)
     if(error)throw error
     const matches=data.flatMap(row=>{
+      if(row.event_key.endsWith(':reminder'))reminders.add(row.student_id+':'+row.event_key.split(':')[1])
       const person=Array.isArray(row.student)?row.student[0]:row.student
       const match=person && currentSignupKey(row,person)
       return match?[{row,...match}]:[]
     })
-    const receipts=await signupReceipts(matches.map(m=>m.row),teacher)
+    const receipts=await signupReceipts(matches.map(m=>m.row),teacher,true)
     for(const {row,key,retryable} of matches){
       // A legacy role-only claim also prevents retrying a newer failed request.
       if(!history[key] || (!history[key].blocked && !retryable))
-        history[key]=signupRecord(row.created_at,receipts.get(row)?.status,retryable)
+        {
+          const receipt=receipts.get(row)
+          const at=receipt?.deliveredAt
+          const possible=key.split(':')[1]!=='student'&&row.event_key.split(':').length===3&&receipt?.status==='delivered'&&at&&Number.isFinite(Date.parse(at))
+          history[key]={...signupRecord(row.created_at,receipt?.status,retryable),...(possible?{remind:canRemind('delivered',at,Date.now()),availableAt:new Date(Date.parse(at)+86400000).toISOString()}:{})}
+        }
     }
-    if(data.length<size)return history
+    if(data.length<size)break
   }
+
+  for(const key of reminders)if(history[key])history[key]={...history[key],label:'재안내 요청됨',blocked:true,remind:false,availableAt:undefined}
+  return history
+}
+
+export async function confirmedSignup(classId:string,id:string,roles:InviteRole[],proof:string,reminder=false){
+  if(!proof||typeof proof!=='string'||typeof reminder!=='boolean')return null
+  return delivery(classId,id,roles,false,undefined,reminder,proof)
 }

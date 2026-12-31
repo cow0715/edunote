@@ -1,4 +1,5 @@
 'use client'
+import {NoticeNav} from './notice-nav'
 import { ActionControl, ChoiceInput } from '@/components/ui/interaction'
 import {NativeSelect} from '@/components/ui/native-select'
 import {Textarea} from '@/components/ui/textarea'
@@ -25,7 +26,8 @@ import {toast} from '@/components/ui/feedback'
 import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog'
-import {events,plannedTime,type Kind,type Config,type Held,type Rule} from '@/lib/notice-center'
+import {policy,timing,audienceName} from '@/lib/notification-policy'
+import {events,type Kind,type Config,type Held,type Rule} from '@/lib/notice-center'
 import {NoticeFeed} from './notice-feed'
 import {TalkApplication} from './talk-application'
 import {isCourseMessage} from '@/lib/talk-application'
@@ -41,32 +43,34 @@ const muted='text-sm text-muted-foreground'
 const groups:[string,Kind[]][]=[['숙제',['homework','check','again']],['시험',['vocab','overdue']],['출결·자료',['absent','makeup','material']],['학습 소식',['answer','weekly']]]
 const triggers:Record<Kind,string>={
   invite:'가입을 안내할 때',homework:'숙제 검사 확정 후 미완료 항목이 있으면',check:'재확인 후 미완료 항목이 남으면',again:'재재확인 후에도 미완료 항목이 있으면',
-  material:'학생용 수업 자료를 등록하면',mock:'발송하지 않음',vocab:'단어 재시험 대상이 확정되면',overdue:'마감 전날 오후 6시까지 미응시 시',
+  material:'학생용 수업 자료를 등록하면',mock:'발송하지 않음',vocab:'단어 재시험 대상이 확정되면',overdue:'설정한 마감 전 안내 시점에 미응시 상태인 경우',
   absent:'수업 종료 30분 후 자동 결석 시',makeup:'보강 영상 링크를 등록하면',answer:'답변을 등록하면',weekly:'주간 리포트'
 }
-type Props={drafts?:DraftMap;dispatch?:DispatchMap;fallback?:boolean;incomplete?:boolean;until?:string;lessonsEnabled?:boolean;showHistory?:boolean;smsError?:boolean;canRead?:boolean;reviews?:Reviews;reviewEnabled?:boolean;reportStudents?:{id:string;name:string}[];overrides?:Record<string,Config>;classId:string;classes:{id:string;name:string}[];base:Config;history:Held[];connected:boolean}
+type Props={tools?:boolean;rules?:import('@/lib/notification-policy').Rules;runner?:{finished_at:string;outcome:string;claimed:number}|null;drafts?:DraftMap;dispatch?:DispatchMap;fallback?:boolean;incomplete?:boolean;until?:string;lessonsEnabled?:boolean;showHistory?:boolean;smsError?:boolean;canRead?:boolean;reviews?:Reviews;reviewEnabled?:boolean;reportStudents?:{id:string;name:string}[];overrides?:Record<string,Config>;classId:string;classes:{id:string;name:string}[];base:Config;history:Held[];connected:boolean}
 
-export function NoticeCenter({drafts={},dispatch={},fallback=false,incomplete,until,showHistory,smsError,canRead=false,reviews={},reviewEnabled=false,reportStudents=[],classId,classes,base,history,connected,overrides={}}:Props){
-  const [scope,setScope]=useState('all')
-  const local=overrides[scope]
+export function NoticeCenter({tools=false,rules,runner,drafts={},dispatch={},fallback=false,incomplete,until,showHistory,smsError,canRead=false,reviews={},reviewEnabled=false,reportStudents=[],classId,classes,base,history,connected}:Props){
+  const scope:string='all'
   const router=useRouter()
-  const [tab,setTab]=useState(2)
+  const [tab,setTab]=useState(tools?1:showHistory||until?4:2)
+  const [ruleDirty,setRuleDirty]=useState(false)
   const [selected,setSelected]=useState<TalkKey|OperationalKey|null>(null)
   const [messageDirty,setMessageDirty]=useState(false)
   const [previewOnly,setPreviewOnly]=useState(false)
   const [expandedRule,setExpandedRule]=useState<Kind>()
   async function navigate(next:number){
     if(next===tab||pending||(hasEdits&&!await discardEdits()))return
+    if(ruleDirty&&!await confirmAction('저장하지 않은 발송 조건을 버리고 이동할까요?'))return
+    setRuleDirty(false)
     leaveEditor()
     setPreviewOnly(false)
-    if(!before&&JSON.stringify(draft)!==JSON.stringify(local??base)){
+    if(!before&&JSON.stringify(draft)!==JSON.stringify(base)){
       if(!await confirmAction('저장하지 않은 변경사항을 버릴까요?'))return
-      setDraft(local??base)
+      setDraft(base)
     }
     setSelected(null)
     setTab(next)
   }
-  const [draft,setDraft]=useState(local??base)
+  const [draft,setDraft]=useState(base)
   const [before,setBefore]=useState<Config|null>(null)
   const [checking,setChecking]=useState(false)
   const [imageDraft,setImageDraft]=useState<BannerDraft>()
@@ -75,7 +79,7 @@ export function NoticeCenter({drafts={},dispatch={},fallback=false,incomplete,un
   const [kind,setKind]=useState<Kind>('vocab')
   const [dialog,setDialog]=useState<'preview'|null>(null)
   const [pending,start]=useTransition()
-  const [clock]=useState(()=>new Date())
+
   const change=(k:Kind,delta:Partial<Rule>)=>setDraft({...draft,rules:{...draft.rules,[k]:{...draft.rules[k],...delta}}})
   const [parentDraft,setParentDraft]=useState(false)
   const editingParent=kind==='invite'&&parentDraft
@@ -98,17 +102,11 @@ export function NoticeCenter({drafts={},dispatch={},fallback=false,incomplete,un
       el.setSelectionRange(start+token.length,start+token.length)
     })
   }
-  function timing(k:Kind){
-    const item=draft.rules[k]
-    const off=!item.student&&!item.parent
-    return <>
-              <NativeSelect aria-label={events[k][0]+' 받는 사람'} className={select} value={item.student?(item.parent?'both':'student'):item.parent?'parent':'off'} onChange={e=>change(k,{student:['both','student'].includes(e.target.value),parent:['both','parent'].includes(e.target.value)})}>
-                <option value="off">사용 안 함</option><option value="both">학생 + 보호자</option><option value="student">학생만</option><option value="parent">보호자만</option>
-              </NativeSelect>
-              {k==='weekly'?<NativeSelect aria-label="리포트 요일" className={select} disabled={off} value={draft.weekday} onChange={e=>setDraft({...draft,weekday:Number(e.target.value)})}>{[...'일월화수목금토'].map((day,i)=><option key={day} value={i}>{day}요일</option>)}</NativeSelect>:
-                <NativeSelect className={select} aria-label={events[k][0]+' 발송 시점'} disabled={off} value={item.time?'time':'now'} onChange={e=>change(k,{time:e.target.value==='time'?'18:00':''})}><option value="now">발생 즉시</option><option value="time">시간 지정</option></NativeSelect>}
-              {(item.time||k==='weekly')&&<Input disabled={off} className="min-h-11 min-w-0 rounded-xl border bg-background px-2" type="time" aria-label={events[k][0]+' 시각'} value={item.time} onChange={e=>change(k,{time:e.target.value})}/>}
-    </>
+  function summary(k:Kind){
+    if(k==='mock')return '발송하지 않음'
+    const key=k==='check'?'homework':k
+    const saved=rules?.[key]??policy(key)
+    return audienceName[saved.audience]+' · '+timing(key,saved)+(dispatch[key]?.unavailable?' · 준비 중':saved.paused?' · 중지됨':'')
   }
   function deadline(k:'mock'|'vocab'){
     return <>
@@ -129,7 +127,7 @@ export function NoticeCenter({drafts={},dispatch={},fallback=false,incomplete,un
   const fallbackBanner=designKey==='weekly'?weeklyBanner:undefined
   const banner=scope!=='all'?fallbackBanner:(editing&&imageDraft!==undefined?imageDraft?.src:banners[designKey])??fallbackBanner
   const draftIssues=editing?preflight(designKey,copyFor(draft,designKey),'000000',!!banner,true):[]
-  const dirty=messageDirty||JSON.stringify(draft)!==JSON.stringify(local??base)||(editing&&imageDraft!==undefined)
+  const dirty=ruleDirty||messageDirty||JSON.stringify(draft)!==JSON.stringify(base)||(editing&&imageDraft!==undefined)
   useEffect(()=>{
     if(!dirty)return
     const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue=true}
@@ -191,69 +189,34 @@ export function NoticeCenter({drafts={},dispatch={},fallback=false,incomplete,un
   })
   return <div className="mx-auto grid min-w-0 grid-cols-1 max-w-6xl gap-3 pb-20 text-foreground sm:gap-4 max-sm:[&_button]:min-h-11 max-sm:[&_select]:text-base max-sm:[&_input:not([type=checkbox])]:text-base max-sm:[&_textarea]:text-base">
     {canRead&&connected&&<ReviewSync reviews={reviews}/>}
-    <header className="flex flex-wrap items-center justify-between gap-2">
-      <h1 className="text-2xl font-bold tracking-tight">알림 관리</h1>
-      <Link className="flex min-h-11 items-center text-sm font-semibold text-primary" href={'/students?view=accounts'+(classId!=='all'?'&classId='+encodeURIComponent(classId):'')}>카카오 가입 현황<ChevronRight size={16}/></Link>
-    </header>
-    <nav aria-label="알림 관리" className="grid grid-cols-3 rounded-[18px] bg-muted p-1 sm:max-w-lg">
-      {([2,3,1] as const).map((id,i)=>{
-        const active=tab===id||id===3&&(tab===0||tab===5)
-        return <ActionControl key={id} className={'min-h-11 rounded-[14px] text-sm font-semibold '+(active?'bg-card text-foreground':'text-muted-foreground hover:text-foreground')} aria-pressed={active} onClick={()=>navigate(id)}>{['발송 현황','발송 설정','메시지 관리'][i]}</ActionControl>
-      })}
-    </nav>
-    {tab===2&&<NoticeFeed {...{history,classId,classes,until,incomplete,smsError,showHistory}}/>}
-    {tab===3&&<NoticeControls {...{reviews,dispatch,connected,fallback,navigate}} manage={key=>{
-      setScope('all')
-      setDraft(base)
-      setTab(1)
-      setSelected(key)
-      if(!isOperational(key)){
-        setKind(key==='guardian'?'invite':key)
-        setParentDraft(key==='guardian')
-        setChecking(true)
-      }
-    }}/>}
+    <NoticeNav {...{tools,tab,navigate}}/>
+    <div hidden={tab!==2&&tab!==4}><NoticeFeed full={tab===4} setFull={value=>setTab(value?4:2)} {...{history,classId,classes,until,incomplete,smsError,showHistory}}/></div>
+    {tab===3&&<NoticeControls {...{tools,rules,runner,reviews,dispatch,connected,fallback,navigate}} onDirty={setRuleDirty}/>}
     {(tab===0||tab===5)&&<div className="grid justify-items-start gap-2">
-      <Button variant="outline" onClick={()=>navigate(3)}>← 발송 설정</Button>
-      <p className={muted}>예상 일정이에요. 실제로 예약되지는 않아요. 수신자와 야간 설정은 예상 일정에만 적용돼요.</p>
+      <Button variant="outline" onClick={()=>navigate(3)}>← 자동 발송</Button>
+      <p className={muted}>예상 일정이에요. 실제로 예약되지는 않아요. {tab===0?'저장된 조건과 가상 학생으로 문구를 확인해요.':'강사 공통 설정을 기준으로 표시해요.'}</p>
     </div>}
-    {tab===5&&JSON.stringify(draft)!==JSON.stringify(local??base)&&<p className={muted}>변경한 설정은 저장한 뒤 예상 일정에 반영돼요.</p>}
-    {tab===5&&<NoticeSchedule dispatch={dispatch} classes={classes} initialClass={classId} base={base} overrides={overrides} triggers={triggers}/>}
-    {(tab===0||tab===1&&!selected)&&!editing&&<div className={'z-10 flex flex-wrap items-center gap-2 bg-background py-1 sm:sticky sm:top-0 '+(tab===0&&JSON.stringify(draft)!==JSON.stringify(local??base)?'max-sm:sticky max-sm:top-0':'')}>
-      {Object.keys(overrides).length?<NativeSelect className={select} aria-label="기존 예외 설정 확인" value={scope} onChange={async e=>{
-        const nextScope=e.target.value
-        if(JSON.stringify(draft)!==JSON.stringify(local??base)&&!await confirmAction('저장하지 않은 변경사항을 버릴까요?'))return
-        setChecking(false);setScope(nextScope);setDraft(overrides[nextScope]??base)
-      }}>
-        <option value="all">전체 공통 · 기존 예외 {Object.keys(overrides).length}개</option>
-        {classes.filter(c=>overrides[c.id]).map(c=><option key={c.id} value={c.id}>{c.name} 예외</option>)}
-      </NativeSelect>:<b className="text-sm">전체 수업 공통</b>}
-      {local&&<Button disabled={pending} variant="outline" onClick={async ()=>{if(await confirmAction('이 반의 예외 설정을 삭제하고 공통 설정을 적용할까요?'))run(async()=>{await saveNotice(scope,null);setScope('all');setDraft(base);router.refresh()})}}>공통 설정으로 복원</Button>}
-      {JSON.stringify(draft)!==JSON.stringify(scope==='all'?base:local??base)&&<span role="status" className="text-sm font-semibold text-primary">저장하지 않은 변경사항</span>}
-      {tab===0&&JSON.stringify(draft)!==JSON.stringify(local??base)&&<Button variant="ghost" disabled={pending} onClick={()=>setDraft(local??base)}>변경 취소</Button>}
-      {(JSON.stringify(draft)!==JSON.stringify(local??base))&&<Button disabled={pending} className="ml-auto" onClick={save}><Check size={16}/>{pending?'저장 중…':'설정 저장'}</Button>}
+    {tab===5&&JSON.stringify(draft)!==JSON.stringify(base)&&<p className={muted}>가상 조건은 예상 일정에 반영되지 않아요.</p>}
+    {tab===5&&<NoticeSchedule dispatch={dispatch} classes={classes} initialClass={classId} base={base} settings={rules}/>}
+    {(tab===0||tab===1&&!selected)&&!editing&&<div className={'z-10 flex flex-wrap items-center gap-2 bg-background py-1 sm:sticky sm:top-0 '+(tab===0&&JSON.stringify(draft)!==JSON.stringify(base)?'max-sm:sticky max-sm:top-0':'')}>
+      {JSON.stringify(draft)!==JSON.stringify(base)&&<span role="status" className="text-sm font-semibold text-primary">저장하지 않은 변경사항</span>}
+      {tab===0&&JSON.stringify(draft)!==JSON.stringify(base)&&<Button variant="ghost" disabled={pending} onClick={()=>setDraft(base)}>변경 취소</Button>}
+      {(JSON.stringify(draft)!==JSON.stringify(base))&&<Button disabled={pending} className="ml-auto" onClick={save}><Check size={16}/>{pending?'저장 중…':'설정 저장'}</Button>}
     </div>}
     {tab===0&&<section className="grid gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <label className="flex min-h-11 items-center gap-2"><ChoiceInput type="checkbox" checked={draft.quiet} onChange={e=>setDraft({...draft,quiet:e.target.checked})}/> 야간 알림은 오전 8시로 가정 (21시~08시)</label>
-      </div>
       {groups.map(([title,items])=><section key={title} className="grid min-w-0 gap-2">
         <h2 className="font-semibold">{title}</h2>
         <div className="divide-y rounded-2xl border bg-card">
         {items.map(k=>{
-          const item=draft.rules[k]
-          const off=!item.student&&!item.parent
           const open=expandedRule===k
           return <div key={k} className="px-3 text-sm">
             <ActionControl type="button" className="flex min-h-16 w-full items-center gap-2 py-2 text-left" aria-expanded={open} onClick={()=>setExpandedRule(open?undefined:k)}>
               <span className="flex-1"><b>{events[k][0]}</b>
-                <span className="mt-1 block text-xs text-muted-foreground">{k==='weekly'?'매주 '+[...'일월화수목금토'][draft.weekday]+'요일':triggers[k]}</span>
+                <span className="mt-1 block text-xs text-muted-foreground">{summary(k)}</span>
               </span>
-              <span className={'text-right text-xs '+(off?'text-muted-foreground':'font-medium text-primary')}>{off?'사용 안 함':[item.student?'학생':'',item.parent?'보호자':''].filter(Boolean).join(' · ')+' / '+(item.time||'즉시')}</span>
               <ChevronRight size={16} className={open?'rotate-90':''}/>
             </ActionControl>
             {open&&<div className="flex flex-wrap items-center gap-2 pb-4 max-sm:[&_select]:flex-1">
-              {timing(k)}
             <Button variant="outline" className="min-h-11" aria-label={events[k][0]+' 미리보기'} onClick={()=>{setKind(k);setParentDraft(false);setDialog('preview')}}>미리보기</Button>
             </div>}
           </div>
@@ -398,7 +361,7 @@ export function NoticeCenter({drafts={},dispatch={},fallback=false,incomplete,un
       <DialogDescription>이 화면에서 설정을 저장해도 즉시 발송되지 않습니다.</DialogDescription>
         {unedited&&<p className={muted}>추천 시안 · 저장 전 예시</p>}
         {kind==='invite'?<InvitePreview parent={editingParent} name="김민수" invitation={{student:rule.text,parent:rule.text}} button={directPortalEnabled?signupCopy.button:undefined}/>:<TalkExample scope={scope} id={designKey} banner={banners[designKey]??fallbackBanner} rule={unedited?undefined:rule} students={reportStudents}/>}
-        <p className={muted}>예시 화면 · {rule.student||rule.parent?[rule.student?'학생':'',rule.parent?'보호자':''].filter(Boolean).join(' + ')+' · '+plannedTime(draft,kind,clock)+' 기준 예시':'사용 안 함'}</p>
+        <p className={muted}>예시 화면 · {summary(kind)}</p>
         <Button onClick={()=>{setDialog(null);setTab(1);setSelected(designKey);begin()}}>알림 문구 수정</Button>
     </DialogContent></Dialog>
   </div>

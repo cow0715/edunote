@@ -6,6 +6,7 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 
+import { checkInvites } from './invite-check.mjs'
 import { compare } from './compare.mjs'
 
 const differences=[]
@@ -18,8 +19,23 @@ const js=await build({
   entryPoints:['tests/browser/surfaces.jsx'], bundle:true, write:false, jsx:'automatic',
   define:{'process.env':'{ "NODE_ENV": "production" }'},alias:{'@':resolve('src')},
 })
+const notification=await build({
+  entryPoints:['tests/browser/notification.jsx'],bundle:true,write:false,jsx:'automatic',
+  define:{'process.env':'{ "NODE_ENV": "production" }'},alias:{'@':resolve('src')},
+  plugins:[{name:'notification-fixtures',setup(api){
+    api.onResolve({filter:/^(?:next\/navigation|\.\/notice-contact|\.\/notice-actions)$/},a=>({namespace:'fixture',path:a.path}))
+    api.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:`export const useRouter=()=>({refresh:()=>{}}),NoticeContact=()=>null,
+      planningRoster=async()=>[{linked:true,classIds:['a'],guardians:[{linked:false}]}],
+      saveAutoRule=async(k,value)=>{
+        window.calls=(window.calls||0)+1
+        if(window.failSave){await new Promise(resolve=>setTimeout(resolve,3000));throw Error('Fixture error')}
+        window.recordRule(k,value)
+      }`}))
+  }}]
+})
 const browser=await chromium.launch({args:['--font-render-hinting=none','--hide-scrollbars'],channel:process.env.DESIGN_BROWSER||'chrome'})
 try {
+  await checkInvites(browser,css.css)
   for(const width of [320,375,430,1280]) for(const dark of [false,true]){
     const name=width+'-'+(dark?'dark':'light')
     const page=await browser.newPage({deviceScaleFactor:1,locale:'ko-KR',timezoneId:'Asia/Seoul',viewport:{width,height:812},reducedMotion:'reduce',hasTouch:width<768})
@@ -30,7 +46,7 @@ try {
     const button=name=>page.getByRole('button',{name})
     async function capture(state){
       const key=name+'-'+state
-      const image=await page.screenshot({path:results+'/'+key+'.png',fullPage:state!=='sheet'&&state!=='feedback',animations:'disabled',caret:'hide'})
+      const image=await page.screenshot({path:results+'/'+key+'.png',fullPage:state!=='notification-panel'&&state!=='sheet'&&state!=='feedback',animations:'disabled',caret:'hide'})
       if(state==='failed'||state==='feedback')return
       const difference=await compare(page,key,image,results)
       if(difference)differences.push(difference)
@@ -75,16 +91,18 @@ try {
       })
       assert.ok(metrics.height>=52&&metrics.contrast>=4.5,name+' '+JSON.stringify(metrics))
     }
+      async function fonts(){
+        await page.addStyleTag({content:'@font-face{font-family:Fixture;src:url(data:font/woff2;base64,'+font+') format("woff2");font-weight:100 900} *{font-family:Fixture,sans-serif!important;transition:none!important;animation:none!important}'})
+        await page.evaluate(async()=>{await document.fonts.load('16px Fixture');await document.fonts.ready})
+      }
     try{
+      if(!process.argv.includes('--notification-only')){
       await page.setContent('<!doctype html><html class="'+(dark?'dark':'')+'"><body><div id="root"></div></body></html>')
       await page.addStyleTag({content:css.css})
       await page.addScriptTag({content:js.outputFiles[0].text})
       const trigger=button('필터·정렬')
       await trigger.waitFor()
-      async function fonts(){
-        await page.addStyleTag({content:'@font-face{font-family:Fixture;src:url(data:font/woff2;base64,'+font+') format("woff2");font-weight:100 900} *{font-family:Fixture,sans-serif!important;transition:none!important;animation:none!important}'})
-        await page.evaluate(async()=>{await document.fonts.load('16px Fixture');await document.fonts.ready})
-      }
+
       await fonts()
       assert.equal(await page.locator('[data-choice-rate]').count(),5)
       assert.equal(await page.getByText('오늘 수업 · 3주차',{exact:true}).count(),2)
@@ -135,6 +153,73 @@ try {
       await geometry()
       await feedback.waitFor({state:'hidden'})
       await capture('study')
+      }
+      await page.goto('about:blank#notification')
+      await page.setContent('<!doctype html><html class="'+(dark?'dark':'')+'"><body><div id="root"></div></body></html>')
+      await page.addStyleTag({content:css.css})
+      await page.addScriptTag({content:notification.outputFiles[0].text})
+      await page.getByLabel('학생 계정 연결').waitFor()
+      await fonts()
+      await geometry()
+      await capture('notification-overview')
+      await button(/발송 결과 확인/).click()
+      assert.equal(await page.getByLabel('발송 이력 검색').count(),1)
+      assert.equal(await button('실패·확인').getAttribute('aria-pressed'),'true')
+      await button('필터 초기화').click()
+      await geometry()
+      await capture('notification-history')
+      await page.getByLabel('발송 이력 검색').fill('이름이')
+      assert.equal(await button(/가상 학생 이름이/).count(),1)
+      await button('자동 발송').click()
+      assert.equal(await page.getByLabel('발송 설정 범위').count(),0)
+      assert.equal(await page.getByText('문구 관리',{exact:true}).count(),0)
+      await geometry()
+      await capture('notification')
+      const weekly=button('주간 리포트 조건')
+      await weekly.click()
+      const panel=page.getByRole('dialog')
+      await panel.waitFor()
+      assert.equal(await panel.getAttribute('data-side'),width<768?'bottom':'right')
+      await button('어머니').click()
+      await page.getByRole('button',{name:'수요일',exact:true}).click()
+      assert.equal(await page.getByLabel('주간 리포트 발송 시각').inputValue(),'16')
+      await geometry()
+      await capture('notification-panel')
+      await page.keyboard.press('Escape')
+      await page.getByRole('alertdialog').waitFor()
+      await page.keyboard.press('Escape')
+      await page.getByText(/변경 예정 · 어머니/).waitFor()
+      await button('변경 취소').click()
+      await page.keyboard.press('Escape')
+      await panel.waitFor({state:'hidden'})
+      await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='주간 리포트 조건')
+      await button('준비 중 1').click()
+      assert.equal(await button('등원 안내 조건').count(),0)
+      assert.equal(await weekly.count(),1)
+      await page.getByRole('button',{name:'전체',exact:true}).click()
+      const toggle=page.getByRole('switch',{name:'등원 안내 자동 발송'})
+      await toggle.click()
+      await page.getByRole('alertdialog').getByText('취소').click()
+      assert.equal(await toggle.getAttribute('aria-checked'),'false')
+      await toggle.click()
+      await page.getByRole('alertdialog').getByText('재개',{exact:true}).click()
+      await page.waitForFunction(()=>document.querySelector('[aria-label="등원 안내 자동 발송"]')?.getAttribute('aria-checked')==='true')
+      if(!dark&&(width===320||width===1280)){
+        await page.evaluate(()=>{window.failSave=true})
+        await button('등원 안내 조건').click()
+        await button('아버지').click()
+        await button('조건 저장').click()
+        assert.equal(await button('저장 중…').last().isDisabled(),true)
+        await panel.getByRole('alert').waitFor()
+        assert.equal(await button('아버지').getAttribute('aria-pressed'),'true')
+        assert.equal(await page.evaluate(()=>window.calls),2)
+        await page.evaluate(()=>{window.failSave=false})
+        await button('조건 저장').click()
+        await panel.waitFor({state:'hidden'})
+      }
+      await button('발송 내역').click()
+      assert.equal(await page.getByLabel('발송 이력 검색').inputValue(),'이름이')
+      if(process.argv.includes('--notification-only')){assert.deepEqual(errors,[]);console.log(name,'passed');continue}
       await page.goto('about:blank#checklist')
       await page.setContent('<!doctype html><html class="'+(dark?'dark':'')+'"><body><div id="root"></div></body></html>')
       await page.addStyleTag({content:css.css})

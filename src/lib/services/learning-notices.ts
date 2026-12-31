@@ -77,7 +77,7 @@ export function resolveRecipients(teacher:string,kind:Kind,event:string,students
           (revision?'출결 정정':'등원')+' · '+(r.target==='mother'?'어머니':'아버지')
         await recordHold(ctx,r.class_id,r.sid,channel,key,label,reason)
       }
-      result.push({sid:r.sid,recipient_role:r.target,mobile:reason?null:koreanKakaoMobile(r.phone),reason})
+      result.push({stage:r.stage,class_id:r.class_id,sid:r.sid,recipient_role:r.target,mobile:reason?null:koreanKakaoMobile(r.phone),reason})
     }
     return result
   })

@@ -1,4 +1,6 @@
 import 'server-only'
+import {canRemind} from './notification-policy'
+import {signupReceipts} from './signup-history'
 import { hashToken } from '@/lib/course-access'
 import { createServiceClient } from '@/lib/supabase/service'
 import { directPortalEnabled } from '@/lib/direct-portal'
@@ -24,17 +26,17 @@ export async function notifyQrStudent(student:string, classId:string, phone:stri
   return dispatchSignup(student,classId,['student'],{}, {phone,kakaoId})
 }
 
-export async function classSignupDelivery(student:string,classId:string,roles:InviteRole[],options:{preview?:boolean;retryFailed?:boolean;expectedPhone?:string}={}) {
+export async function classSignupDelivery(student:string,classId:string,roles:InviteRole[],options:{preview?:boolean;retryFailed?:boolean;expectedPhone?:string;reminder?:boolean;proof?:string}={}) {
   return dispatchSignup(student,classId,roles,options)
 }
 
-async function dispatchSignup(student: string, classId: string, roles: InviteRole[], options: { preview?: boolean; retryFailed?: boolean; expectedPhone?: string }, qr?: {phone:string;kakaoId:string}) {
+async function dispatchSignup(student: string, classId: string, roles: InviteRole[], options: { preview?: boolean; retryFailed?: boolean; expectedPhone?: string; reminder?:boolean; proof?:string }, qr?: {phone:string;kakaoId:string}) {
   const config = configuration()
   if (!config) return null
   const db = createServiceClient()
   const [roster, enrollment, studentLink, guardians, settings] = await Promise.all([
     db.from('student').select('phone,mother_phone,father_phone').eq('id', student).eq('teacher_id', config.teacher).maybeSingle(),
-    db.from('class_student').select('class!inner(teacher_id,archived_at)').eq('class_id', classId).eq('student_id', student)
+    db.from('class_student').select('class!inner(teacher_id,archived_at,end_date)').eq('class_id', classId).eq('student_id', student)
       .is('left_at', null).lte('joined_at', new Date().toISOString()).eq('class.teacher_id', config.teacher).is('class.archived_at', null).maybeSingle(),
     db.from('course_membership').select('kakao_id').eq('student_id', student).maybeSingle(),
     db.from('course_contact_link').select('relation,roster_phone').eq('student_id', student).in('relation', ['mother', 'father']),
@@ -42,6 +44,8 @@ async function dispatchSignup(student: string, classId: string, roles: InviteRol
   ])
   if ([roster, enrollment, studentLink, guardians, settings].some(result => result.error)) throw new Error('가입 안내 정보를 확인하지 못했어요.')
   if (!roster.data || !enrollment.data) return null
+  const activeClass=Array.isArray(enrollment.data.class)?enrollment.data.class[0]:enrollment.data.class
+  if(activeClass?.end_date&&activeClass.end_date<new Date(Date.now()+9*3600000).toISOString().slice(0,10))return null
   const reviews = new Map(settings.data?.map(row => [row.scope, row.config as Review]))
   const studentVersion=deliveryVersion('invite',reviews.get('review:invite'),config.pfId)
   const guardianVersion=deliveryVersion('guardian',reviews.get('review:guardian'),config.pfId)
@@ -64,9 +68,11 @@ async function dispatchSignup(student: string, classId: string, roles: InviteRol
     : !item.connected
   ))
   const eligibleRoles = eligible.map(item => item.role)
+  const proof=hashToken(JSON.stringify([student,classId,eligible.map(i=>[i.phone,i.role,i.templateId])]))
+  if(options.proof&&options.proof!==proof)return null
   if (options.preview) {
     const waiting = choices.some(item => item.waitingForStudent)
-    return { invitation, eligibleRoles, ready: eligible.length > 0, note: choices.every(item=>item.paused) ? '알림 관리에서 가입 안내 발송이 중지되어 있어요.' : waiting
+    return { invitation, proof, recipient:eligible.length===1?hashToken(config.secret+':'+eligible[0].phone):undefined, masked:eligible.length===1?eligible[0].phone?.slice(-4):undefined, eligibleRoles, ready: eligible.length > 0, note: choices.every(item=>item.paused) ? '알림 관리에서 가입 안내 발송이 중지되어 있어요.' : waiting
       ? '학생이 가입하면 미가입 보호자에게 자동으로 안내합니다.'
       : eligible.length ? '승인 완료 · 발송 가능한 번호로만 전송' : '연락처, 가입 상태와 승인 템플릿을 확인해 주세요.' }
   }
@@ -86,14 +92,22 @@ async function dispatchSignup(student: string, classId: string, roles: InviteRol
       results.push(labels[role] + ' 기존 이력 있음')
       continue
     }
-    const key = { student_id: student, kind: 'invite', event_key: qr ? 'signup-v1:student:qr-complete' : prefix + suffix }
+    if(options.reminder){
+      if(role==='student'||qr||roles.length!==1)return null
+      const original=await db.from('course_notice_hold').select('student_id,event_key,detail')
+        .match({student_id:student,kind:'invite',event_key:prefix+suffix}).maybeSingle()
+      if(original.error||!original.data)return null
+      const receipt=(await signupReceipts([original.data],config.teacher,true)).get(original.data)
+      if(!receipt||!canRemind(receipt.status,receipt.deliveredAt,Date.now()))return null
+    }
+    const key = { student_id: student, kind: 'invite', event_key: options.reminder?prefix+suffix+':reminder':qr ? 'signup-v1:student:qr-complete' : prefix + suffix }
     const match = { ...key, class_id: classId }
-    const detail = qr ? '학생 · QR 등록 완료' : labels[role] + ' · 가입 안내'
+    const detail = qr ? '학생 · QR 등록 완료' : labels[role] + (options.reminder?' · 재안내':' · 가입 안내')
     const result = await deliverOnce(async () => {
       const claim = await db.from('course_notice_hold').insert({ ...match, detail: 'unknown|' + detail })
       if (!claim.error) return true
       if (claim.error.code !== '23505') throw claim.error
-      if (!options.retryFailed) return false
+      if (options.reminder||!options.retryFailed) return false
       const retry = await db.from('course_notice_hold').update({ detail: 'unknown|' + detail, class_id: classId })
         .match(key).like('detail', 'failed|%').select('id').maybeSingle()
       if (retry.error) throw retry.error

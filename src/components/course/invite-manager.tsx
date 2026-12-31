@@ -105,7 +105,7 @@ export function InviteManager({students,classes,classId,invitation,focusId,editM
       </NativeSelect>
     </div>
     {focused&&visible.length>0&&<Button className="justify-self-start" variant="ghost" onClick={()=>setFocused(undefined)}>전체 학생 보기</Button>}
-    {!focused&&filter==='미가입'&&<p className="break-keep text-[13px] leading-5 text-muted-foreground">이미 보낸 알림톡은 다시 보내지 않아요. 필요하면 위에서 공통 로그인 주소를 복사해 안내하세요.</p>}
+    {!focused&&filter==='미가입'&&<p className="break-keep text-[13px] leading-5 text-muted-foreground">학생 또는 보호자가 미가입인 학생 수예요. 보호자는 도착 후 24시간이 지나면 한 명씩 한 번 더 안내할 수 있어요.</p>}
     {filter==='번호 확인'&&<p className="text-muted-foreground">학생의 번호·동의 상태 또는 보호자 연락처를 확인하세요. 번호가 다르면 본인에게 연락처를 확인한 뒤 공통 로그인 주소를 안내하세요.</p>}
     {history.isError?<Button variant="outline" onClick={()=>void history.refetch()}>발송 이력 다시 불러오기</Button>:
       history.isLoading&&<p role="status">발송 이력 확인 중…</p>}
@@ -139,7 +139,7 @@ export function InviteManager({students,classes,classId,invitation,focusId,editM
         {!multi&&<div className="ml-auto flex shrink-0 flex-col gap-1 sm:flex-row">
           {(!pending.length||attention&&filter==='번호 확인')?
             <Button variant="secondary" className="px-3" onClick={()=>editMember(m.id)}>{attention?'번호 확인':'학생 정보'}</Button>:
-            <Button variant="secondary" className="px-3" onClick={()=>setReview([m.id])}>가입 안내</Button>}
+            <Button variant="secondary" className="px-3" onClick={()=>setReview([m.id])}>{available.length||!history.data?'가입 안내':pending.some(r=>history.data?.[m.id+':'+r.role]?.remind)?'다시 안내':'안내 내역'}</Button>}
         </div>}
       </li>
     })}</ul>
