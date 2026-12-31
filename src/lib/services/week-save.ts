@@ -153,11 +153,3 @@ export function readingTotals(scoreIds: string[]): Statement[] {
     where a.week_score_id=s.id and q.week_id=s.week_id and q.exam_type='reading' and not coalesce(q.is_void,false))
     where s.id in (${sql.join(scoreIds.map(id => sql`${id}::uuid`), sql`, `)})` }]
 }
-
-export function vocabTotals(scoreIds: string[]): Statement[] {
-  if (!scoreIds.length) return []
-  return [{ query: sql`update public.week_score s set
-    vocab_correct=(select count(*)::integer from public.student_vocab_answer a where a.week_score_id=s.id and a.is_correct),
-    vocab_retake_correct=(select count(*)::integer from public.student_vocab_answer a where a.week_score_id=s.id and not a.is_correct and a.retake_is_correct)
-    where s.id in (${sql.join(scoreIds.map(id => sql`${id}::uuid`), sql`, `)})` }]
-}

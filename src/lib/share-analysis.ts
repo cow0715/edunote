@@ -11,12 +11,6 @@ export type AnalysisStatus = 'priority' | 'review' | 'stable' | 'insufficient'
 export const ANALYSIS_STATUS_LABELS: Record<AnalysisStatus, string> = {
   priority: '우선 보완', review: '복습 권장', stable: '안정적', insufficient: '기록 부족',
 }
-export const ANALYSIS_STATUS_DESCRIPTIONS: Record<AnalysisStatus, string> = {
-  priority: '선택한 기간의 누적 정답률이 60% 미만인 유형이에요. 3회 이상 출제되고 10문항 이상 기록돼야 분류해요.',
-  review: '선택한 기간의 누적 정답률이 60% 이상, 80% 미만인 유형이에요. 남은 오답을 복습해요.',
-  stable: '선택한 기간의 누적 정답률이 80% 이상인 유형이에요. 최근 결과는 따로 확인해요.',
-  insufficient: '선택한 기간에 3회 출제·10문항 중 하나라도 부족해 약점 판단을 보류해요. 기록된 오답은 확인할 수 있어요.',
-}
 const STATUS_ORDER: Record<AnalysisStatus, number> = { priority: 0, review: 1, insufficient: 2, stable: 3 }
 
 export type AnalysisPoint = {

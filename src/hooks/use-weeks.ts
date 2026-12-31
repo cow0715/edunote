@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Week, ExamQuestion } from '@/lib/types'
+import { Week } from '@/lib/types'
 import { toast } from '@/components/ui/feedback'
 
 export function useWeeks(classId: string) {
@@ -10,42 +10,6 @@ export function useWeeks(classId: string) {
       if (!res.ok) throw new Error('주차 조회 실패')
       return res.json()
     },
-  })
-}
-
-export function useCreateWeek(classId: string) {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: async () => {
-      const res = await fetch(`/api/classes/${classId}/weeks`, { method: 'POST' })
-      if (!res.ok) throw new Error((await res.json()).error)
-      return res.json()
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['weeks', classId] })
-      toast.success('주차가 추가되었습니다')
-    },
-    onError: (e: Error) => toast.error(e.message),
-  })
-}
-
-export function useAddWeekAtDate(classId: string) {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: async (date: string) => {
-      const res = await fetch(`/api/classes/${classId}/weeks`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ start_date: date }),
-      })
-      if (!res.ok) throw new Error((await res.json()).error)
-      return res.json()
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['weeks', classId] })
-      toast.success('수업이 추가되었습니다')
-    },
-    onError: (e: Error) => toast.error(e.message),
   })
 }
 
@@ -102,16 +66,3 @@ export function useUpdateWeek(weekId: string) {
     onError: (e: Error) => toast.error(e.message),
   })
 }
-
-export function useExamQuestions(weekId: string) {
-  return useQuery<ExamQuestion[]>({
-    queryKey: ['exam-questions', weekId],
-    queryFn: async () => {
-      const res = await fetch(`/api/weeks/${weekId}/questions`)
-      if (!res.ok) throw new Error('문항 조회 실패')
-      return res.json()
-    },
-  })
-}
-
-

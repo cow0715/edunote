@@ -6,22 +6,7 @@ import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Markdown, type MarkdownStorage } from 'tiptap-markdown'
 import { Label } from '@/components/ui/label'
-import { materialInlineHtml, materialInlinePlain, parseMaterialInline, type MaterialInline } from '@/lib/material-inline'
-
-// ── 마크다운 인라인 렌더러 ────────────────────────────────────────────────
-// **bold**, *italic*, <u>underline</u>을 React 요소로 변환
-
-// 각주 마커(* word, ** word)와 구분: 여는 * 뒤에 공백 없음, 닫는 * 앞에 공백 없음
-
-// 마크다운 → HTML (한글/워드 붙여넣기용)
-export function mdToHtml(text: string): string {
-  return materialInlineHtml(parseMaterialInline(text))
-}
-
-// 마크다운 기호 제거 (plain text용)
-export function mdToPlain(text: string): string {
-  return materialInlinePlain(parseMaterialInline(text))
-}
+import { parseMaterialInline, type MaterialInline } from '@/lib/material-inline'
 
 export { buildQuestionCopyText, buildQuestionCopyHtml, buildExplanationCopyText, buildExplanationCopyHtml } from '@/lib/exam-bank-copy'
 
