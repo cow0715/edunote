@@ -291,7 +291,7 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
     const sheet={week_id:'week',submitted:true,remaining:[],completed:['Day 1'],checks:1,revision:0}
     const html=renderToStaticMarkup(await CourseSummary({studentId:'student',view:'tasks',sheets:[sheet],overview:{attendance:[]}}))
     expect(html).toContain('1 / 2 완료')
-    expect(html).toMatch(/완료 내역.*과제.*제출 완료/)
+    expect(html).toMatch(/완료 내역.*숙제.*제출 완료/)
     expect(html).not.toContain('/course/task/homework/')
     const checking=renderToStaticMarkup(await CourseSummary({studentId:'student',view:'tasks',sheets:[{...sheet,submitted:false}],overview:{attendance:[]}}))
     expect(checking).toContain('선생님 확인 중')
@@ -315,7 +315,7 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
       ]},
     }))
     const html=await view()
-    expect(html).toMatch(/오늘 수업 · 3주차.*출석 완료.*등원 13:40.*아직 등록된 학습이 없어요.*지난 수업 남은 할 일 1개.*2주차.*homework\/past/)
+    expect(html).toMatch(/오늘 수업 · 3주차.*출석 완료.*등원 13:40.*아직 등록된 학습이 없어요.*지난 수업 · 숙제 1개.*2주차.*homework\/past/)
     expect(html).not.toContain('4주차')
     tables.set('course_exam',[{id:'exam',week_id:'past',title:'이전 모의고사',items:[]}])
     const family=renderToStaticMarkup(await CourseSummary({
@@ -325,12 +325,12 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
       ]},
     }))
     expect(family).toMatch(/오늘 수업 · 3주차.*출석 완료.*등원 13:40/)
-    expect(family).toMatch(/지난 수업 미완료 학습 · 2개.*2주차.*이전 모의고사.*1개 · 제출 전/)
+    expect(family).toMatch(/지난 수업 · 숙제 1개 · 시험 1건.*2주차.*이전 모의고사.*1개 · 제출 전/)
     tables.set('course_exam',[])
     expect(family).not.toMatch(/4주차|결석|course\/task/)
 
     tables.set('week',[{...lesson,course_tasks:['독해','복습']}])
-    expect(await view()).toMatch(/오늘 수업 · 3주차.*남은 과제 2개.*homework\/today/)
+    expect(await view()).toMatch(/오늘 수업 · 3주차.*homework\/today.*2개 · 제출 전.*숙제 체크하기/)
     const currentFamily=renderToStaticMarkup(await CourseSummary({
       studentId:'student',view:'tasks',parent:true,overview:{attendance:[],familySheets:[]},
     }))
@@ -386,7 +386,7 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
       overview:{attendance:[{date:today,class_id:'class',status:'present'}],familySheets:parent?[item]:undefined},
     }))
     const before=await view(true)
-    expect(before).toContain('숙제 1개와 시험 2개가 남았어요.')
+    expect(before).toContain('숙제 1개 · 단어시험 결과 입력 전')
     expect(before).not.toMatch(/<form|\/course\/task\//)
     tables.set('course_attempt',[{exam_id:'exam',student_id:'student',answers:[2],retry_rounds:[]}])
     const active=await view(false)

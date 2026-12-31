@@ -359,7 +359,7 @@ function QuestionList({db, demo, drafts, initialPending, onPendingChange, center
         <FieldInput type="search" aria-label="질문 제목 검색" placeholder="제목 검색" value={f.term} onChange={e => filter({term: e.target.value})}/>
       </label>
     </div>
-    <p className={styles.notice} role="status">{loading ? '질문을 불러오는 중입니다.' : !result ? '질문을 불러오지 못했습니다. 새로고침해 주세요.' : message}</p>
+    <p className={styles.notice} role="status">{loading ? '질문을 불러오고 있어요.' : !result ? '질문을 불러오지 못했어요. 새로고침해 주세요.' : message}</p>
     {result && <div inert={busy || loading}>
       <div className={styles.columns} aria-hidden>
         <span>답변 상태</span><span>분류</span><span>질문 제목 · {result.total}건</span><span>공개 상태</span><span>등록일</span>
@@ -367,9 +367,9 @@ function QuestionList({db, demo, drafts, initialPending, onPendingChange, center
       {result.rows.map(q => <Reply key={q.id} q={q} drafts={drafts} demo={!!demo} onChange={next => change(q, next)}/>)}
       {!result.rows.length && <div className={styles.empty}>
         {f.term || f.page || ((!center||center==='all')&&f.state !== '전체') || f.visibility !== defaultFilters.visibility ? <>
-          <p>조건에 맞는 질문이 없습니다.</p>
+          <p>조건에 맞는 질문이 없어요.</p>
           <ActionControl type="button" onClick={() => filter({...defaultFilters,...(center&&center!=='all'?{state:f.state}:{})})}>{center?'검색 조건 초기화':'전체 질문 보기'}</ActionControl>
-        </> : <p>{center==='pending'?'미답변 홈페이지 질문이 없습니다.':center==='done'?'답변 완료한 홈페이지 질문이 없습니다.':'아직 등록된 질문이 없습니다.'}</p>}
+        </> : <p>{center==='pending'?'답변할 홈페이지 질문이 없어요.':center==='done'?'답변한 홈페이지 질문이 없어요.':'아직 등록된 질문이 없어요.'}</p>}
       </div>}
       {result.total > pageSize && <div className={styles.pages}>
         <ActionControl type="button" disabled={!f.page} onClick={() => filter({page: f.page - 1})}><ChevronLeft size={16}/>이전</ActionControl>

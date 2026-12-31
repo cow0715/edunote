@@ -72,3 +72,19 @@ it('uses the same pass threshold for the online grade and the retry decision',as
    expect(vocabProgress([round,round])).toBe(correct===10?'passed':'retry')
  }
 })
+
+it('derives roster progress from the same checklist states as the student and guardian',async()=>{
+  const {checklistStatus}=await import('@/components/course/checklist-status')
+  const receipt={checks:1,submitted:true,completed:['A'],remaining:['B']}
+  for(const [checklist,state] of [
+    [checklistStatus(2),'미제출'],
+    [checklistStatus(2,receipt),'보완 필요'],
+    [checklistStatus(2,{...receipt,submitted:false}),'확인 중'],
+    [checklistStatus(2,{...receipt,completed:['A','B'],remaining:[]}),'학습 완료'],
+  ] as const){
+    const entry={...row,assignedTasks:true,homework:checklist.label,checklist}
+    expect(learningProgress(entry,policy,date,now).state).toBe(state)
+    expect(learningProgress({...entry,attendance:'absent'},policy,date,now).state).toBe('결석')
+    expect(learningProgress({...entry,historical:true},policy,date,now).state).toBe('이전 수강생')
+  }
+})

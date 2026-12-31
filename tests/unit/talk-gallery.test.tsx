@@ -39,7 +39,7 @@ it('shows forecast without dispatching, then validates a wrong variable in the e
   click('발송 설정')
   click('예상 일정')
   expect(await screen.findByText('가상학생')).toBeTruthy()
-  expect(screen.getByText(/실제 예약은 없습니다/)).toBeTruthy()
+  expect(screen.getByText(/실제로 예약되지는 않아요/)).toBeTruthy()
   click('메시지 관리')
   click('단어 재시험 초안')
   click('문구 수정')

@@ -32,10 +32,10 @@ export async function StudentTask({kind,id,studentId}:{kind:string;id:string;stu
     if(!week||!week.course_tasks?.length||!since||week.start_date<since) notFound()
     const tasks: string[]=week.course_tasks
     const sheet=week.course_homework_sheet[0]
-    return <TaskScreen title="이번 주 과제" week={week.week_number} kind="과제 체크">
+    return <TaskScreen title="이번 주 숙제" week={week.week_number} kind="숙제 체크">
       <p className="text-sm text-muted-foreground">{dueLabel(week.course_policy)}</p>
       {sheet && (sheet.submitted?!sheet.remaining.length:!!(sheet.checks||sheet.remaining.length||sheet.completed.length)) ? <>
-        <p role="status">{sheet.submitted?'모든 과제를 완료했어요.':'선생님이 과제 기록을 확인하고 있어요.'}</p>
+        <p role="status">{sheet.submitted?'모든 숙제를 완료했어요.':'선생님이 숙제 기록을 확인하고 있어요.'}</p>
         <ul className="my-3 divide-y rounded-xl border px-4">
           {[...sheet.completed,...sheet.remaining].map(item=><li key={item} className="flex min-h-11 items-center justify-between gap-3 py-2">
             <span>{item}</span><span className="shrink-0 text-sm text-muted-foreground">{sheet.completed.includes(item)?'완료':'미완료'}</span>

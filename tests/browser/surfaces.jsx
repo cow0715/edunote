@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { QuestionCard } from '@/components/exam-bank/question-list'
 import { StudentMenu } from '@/components/course/student-menu'
+import { StaffChecklistStatus } from '@/components/course/staff-checklist-status'
 import { checklistStatus } from '@/components/course/checklist-status'
 import { WeeklyNavigation } from '@/components/course/weekly-navigation'
 import { PortalAttendance } from '@/app/share/[token]/portal-cards'
@@ -17,6 +18,25 @@ import { WeeklyCard } from '@/components/course/course-weekly-card'
 import { FilterChoice } from '@/components/ui/interaction'
 
 const weeks = [1,2,3].map(n=>({value:String(n),label:n+'주차 · 2026-12-0'+n,resources:false}))
+function RoleChecks(){
+  const receipts=[undefined,{submitted:false,completed:[],remaining:[]},
+    {submitted:true,completed:['A'],remaining:['B']},{submitted:true,completed:['A','B'],remaining:[]}]
+  const [index,setIndex]=useState(0)
+  const receipt=receipts[index]
+  const week={...weeks[2],checklist:checklistStatus(2,receipt),examStates:['단어시험 · 결과 입력 전']}
+  return <main className="learner-app mx-auto grid max-w-[430px] gap-3 p-4">
+    <section aria-label="강사 숙제" className="admin-workspace grid gap-3 rounded-panel bg-card p-5">
+      <h2 className="font-bold">학생 숙제 제출</h2>
+      <StaffChecklistStatus count={2} receipt={receipt}/>
+      <Button className="min-h-11" onClick={()=>setIndex((index+1)%4)}>다음 상태</Button>
+    </section>
+    {[false,true].map(parent=><section key={String(parent)} aria-label={parent?'보호자 숙제':'학생 숙제'}>
+      <h2 className="mb-2 font-bold">{parent?'보호자':'학생'}</h2>
+      <WeeklyNavigation weeks={weeks} week={week} pick={()=>{}} exam={false} attendance={()=>{}} parent={parent}/>
+    </section>)}
+  </main>
+}
+
 function ChecklistViews(){
   const week={...weeks[2],checklist:checklistStatus(2)}
   const nav={weeks,week,pick:()=>{},exam:false,attendance:()=>{}}
@@ -78,4 +98,4 @@ function Surfaces(){
   </>
 }
 
-createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}>{location.hash==='#checklist'?<ChecklistViews/>:<Surfaces/>}</QueryClientProvider>)
+createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}>{location.hash==='#roles'?<RoleChecks/>:location.hash==='#checklist'?<ChecklistViews/>:<Surfaces/>}</QueryClientProvider>)

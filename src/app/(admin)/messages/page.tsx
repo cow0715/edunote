@@ -3,7 +3,7 @@ import { AlertMessage } from '@/components/ui/interaction'
 import { NativeSelect } from '@/components/ui/native-select'
 
 import { useState, useMemo } from 'react'
-import { MessageSquare, Search, BookOpen, ChevronDown, CalendarCheck } from 'lucide-react'
+import { MessageSquare, Search, BookOpen, ChevronRight, ChevronDown, CalendarCheck } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { useInfiniteMessageLogs, MessageLog } from '@/hooks/use-message-logs'
@@ -80,7 +80,7 @@ function TodayClasses() {
   )
 
   if (weeks.length === 0) return (
-    <p className="text-sm text-gray-400">오늘 수업이 없습니다</p>
+    <p className="text-sm text-muted-foreground">오늘은 수업이 없어요.</p>
   )
 
   return (
@@ -216,7 +216,7 @@ export default function MessagesPage() {
     <div>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-page font-bold text-foreground">메시지</h1><p className="mt-1 text-sm text-muted-foreground">일반·클리닉 문자 내역</p><p><a className="inline-flex min-h-11 items-center text-sm font-semibold text-primary" href="/notifications?view=history">가입 초대 및 수업 알림 이력 보기 →</a></p>
+          <h1 className="text-page font-bold text-foreground">메시지</h1><p className="mt-1 text-sm text-muted-foreground">일반·클리닉 문자 내역</p><p><a className="inline-flex min-h-11 items-center text-sm font-semibold text-primary" href="/notifications?view=history">알림 관리 · 발송 이력<ChevronRight className="size-4" aria-hidden/></a></p>
 
         </div>
         <BroadcastDialog />

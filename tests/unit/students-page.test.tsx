@@ -155,6 +155,7 @@ it('opens the compact filter controls and the individual invite from the roster'
   expect(within(filters).getByLabelText('정렬 기준')).toBeTruthy()
   fireEvent.click(within(filters).getByRole('button',{name:/명 보기/}))
   expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(screen.getByText(/가입 상태로 찾기/))
   fireEvent.click(screen.getByRole('button',{name:'보호자 미가입 1명'}))
   expect(screen.queryByText('가상 B')).toBeNull()
   fireEvent.click(screen.getByRole('button',{name:'가입 안내'}))
@@ -196,6 +197,7 @@ it('groups identical rules but keeps a different recipient setting visible',asyn
 
 it('counts active students under the current search and toggles a quick filter',()=>{
   render(<StudentsPage/>)
+  fireEvent.click(screen.getByText(/가입 상태로 찾기/))
   const toggle=screen.getByRole('button',{name:'보호자 미가입 1명'})
   fireEvent.click(toggle)
   expect(screen.queryByText('가상 B')).toBeNull()

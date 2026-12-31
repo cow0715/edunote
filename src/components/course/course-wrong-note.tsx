@@ -62,7 +62,7 @@ export function CourseNoteList({exams, periodId}: {exams: NoteExam[]; periodId?:
           className={`${PRESS} mt-1 flex min-h-12 items-center justify-center rounded-[14px] text-[14px] font-bold text-[var(--share-blue-deep)]`}>
           최초 오답 {exam.rows.length}개 연습하기
         </Link>}
-        {!!exam.retry?.remaining.length && <ActionControl type="button" aria-pressed={remainingOnly===exam.id} onClick={()=>setRemainingOnly(remainingOnly===exam.id?null:exam.id)}
+        {!!exam.retry?.remaining.length && exam.retry.remaining.length<exam.rows.length && <ActionControl type="button" aria-pressed={remainingOnly===exam.id} onClick={()=>setRemainingOnly(remainingOnly===exam.id?null:exam.id)}
           className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--share-box-on-card)] px-3 text-[13px] font-bold aria-pressed:text-[var(--share-blue-deep)]">
           <span aria-hidden>{remainingOnly===exam.id?'✓':'○'}</span>남은 문제만 보기 · {exam.retry.remaining.length}개
         </ActionControl>}

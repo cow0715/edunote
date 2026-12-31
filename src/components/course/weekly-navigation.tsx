@@ -7,7 +7,7 @@ import {LearningLink} from './learning-link'
 import type {ChecklistStatus} from './checklist-status'
 import {ReportPicker} from './report-picker'
 
-type Week = {checklist?:ChecklistStatus;value:string;label:string;status?:string;resources:boolean;date?:string;upcoming?:boolean}
+type Week = {examStates?:string[];checklist?:ChecklistStatus;value:string;label:string;status?:string;resources:boolean;date?:string;upcoming?:boolean}
 
 export function WeeklyNavigation({weeks,week,pick,attendance,parent,exam,metrics}:{
   weeks:Week[];week:Week;pick:(id:string)=>void;attendance:()=>void;parent:boolean;exam:boolean;metrics?:CourseReportWeek
@@ -33,12 +33,13 @@ export function WeeklyNavigation({weeks,week,pick,attendance,parent,exam,metrics
         </ActionControl>
       })}
     </div>}
+    {parent&&week.examStates?.map(state=><p key={state} className="mt-3 text-sm font-semibold text-[var(--share-body2)]">{state}</p>)}
     {!exam&&week.checklist&&!week.upcoming&&<div className="mt-4 border-t border-[var(--share-line)] pt-3">
       {!parent && (week.checklist.state==='pending'||week.checklist.state==='partial')
         ? <LearningLink href={'/course/task/homework/'+week.value} className="flex min-h-13 items-center justify-between gap-2 rounded-2xl bg-[var(--share-blue-solid)] px-4 font-bold text-[var(--share-on-solid)]">
-            과제 체크하기<span className="text-sm">{week.checklist.label}</span>
+            숙제 체크하기<span className="text-sm">{week.checklist.label}</span>
           </LearningLink>
-        : <p className="flex min-h-11 items-center justify-between gap-2 font-semibold">과제<span>{week.checklist.label}</span></p>}
+        : <p className="flex min-h-11 items-center justify-between gap-2 font-semibold">숙제<span>{week.checklist.label}</span></p>}
     </div>}
     {parent&&metrics&&(metrics.mock||metrics.vocab||(!week.checklist&&metrics.homework))&&<div className="mt-6 px-1">
       <h2 className="text-sm font-bold">{week.label.split(' · ')[0]} 학습 요약</h2>

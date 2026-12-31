@@ -37,7 +37,7 @@ async function recordHomework(entry:Parameters<typeof saveHomework>[0]){
     try { await dispatchHomeworkNotice(notice,entry.student) }
     catch { console.error('[course] 숙제 알림 처리 실패') }
   })
-  return entry.mode==='student'?'과제 체크를 저장했어요.':'과제 확인을 저장했습니다.'
+  return entry.mode==='student'?'숙제 체크를 저장했어요.':'숙제 확인을 저장했습니다.'
 }
 
 async function mutate(f:FormData) {
@@ -108,7 +108,7 @@ async function mutate(f:FormData) {
       const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
       if(!week.start_date || week.start_date>today) throw new Error('수업이 시작된 뒤 제출할 수 있어요.')
       const since=(await enrollmentStarts(ownStudent)).get(classId)
-      if(!since||week.start_date<since) throw new Error('수강 시작일 이전 과제는 제출할 수 없어요.')
+      if(!since||week.start_date<since) throw new Error('수강 시작일 이전 숙제는 제출할 수 없어요.')
       return recordHomework({classId,weekId,student:ownStudent,mode:'student',form:f})
     }
     authorizedWeek=weekResult.data
@@ -137,7 +137,7 @@ async function mutate(f:FormData) {
     const week=lookup.data
     if(!week) throw new Error('주차를 확인해 주세요.')
     const previous=week.course_homework_sheet[0]
-    if(week.course_tasks?.length||!previous?.submitted) throw new Error('이 주차 과제는 학생이 직접 제출합니다.')
+    if(week.course_tasks?.length||!previous?.submitted) throw new Error('이 주차 숙제는 학생이 직접 제출합니다.')
     return recordHomework({classId,weekId,student:target,mode:'paper',form:f})
   }
   if(!ownStudent && target && !(await activeClasses(target)).includes(classId)) throw new Error('수강 명단을 확인해 주세요.')

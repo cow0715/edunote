@@ -26,7 +26,7 @@ export function HomeworkRecords({homework, student, questions, completed}: {
           <b>{student?'보완할 숙제':'남은 숙제'}</b>
           {row.remaining.map(item=><p key={item} className="mt-2 flex gap-2 break-words"><span aria-hidden className="mt-1 size-3 shrink-0 rounded-full border-2 border-[var(--share-muted)]"/>{item}</p>)}
           {student&&(row.selfCheck&&row.submitted
-            ? <Link href={'/course/task/homework/'+row.week_id} className="mt-3 flex min-h-12 items-center justify-center rounded-xl bg-[var(--share-blue-solid)] font-semibold text-[var(--share-on-solid)]">남은 과제 체크하기</Link>
+            ? <Link href={'/course/task/homework/'+row.week_id} className="mt-3 flex min-h-12 items-center justify-center rounded-xl bg-[var(--share-blue-solid)] font-semibold text-[var(--share-on-solid)]">남은 숙제 체크하기</Link>
             : <p className="mt-2 text-xs">보완한 뒤 조교에게 확인받으세요.</p>)}
         </div>}
         {!!madeUp.length&&<p className="break-words text-[var(--share-blue-deep)]">보완 완료 · {madeUp.join(', ')}</p>}

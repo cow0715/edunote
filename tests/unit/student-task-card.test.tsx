@@ -25,9 +25,9 @@ it('puts the title, icon, action and note inside one link and shows route progre
 })
 it('uses an active explanation link when a package exists',()=>{
   render(<WrongItem type="주제" exam={{id:'exam',title:'시험',package_name:'paper'}} question={{number:2} as Parameters<typeof WrongItem>[0]['question']}/>)
-  const link=screen.getByText('해설 보기')
+  const link=screen.getByRole('link',{name:'2번 주제 해설 보기'})
   expect(link.getAttribute('href')).toBe('/course/review/exam/2')
-  expect(link.className).toContain('--share-blue-deep')
+  expect(screen.getAllByRole('link')).toHaveLength(1)
 })
 it.each(['student','parent','admin'])('limits touch styles to the student portal on %s',site=>{
   vi.stubGlobal('location',{hostname:site+'.chujihye.com'})

@@ -32,7 +32,7 @@ export function PortalTrendCard({summary, metrics, onSelect}: {
   const caption = basis + ' (%)' + (hasLine ? ' · 점선은 반 평균' : '')
   const select = (weekId: string) => onSelect(weekId, field)
 
-  return <Card title="학습 추이" aside={points.length + '주 기록'}>
+  return <Card title={single?"최근 학습 결과":"학습 추이"} aside={points.length + '주 기록'}>
     {available.length > 1 && (
       <div role="group" aria-label="추이 항목" className="mb-3 [&>div]:w-full [&_button]:min-h-11 [&_button]:px-1">
         <Segmented<ScoreField> equalWidth value={field} options={available.map(value => ({value, label: labels[value]}))} onChange={setPicked}/>

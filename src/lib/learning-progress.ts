@@ -1,7 +1,7 @@
 import {allowed,inputMode,recommendedAt,type WeekPolicy} from './week-policy'
 
 type Entry={
-  historical?:boolean;attendance:string;homework:string;assignedTasks?:boolean
+  historical?:boolean;attendance:string;homework:string;assignedTasks?:boolean;checklist?:{state:'pending'|'partial'|'review'|'done'}
   mock:{title?:string;assigned:boolean;score:string|null;retry:{remaining:number[]}|null}[]
   vocab:{title?:string;state:string;retry:boolean;score:string|null}[]
 }
@@ -32,10 +32,10 @@ export function learningProgress(row:Entry,policy:WeekPolicy|null,date:string|nu
     else if(v.score)first.push(name+' 확인시험')
     else missing('vocab',name)
   }
-  if(row.homework==='완료')completed++
-  else if(row.homework==='미완료')follow.push('숙제 보완')
-  else if(row.homework==='확인 필요')review.push('숙제 확인')
-  else if(row.homework==='미제출'||row.assignedTasks)(started?first:waiting).push(row.assignedTasks?'과제':'숙제지')
+  if(row.checklist?.state==='done'||row.homework==='완료')completed++
+  else if(row.checklist?.state==='partial'||row.homework==='미완료')follow.push('숙제 보완')
+  else if(row.checklist?.state==='review'||row.homework==='확인 필요')review.push('숙제 확인')
+  else if(row.checklist?.state==='pending'||row.homework==='미제출'||row.assignedTasks)(started?first:waiting).push(row.checklist?'숙제':row.assignedTasks?'과제':'숙제지')
   const due=recommendedAt(policy)
   const active=!row.historical&&row.attendance!=='absent'
   const overdue=active&&!!due&&first.length+follow.length>0&&now>=Date.parse(due)

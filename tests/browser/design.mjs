@@ -143,16 +143,33 @@ try {
       await fonts()
       const student=page.getByRole('region',{name:'학생 과제'})
       const family=page.getByRole('region',{name:'보호자 과제'})
-      for(const name of ['숙제',/과제 체크하기/]){
+      for(const name of [/^숙제$/,/숙제 체크하기/]){
         assert.equal(await student.getByRole('link',{name}).getAttribute('href'),'/course/task/homework/3')
       }
       assert.equal(await family.locator('a,form').count(),0)
       assert.equal(await page.getByText('2개 · 제출 전',{exact:true}).count(),2)
       await family.getByText('0 / 5 정답').waitFor()
       await family.getByText('온라인 확인시험 통과 · 5 / 5').waitFor()
-      await solid(student.getByRole('link',{name:/과제 체크하기/}))
+      await solid(student.getByRole('link',{name:/숙제 체크하기/}))
       await geometry()
       await capture('checklist')
+      await page.goto('about:blank#roles')
+      await page.setContent('<!doctype html><html class="'+(dark?'dark':'')+'"><body><div id="root"></div></body></html>')
+      await page.addStyleTag({content:css.css})
+      await page.addScriptTag({content:js.outputFiles[0].text})
+      await button('다음 상태').waitFor()
+      await fonts()
+      for(const [label,editable] of [['2개 · 제출 전',true],['선생님 확인 중',false],['1개 남음',true],['2개 완료',false]]){
+        for(const role of ['강사','학생','보호자']){
+          const region=page.getByRole('region',{name:role+' 숙제'})
+          await region.getByText(label,{exact:true}).waitFor()
+          assert.equal(await region.locator('a,form').count(),Number(role==='학생'&&editable))
+        }
+        await page.getByText('단어시험 · 결과 입력 전').waitFor()
+        await geometry()
+        if(label==='1개 남음')await capture('roles')
+        await button('다음 상태').click()
+      }
       assert.deepEqual(errors,[])
       console.log(name,'passed')
     } catch(error){

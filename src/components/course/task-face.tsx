@@ -6,7 +6,7 @@ import { BookOpen, ChevronRight, ClipboardCheck, FilePenLine, LoaderCircle } fro
 export type TaskInfo = {name:string; detail?:string; note:string}
 
 export function TaskFace({task,label,busy=false}:{task:TaskInfo;label:string;busy?:boolean}){
-  const Icon=task.name==='과제'?ClipboardCheck:task.name.includes('단어')?BookOpen:FilePenLine
+  const Icon=(task.name==='과제'||task.name==='숙제')?ClipboardCheck:task.name.includes('단어')?BookOpen:FilePenLine
   return <>
     <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--share-blue-bg)] text-[var(--share-blue-deep)]"><Icon size={21} aria-hidden/></span>
     <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">

@@ -1,5 +1,6 @@
 import { after } from 'next/server'
 import { refreshAttendanceReceipts } from '@/lib/attendance-receipts'
+import {checklistStatus} from './checklist-status'
 import {summary} from '@/lib/homework-sheet'
 import { createServiceClient } from '@/lib/supabase/service'
 import { rosterAtDate } from '@/lib/week-roster'
@@ -21,6 +22,7 @@ type Props = {
 // Render only after the staff/class/week check in CourseManagement.
 export async function WeekStudentTable({classId,weekId,date,exams,recipients,attempts}:Props) {
   const db = createServiceClient()
+  // An assigned list is student-entered in every class. Only legacy paper intake depends on the mode.
   const [members,attendance,tests,scores,policy,sheets,questions] = await Promise.all([
     db.from('class_student').select('student_id,joined_at,left_at,created_at,student!inner(name,share_token)').eq('class_id',classId),
     date ? db.from('attendance').select('student_id,status,note,scanned_at,manual_arrival,qr_partial,qr_notice,qr_review').eq('class_id',classId).eq('date',date) : {data:[],error:null},
@@ -38,6 +40,8 @@ export async function WeekStudentTable({classId,weekId,date,exams,recipients,att
     .select('student_id,test_id,marked_items,online_rounds').in('test_id',tests.data.map(t=>t.id)) : {data:[],error:null}
   if (checks.error) throw checks.error
   const late=members.data.filter(m=>!m.left_at&&date&&new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date(m.joined_at))>date)
+  const group=Array.isArray(policy.data.class)?policy.data.class[0]:policy.data.class
+  const count=policy.data.course_tasks?.length ?? 0
   const recorded = [...attendance.data,...scores.data,...recipients,...attempts,...checks.data,...sheets.data].map(row=>row.student_id)
   const names = new Map(rosterAtDate(members.data,date,recorded).map(row=>
     [row.student_id,(row.student as unknown as {name:string}).name] as const))
@@ -75,11 +79,11 @@ export async function WeekStudentTable({classId,weekId,date,exams,recipients,att
           pending:round.filter(item=>!item.verdict||item.verdict==='review').length}))}
     })
     const sheet=sheets.data.find(t=>t.student_id===id)
+    const checklist=count&&(!prior||sheet)?checklistStatus(count,sheet):undefined
     const member=members.data.find(m=>m.student_id===id)
     const historical=!!member?.left_at
     const token=(member?.student as unknown as {share_token?:string})?.share_token
-    const assignedTasks=!prior&&!!policy.data.course_tasks?.length
-    return {id,name,historical,assignedTasks,token:historical?undefined:token,homework:sheet?(assignedTasks&&!sheet.submitted&&(sheet.completed.length||sheet.remaining.length||sheet.checks)?'확인 필요':summary(sheet).status):assignedTasks?'미제출':'미접수',arrival:record,attendance:record?.status??'',note:record?.note??null,mock,vocab}
+    return {id,name,historical,assignedTasks:!!checklist,token:historical?undefined:token,checklist,homework:checklist?.label??(sheet?summary(sheet).status:prior||group?.learning_mode==='csat'?'미배정':'미접수'),arrival:record,attendance:record?.status??'',note:record?.note??null,mock,vocab}
   })
   return <WeekOverview unmatchedAttendance={unmatchedAttendance} questions={questions.error?null:questions.count} legacyMock={exams.map(e=>!!e.results_public)} policy={policy.data.course_policy} titles={[exams[0]?.title,words[0]?.title]} rows={rows} date={date} classId={classId} weekId={weekId}/>
 }

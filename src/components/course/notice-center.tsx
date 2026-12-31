@@ -217,9 +217,9 @@ export function NoticeCenter({drafts={},dispatch={},fallback=false,incomplete,un
     }}/>}
     {(tab===0||tab===5)&&<div className="grid justify-items-start gap-2">
       <Button variant="outline" onClick={()=>navigate(3)}>← 발송 설정</Button>
-      <p className={muted}>시뮬레이션 전용 · 실제 예약은 없습니다. 수신자와 야간 설정은 예상 일정에만 적용돼요.</p>
+      <p className={muted}>예상 일정이에요. 실제로 예약되지는 않아요. 수신자와 야간 설정은 예상 일정에만 적용돼요.</p>
     </div>}
-    {tab===5&&JSON.stringify(draft)!==JSON.stringify(local??base)&&<p className={muted}>저장하지 않은 변경사항은 예상 일정에서 제외됩니다.</p>}
+    {tab===5&&JSON.stringify(draft)!==JSON.stringify(local??base)&&<p className={muted}>변경한 설정은 저장한 뒤 예상 일정에 반영돼요.</p>}
     {tab===5&&<NoticeSchedule dispatch={dispatch} classes={classes} initialClass={classId} base={base} overrides={overrides} triggers={triggers}/>}
     {(tab===0||tab===1&&!selected)&&!editing&&<div className={'z-10 flex flex-wrap items-center gap-2 bg-background py-1 sm:sticky sm:top-0 '+(tab===0&&JSON.stringify(draft)!==JSON.stringify(local??base)?'max-sm:sticky max-sm:top-0':'')}>
       {Object.keys(overrides).length?<NativeSelect className={select} aria-label="기존 예외 설정 확인" value={scope} onChange={async e=>{
@@ -261,7 +261,7 @@ export function NoticeCenter({drafts={},dispatch={},fallback=false,incomplete,un
           </div>
         })}
       </div></section>)}
-      <Link href="/students?view=accounts" className="flex min-h-11 items-center justify-self-start text-sm font-semibold text-primary">학생 관리에서 가입 안내 열기 →</Link>
+      <Link href="/students?view=accounts" className="flex min-h-11 items-center justify-self-start text-sm font-semibold text-primary">학생 관리 · 가입 안내<ChevronRight className="size-4" aria-hidden/></Link>
     </section>}
     {tab===1&&!selected&&<div className="grid items-start gap-4 sm:grid-cols-2">
       {([['가입 안내',['invite','guardian']],['출결',['attendance','correction']],['학습',['vocab','homework','answer']],['재확인 시안 · 실제 발송은 숙제 문구 사용',['check','again']],['추가 시안 · 자동 발송 없음',['mock','overdue','absent','makeup','weekly']]] as const).map(([title,items])=>

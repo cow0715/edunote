@@ -19,8 +19,7 @@ const lessons={
   notes:[
     ['record','시험별 오답 확인','시험을 여러 번 봤다면 회차를 선택하세요. 처음 틀린 문제는 복습 후에도 남아요.'],
     ['answer','내 답과 정답 비교','문항 번호 옆에서 내 답과 정답을 비교하세요. 해설 자료가 있는 시험에는 해설 보기 버튼이 표시돼요.'],
-    ['explain','해설 보기','문항 옆의 해설 보기를 누르면 내 답과 정답을 비교하고 풀이를 읽을 수 있어요.'],
-    ['practice','한 문제씩 연습하기','다시 풀어 맞히면 복습률이 올라가요. 최초 점수는 바뀌지 않아요.'],
+    ['explain','해설 보기','문항을 누르면 해설을 읽고, 다시 풀거나 질문할 수 있어요.'],
     ['remaining','남은 오답 다시 풀기','아직 맞히지 못한 문제만 모아서 풀 수 있어요.'],
   ],
 }
@@ -30,7 +29,7 @@ export function StudentTaskTour({reader,lesson,paused=false}:{reader:string;less
   const [steps,setSteps]=useState<Step[]>([])
   const key='edunote:task-guide:v1:'+reader+':'+lesson
   useEffect(()=>{
-    if(paused)return
+    if(paused||lesson==='notes')return
     const timer=window.setTimeout(()=>{
       try{
         if(!reader || localStorage.getItem(key) || document.querySelector('dialog[open],[aria-modal="true"]'))return

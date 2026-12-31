@@ -9,6 +9,7 @@ import { gradeCourseAttempt } from '@/lib/course-exam'
 import { ShareReport } from '@/app/share/[token]/share-client'
 import { noticeTab } from '@/lib/notice-links'
 import { getShareDesignSample } from '../fixtures/share-design-samples'
+import { WeekJumpButton } from '@/components/course/week-jump'
 import type { TabId } from '@/app/share/[token]/share-types'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }))
@@ -53,9 +54,9 @@ describe('학생과 학부모 메뉴',()=>{
         {value:'future',label:'4주차',resources:false,upcoming:true}]}})
     expect(screen.getByRole('link',{name:'숙제'}).getAttribute('href')).toBe('/course/task/homework/today')
     selectTab('학습')
-    expect(screen.getByRole('link',{name:/과제 체크하기/}).getAttribute('href')).toBe('/course/task/homework/today')
+    expect(screen.getByRole('link',{name:/숙제 체크하기/}).getAttribute('href')).toBe('/course/task/homework/today')
     fireEvent.click(screen.getByRole('button',{name:'4주차'}))
-    expect(screen.queryByRole('link',{name:/과제 체크하기/})).toBeNull()
+    expect(screen.queryByRole('link',{name:/숙제 체크하기/})).toBeNull()
   })
   it('숙제만 있는 최신 주차를 건너뛰고 단어 0점도 성적으로 선택하며 직접 선택을 유지한다',()=>{
     const weeks=[3,2,1].map(n=>({value:String(n),label:n+'주차 · 2026-10-0'+n,resources:false}))
@@ -112,6 +113,22 @@ describe('학생과 학부모 메뉴',()=>{
     expect(screen.getByRole('heading',{level:1,name:'시험'})).toBeTruthy()
     fireEvent.click(screen.getByRole('button',{name:'전체로 돌아가기'}))
     expect(screen.getByText('클리닉 신청')).toBeTruthy()
+  })
+  it('학부모 홈에서 최초 점수와 최종 통과를 구분하고 지난 수업의 대기 상태로 이동한다',()=>{
+    const data=getShareDesignSample('october')
+    const weekId=data.weeks[0].id
+    const metrics=[{weekId,vocab:{correct:0,total:5,classRate:null},vocabResult:'온라인 확인시험 통과 · 5 / 5'}]
+    setup({data,audience:'parent',initialTab:'home',courseExam:{weekIds:[weekId],wrong:0},
+      coursePanels:{home:<WeekJumpButton id="past" label="지난 수업"/>},
+      portalHome:{metrics,readerKey:'',allowAuto:false,secondary:null,footer:null,
+        weeks:[{value:weekId,label:'3주차',resources:false},
+          {value:'past',label:'2주차',resources:false,examStates:['모의고사 · 미응시','단어시험 · 결과 입력 전']}]}})
+    expect(screen.getByText(/온라인 확인시험 통과 · 5 \/ 5/)).toBeTruthy()
+    expect(screen.getByText('0%')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button',{name:'지난 수업 기록 보기'}))
+    expect(screen.getByRole('button',{name:'2주차',pressed:true})).toBeTruthy()
+    expect(screen.getByText('단어시험 · 결과 입력 전')).toBeTruthy()
+    expect(screen.getByText('모의고사 · 미응시')).toBeTruthy()
   })
   it('학부모 홈에서 주간기록과 출결로 바로 이동한다',()=>{
     setup({audience:'parent',portalHome:{readerKey:'',allowAuto:false,secondary:null,footer:null,

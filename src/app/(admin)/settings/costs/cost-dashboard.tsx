@@ -91,16 +91,16 @@ export function CostDashboard() {
   const entries = query.data?.entries ?? []
   return <div className="cost-dashboard @container mx-auto min-w-0 max-w-6xl space-y-5 rounded-[20px] bg-[var(--share-canvas)] p-0 pb-8 text-[var(--share-ink)] sm:p-6">
     <div className="flex flex-wrap items-end justify-between gap-4">
-      <div><h1 className="text-page font-bold tracking-tight">비용 관리</h1><p className="mt-1 text-sm text-[var(--share-muted)]">서비스별 사용량과 비용을 한곳에서 확인하세요.</p></div>
+      <div><h1 className="text-page font-bold tracking-tight">비용 관리</h1><p className="mt-1 text-sm text-[var(--share-muted)]">조회할 달을 고르면 서비스별 사용량과 비용을 볼 수 있어요.</p></div>
       <div className="cost-filters grid w-full grid-cols-[minmax(0,1fr)_auto] gap-2 sm:flex sm:w-auto sm:flex-wrap">
         <Input className="h-11 min-w-0 w-full min-h-11 sm:w-40" type="month" aria-label="조회 월" value={month} onChange={e => setMonth(e.target.value)} />
         <NativeSelect aria-label="환경" className={`${selectStyle} h-11 min-h-11`} value={environment} onChange={e => setEnvironment(e.target.value)}>{Object.entries(environmentLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</NativeSelect>
         <Button className="col-span-2 h-11 w-full min-h-11 sm:w-auto" variant="outline" onClick={() => { void query.refetch(); void sync() }}>새로고침</Button>
       </div>
     </div>
-    <p className="text-xs text-[var(--share-muted)]">{month === koreanMonth() ? '앱 최근 기록은 15초, 업체 보고서는 5분마다 자동 갱신합니다.' : '과거 월은 새로고침으로 갱신할 수 있습니다.'} Claude 조직 보고서 UTC · 앱 기능 기록 한국 시간{query.dataUpdatedAt > 0 && <> · 조회 {new Date(query.dataUpdatedAt).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul' })}</>}</p>
+    <p className="text-xs text-[var(--share-muted)]">{month === koreanMonth() ? '앱 최근 기록은 15초, 업체 보고서는 5분마다 자동으로 갱신돼요.' : '지난달 기록은 새로고침을 눌러 확인해 주세요.'} Claude 조직 보고서 UTC · 앱 기능 기록 한국 시간{query.dataUpdatedAt > 0 && <> · 조회 {new Date(query.dataUpdatedAt).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul' })}</>}</p>
     <CostOverview environment={environment} usage={query.data?.usage ?? []} snapshots={connections.data?.snapshots ?? []} report={query.data?.claudeReport ?? null} tail={query.data?.claudeTail ?? []} loading={query.isPending} tracking={query.data?.tracking ?? false} failed={!!query.error} />
-    {query.isPending && <ViewStatus loading role="status">비용 데이터를 불러오는 중입니다.</ViewStatus>}
+    {query.isPending && <ViewStatus loading role="status">비용을 불러오고 있어요.</ViewStatus>}
     {query.error && <AlertMessage className="rounded-xl bg-[var(--share-red-bg)] p-4 text-sm text-[var(--share-red)]">{query.error.message}</AlertMessage>}
     {connections.error && <AlertMessage className="text-sm text-[var(--share-red)]">{connections.error.message}</AlertMessage>}
     {providerRefresh.error && <AlertMessage className="text-sm text-[var(--share-red)]">{providerRefresh.error.message}</AlertMessage>}
@@ -132,7 +132,7 @@ export function CostDashboard() {
     <details className={surface}><summary className="cursor-pointer text-[15px] font-extrabold">전체 기록 사용량 <span className="ml-2 text-xs font-normal text-[var(--share-muted)]">기능·모델별 원본 수치</span></summary>
       <p className="mt-2 text-xs text-[var(--share-muted)]">{query.data?.tracking ? '사용량 기록 활성화' : '사용량 기록 비활성 · SQL 적용 후 COST_TRACKING_ENABLED 설정 필요'} · 활성화 이후 기록만 표시합니다. 문자 접수 건수는 최종 과금 건수와 다를 수 있습니다.</p>
       <div className="mt-4 overflow-x-auto"><DataTable className="w-full text-left text-sm tabular-nums"><thead><tr><th className="py-2">기능 / 모델</th><th>호출 / 수량</th><th>입력 / 출력 토큰</th><th>캐시 읽기 / 쓰기</th></tr></thead><tbody>{query.data?.usage.map(row => <tr key={`${row.provider}:${row.feature}:${row.model}:${row.service_tier ?? 'standard'}`} className="border-t border-[var(--share-line)]"><td className="py-3">{row.provider} · {row.feature}<br /><span className="text-xs text-[var(--share-muted)]">{row.model}{row.service_tier === 'batch' ? ' · Batch' : ''}</span></td><td>{row.calls} / {row.units}</td><td>{row.input_tokens} / {row.output_tokens}</td><td>{row.cache_read_tokens} / {row.cache_write_tokens}</td></tr>)}</tbody></DataTable></div>
-      {query.data && !query.data.usage.length && <p className="mt-3 text-sm text-[var(--share-muted)]">이 기간에 기록된 사용량이 없습니다.</p>}
+      {query.data && !query.data.usage.length && <p className="mt-3 text-sm text-[var(--share-muted)]">이 기간에 기록된 사용량이 없어요.</p>}
     </details>
   </div>
 }

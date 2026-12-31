@@ -9,9 +9,11 @@ const mutate=vi.hoisted(()=>vi.fn())
 vi.mock('next/navigation',()=>({useSearchParams:()=>new URLSearchParams(window.location.search)}))
 vi.mock('@/hooks/use-attendance',()=>({useSaveAttendance:()=>({mutate,reset:vi.fn()})}))
 vi.mock('@/components/course/course-panel',()=>({usePanelRefresh:()=>null}))
-afterEach(()=>{cleanup();window.history.replaceState(null,"","/");mutate.mockClear()})
+afterEach(()=>{vi.useRealTimers();cleanup();window.history.replaceState(null,"","/");mutate.mockClear()})
 
 it('guides a mock-only lesson through attendance, submission and closing without publishing to parents',()=>{
+  vi.useFakeTimers({toFake:['Date']})
+  vi.setSystemTime(new Date('2026-12-10T09:00:00+09:00'))
   const props={base:'/dashboard/c/weeks/w',classId:'c',weekId:'w',date:'2026-12-10',now:Date.parse('2026-12-10T09:00:00+09:00'),
     titles:['하프 1회'],parent:'비공개',legacyMock:[false],qr:true,paused:false,refresh:null}
   const people=Array.from({length:11},(_,i)=>({id:String(i),name:'수강생'+i,attendance:'present',note:null,homework:'',vocab:[],
@@ -145,7 +147,7 @@ it('updates only the selected student and retains the attendance note',()=>{
 
 it('filters homework and opens the correct record',()=>{
  open()
- fireEvent.click(screen.getByRole('button',{name:'숙제 확인 필요 1'}))
+ fireEvent.click(screen.getByRole('button',{name:'숙제 제출 전·보완 1'}))
  expect(screen.getByRole('link',{name:'미제출'}).getAttribute('href')).toBe('/dashboard/c/weeks/w/records?tab=work&sheet=s')
  fireEvent.click(screen.getByRole('button',{name:'결석 0'}))
  expect(screen.queryByRole('link',{name:'학생'})).toBeNull()
@@ -237,4 +239,20 @@ it('keeps the roster available while checking mock answers and switching to voca
     expect(document.activeElement).toBe(vocab)
     expect(mutate).not.toHaveBeenCalled()
   } finally { vi.unstubAllGlobals() }
+})
+
+it('separates student submission from staff review on a past lesson without an exam',()=>{
+  const rows = [
+    {state:'pending',count:2,remaining:2,label:'2개 · 제출 전'},
+    {state:'partial',count:2,remaining:1,label:'1개 남음'},
+    {state:'review',count:2,remaining:0,label:'선생님 확인 중'},
+  ] as const
+  render(<WeekOverview policy={null} titles={[]} classId="c" weekId="w" date="2020-01-01"
+    rows={rows.map((checklist,i)=>({checklist,homework:checklist.label,id:String(i),name:'학생'+i,attendance:'present',note:null,mock:[],vocab:[]}))}/>)
+  expect(screen.queryByText('이번 주에 볼 시험을 등록하세요')).toBeNull()
+  expect(screen.getByRole('heading',{name:'숙제 확인 필요 1명'})).toBeTruthy()
+  fireEvent.click(screen.getByRole('button',{name:'숙제 제출 전·보완 2'}))
+  expect(screen.getByText('2개 · 제출 전')).toBeTruthy()
+  expect(screen.getByText('1개 남음')).toBeTruthy()
+  expect(screen.queryByText('선생님 확인 중')).toBeNull()
 })
