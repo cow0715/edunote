@@ -1,3 +1,4 @@
+import {resolveRecipients} from './services/learning-notices'
 import {dispatchKey} from './notice-dashboard'
 import {createServiceClient} from './supabase/service'
 import {koreanKakaoMobile} from './course-kakao-phone'
@@ -6,7 +7,7 @@ type Kind='answer'|'attendance'|'homework'|'vocab'
 type Recipient={sid:string;recipient_role:'student'|'mother'|'father';mobile:string|null;reason:string|null}
 
 // Only the service can resolve recipients. Missing configuration, rows or permissions never allow a send.
-export async function noticeRecipients(kind:Kind,event:string,students:string[],record:boolean,revision=0){
+export async function noticeRecipients(kind:Kind,event:string,students:string[],record:boolean,revision=0):Promise<Recipient[]>{
   const teacher=process.env.COURSE_REVIEW_TEACHER_ID
   if(!teacher||!students.length)return []
   const db=createServiceClient()
@@ -16,11 +17,8 @@ export async function noticeRecipients(kind:Kind,event:string,students:string[],
   if(gate.data?.config?.paused===true){
     return students.map(sid=>({sid,recipient_role:'student' as const,mobile:null,reason:'paused'}))
   }
-  const {data,error}=await db.rpc('course_notice_recipients',{
-    p_teacher:teacher,p_kind:kind,p_event:event,p_students:students,p_record:record,p_revision:revision,
-  })
-  if(error||!Array.isArray(data))throw Error('알림 수신 자격 조회 실패')
-  return (data as Recipient[]).filter(r=>students.includes(r.sid)).map(r=>({
+  const data=await resolveRecipients(teacher,kind,event,students,record,revision)
+  return data.filter(r=>students.includes(r.sid)).map(r=>({
     ...r,mobile:r.reason===null?koreanKakaoMobile(r.mobile):null,
   }))
 }

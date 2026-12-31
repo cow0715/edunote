@@ -1,3 +1,5 @@
+import { enrollmentDay } from '@/lib/week-roster'
+import { allowed, type WeekPolicy } from '@/lib/week-policy'
 import { ensurePdfRenderFonts } from '@/lib/pdf-render-fonts'
 import { createHash } from 'node:crypto'
 import { locateQuestionRegion } from '@/lib/pdf-question-region'
@@ -24,7 +26,7 @@ type QuestionWithWeek = {
   source_page: number | null
   source_bbox: SourceRegion | null
   source_image_path: string | null
-  week: { id: string; class_id: string | null; answer_sheet_path: string | null } | { id: string; class_id: string | null; answer_sheet_path: string | null }[] | null
+  week: { id: string; class_id: string | null; start_date:string|null; course_policy?:WeekPolicy|null; answer_sheet_path: string | null } | { id: string; class_id: string | null; start_date:string|null; course_policy?:WeekPolicy|null; answer_sheet_path: string | null }[] | null
 }
 
 export async function GET(request: Request, { params }: { params: Promise<{ token: string }> }) {
@@ -53,7 +55,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
   if(!await canReadReport(student))return NextResponse.json({error:'인증이 필요합니다.'},{status:401})
   const { data: question } = await supabase
     .from('exam_question')
-    .select('id, passage, shared_passage, question_stem, question_text, question_number, source_question_number, source_page, source_bbox, source_image_path, week(id,class_id,answer_sheet_path)')
+    .select('id, passage, shared_passage, question_stem, question_text, question_number, source_question_number, source_page, source_bbox, source_image_path, week(id,class_id,start_date,answer_sheet_path,course_policy)')
     .eq(questionId ? 'id' : 'source_image_path', questionId ?? path!)
     .maybeSingle()
 
@@ -63,17 +65,24 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
     return NextResponse.json({ error: '이미지를 찾을 수 없습니다.' }, { status: 404 })
   }
 
+  if(!allowed(one(row.week)?.course_policy??null,'parent')){
+    const {studentAccount}=await import('@/lib/course-access')
+    if(await studentAccount()!==student.id)return NextResponse.json({error:'비공개 시험입니다.'},{status:403})
+  }
   const { data: enrollment } = await supabase
     .from('class_student')
-    .select('class_id')
+    .select('class_id,joined_at,class!inner(learning_mode)')
     .eq('student_id', student.id)
     .eq('class_id', classId)
     .maybeSingle()
 
-  if (!enrollment) return NextResponse.json({ error: '접근 권한이 없습니다.' }, { status: 403 })
+  const mode=one(enrollment?.class as {learning_mode:string}|{learning_mode:string}[]|null)?.learning_mode
+  const start=enrollmentDay(enrollment?.joined_at)
+  const date=one(row.week)?.start_date
+  if (!enrollment||!mode||mode==='csat'&&(!date||!start||date<start)) return NextResponse.json({ error: '접근 권한이 없습니다.' }, { status: 403 })
 
   // Existing processed questions are recropped lazily from the preserved PDF, without paid parsing.
-  let imagePath = row.source_image_path ?? path
+  let imagePath = row.source_image_path
   const original = one(row.week)?.answer_sheet_path
   if (original && row.source_page) {
     try {

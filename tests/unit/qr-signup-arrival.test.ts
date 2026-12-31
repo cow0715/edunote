@@ -3,7 +3,7 @@ import {finishClassSignup} from '@/app/api/auth/course/class-signup'
 import {savedArrival} from '@/lib/course-qr-receipt'
 
 const m=vi.hoisted(()=>({
-  jar:new Map<string,string>(),rpc:vi.fn(),after:vi.fn(),notify:vi.fn(),schedule:vi.fn(),
+  jar:new Map<string,string>(),register:vi.fn(),after:vi.fn(),notify:vi.fn(),schedule:vi.fn(),
   draft:'d'.repeat(32),qr:'q'.repeat(32),
 }))
 vi.mock('server-only',()=>({}))
@@ -18,7 +18,10 @@ vi.mock('@/lib/course-class-signup',()=>({
   classSignupDraft:async()=>({qr_token:m.qr}),
 }))
 vi.mock('@/lib/course-access',()=>({courseToken:()=>'session',hashToken:()=>'hash',sessionCookie:'student',cookieOptions:{}}))
-vi.mock('@/lib/supabase/service',()=>({createServiceClient:()=>({rpc:m.rpc})}))
+vi.mock('@/lib/supabase/service',()=>({createServiceClient:()=>({from:()=>({
+  select(){return this},eq(){return this},single:async()=>({data:{class_id:'group'}}),
+})})}))
+vi.mock('@/lib/services/course-roster',()=>({registerAndScan:m.register}))
 vi.mock('@/lib/attendance-delivery',()=>({scheduleAttendance:m.schedule}))
 const guardian=vi.hoisted(()=>vi.fn(async ()=>undefined))
 vi.mock('@/lib/lesson-notices',()=>({runLessonNotices:guardian}))
@@ -31,9 +34,9 @@ beforeEach(()=>{
   m.jar.set('draft',m.draft)
 })
 it('only schedules the arrival for existing students and binds its receipt to the QR and session',async()=>{
-  m.rpc.mockResolvedValue({data:{status:'existing',attendance:{status:'late',id:'arrival',time:'18:10'}}})
+  m.register.mockResolvedValue({status:'existing',attendance:{status:'late',id:'arrival',time:'18:10'}})
   expect((await finish()).headers.get('location')).toContain('qr='+m.qr+'&checked=1')
-  expect(m.rpc).toHaveBeenCalledWith('finish_and_scan_course_class_qr',expect.objectContaining({p_kakao:'123'}))
+  expect(m.register).toHaveBeenCalledWith('group',m.qr,{kakao:'123',draft:'hash',session:'hash',phone:'01012345678'})
   expect(m.schedule).toHaveBeenCalledWith([{id:'arrival',revision:0}])
   expect(m.after).not.toHaveBeenCalled()
   expect(await savedArrival(m.qr)).toMatchObject({time:'18:10',message:'지각으로 기록했어요'})
@@ -44,7 +47,7 @@ it('only schedules the arrival for existing students and binds its receipt to th
 })
 it('keeps signup and lesson selection separate when two lessons overlap',async()=>{
   const choices=[{id:'regular',label:'정규수업',time:'18:00'},{id:'clinic',label:'클리닉',time:'18:00'}]
-  m.rpc.mockResolvedValue({data:{status:'linked',student:'id',class:'group',attendance:{status:'choose',choices}}})
+  m.register.mockResolvedValue({status:'linked',student:'id',class:'group',attendance:{status:'choose',choices}})
   expect((await finish()).headers.get('location')).toContain('done=group')
   expect(await savedArrival(m.qr)).toMatchObject({choices})
   expect(m.schedule).not.toHaveBeenCalled()
@@ -55,7 +58,7 @@ it('keeps signup and lesson selection separate when two lessons overlap',async()
   expect(guardian).toHaveBeenCalledExactlyOnceWith('123')
 })
 it('keeps the draft and schedules nothing if the transaction fails',async()=>{
-  m.rpc.mockResolvedValue({error:{message:'retry'}})
+  m.register.mockRejectedValue(Error('retry'))
   expect((await finish()).headers.get('location')).toContain('error=retry')
   expect(m.jar.get('draft')).toBe(m.draft)
   expect(m.jar.has('student')).toBe(false)

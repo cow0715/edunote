@@ -31,12 +31,12 @@ export function validateSheet(form:FormData,previous:Sheet|null) {
   const ticks=form.getAll('completed').map(String)
   const days=Array.from({length:5},(_,i)=>form.getAll('dayStatus'+i))
   const checklist=days.some(row=>row.length)
-  if(previous&&!previous.submitted) throw new Error('미제출로 마감한 숙제지입니다.')
+  if(previous&&!previous.submitted&&(!yes||previous.remaining.length||previous.completed.length)) throw new Error('미제출 기록을 다시 확인해 주세요.')
   if(form.getAll('remaining').length || form.getAll('submitted').length!==1) throw new Error('제출 여부와 숙제 항목을 확인해 주세요.')
   if(!yes) {
     if(previous?.submitted||ticks.length||checklist) throw new Error('이미 제출한 숙제는 미제출로 바꿀 수 없어요.')
 
-  } else if(!previous) {
+  } else if(!previous?.submitted) {
     if(ticks.length||days.some(row=>row.length!==1||!['완료','미완료'].includes(String(row[0]))))
       throw new Error('1~5일차를 모두 확인해 주세요.')
   } else if(checklist||!previous.remaining.length||ticks.some(item=>!previous.remaining.includes(item))||

@@ -32,15 +32,15 @@ export function RetryPanel({classId,weekId,kind,title,rows}:{classId:string;week
   const due=deadline||data?.automatic||''
   return <section className="min-w-0 rounded-xl border px-3 text-sm">
     <ActionControl type="button" disabled={busy} aria-expanded={open} className="flex min-h-11 w-full items-center justify-between font-medium" onClick={()=>{if(!open&&!data)load();setOpen(!open)}}>
-      재시험 기한 · 알림톡 미리보기<span>{busy?'처리 중…':open?'접기':'열기'}</span>
+      알림톡 문구 미리보기<span>{busy?'처리 중…':open?'접기':'열기'}</span>
     </ActionControl>
     {open&&<div className="grid gap-3 pb-3">
       {data&&<fieldset disabled={busy} className="grid min-w-0 gap-3" onChange={()=>setMessage('')}>
         <p className="text-muted-foreground">수업일 {data.date} · 이번 주차 {kind==='mock'?'모의고사':'단어시험'}에만 적용돼요.</p>
         {kind==='vocab'&&<label>시험 범위<Input maxLength={80} placeholder={title} value={range} onChange={e=>setRange(e.target.value)}/><small>비워두면 시험 제목을 사용해요.</small></label>}
-        <label>응시 기한 (한국 시간)<Input type="datetime-local" className="min-w-0 w-full" min={data.date+'T00:00'} value={due} onChange={e=>setDeadline(e.target.value)}/></label>
+        <p className="text-sm text-muted-foreground">예시 시각은 제출이나 복습을 제한하지 않아요. 알림이 예약되지 않아요.</p><label>예시 시각 (한국 시간)<Input type="datetime-local" className="min-w-0 w-full" min={data.date+'T00:00'} value={due} onChange={e=>setDeadline(e.target.value)}/></label>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {deadline?<Button variant="secondary" onClick={()=>setDeadline('')}>기본 기한으로 복원</Button>:<span>기본 기한 적용 중</span>}
+          {deadline?<Button variant="secondary" onClick={()=>setDeadline('')}>예시 시각으로 복원</Button>:<span>예시 시각 적용 중</span>}
           <Button disabled={due<data.date} onClick={()=>load(true)}>이번 주차에 저장</Button>
         </div>
       </fieldset>}

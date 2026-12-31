@@ -103,6 +103,7 @@ export async function runLessonNotices(member?:string){
     if(schedule.error)throw schedule.error
   }
   const {data,error}=await db.rpc('claim_lesson_notices',{p_teacher:teacher,p_member:member??null})
+  if(member&&error?.code==='PGRST202')return // Queue migration pending
   if(error)throw error
   const jobs=data as Job[]
   let failures=0

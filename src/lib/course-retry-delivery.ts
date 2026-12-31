@@ -1,3 +1,4 @@
+import {claimRetry} from './services/learning-notices'
 import {noticeRecipients,studentNoticeAllowed} from './notice-recipients'
 import {courseSmsEnabled} from '@/lib/course-channel-policy'
 import {allowedCourseRecipient} from './course-delivery-guard'
@@ -75,7 +76,6 @@ export function pendingNoticeLabel(kind: 'vocab' | 'homework') {
 }
 
 type NoticeKey = { test_id: string; student_id: string }
-type Recipient = { phone: string; title: string; mistakes: number }
 
 export async function submitCourseAlimtalk(config: { key:string; secret:string; pfId:string; templateId:string; attendanceFallback?:boolean }, phone:string, variables:Record<string,string>) {
   if(process.env.NODE_ENV==='development') throw Error('개발환경 실제 발송 보류')
@@ -154,11 +154,9 @@ async function sendNotice(key: NoticeKey, config: NonNullable<ReturnType<typeof 
   }
   const templateId=await courseTemplate('vocab',key.student_id,config.pfId,config.templateId)
   if(!templateId)return
-  const claim = await db.rpc('claim_course_retry_notice', { p_test_id: key.test_id, p_student_id: key.student_id })
-    .returns<Recipient[]>()
-  if (claim.error) throw new Error('재시험 알림을 조회하지 못했습니다.')
-  if (!Array.isArray(claim.data)||!claim.data[0]) return
-  const { phone, title, mistakes } = claim.data[0]
+  const claim=await claimRetry(key.test_id,key.student_id)
+  if(!claim)return
+  const {phone,title,mistakes}=claim
   let status: keyof typeof retryDeliveryLabels = 'unknown'
   let messageId: string | null = null
   try {
@@ -247,8 +245,8 @@ export async function maintainCourseRetryDelivery() {
       .eq('answer_status','sending').lt('answer_updated_at',new Date(now.getTime()-15*60_000).toISOString())
     if(stale.error)throw stale.error
     const lessons=await holds().select('lesson_message_id').eq('lesson_status','accepted').order('created_at').limit(100)
-    if(lessons.error)throw lessons.error
-    const messageIds=lessons.data.map(row=>String(row.lesson_message_id))
+    if(lessons.error&&lessons.error.code!=='42703')throw lessons.error
+    const messageIds=(lessons.data??[]).map(row=>String(row.lesson_message_id))
     if(messageIds.length){
       const {messageList}=await new SolapiMessageService(config.key,config.secret).getMessages({messageIds,limit:messageIds.length})
       for(const id of messageIds){

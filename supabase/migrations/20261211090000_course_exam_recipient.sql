@@ -1,3 +1,4 @@
+begin;
 -- Freeze eligibility when the teacher opens the exam, for both registration paths.
 lock table public.course_exam, public.course_attempt in share row exclusive mode;
 
@@ -35,3 +36,5 @@ union select exam_id,student_id from public.course_attempt;
 
 alter table public.course_attempt add constraint course_attempt_recipient_fk
 foreign key (exam_id,student_id) references public.course_exam_recipient(exam_id,student_id) on delete cascade;
+
+commit;

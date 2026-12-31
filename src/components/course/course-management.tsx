@@ -122,7 +122,7 @@ export async function CourseManagement({params,embedded=false}:{params:CourseMan
       {!teacher && <details><summary className="min-h-11 content-center">다른 날짜 출결 입력</summary><ActionForm fields={{...fields,op:'attendance'}} label="출결 저장">{selector}<FieldInput className="h-11 min-w-0 max-w-full text-base sm:text-sm" type="date" name="date" aria-label="수업일" required defaultValue={week.start_date??''}/><NativeSelect className="h-11 text-base sm:text-sm" name="attendance" aria-label="출결 상태"><option value="present">출석</option><option value="late">지각</option><option value="absent">결석</option></NativeSelect></ActionForm></details>}
     </TabsContent>}
     <TabsContent forceMount className="data-[state=inactive]:hidden" value="sheets">
-    {week&&!students.length?<p>이 주차에는 숙제지를 입력할 수 있는 학생이 없습니다.</p>:week ? <HomeworkSheets studentManaged={selected.learning_mode==='csat'} tasks={week.course_tasks} questions={tasks.data.filter(t=>t.kind==='question')} fields={fields} students={students}/> : <p>주차를 먼저 등록해 주세요.</p>}
+    {week&&!students.length?<p>이 주차에는 숙제를 확인할 수 있는 학생이 없습니다.</p>:week ? <HomeworkSheets tasks={week.course_tasks} questions={tasks.data.filter(t=>t.kind==='question')} fields={fields} students={students}/> : <p>주차를 먼저 등록해 주세요.</p>}
     </TabsContent>
     <TabsContent forceMount className="data-[state=inactive]:hidden" value="questions">
     <section><h2 className="font-bold [overflow-wrap:anywhere]">{selected.name} 미답변 질문 · {pending.data.length}건</h2>
@@ -146,7 +146,7 @@ export async function CourseManagement({params,embedded=false}:{params:CourseMan
       </section>}
     </TabsContent>
     <TabsContent forceMount className="data-[state=inactive]:hidden" value="history">
-      <section><h2 className="font-bold">확인할 기록</h2>{records.every(t=>t.kind==='question'&&t.state!=='confirmed')&&<ViewStatus>등록된 기록이 없습니다.</ViewStatus>}
+      <section><h2 className="font-bold">확인할 기록</h2>{records.every(t=>t.kind==='question'&&t.state!=='confirmed')&&<ViewStatus>아직 등록된 기록이 없어요.</ViewStatus>}
       {records.filter(t=>t.kind!=='question'||t.state==='confirmed').map(t=><details key={t.id}><summary className="min-h-11 content-center">{t.student_id?name(t.student_id):'전체'} · {t.title} {t.kind!=='makeup'&&' · '+({open:'대기',submitted:'제출',confirmed:'완료',revise:'보완 요청'} as Record<string,string>)[t.state]}</summary>
         {t.url&&<a href={t.url} className="inline-flex min-h-11 items-center underline" target="_blank" rel="noreferrer">자료 보기</a>}{t.kind!=='makeup'&&<p>{t.response}</p>}<p>{t.staff_note}</p>
       </details>)}</section></TabsContent>

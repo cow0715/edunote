@@ -129,3 +129,16 @@ it('paginates class results and includes zeroes instead of truncating the averag
   expect(result.find(w => w.weekId === 'first')?.mock?.classRate).toBe(83)
   expect(ranges).toHaveBeenCalledWith('course_attempt', 500, 999)
 })
+
+it('hides private vocabulary marks and peer rates without suppressing homework',async()=>{
+  setup()
+  for(const parent of ['closed','open','closed','after']){
+    mocks.loadCourse.mockResolvedValue({...course,own:false,
+      weeks:course.weeks.map(w=>({...w,course_policy:{mock:'ended',vocab:'ended',parent}})),
+      exams:course.exams.map(e=>({...e,results_public:parent==='open'}))})
+    const first=(await courseReportMetrics('me',undefined,true)).find(row=>row.weekId==='first')
+    expect(first?.homework?.correct).toBe(2)
+    expect(first?.mock?.correct).toBe(parent==='open'?1:undefined)
+    expect(first?.vocab?.correct).toBe(parent==='open'?3:undefined)
+  }
+})

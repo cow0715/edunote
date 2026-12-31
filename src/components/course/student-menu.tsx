@@ -54,7 +54,6 @@ export function StudentMenu({view,open,questions,clinic,resources,homeworkId}:{
     </section>
   }
   if(full) return <div className="grid gap-4">
-    {clinic}
     {group('학습',['lessons','score','vocab','wrongnote'])}
     {group('기록',['analysis','attendance'])}
     {group('자료와 질문',['resources','questions'])}
@@ -63,6 +62,7 @@ export function StudentMenu({view,open,questions,clinic,resources,homeworkId}:{
       <CircleUserRound size={20} aria-hidden/>내 계정
       <ChevronRight className="ml-auto text-[var(--share-muted)]" size={15} aria-hidden/>
     </LearningLink>
+    {clinic}
   </div>
   if(view==='home'){
     const keys:Destination[]=['score','lessons','vocab','wrongnote']
@@ -70,8 +70,8 @@ export function StudentMenu({view,open,questions,clinic,resources,homeworkId}:{
       <div role="group" aria-label="학습 바로가기" className="learner-surface grid grid-cols-4 gap-x-1 gap-y-5">
         {keys.map(item)}
       </div>
-      {clinic}
       {group('더 찾아보기',['questions','resources','analysis','attendance'])}
+      {clinic}
     </>
   }
   const links:Destination[]=view==='lessons'?['score','vocab','questions']:['score','wrongnote','attendance']

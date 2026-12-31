@@ -10,6 +10,7 @@ import { ActionControl } from '@/components/ui/interaction'
 
 import { schoolLabel } from '@/lib/school-directory'
 import { use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { WeekJump } from '@/components/course/week-jump'
 import { WeeklyNavigation } from '@/components/course/weekly-navigation'
 import { StudentMenu } from '@/components/course/student-menu'
 import { PortalTrendCard } from './tabs/portal-trend-card'
@@ -664,7 +665,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
           attendance={()=>{if(studentMode)openStudy('attendance');else {setActiveTab('attendance');window.scrollTo(0,0)}}}/>}
 
         {weekly&&activeTab==='score'&&portalHome?.metrics&&!week.upcoming&&!resultWeeks.has(week.value)&&latestResult&&<div className="learner-surface">
-          <p className="font-semibold">이 주차에 표시할 시험 성적이 없어요.</p>
+          <p className="font-semibold">{week.examStates?.length?'아직 확정된 성적이 없어요.':'이 주차에 표시할 시험 성적이 없어요.'}</p>
           <ActionControl treatment="row" className="mt-2 min-h-12 w-full text-left font-bold text-[var(--share-blue-deep)]"
             onClick={()=>{
               setRecordTarget(null)
@@ -680,10 +681,16 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
         {audience && !loading && activeTab === 'home' && <PortalHomeTab
           key={selectedPeriodId ?? 'current'}
           model={model} periodLabel={periodLabel} home={portalHome}
-          tasks={coursePanels?.home} guardianToken={parent ? token : undefined} allowAuto={!periodSheetOpen && !guide.busy}
+          tasks={<WeekJump.Provider value={parent?id=>{
+            setWeek(id)
+            setExamOrigin('home')
+            setRecordTarget(null)
+            setActiveTab('score')
+            window.scrollTo(0,0)
+          }:undefined}>{coursePanels?.home}</WeekJump.Provider>} guardianToken={parent ? token : undefined} allowAuto={!periodSheetOpen && !guide.busy}
           onResources={onResources}
           shortcuts={studentMode && studentMenu('home')}
-          onWeekly={()=>{setExamOrigin('home');setRecordTarget(null);setActiveTab('score');window.scrollTo(0,0)}}
+          onWeekly={()=>{setWeek(latestLesson?.value ?? weeks[0]?.value);setExamOrigin('home');setRecordTarget(null);setActiveTab('score');window.scrollTo(0,0)}}
           onAttendance={() => { if (studentMode) openStudy('attendance'); else { setActiveTab('attendance'); window.scrollTo(0,0) } }}
           onRecord={(id, lesson) => {
             setExamOrigin('home')

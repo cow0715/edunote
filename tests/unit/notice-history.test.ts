@@ -29,12 +29,18 @@ it('keeps the original vocabulary event once with its actionable status, includi
     ],
     course_vocab_retry_notice: [notice, { ...notice, test_id: 'old', delivery_status: 'delivered' }],
   }
+  const projections:string[]=[]
   const db = {
     from: (table: string) => ({
       data: rows[table] ?? [],
+      error: null as {code:string}|null,
       select(fields: string) {
         if (table === 'course_vocab_retry_notice') expect(fields.split(',')).toContain('round_number')
-        if (table === 'course_notice_hold') expect(fields.split(',')).toContain('event_key')
+        if (table === 'course_notice_hold') {
+          projections.push(fields)
+          expect(fields.split(',')).toContain('event_key')
+          if(fields.includes('lesson_status'))this.error={code:'42703'}
+        }
         return this
       },
       eq() { return this }, order() { return this }, limit() { return this },
@@ -43,6 +49,7 @@ it('keeps the original vocabulary event once with its actionable status, includi
   }
   owner.mockResolvedValue({ db, classes: [{ id: 'c' }, { id: 'd' }], teacher: 'teacher' })
   const page = await NoticePage({ showHistory: true })
+  expect(projections).toEqual([expect.stringContaining('lesson_status'),expect.not.stringContaining('lesson_status')])
   const history: Held[] = page.props.history
   expect(history).toHaveLength(8)
   expect(history.find(h=>h.id==='blocked')).toMatchObject({status:'blocked',reason:'미발송 · 미가입',detail:'등원 · 아버지'})

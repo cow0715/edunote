@@ -359,8 +359,12 @@ function StudentList() {
         </WorkflowSheet>
         {hasFilter&&<Button variant="ghost" className="min-h-11 px-2" onClick={resetFilters}>초기화</Button>}
       </div>
-      {roster&&!!students?.length&&<div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel bg-card p-3">
-        <span className="text-sm font-semibold">가입 상태로 찾기</span>
+      {roster&&!!students?.length&&<details className="group mt-3 rounded-panel bg-card px-4 open:pb-4">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+          가입 상태로 찾기 · {connection==='all'?'보호자 가입 안내':connection==='guardian'?'보호자 미가입':connection==='student'?'학생 미가입':'연락처 확인'}
+          <ChevronRight aria-hidden className="size-4 group-open:rotate-90"/>
+        </summary>
+        <div className="flex flex-wrap items-center gap-3">
         <div role="group" aria-label="수강 중인 학생 가입 상태" className="grid flex-1 basis-80 grid-cols-3 gap-1 rounded-[18px] bg-muted p-1 sm:max-w-lg">
         {([['attention','연락처 확인'],['student','학생 미가입'],['guardian','보호자 미가입']] as const).map(([key,label])=>{
           const active=connection===key
@@ -372,7 +376,8 @@ function StudentList() {
         })}
         </div>
         <GuardianBatch targets={guardianTargets(filtered,byId)} classId={classId}/>
-      </div>}
+        </div>
+      </details>}
       {roster&&connection==='attention'&&<p className="mt-2 text-sm text-muted-foreground">학생 번호·동의 상태 또는 보호자 번호를 확인해 주세요. 이름을 누르면 수정할 수 있어요.</p>}
       {!showFilters&&filtersUsed>0&&<p className="mt-2 break-words text-xs text-muted-foreground">{[searchStatus==='active'?'재원·미배정':searchStatus==='withdrawn'?'퇴원':'전체 재원 상태',searchGrade,classes.find(c=>c.id===searchClass)?.name].filter(Boolean).join(' · ')}</p>}
 

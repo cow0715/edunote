@@ -21,8 +21,10 @@ it('skipping input suppresses confirmation prompts but permits replay',()=>{
   fireEvent.click(screen.getByText('답안 제출 방법'))
   expect(screen.getByText('마지막으로 확인하세요')).toBeTruthy()
 })
-it('only describes visible note actions and remembers dismissal',()=>{
+it('opens note guidance only on request and remembers dismissal',()=>{
   open('notes','explain')
+  expect(screen.queryByText('해설 보기')).toBeNull()
+  fireEvent.click(screen.getByText('오답노트 사용법'))
   fireEvent.click(screen.getByText('해설 보기'))
   cleanup()
   open('notes','explain')

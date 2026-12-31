@@ -118,7 +118,7 @@ export function VocabTab({
         </p>
       </div>
 
-      {practice && <WordPractice key={JSON.stringify(filter)} items={filteredVocabItems} review={reviewByWord??{}} busy={deferredSearch!==filter.search}/>}
+
 
       {/* 검색 + 칩 */}
       <div className="flex flex-col gap-2.5">
@@ -132,23 +132,6 @@ export function VocabTab({
           />
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          {MODE_CHIPS.filter(mode => !reviewByWord || mode.id !== 'unanswered' || vocabStudyItems.some(i=>i.wrongAnswer)).map((mode) => {
-            const active = filter.studyMode === mode.id
-            return (
-              <ActionControl
-                key={mode.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onFilterChange({ studyMode: mode.id })}
-                className={`${PRESS} min-h-11 rounded-full px-3 py-1.5 text-[12px] font-bold transition-colors`}
-                style={active ? { background: T.selected, color: T.onSelected } : { background: T.card, color: T.body2 }}
-              >
-                {mode.label}
-              </ActionControl>
-            )
-          })}
-        </div>
       </div>
 
       {/* 상세 조건 — 주차·지문·품사·예문. 평소엔 접어 둔다 */}
@@ -160,9 +143,9 @@ export function VocabTab({
           className={`${PRESS_ROW} flex w-full items-center justify-between gap-3 px-[18px] py-3.5 text-left`}
         >
           <span className="min-w-0">
-            <span className="block text-[14px] font-extrabold">상세 조건</span>
+            <span className="block text-[14px] font-extrabold">학습 범위{filter.studyMode!=='all'&&' · '+MODE_CHIPS.find(mode=>mode.id===filter.studyMode)?.label}</span>
             <span className="mt-0.5 block text-[12px] text-[var(--share-muted)]">
-              {detailFilterCount > 0 ? `${detailFilterCount}개 조건 적용 중` : '주차 · 지문 · 품사 · 예문'}
+              {detailFilterCount > 0 ? `${detailFilterCount}개 조건 적용 중` : '오답 · 재시험 · 주차 · 품사'}
             </span>
           </span>
           <Chevron open={filter.lookupOpen} />
@@ -170,6 +153,25 @@ export function VocabTab({
 
         {filter.lookupOpen && (
           <div className="grid grid-cols-2 gap-2 border-t border-[var(--share-line)] px-[18px] py-4">
+          <div className="col-span-2">
+        <div className="flex flex-wrap gap-1.5">
+          {MODE_CHIPS.filter(mode => !reviewByWord || mode.id !== 'unanswered' || vocabStudyItems.some(i=>i.wrongAnswer)).map((mode) => {
+            const active = filter.studyMode === mode.id
+            return (
+              <ActionControl
+                key={mode.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onFilterChange({ studyMode: mode.id })}
+                className={`${PRESS} min-h-11 rounded-full px-3 py-1.5 text-[12px] font-bold transition-colors`}
+                style={active ? { background: 'var(--share-blue-solid)', color: 'var(--share-on-solid)' } : { background: T.card, color: T.body2 }}
+              >
+                {mode.label}
+              </ActionControl>
+            )
+          })}
+        </div>
+          </div>
             <div className="min-w-0 space-y-1">
               <span className={SELECT_LABEL_CLASS}>주차</span>
               <ReportPicker title="주차" value={filter.week} onPick={value => onFilterChange({ week: value })}
@@ -195,7 +197,7 @@ export function VocabTab({
                 type="button"
                 onClick={onResetFilters}
                 disabled={countVocabFilters(filter) === 0}
-                className={`${PRESS} min-h-11 w-full rounded-[12px] text-[12px] font-bold text-white disabled:bg-[var(--share-disabled2)]`}
+                className={`${PRESS} min-h-11 w-full rounded-[12px] text-[12px] font-bold text-white disabled:bg-[var(--share-box)] disabled:text-[var(--share-body2)]`}
                 style={countVocabFilters(filter) === 0 ? undefined : { background: T.panel }}
               >
                 초기화
@@ -205,6 +207,7 @@ export function VocabTab({
         )}
       </Card>
 
+      {practice && <WordPractice key={JSON.stringify(filter)} items={filteredVocabItems} review={reviewByWord??{}} busy={deferredSearch!==filter.search}/>}
       {filteredVocabItems.length === 0 ? (
         <EmptyNote
           title={filter.studyMode === 'wrong_only' && !vocabStudyItems.some((item) => item.wrongAnswer || reviewByWord?.[item.word.id] !== undefined)
@@ -263,7 +266,7 @@ export function VocabTab({
       )}
 
       <p className="px-2 pb-2 text-[13px] leading-relaxed text-[var(--share-muted)]">
-        시험에 나온 단어와 사전학습 단어장을 함께 보여줍니다. 주차·지문·품사는 상세 조건에서 좁힐 수 있어요.
+        시험에 나온 단어와 사전학습 단어장을 함께 보여드려요. 주차·지문·품사는 학습 범위에서 좁힐 수 있어요.
       </p>
     </>
   )

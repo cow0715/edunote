@@ -4,7 +4,7 @@ import { koreanKakaoMobile } from '@/lib/course-kakao-phone'
 import {dispatchAnswerNotice,courseTemplate} from '@/lib/course-retry-delivery'
 
 const mocks = vi.hoisted(() => ({
-  template:vi.fn(),recipients:vi.fn(),allowed:vi.fn(),fetch: vi.fn(), getMessages: vi.fn(), rpc: vi.fn(), update: vi.fn(), recordUsage: vi.fn(), from: vi.fn(),
+  template:vi.fn(),recipients:vi.fn(),allowed:vi.fn(),fetch: vi.fn(), getMessages: vi.fn(), claim: vi.fn(), update: vi.fn(), recordUsage: vi.fn(), from: vi.fn(),
 }))
 vi.mock('@/lib/operational-delivery',()=>({operationalTemplate:mocks.template}))
 vi.mock('@/lib/notice-recipients',()=>({noticeRecipients:mocks.recipients,studentNoticeAllowed:mocks.allowed}))
@@ -13,7 +13,7 @@ vi.mock('solapi', async (load) => ({
   SolapiMessageService: class { getMessages = mocks.getMessages },
 }))
 vi.mock('@/lib/supabase/service', () => ({
-  createServiceClient: () => ({ rpc: mocks.rpc, from: mocks.from }),
+  createServiceClient: () => ({ from: mocks.from }),
 }))
 vi.mock('@/lib/costs/record', () => ({ recordUsage: mocks.recordUsage }))
 import { dispatchCourseRetryNotice, dispatchHomeworkNotice, maintainCourseRetryDelivery, solapiDeliveryStatus, pendingNoticeLabel, retryDeliveryLabels } from '@/lib/course-retry-delivery'
@@ -38,7 +38,7 @@ describe('course retry Alimtalk', () => {
     for (const key of ['SOLAPI_API_KEY','SOLAPI_API_SECRET','SOLAPI_KAKAO_PF_ID','SOLAPI_VOCAB_RETRY_TEMPLATE_ID']) {
       vi.stubEnv(key,'test')
     }
-    mocks.rpc.mockReturnValue({ returns: () => ({ data: [{ phone: '01012345678', title: '3주차', mistakes: 2 }], error: null }) })
+    mocks.claim.mockResolvedValue({ phone: '01012345678', title: '3주차', mistakes: 2 })
     mocks.update.mockReturnValue({ match: () => ({ eq: () => ({ error: null }) }) })
   })
   afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
@@ -75,7 +75,7 @@ describe('course retry Alimtalk', () => {
     await dispatchHomeworkNotice('notice','student')
     await dispatchCourseRetryNotice('v','student')
     expect(mocks.fetch).not.toHaveBeenCalled()
-    expect(mocks.rpc).not.toHaveBeenCalled()
+    expect(mocks.claim).not.toHaveBeenCalled()
   })
   it.each(['course_membership','class_student','week','none'])('checks enrollment and Kakao membership before a fresh vocabulary claim: %s',async missing=>{
     vi.stubEnv('VERCEL_ENV','production')
@@ -92,7 +92,7 @@ describe('course retry Alimtalk', () => {
     mocks.fetch.mockResolvedValue(Response.json({messageId:'id',statusCode:'4000'}))
     await dispatchCourseRetryNotice('01234567-1234-1234-1234-123456789abc','s')
     expect(mocks.fetch).toHaveBeenCalledTimes(missing==='none'?1:0)
-    expect(mocks.rpc).toHaveBeenCalledTimes(missing==='none'?1:0)
+    expect(mocks.claim).toHaveBeenCalledTimes(missing==='none'?1:0)
     if(missing==='none')expect(JSON.parse(mocks.fetch.mock.calls[0][1].body).message.to).toBe('01012345678')
   })
   it('rechecks eligibility after a claim before sending or counting usage',async()=>{
@@ -117,13 +117,13 @@ describe('course retry Alimtalk', () => {
     expect(pendingNoticeLabel('homework')).toBe('보류 · 미발송')
     expect(retryDeliveryLabels.delivered).toBe('전달 완료')
     expect(mocks.fetch).not.toHaveBeenCalled()
-    expect(mocks.rpc).not.toHaveBeenCalled()
+    expect(mocks.claim).not.toHaveBeenCalled()
   })
   it('does not claim or send while approval is pending even with credentials',async()=>{
     vi.stubEnv('COURSE_ALIMTALK_RELEASE','')
     await dispatchCourseRetryNotice('test','student')
     await dispatchHomeworkNotice('notice','student')
-    expect(mocks.rpc).not.toHaveBeenCalled()
+    expect(mocks.claim).not.toHaveBeenCalled()
     expect(mocks.fetch).not.toHaveBeenCalled()
   })
   it.each([null,'02-0000-1111','잘못된 번호'])('marks each missing or invalid roster phone as failed without a Kakao fallback: %s',async phone=>{
@@ -191,9 +191,9 @@ describe('course retry Alimtalk', () => {
   it('leaves the notice queued until settings exist and ignores an already claimed notice', async () => {
     vi.stubEnv('SOLAPI_KAKAO_PF_ID','')
     await dispatchCourseRetryNotice('01234567-1234-1234-1234-123456789abc','b')
-    expect(mocks.rpc).not.toHaveBeenCalled()
+    expect(mocks.claim).not.toHaveBeenCalled()
     vi.stubEnv('SOLAPI_KAKAO_PF_ID','test')
-    mocks.rpc.mockReturnValue({ returns: () => ({ data: [] }) })
+    mocks.claim.mockResolvedValue(null)
     await dispatchCourseRetryNotice('01234567-1234-1234-1234-123456789abc','b')
     expect(mocks.fetch).not.toHaveBeenCalled()
   })
@@ -240,3 +240,4 @@ describe('course retry Alimtalk', () => {
     expect(mocks.fetch).not.toHaveBeenCalled()
   })
 })
+vi.mock('@/lib/services/learning-notices',()=>({claimRetry:mocks.claim}))

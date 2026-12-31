@@ -6,7 +6,7 @@ import {copyFor,type Version} from '@/lib/talk-review'
 import {defaults} from '@/lib/notice-center'
 vi.mock('next/navigation',()=>({useRouter:()=>({refresh:vi.fn()})}))
 afterEach(cleanup)
-vi.mock('@/components/course/notice-actions',()=>({setNoticePaused:vi.fn(),videoExamples:async()=>[{id:'1',label:'수능반 1주차',url:'https://www.youtube.com/watch?v=abcdefghijk'}],planningRoster:async()=>[{id:'s',name:'가상학생',classIds:['a'],guardians:[],phone:'미등록',status:'미가입'}]}))
+vi.mock('@/components/course/notice-actions',()=>({setNoticePaused:vi.fn(),videoExamples:async()=>[{id:'1',label:'수능반 1주차',url:'https://www.youtube.com/watch?v=abcdefghijk'}],planningRoster:vi.fn(async()=>[{id:'s',name:'가상학생',classIds:['a'],guardians:[],phone:'미등록',status:'미가입'}])}))
 vi.mock('@/components/course/review-actions',()=>({reviewOptions:async()=>({categories:[],asset:null,online:false})}))
 it('shows the parent picker only on report request and cancels inline edits',async()=>{
   render(<NoticeCenter classes={[]} classId="all" base={defaults()} history={[]} connected={false} reportStudents={[{id:'abc',name:'테스트'}]}/>)
@@ -39,7 +39,7 @@ it('shows forecast without dispatching, then validates a wrong variable in the e
   click('발송 설정')
   click('예상 일정')
   expect(await screen.findByText('가상학생')).toBeTruthy()
-  expect(screen.getByText(/실제 예약은 없습니다/)).toBeTruthy()
+  expect(screen.getByText(/실제로 예약되지는 않아요/)).toBeTruthy()
   click('메시지 관리')
   click('단어 재시험 초안')
   click('문구 수정')
@@ -96,6 +96,30 @@ it('requires confirmation for a single dispatch setting and keeps missing templa
     fireEvent.click(stop)
     await waitFor(()=>expect(setNoticePaused).toHaveBeenCalledWith('attendance',true))
   }finally{confirm.mockRestore()}
+})
+
+it('refreshes dispatch independently from roster errors, retry and search',async()=>{
+ const roster=vi.mocked((await import('@/components/course/notice-actions')).planningRoster)
+ vi.clearAllMocks()
+ const view=(paused:boolean)=><NoticeCenter classes={[{id:'a',name:'수능반'}]} classId="all" base={defaults()} history={[]} connected={false} dispatch={{homework:{paused},vocab:{paused:false}}}/>
+ const ui=render(view(true))
+ fireEvent.click(screen.getByRole('button',{name:'발송 설정'}))
+ roster.mockRejectedValueOnce(Error('offline'))
+ fireEvent.click(screen.getByRole('button',{name:'예상 일정'}))
+ const retry=await screen.findByRole('button',{name:'다시 시도'})
+ expect(screen.getByText(/학습 알림 · 사용 중 1개/)).toBeTruthy()
+ fireEvent.click(retry)
+ expect(await screen.findByText('가상학생')).toBeTruthy()
+ ui.rerender(view(false))
+ fireEvent.change(screen.getByLabelText('예정 대상 검색'),{target:{value:'없음'}})
+ expect(screen.queryByText('가상학생')).toBeNull()
+ expect(screen.getByText(/학습 알림 · 사용 중 2개/)).toBeTruthy()
+ fireEvent.change(screen.getByLabelText('예정 목록 수업'),{target:{value:'a'}})
+ fireEvent.click(screen.getByRole('checkbox',{name:/연결 확인 필요/}))
+ expect(screen.getByText(/문구는 시안/)).toBeTruthy()
+ expect(screen.getByText(/주간 학습 리포트 시뮬레이션/)).toBeTruthy()
+ expect(screen.queryByText(/수신 확정|발송 확정/)).toBeNull()
+ expect((await import('@/components/course/notice-actions')).setNoticePaused).not.toHaveBeenCalled()
 })
 
 it('edits attendance without leaving the gallery and keeps the existing sender visible',async()=>{

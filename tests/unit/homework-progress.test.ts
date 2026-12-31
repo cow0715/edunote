@@ -9,13 +9,15 @@ function form(revision:number,submitted='yes'){
   f.set('submitted',submitted)
   return f
 }
-it('requires a complete checklist and closes an absent or received sheet',()=>{
+it('requires a complete checklist and accepts a late sheet exactly once',()=>{
   const f=form(-1)
   expect(()=>validateSheet(f,null)).toThrow()
   for(let i=0;i<5;i++) f.set('dayStatus'+i,'완료')
   validateSheet(f,null)
   f.set('revision','0')
-  for(const row of [partial,missing]) expect(()=>validateSheet(f,row)).toThrow()
+  expect(()=>validateSheet(f,partial)).toThrow()
+  validateSheet(f,missing)
+  expect(()=>validateSheet(f,{...missing,revision:1})).toThrow()
   validateSheet(form(-1,'no'),null)
   expect(()=>validateSheet(form(0,'no'),missing)).toThrow()
   expect(summary({...missing,submitted:true}).complete).toBe(false)

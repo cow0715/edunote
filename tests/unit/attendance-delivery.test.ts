@@ -1,9 +1,9 @@
 import {afterEach,expect,it,vi} from 'vitest'
 import {dispatchAttendance} from '@/lib/attendance-delivery'
 
-const mocks=vi.hoisted(()=>({from:vi.fn(),send:vi.fn(),rpc:vi.fn()}))
+const mocks=vi.hoisted(()=>({finish:vi.fn(),from:vi.fn(),send:vi.fn(),resolve:vi.fn()}))
 vi.mock('server-only',()=>({}))
-vi.mock('@/lib/supabase/service',()=>({createServiceClient:()=>({from:mocks.from,rpc:mocks.rpc})}))
+vi.mock('@/lib/supabase/service',()=>({createServiceClient:()=>({from:mocks.from})}))
 vi.mock('@/lib/course-access',()=>({hashToken:(s:string)=>s}))
 vi.mock('@/lib/course-retry-delivery',()=>({lessonDispatchEnabled:()=>true,submitCourseAlimtalk:mocks.send,solapiDeliveryStatus:()=> 'accepted'}))
 afterEach(()=>{vi.unstubAllEnvs();vi.resetAllMocks()})
@@ -12,12 +12,13 @@ function setup(){
   for(const [key,value] of Object.entries({VERCEL_ENV:'production',COURSE_ATTENDANCE_RELEASE:'approved',
     SOLAPI_API_KEY:'k',SOLAPI_API_SECRET:'s',SOLAPI_KAKAO_PF_ID:'channel',COURSE_REVIEW_TEACHER_ID:'teacher',
     SOLAPI_ATTENDANCE_TEMPLATE_ID:'arrival',SOLAPI_ATTENDANCE_CORRECTION_TEMPLATE_ID:'fix'}))vi.stubEnv(key,value)
-  mocks.rpc.mockResolvedValue({data:[{sid:'s',recipient_role:'mother',mobile:'01022222222',reason:null}]})
+  mocks.resolve.mockResolvedValue({data:[{sid:'s',recipient_role:'mother',mobile:'01022222222',reason:null}]})
   const student={name:'학생',phone:'01011111111',mother_phone:'01022222222',father_phone:'010-2222-2222'}
   const row={student_id:'s',class_id:'c',date:'2026-12-27',scanned_at:'2026-12-27T05:01:00Z',status:'present'}
   const history:{recipient:string;state:string}[]=[]
   const records:Record<string,unknown>={student,class:{name:'A반'},attendance:row,attendance_delivery:history}
   const states:string[]=[]
+  mocks.finish.mockImplementation((_group:string,_id:string,_revision:number,state:string)=>states.push(state))
   mocks.from.mockImplementation((table:string)=>{
     const chain=()=>vi.fn().mockReturnThis()
     return {data:records[table],select:chain(),eq:chain(),is:chain(),maybeSingle:chain(),match:chain(),in:chain(),
@@ -73,7 +74,7 @@ it('does not send a correction to an unrelated new guardian number',async()=>{
 it('does not contact an unlinked father when only the mother is verified',async()=>{
   const {student}=setup()
   student.father_phone='01033333333'
-  mocks.rpc.mockResolvedValue({data:[
+  mocks.resolve.mockResolvedValue({data:[
     {sid:'s',recipient_role:'mother',mobile:student.mother_phone,reason:null},
     {sid:'s',recipient_role:'father',mobile:null,reason:'unregistered'},
   ]})
@@ -83,14 +84,20 @@ it('does not contact an unlinked father when only the mother is verified',async(
 })
 it.each(['unregistered','inactive','phone_changed','before_signup'])('blocks ineligible arrival recipients: %s',async reason=>{
   const {states}=setup()
-  mocks.rpc.mockResolvedValue({data:[{sid:'s',recipient_role:'mother',mobile:'01022222222',reason}]})
+  mocks.resolve.mockResolvedValue({data:[{sid:'s',recipient_role:'mother',mobile:'01022222222',reason}]})
   await dispatchAttendance({id:'a',revision:0})
   expect(mocks.send).not.toHaveBeenCalled()
   expect(states.at(-1)).toBe(reason)
 })
 it('fails closed on a missing migration',async()=>{
   setup()
-  mocks.rpc.mockResolvedValue({error:Error('missing')})
+  mocks.resolve.mockResolvedValue({error:Error('missing')})
   await expect(dispatchAttendance({id:'a',revision:0})).rejects.toThrow()
   expect(mocks.send).not.toHaveBeenCalled()
 })
+vi.mock('@/lib/services/learning-notices',()=>({resolveRecipients:async(...args:unknown[])=>{
+  const result=await mocks.resolve(...args)
+  if(result.error)throw result.error
+  return result.data
+}}))
+vi.mock('@/lib/services/lesson-receipts',()=>({finishAttendance:mocks.finish}))

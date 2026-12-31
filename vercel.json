@@ -1,11 +1,15 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "codex/learning-policy-29": false
+    }
+  },
   "ignoreCommand": "node scripts/ignore-homepage-build.mjs",
   "regions": [
     "icn1"
   ],
   "crons": [
-    { "path": "/api/cron/lesson-notices", "schedule": "* * * * *" },
     {
       "path": "/api/cron/kakao-unlink",
       "schedule": "45 18 * * *"

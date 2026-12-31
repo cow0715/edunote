@@ -15,7 +15,7 @@ import { Suspense } from 'react'
 import ShareClient from '@/app/share/[token]/share-client'
 import { Card } from '@/app/share/[token]/share-components'
 import { HomeworkRecords } from './homework-records'
-import { CourseSummary, courseExamOverview, courseVocabHistory, loadCourse } from './course-summary'
+import { weeklyModel, CourseSummary, courseExamOverview, courseVocabHistory, loadCourse } from './course-summary'
 import { createServiceClient } from '@/lib/supabase/service'
 import { VocabHistory, vocabProgress } from './vocab-history'
 import { courseReportMetrics } from './course-report-metrics'
@@ -27,13 +27,13 @@ async function EarlierHomework({id,visible,preview}:{preview:boolean;id:string;v
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
   const {data,error}=await createServiceClient().from('week')
     .select('id,class_id,start_date,week_number,class!inner(name,learning_mode),course_homework_sheet!inner(remaining)')
-    .in('class_id',[...starts.keys()]).eq('class.learning_mode','csat').lte('start_date',today)
+    .in('class_id',[...starts.keys()]).lte('start_date',today)
     .not('course_tasks','is',null).eq('course_homework_sheet.student_id',id)
     .eq('course_homework_sheet.submitted',true).order('start_date',{ascending:false})
   if(error)throw error
   const pending=data.filter(w=>!visible.includes(w.id)&&w.start_date>=(starts.get(w.class_id)??'9999-12-31')&&w.course_homework_sheet[0]?.remaining.length)
   if(!pending.length)return null
-  return <Card title="다른 수업 기간에 남은 과제">{pending.map(w=>
+  return <Card title="다른 수업 기간에 남은 숙제">{pending.map(w=>
     <LearningLink key={w.id} className="flex min-h-12 items-center justify-between gap-2 text-sm" href={'/course/task/homework/'+w.id}>
       <span>{(w.class as unknown as {name:string}).name} · {w.week_number}주차</span>
       <b className="shrink-0 text-[var(--share-blue-deep)]">{w.course_homework_sheet[0].remaining.length}개 체크하기</b>
@@ -55,7 +55,7 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
       .select('week_id,submitted,completed,remaining,checks,revision,course_homework_notice(stage,revision,items)').eq('student_id',id).in('week_id',course.weekIds)
   })
   const [report,course,overview,history,sheets,metrics]=await Promise.all([
-    previewReport??(id?loadReport(token,periodId??null).then(async response=>response.ok?await response.json() as ShareData:undefined):undefined),
+    previewReport??(id?loadReport(token,periodId??null,false,!parent).then(async response=>response.ok?await response.json() as ShareData:undefined):undefined),
     courseRequest,
     id?courseExamOverview(id,periodId,parent,preview):undefined,
     id?courseVocabHistory(id,periodId,parent,preview):[],
@@ -65,9 +65,10 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
   const upcoming=course?firstUpcomingLessons(course.weeks,course.today):new Set<string>()
   const student=!parent && !!course?.own
   if (sheets.error && !['42P01','PGRST205'].includes(sheets.error.code)) throw sheets.error
-  const homework=(sheets.data??[]).map(row=>{
+  const records=sheets.data??[]
+  const homework=records.map(row=>{
     const week=course?.weeks.find(w=>w.id===row.week_id)
-    return {...row,week,selfCheck:!!(week?.course_tasks?.length&&course?.studentHomeworkClasses.has(week.class_id))}
+    return {...row,week,selfCheck:!!week?.course_tasks?.length}
   })
     .sort((a,b)=>(b.week?.start_date??'').localeCompare(a.week?.start_date??''))
   const destination=readNotice(notice)
@@ -88,11 +89,14 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
     const result=row.vocab?.recordId ? progress.get(row.vocab.recordId) : undefined
     return result ? {...row,vocabResult:[result.label,result.score].filter(Boolean).join(' · ')} : row
   })
+  const homeWork = (parent || student) && id && course ? await weeklyModel(course,id,false,student?homework:undefined,{
+    attendance:report?.attendance ?? [], familySheets:homework
+  }) : null
   const props={studentId:id??'',periodId,parent,preview}
   const questions=student?course?.activities.filter(item=>item.kind==='question')??[]:[]
   const work=recorded.length>0&&<HomeworkRecords homework={recorded} student={student} questions={questions} completed={completed}/>
-  const compactHomework=!course?.weeks.some(w=>w.id===destination?.target&&w.course_tasks?.length&&course.studentHomeworkClasses.has(w.class_id))&&<Card title="숙제 확인">
-    <p className="text-sm text-[var(--share-muted)]">조교가 숙제지를 확인하면 여기에 표시돼요.</p>
+  const compactHomework=!course?.weeks.some(w=>w.id===destination?.target&&w.course_tasks?.length)&&<Card title="숙제 확인">
+    <p className="text-sm text-[var(--share-muted)]">배정된 숙제는 학생이 직접 체크해 제출합니다.</p>
   </Card>
   return <Suspense fallback={null}>
     <ShareClient key={notice??'portal'} report={report} params={Promise.resolve({token})} audience={audience}
@@ -101,12 +105,14 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
       canSubmit={student&&!preview} courseExam={overview}
       courseVocab={student&&history.length?{reviewByWord,count:history.reduce((n,h)=>n+h.mistakes.length,0),panel:<VocabHistory entries={history} notes/>}:undefined}
       portalHome={id?{
+        inlineRecords:parent&&!!homeWork?.panel&&course?.weeks.some(w=>w.start_date<=course.today),
         metrics:reportMetrics,cleanUrls,startTab,switchChild,authenticatedParent,
         weeks:course?.weeks.filter(w=>w.start_date<=course.today || upcoming.has(w.id) || course.activities.some(t=>t.week_id===w.id&&t.kind!=='question') || metrics.some(row=>row.weekId===w.id)).map(w=>({
+          examStates:homeWork?.states.get(w.id),
           value:w.id,label:w.week_number+'주차 · '+w.start_date,
           date:w.start_date,upcoming:w.start_date>course.today,
           status:report?.attendance.find(a=>a.class_id===w.class_id&&a.date===w.start_date)?.status,
-          checklist:w.start_date<=course.today&&w.course_tasks?.length&&course.studentHomeworkClasses.has(w.class_id)
+          checklist:w.start_date<=course.today&&w.course_tasks?.length
             ? checklistStatus(w.course_tasks.length,homework.find(row=>row.week_id===w.id)) : undefined,
           resources:course.activities.some(t=>t.week_id===w.id&&t.kind!=='question')
         })).sort((a,b)=>Number(a.upcoming)-Number(b.upcoming)||(a.upcoming?1:-1)*a.date.localeCompare(b.date)),
@@ -131,8 +137,8 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
       }:undefined}
       coursePanels={id?{
         home:<>
-          <CourseSummary {...props} view="tasks" sheets={student?homework:undefined}
-            overview={{attendance:report?.attendance ?? [], familySheets:parent?homework:undefined}}/>
+          {homeWork?.panel ?? <CourseSummary {...props} view="tasks" sheets={student?homework:undefined}
+            overview={{attendance:report?.attendance ?? [], familySheets:parent?homework:undefined}}/>}
         </>,
         lessons:student?<>{video}{work||homeworkLink&&compactHomework}<CourseSummary {...props} view="lessons"/></>:null,
         score:<>{parent&&video}{parent&&homeworkLink&&(work||compactHomework)}<CourseSummary {...props} view="score"/><VocabHistory entries={history}/>{parent&&!homeworkLink&&work}</>,

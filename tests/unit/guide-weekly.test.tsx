@@ -5,8 +5,8 @@ import { GuideWeekly } from '@/app/guide/guide-weekly'
 describe('shared weekly classroom in the public guide', () => {
   it('uses the live student task labels with local-only retry navigation', () => {
     const markup = renderToStaticMarkup(<GuideWeekly parent={false} left={3}/>)
-    expect(markup).toContain('이번 주 학습 완료')
-    expect(markup).toContain('3 / 3 완료')
+    expect(markup).toContain('오답 복습이 남았어요')
+    expect(markup).toContain('3 / 3 제출 완료')
     expect(markup).toContain('91 / 100점')
     expect(markup).toContain('오답 복습률 0%')
     expect(markup).toContain('href="#student/practice"')

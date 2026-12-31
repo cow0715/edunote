@@ -550,7 +550,7 @@ export default function TextComparePage() {
               <p className="mt-2 text-sm leading-6 text-muted-foreground">교과서 원문과 시험지를 비교해 지문별 변형과 문항별 출제 포인트를 확인하세요.</p>
             </div>
             <div className="rounded-xl bg-muted px-4 py-3 text-sm leading-6 text-muted-foreground">
-              저장 없이 바로 분석하고, 업로드한 PDF는 분석 후 임시 버킷에서 삭제됩니다.
+              분석 결과는 저장하지 않아요. 올린 PDF는 분석이 끝나면 삭제해요.
             </div>
           </div>
 

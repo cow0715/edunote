@@ -8,12 +8,12 @@ export async function GET(request: Request, args: { params: Promise<{ id: string
 import { requireGradeToken, saveGradePlan, captureGradeVersions, applyGradePlan } from '@/lib/services/grade-save'
 import { assertGradePhotosAvailable } from '@/lib/exam-photo'
 import { randomUUID } from 'node:crypto'
-import { createServiceClient } from '@/lib/supabase/service'
+import {savePhotoGrades} from '@/lib/services/assessment-save'
 import { finalizeExamPhotoJob } from '@/lib/services/exam-photo-finalize'
 import { sql } from 'drizzle-orm'
 import { captureWeekVersion, saveImmediateWeekPlan, readingTotals } from '@/lib/services/week-save'
 import { insertRows, updateRows, type Statement } from '@/lib/db/statements'
-import { saveErrorResponse, SaveError } from '@/lib/db/errors'
+import { databaseErrorCode,saveErrorResponse, SaveError } from '@/lib/db/errors'
 import { getAuth, getTeacherId, assertWeekOwner, err, ok } from '@/lib/api'
 import { gradeSubjectiveAnswers, SubjectiveStudentAnswer } from '@/lib/anthropic'
 import { gradeMultiSelect } from '@/lib/grade-utils'
@@ -473,13 +473,13 @@ async function handlePost(request: Request, params: Promise<{ id: string }>) {
   if (preview) {
     const { gradedRows } = await buildPlan(await readInputs())
     if (photoJobId) {
-      const { error, status } = await createServiceClient().rpc('save_initial_exam_photo_grades', {
-        p_job_id: photoJobId, p_week_id: weekId, p_teacher_id: teacherId, p_rows: gradedRows,
-      })
-      if (error) {
+      try {
+        await savePhotoGrades(user.id,weekId,photoJobId,gradedRows)
+      } catch(error){
+        const code=databaseErrorCode(error)??''
         const message = '1차 채점 결과를 작업에 저장하지 못했습니다. 작업을 다시 열어 주세요.'
-        if (error.code === '40001') return err(message, 409)
-        const timedOut = status === 504 || ['57014', 'PGRST003'].includes(error.code)
+        if (error instanceof SaveError&&error.status===409||code==='40001') return err(message, 409)
+        const timedOut = ['57014','PGRST003'].includes(code)
         return identifyFailureStage(err(message, 503), timedOut ? 'initial-grade-timeout' : 'initial-grade-write')
       }
     }

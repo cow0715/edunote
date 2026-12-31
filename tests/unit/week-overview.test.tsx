@@ -9,14 +9,16 @@ const mutate=vi.hoisted(()=>vi.fn())
 vi.mock('next/navigation',()=>({useSearchParams:()=>new URLSearchParams(window.location.search)}))
 vi.mock('@/hooks/use-attendance',()=>({useSaveAttendance:()=>({mutate,reset:vi.fn()})}))
 vi.mock('@/components/course/course-panel',()=>({usePanelRefresh:()=>null}))
-afterEach(()=>{cleanup();window.history.replaceState(null,"","/");mutate.mockClear()})
+afterEach(()=>{vi.useRealTimers();cleanup();window.history.replaceState(null,"","/");mutate.mockClear()})
 
 it('guides a mock-only lesson through attendance, submission and closing without publishing to parents',()=>{
+  vi.useFakeTimers({toFake:['Date']})
+  vi.setSystemTime(new Date('2026-12-10T09:00:00+09:00'))
   const props={base:'/dashboard/c/weeks/w',classId:'c',weekId:'w',date:'2026-12-10',now:Date.parse('2026-12-10T09:00:00+09:00'),
     titles:['하프 1회'],parent:'비공개',legacyMock:[false],qr:true,paused:false,refresh:null}
   const people=Array.from({length:11},(_,i)=>({id:String(i),name:'수강생'+i,attendance:'present',note:null,homework:'',vocab:[],
     mock:[{title:'하프 1회',assigned:true,score:'12 / 24점' as string|null,retry:null,answers:[]}]}))
-  const guide=(mock:string,rows=people)=><LessonGuide {...props} rows={rows} policy={{mock,vocab:'closed',parent:'closed'}}/>
+  const guide=(mock:string,rows=people)=><LessonGuide waiting={0} showRoster={()=>{}} {...props} rows={rows} policy={{mock,vocab:'closed',parent:'closed'}}/>
   const {rerender}=render(guide('closed',[]))
   expect(screen.getByText('반 QR 보기').getAttribute('href')).toBe('/dashboard/c?qr=1')
   people[0].attendance=''
@@ -39,7 +41,7 @@ it('guides a mock-only lesson through attendance, submission and closing without
   people[1].mock[0].assigned=true
   rerender(guide('open'))
   expect(screen.getByText(/대상 11명 전원 제출 완료/)).toBeTruthy()
-  expect(screen.getByText('모의고사 마감')).toBeTruthy()
+  expect(screen.getByText('남은 학습 확인')).toBeTruthy()
   rerender(guide('ended'))
   expect(screen.getByText('공개 범위 확인')).toBeTruthy()
   expect(screen.getByText(/학부모 성적 비공개/)).toBeTruthy()
@@ -98,7 +100,7 @@ it('keeps the filter help toggle focused when opening and closing the inline exp
 it('describes the visible scores, retry status and attendance on the student controls',()=>{
   open()
   expect(screen.getByRole('button',{name:'학생 모의고사 상세',description:/0.*28점.*오답 복습률 50%/})).toBeTruthy()
-  expect(screen.getByRole('button',{name:'학생 단어 시험 상세',description:/2.*3.*재시험 대상/})).toBeTruthy()
+  expect(screen.getByRole('button',{name:'학생 단어 시험 상세',description:/재시험 대상.*첫 시험 2.*3/})).toBeTruthy()
   expect(screen.getByRole('button',{name:'학생 출결 수정',description:/지각/})).toBeTruthy()
 })
 
@@ -145,7 +147,7 @@ it('updates only the selected student and retains the attendance note',()=>{
 
 it('filters homework and opens the correct record',()=>{
  open()
- fireEvent.click(screen.getByRole('button',{name:'숙제 확인 필요 1'}))
+ fireEvent.click(screen.getByRole('button',{name:'숙제 제출 전·보완 1'}))
  expect(screen.getByRole('link',{name:'미제출'}).getAttribute('href')).toBe('/dashboard/c/weeks/w/records?tab=work&sheet=s')
  fireEvent.click(screen.getByRole('button',{name:'결석 0'}))
  expect(screen.queryByRole('link',{name:'학생'})).toBeNull()
@@ -172,12 +174,12 @@ it('counts previous retries without marking the latest passing score as failed',
 })
 
 it('keeps the pending roster and returns to the last student',()=>{
-  const rows=['a','b','c'].map((id,i)=>({id,name:'학생'+id,attendance:i===2?'absent':'',note:null,homework:'미접수',
+  const rows=['a','b','c'].map((id,i)=>({id,name:'학생'+id,attendance:i===2?'absent':'',note:null,assignedTasks:true,homework:'미접수',
     mock:[{title:'모의',assigned:true,score:null,retry:null,answers:[]}],vocab:[]}))
   const view=<WeekOverview questions={4} policy={null} titles={['모의']} classId="c" weekId="w" date="2026-12-10" rows={rows}/>
   render(view)
   expect(screen.getByRole('link',{name:/반 전체 미답변 질문 4건/}).getAttribute('href')).toContain('records?tab=questions')
-  expect(screen.getByRole('button',{name:'숙제 확인 필요 3'})).toBeTruthy()
+  expect(screen.getByRole('button',{name:'숙제 확인 필요 2'})).toBeTruthy()
   fireEvent.click(screen.getByRole('button',{name:'미입력 2'}))
   expect(screen.queryByRole('link',{name:'학생c'})).toBeNull()
   expect(screen.getByText('시험 상태를 눌러 상세 보기')).toBeTruthy()
@@ -216,7 +218,7 @@ it('flags attendance outside the class roster without adding students to the que
   expect(screen.getByRole('button',{name:'전체 0'})).toBeTruthy()
   expect(screen.queryByRole('row')).toBeNull()
   expect(screen.queryByText(/눌러 상세 보기/)).toBeNull()
-  expect(screen.getByRole('link',{name:'모의고사 등록하기',description:'등록된 시험이 없습니다.'})).toBeTruthy()
+  expect(screen.queryByRole('link',{name:'모의고사 등록하기'})).toBeNull()
 })
 
 it('keeps the roster available while checking mock answers and switching to vocabulary on desktop',()=>{
@@ -237,4 +239,31 @@ it('keeps the roster available while checking mock answers and switching to voca
     expect(document.activeElement).toBe(vocab)
     expect(mutate).not.toHaveBeenCalled()
   } finally { vi.unstubAllGlobals() }
+})
+
+it('opens only the students who still need to submit from the lesson guide',()=>{
+  const rows=[{state:'pending',count:2,remaining:2,label:'2개 · 제출 전'},
+    {state:'done',count:2,remaining:0,label:'2개 완료'}] as const
+  render(<WeekOverview policy={null} titles={[]} classId="c" weekId="w" date="2020-01-01"
+    rows={rows.map((checklist,i)=>({checklist,homework:checklist.label,id:String(i),name:'학생'+i,attendance:'present',note:null,mock:[],vocab:[]}))}/>)
+  fireEvent.click(screen.getByRole('button',{name:'제출 전·보완 1명 보기'}))
+  expect(screen.getByRole('heading',{name:'숙제 제출 전·보완 · 1명'})).toBeTruthy()
+  expect(screen.queryByText('2개 완료')).toBeNull()
+  expect(window.location.search).toBe('?filter=6')
+})
+
+it('separates student submission from staff review on a past lesson without an exam',()=>{
+  const rows = [
+    {state:'pending',count:2,remaining:2,label:'2개 · 제출 전'},
+    {state:'partial',count:2,remaining:1,label:'1개 남음'},
+    {state:'review',count:2,remaining:0,label:'선생님 확인 중'},
+  ] as const
+  render(<WeekOverview policy={null} titles={[]} classId="c" weekId="w" date="2020-01-01"
+    rows={rows.map((checklist,i)=>({checklist,homework:checklist.label,id:String(i),name:'학생'+i,attendance:'present',note:null,mock:[],vocab:[]}))}/>)
+  expect(screen.queryByText('이번 주에 볼 시험을 등록하세요')).toBeNull()
+  expect(screen.getByRole('heading',{name:'숙제 확인 필요 1명'})).toBeTruthy()
+  fireEvent.click(screen.getByRole('button',{name:'숙제 제출 전·보완 2'}))
+  expect(screen.getByText('2개 · 제출 전')).toBeTruthy()
+  expect(screen.getByText('1개 남음')).toBeTruthy()
+  expect(screen.queryByText('선생님 확인 중')).toBeNull()
 })

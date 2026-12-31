@@ -65,7 +65,7 @@ describe('active cost dashboard refresh', () => {
     const client = setup(false, true)
     await waitFor(() => expect(requestCount('POST', '/sync')).toBe(1))
     fireEvent.change(screen.getByLabelText('조회 월'), { target: { value: '2026-09' } })
-    await waitFor(() => expect(screen.getByText(/과거 월은 새로고침/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/지난달 기록은 새로고침/)).toBeTruthy())
     await act(async () => { await vi.advanceTimersByTimeAsync(600_000) })
     expect(requestCount('POST', '/sync')).toBe(1)
     fireEvent.click(screen.getByRole('button', { name: '업체 데이터 동기화' }))

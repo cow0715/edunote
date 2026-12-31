@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { QuestionCard } from '@/components/exam-bank/question-list'
 import { StudentMenu } from '@/components/course/student-menu'
+import { StaffChecklistStatus } from '@/components/course/staff-checklist-status'
 import { checklistStatus } from '@/components/course/checklist-status'
 import { WeeklyNavigation } from '@/components/course/weekly-navigation'
 import { PortalAttendance } from '@/app/share/[token]/portal-cards'
@@ -13,10 +14,62 @@ import { Toaster } from '@/components/ui/sonner'
 import { confirmAction } from '@/components/ui/confirm-action'
 import { toast } from '@/components/ui/feedback'
 import { Button } from '@/components/ui/button'
-import { WeeklyCard } from '@/components/course/course-weekly-card'
+import { WeekJump } from '@/components/course/week-jump'
+import { WeeklyCard, TaskLink } from '@/components/course/course-weekly-card'
 import { FilterChoice } from '@/components/ui/interaction'
 
 const weeks = [1,2,3].map(n=>({value:String(n),label:n+'주차 · 2026-12-0'+n,resources:false}))
+function RoleChecks(){
+  const receipts=[undefined,{submitted:false,completed:[],remaining:[]},
+    {submitted:true,completed:['A'],remaining:['B']},{submitted:true,completed:['A','B'],remaining:[]}]
+  const [index,setIndex]=useState(0)
+  const receipt=receipts[index]
+  const week={...weeks[2],checklist:checklistStatus(2,receipt),examStates:['단어시험 · 결과 입력 전']}
+  return <main className="learner-app mx-auto grid max-w-[430px] gap-3 p-4">
+    <section aria-label="강사 숙제" className="admin-workspace grid gap-3 rounded-panel bg-card p-5">
+      <h2 className="font-bold">학생 숙제 제출</h2>
+      <StaffChecklistStatus count={2} receipt={receipt}/>
+      <Button className="min-h-11" onClick={()=>setIndex((index+1)%4)}>다음 상태</Button>
+    </section>
+    {[false,true].map(parent=><section key={String(parent)} aria-label={parent?'보호자 숙제':'학생 숙제'}>
+      <h2 className="mb-2 font-bold">{parent?'보호자':'학생'}</h2>
+      <WeeklyNavigation weeks={weeks} week={week} pick={()=>{}} exam={false} attendance={()=>{}} parent={parent}/>
+    </section>)}
+  </main>
+}
+
+function HomeJourney(){
+  const [selected,select]=useState('2')
+  const [home,setHome]=useState(true)
+  const [path,navigate]=useState('')
+  const [studentExam,showExam]=useState(false)
+  const open=id=>{select(id);setHome(false)}
+  const records=weeks.map((w,i)=>({...w,status:i===2?'present':'absent',checklist:checklistStatus(i===2?2:3),
+    examStates:i===1?['모의고사 · 미응시','단어시험 · 결과 입력 전']:[]}))
+  const current=records.find(w=>w.value===selected)
+  const started=weeks.map((w,i)=>({id:w.value,class_id:'c',week_number:i+1,start_date:'2026-12-0'+w.value}))
+  const row={id:'sheet',week:'3',name:'숙제',status:'homework',pending:true,remaining:2,homeworkProgress:'2개 · 제출 전',awaitingSubmission:true}
+  const overview={attendance:[{class_id:'c',date:'2026-12-03',status:'present'}]}
+  return <main className="learner-app mx-auto grid max-w-[430px] gap-4 p-4" data-screen="home">
+    <div onClickCapture={e=>{
+      const link=e.target.closest('a')
+      if(link){e.preventDefault();navigate(link.getAttribute('href'))}
+    }}>
+      <WeeklyCard started={started} today="2026-12-03" homeDate="2026-12-03" overview={overview} own studentHome
+        thisWeek={[{...row,body:<TaskLink task={{name:'숙제',note:row.homeworkProgress}} href="/course/task/homework/3">숙제 체크하기</TaskLink>}]} past={[]}/>
+      <output className="sr-only">{path}</output>
+    </div>
+    {home?<WeekJump.Provider value={open}>
+      <WeeklyCard started={started} today="2026-12-03" homeDate="2026-12-03" overview={overview} guardianHome
+        thisWeek={[row]} past={[{...row,id:'past',week:'2',remaining:3}]}/>
+    </WeekJump.Provider>:<>
+      <WeeklyNavigation weeks={records} week={current} pick={select} parent={!studentExam} exam={studentExam} attendance={()=>{}}/>
+      <Button className="min-h-11" onClick={()=>showExam(!studentExam)}>역할 변경</Button>
+      <Button className="min-h-11" onClick={()=>{setHome(true);showExam(false)}}>홈으로</Button>
+    </>}
+  </main>
+}
+
 function ChecklistViews(){
   const week={...weeks[2],checklist:checklistStatus(2)}
   const nav={weeks,week,pick:()=>{},exam:false,attendance:()=>{}}
@@ -78,4 +131,4 @@ function Surfaces(){
   </>
 }
 
-createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}>{location.hash==='#checklist'?<ChecklistViews/>:<Surfaces/>}</QueryClientProvider>)
+createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}>{location.hash==='#journey'?<HomeJourney/>:location.hash==='#roles'?<RoleChecks/>:location.hash==='#checklist'?<ChecklistViews/>:<Surfaces/>}</QueryClientProvider>)

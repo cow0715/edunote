@@ -10,12 +10,13 @@ import type { ShareModel } from '../use-share-model'
 import { CommentCard, PeriodSummaryCard, ThisWeekCard } from './home-tab'
 
 export type PortalHomeData = {
+  inlineRecords?:boolean
   clinic?:ReactNode
   cleanUrls?:boolean
   startTab?:string
   readerKey: string
   allowAuto: boolean
-  weeks?:{checklist?:import('@/components/course/checklist-status').ChecklistStatus;value:string;label:string;status?:string;resources:boolean;date?:string;upcoming?:boolean}[]
+  weeks?:{examStates?:string[];checklist?:import('@/components/course/checklist-status').ChecklistStatus;value:string;label:string;status?:string;resources:boolean;date?:string;upcoming?:boolean}[]
   pendingExams?:ReactNode
   focusWeek?:string
   metrics?: CourseReportWeek[]
@@ -47,7 +48,7 @@ export function PortalHomeTab({
     .sort((a,b) => (b.week.start_date ?? '').localeCompare(a.week.start_date ?? ''))
   const comments = current && <CommentCard key={current.week.id}
     memo={current.memo} date={current.week.start_date} older={previous}/>
-  const period = course ? <PortalTrendCard summary={summary} onSelect={(weekId, field) => {
+  const period = course ? <PortalTrendCard metrics={home?.metrics} summary={summary} onSelect={(weekId, field) => {
     const row = home?.metrics?.find(item => item.weekId === weekId)
     onRecord(reportDestination(row, field, weekId), !parent && field === 'homework' && !!row?.homework)
   }}/> : <PeriodSummaryCard
@@ -61,10 +62,11 @@ export function PortalHomeTab({
       {!parent && tasks}
       {showLegacy && <ThisWeekCard report={lesson} periodLabel={periodLabel}/>}
       {parent && tasks}
-      {parent&&!!home?.weeks?.length&&onWeekly&&<div className="grid grid-cols-2 gap-2">
+      {parent&&!home?.inlineRecords&&!!home?.weeks?.length&&onWeekly&&<div className="grid grid-cols-2 gap-2">
         <ActionControl treatment="surface" className="min-h-13 rounded-[16px] bg-[var(--share-card)] text-[15px] font-bold text-[var(--share-blue-deep)]" onClick={onAttendance}>출결 내역 보기</ActionControl>
         <ActionControl treatment="primary" className="min-h-13 rounded-[16px] bg-[var(--share-blue-solid)] text-[15px] font-bold text-[var(--share-on-solid)]" onClick={onWeekly}>주간기록 보기</ActionControl>
       </div>}
+      {parent&&home?.inlineRecords&&<ActionControl treatment="row" className="min-h-11 text-sm font-semibold text-[var(--share-blue-deep)]" onClick={onAttendance}>출결 내역 보기</ActionControl>}
       {parent && comments}
       {!parent && home?.secondary}
     </div>

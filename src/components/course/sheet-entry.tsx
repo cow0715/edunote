@@ -188,15 +188,15 @@ export function SheetEntry({fields,name,submitted,blank,label,children}:{
     <fieldset disabled={pending||saved} className="grid min-w-0 gap-3">
       {!submitted&&<fieldset className="grid min-w-0 grid-cols-2 gap-2">
         <legend className="mb-2 font-semibold">{name} 학생이 숙제지를 냈나요?</legend>
-        {['yes','no'].map(v=><label key={v} className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border has-[:checked]:border-primary has-[:checked]:bg-muted">
+        {(fields.revision==='-1'?['yes','no']:['yes']).map(v=><label key={v} className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border has-[:checked]:border-primary has-[:checked]:bg-muted">
           <ChoiceInput type="radio" name="submitted" value={v} required checked={choice===v} onChange={()=>setChoice(v)}/> {v==='yes'?'냈어요':'안 냈어요'}
         </label>)}
       </fieldset>}
       {submitted&&<input type="hidden" name="submitted" value="yes"/>}
       <fieldset className="min-w-0" hidden={choice!=='yes'} disabled={choice!=='yes'}>{blank?<LearningLogFields/>:children}</fieldset>
-      {choice==='no'&&<p>미제출로 마감하면 추가 접수할 수 없어요. 알림 대상에 포함됩니다.</p>}
+      {choice==='no'&&<p>미제출로 기록하면 학생 알림 대상이 돼요. 나중에 지연 제출을 접수할 수 있어요.</p>}
       <ActionControl treatment="primary" type="submit" disabled={pending||saved||!choice} className="min-h-12 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
-        {pending?'저장 중…':saved?'저장 완료':name+' · '+(choice==='no'?'미제출 마감':label)}
+        {pending?'저장 중…':saved?'저장 완료':name+' · '+(choice==='no'?'미제출 기록':label)}
       </ActionControl>
     </fieldset>
     {!pending&&error&&<AlertMessage className="text-sm text-destructive">{error}</AlertMessage>}

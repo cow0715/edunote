@@ -16,7 +16,17 @@ export async function NoticePage({requested,showHistory,until}:{requested?:strin
   const classId=classes.find(c=>c.id===requested)?.id??'all'
   const ids=classes.filter(c=>classId==='all'||classId===c.id).map(c=>c.id)
   const cutoff=until&&/^\d{4}-\d{2}-\d{2}$/.test(until)&&Number.isFinite(Date.parse(until))?until+'T23:59:59.999999+09:00':null
-  const holds=db.from('course_notice_hold').select('id,class_id,student_id,kind,event_key,detail,created_at,blocked_reason,answer_status,lesson_status').in('class_id',ids).order('created_at',{ascending:false}).limit(300)
+  async function loadHolds(){
+    const columns='id,class_id,student_id,kind,event_key,detail,created_at,blocked_reason,answer_status'
+    const read=(includeLesson:boolean)=>{
+      const table=db.from('course_notice_hold')
+      const query=(includeLesson?table.select(`${columns},lesson_status`):table.select(columns)).in('class_id',ids).order('created_at',{ascending:false}).limit(300)
+      return cutoff?query.lte('created_at',cutoff):query
+    }
+    const result=await read(true)
+    // During the staged rollout the queue migration may not have run yet.
+    return result.error?.code==='42703'?read(false):result
+  }
   const arrivals=db.from('attendance_delivery').select('attendance_id,revision,recipient,state,created_at,attendance!inner(class_id,student_id)').in('attendance.class_id',ids).order('created_at',{ascending:false}).limit(300)
   const sms=db.from('message_log')
     .select('id,student_id,week_id,sent_at,status,message_type,student!inner(teacher_id),'+(classId==='all'?'week(class_id)':'week!inner(class_id)'))
@@ -24,13 +34,12 @@ export async function NoticePage({requested,showHistory,until}:{requested?:strin
   if(classId!=='all')sms.eq('week.class_id',classId)
   if(cutoff){
     sms.lte('sent_at',cutoff)
-    holds.lte('created_at',cutoff)
     arrivals.lte('created_at',cutoff)
   }
   const [students,settings,logs,weeks,texts,arrivalRows]=await Promise.all([
     db.from('student').select('id,name,phone,mother_phone,father_phone').eq('teacher_id',teacher),
     db.from('course_notice_settings').select('scope,config').eq('teacher_id',teacher).not('scope','like','asset:%'),
-    ids.length?holds:{data:[],error:null},
+    ids.length?loadHolds():{data:[],error:null},
     ids.length?db.from('week').select('id,class_id').in('class_id',ids):{data:[],error:null},
     sms.returns<{id:string;student_id:string;sent_at:string;status:string;message_type:string|null;week:{class_id:string}|null}[]>(),
     ids.length?arrivals:{data:[],error:null},
@@ -68,7 +77,7 @@ export async function NoticePage({requested,showHistory,until}:{requested?:strin
   ])
   const history:Held[]=logs.data.map(r=>{
     const entry:Held={classId:r.class_id,id:r.id,name:name(r.student_id),kind:r.kind,detail:r.detail,date:r.created_at,status:'승인 대기'}
-    if(r.lesson_status)entry.status=r.lesson_status
+    if('lesson_status' in r&&r.lesson_status)entry.status=r.lesson_status
     if(r.kind==='answer'&&r.answer_status)entry.status=r.answer_status
     if(r.kind==='invite'&&r.event_key.startsWith('signup-v1:')){
       const result=receipts.get(r)

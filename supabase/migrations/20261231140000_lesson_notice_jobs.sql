@@ -14,7 +14,6 @@ grant select,update on public.lesson_notice_job to service_role;
 create index lesson_notice_ready on public.lesson_notice_job(due_at) where claimed_at is null;
 alter table public.course_notice_hold add column lesson_status text, add column lesson_message_id text;
 
-alter table public.course_activity add column notify_on_publication boolean not null default false;
 create function public.enqueue_lesson_notice() returns trigger language plpgsql security definer set search_path='' as $$
 begin
  if tg_table_name='course_membership' then
@@ -26,7 +25,7 @@ begin
      and c.archived_at is null and c.end_date >= (now() at time zone 'Asia/Seoul')::date
    order by cs.joined_at desc limit 1 on conflict do nothing;
  elsif tg_table_name='course_activity' then
-   if not new.notify_on_publication or new.kind not in ('material','makeup') or (new.kind='makeup' and (new.url is null or new.student_id is null)) then return new; end if;
+   if new.kind not in ('material','makeup') or (new.kind='makeup' and (current_setting('edunote.notify_makeup',true) is distinct from 'on' or new.url is null or new.student_id is null)) then return new; end if;
    insert into public.lesson_notice_job(student_id,class_id,kind,source,event_key,due_at)
    select cs.student_id,w.class_id,new.kind,new.id,
      case when new.kind='material' then w.id::text||':'||floor(extract(epoch from now())/60)::text else new.id::text end,

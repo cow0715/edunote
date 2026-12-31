@@ -1,3 +1,4 @@
+import {finishFailedQuiz} from '@/lib/services/learning-grade'
 import { createServiceClient } from '@/lib/supabase/service'
 import { after } from 'next/server'
 import { dispatchCourseRetryNotice } from '@/lib/course-retry-delivery'
@@ -13,7 +14,7 @@ export function notifyVocabRetry(testId:string,studentId:string) {
 export async function readQuiz(testId:string, studentId:string, weekId:string) {
   const db=createServiceClient()
   return Promise.all([
-    db.from('vocab_test').select('id').eq('id', testId).eq('week_id', weekId).eq('is_active', true).single(),
+    db.from('vocab_test').select('id').eq('id', testId).eq('week_id', weekId).single(),
     db.from('course_vocab_check').select('revision,marked_items,online_rounds')
       .eq('test_id', testId).eq('student_id', studentId).single(),
   ] as const)
@@ -39,7 +40,7 @@ export async function changeVocabQuiz(
   const testId = String(form.get('testId') ?? '')
   const [test,check] = loaded ?? await readQuiz(testId,studentId,weekId)
   if (test.error && test.error.code!=='PGRST116') throw test.error
-  if (test.error) throw new Error('현재 주차의 활성 단어시험을 확인해 주세요.')
+  if (test.error) throw new Error('현재 주차의 단어시험을 확인해 주세요.')
   if (check.error) throw check.error
   const original = form.get('revision')
   if (String(check.data.revision) !== original) {
@@ -76,14 +77,15 @@ export async function changeVocabQuiz(
     next = [...rounds.slice(0,index), reviewed]
   } else throw new Error('현재 시험 상태를 다시 확인해 주세요.')
   const started=performance.now()
+  if(index===0&&(op==='vocabReview'||op==='vocabSubmit')&&roundStatus(next[0],0)==='retry'){
+    if(await finishFailedQuiz(testId,studentId,check.data.revision,next[0]))notifyVocabRetry(testId,studentId)
+    return op==='vocabSubmit'?receipt(next,check.data.revision+1,'시험 기록을 반영했습니다.'):'시험 기록을 반영했습니다.'
+  }
   const saved = await db.from('course_vocab_check').update({ updated_at:new Date().toISOString(), online_rounds: next, revision: check.data.revision + 1 })
     .eq('test_id', testId).eq('student_id', studentId).eq('revision',check.data.revision).select('revision').single()
   if (process.env.NODE_ENV==='development') console.info('[course] quiz update '+Math.round(performance.now()-started)+'ms')
   if (saved.error && saved.error.code!=='PGRST116') throw saved.error
   if (saved.error) throw new Error('저장하지 못했습니다. 새로고침 후 다시 확인해 주세요.')
-  if ((op === 'vocabReview' || op === 'vocabSubmit') && roundStatus(next[index],index) === 'retry') {
-    notifyVocabRetry(testId,studentId)
-  }
   if (op==='vocabSubmit') return receipt(next,saved.data.revision,'시험 기록을 반영했습니다.')
   return '시험 기록을 반영했습니다.'
 }

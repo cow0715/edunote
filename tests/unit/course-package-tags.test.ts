@@ -22,6 +22,7 @@ vi.mock('@/lib/course-taxonomy-server',()=>({loadClassTags:load}))
 vi.mock('@/lib/course-retry-delivery',()=>({}))
 vi.mock('next/cache',()=>({revalidatePath:vi.fn()}))
 vi.mock('@/lib/supabase/service',()=>({createServiceClient:()=>db}))
+vi.mock('@/lib/services/course-roster',()=>({addExam:(_group:string,row:object)=>db.from('course_exam').insert(row)}))
 
 const tags: CourseTag[]=[
   {id:'tag-a',name:'순서 정하기',code:'order',categoryId:'category',categoryName:'글의 흐름'},

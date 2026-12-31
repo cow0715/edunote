@@ -33,7 +33,7 @@ export function vocabProgress({marks,rounds}:Pick<VocabHistoryEntry,'marks'|'rou
     :status==='review'?statusLabels.review:name+' '+statusLabels[status]
   const score=last && !last[0]?.paper && status==='passed'
     ? last.filter(item=>item.verdict==='correct').length+' / '+last.length : null
-  return {status,label,score}
+  return {status,label,score} as const
 }
 
 function ScoreTimeline({marks, rounds, showWords}:Pick<VocabHistoryEntry,'marks'|'rounds'|'showWords'>) {
@@ -58,9 +58,9 @@ function ScoreTimeline({marks, rounds, showWords}:Pick<VocabHistoryEntry,'marks'
   return <>
     <div className="mt-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)] items-center gap-2 rounded-[18px] bg-[var(--share-box-on-card)] p-3 sm:grid-cols-2 sm:gap-3 sm:p-4">
       <div><p className="text-xs text-[var(--share-muted)]">첫 시험</p>
-        <p className="mt-1 text-[24px] font-bold tabular-nums">{original.correct} / {original.total}</p></div>
+        <p className="mt-1 text-sm font-medium text-[var(--share-body2)] tabular-nums">{original.correct} / {original.total}</p></div>
       <div><p className="text-xs text-[var(--share-muted)]">{passed?'최종 결과':label}</p>
-        <p className="mt-1 flex items-center gap-1 text-sm font-bold text-[var(--share-blue-deep)]">
+        <p className="mt-1 flex items-center gap-1 text-base font-bold text-[var(--share-blue-deep)]">
           {passed?<><Check size={16} className="shrink-0" aria-hidden="true"/>{label}</>:latest.status==='조교 확인 중'?'판정 대기':latest.correct===null?left+'문항':('남은 오답 '+left+'개')}</p>
         {score&&<p className="mt-1 text-base font-bold tabular-nums">{score}개 정답</p>}</div>
     </div>

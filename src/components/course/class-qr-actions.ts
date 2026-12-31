@@ -1,5 +1,6 @@
 'use server'
 
+import {saveClassQr} from '@/lib/services/lesson-attendance'
 import QRCode from 'qrcode'
 import { revalidatePath } from 'next/cache'
 import { courseToken } from '@/lib/course-access'
@@ -19,12 +20,11 @@ export async function manageClassQr(classId:string, previous:ClassQrState, form:
       if(rotate&&(!previous.token||form.get('confirmed')!=='yes'))return {message:'재발급을 다시 확인해 주세요.'}
       const starts=String(form.get('starts')||''), ends=String(form.get('ends')||'')
       if((starts||ends)&&(!starts||!ends||starts>=ends))return {...previous,message:'시작·종료 시간을 순서대로 모두 입력하거나 둘 다 비워 주세요.'}
-      const {error}=await db.rpc('save_fixed_qr',{
-        p_teacher:teacher,p_class:classId,p_expected:previous.token??null,
-        p_token:rotate||!previous.token?courseToken():null,p_rotate:rotate,
-        p_open:form.get('registration')==='on',p_starts:starts||null,p_ends:ends||null,
+      await saveClassQr({
+        teacher:teacher,classId:classId,expected:previous.token??null,
+        token:rotate||!previous.token?courseToken():null,rotate:rotate,
+        open:form.get('registration')==='on',starts:starts||null,ends:ends||null,
       })
-      if(error)throw error
       revalidatePath('/dashboard/'+classId)
     }
     const {data,error}=await db.from('course_class_qr').select('*').eq('class_id',classId)

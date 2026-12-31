@@ -1,3 +1,5 @@
+import {confirmAnswers} from '@/lib/services/assessment-save'
+import {SaveError} from '@/lib/db/errors'
 import { AccessLookupUnavailable, withAccessLookupResponse } from '@/lib/access-lookup'
 import { reportServiceFailure } from '@/lib/report-operational-failure'
 import { createHash } from 'node:crypto'
@@ -80,12 +82,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       }
     }
     step = 'confirm-rpc'
-    const result = await auth.client.rpc('confirm_week_answer_draft', { p_id: data.id, p_teacher_id: auth.teacherId, p_auth_id: auth.userId, p_answers: answers })
-    if (result.error) {
-      reportServiceFailure('week-confirm', 'confirm-rpc', result.error)
-      return err(result.error.message, 409)
+    try {
+      return ok(await confirmAnswers(auth.userId,weekId,data,body.actions,answers))
+    } catch(error){
+      reportServiceFailure('week-confirm','confirm-rpc',error)
+      return err(error instanceof SaveError?error.message:'검토 결과를 저장하지 못했습니다.',409)
     }
-    return ok(result.data)
   } catch (error) {
     if (error instanceof AccessLookupUnavailable) return error.response()
     if (step) reportServiceFailure('week-confirm', step, error, step === 'original-copy' ? 'storage' : 'db')

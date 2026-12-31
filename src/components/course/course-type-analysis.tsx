@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react'
 import type { CourseClassification } from '@/lib/course-taxonomy'
 import { courseTypeKey, courseTypeLabel } from '@/lib/course-domain-scores'
 import { CourseAnalysisCharts } from './course-analysis-charts'
@@ -37,14 +38,12 @@ export function WrongItem({exam, question, reviewHref, type = courseTypeLabel(qu
     className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center text-[13px] font-bold text-[var(--share-blue-deep)] active:opacity-60">질문</Link>
   if (!exam.package_name) return <p data-study-guide="answer" className="flex min-h-12 items-center gap-2 text-sm">{label}
     <span className="shrink-0">내 답 {question.selected || '미응답'} · 정답 {question.answer}</span>{ask}</p>
-  return <div className="flex min-h-14 flex-wrap items-center justify-end gap-1 py-2 [&>span:first-child]:basis-full">
-    {label}
-    <Link data-study-guide="practice" prefetch={false} scroll={false} aria-label={question.number+'번 '+type+' 연습하기'}
-      className="inline-flex min-h-11 shrink-0 items-center rounded-xl px-2 text-[13px] font-bold text-[var(--share-blue-deep)] active:bg-[var(--share-box)]"
-      href={href + (href.includes('?') ? '&' : '?') + 'practice=one'}>연습하기</Link>
-    <Link data-study-guide="explain" prefetch={false} scroll={false} aria-label={question.number+'번 '+type+' 해설 보기'} href={href}
-      className="inline-flex min-h-11 min-w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--share-blue-bg)] px-2 text-[13px] font-bold text-[var(--share-blue-deep)]">해설 보기</Link>{ask}
-  </div>
+  return <Link data-study-guide="explain" prefetch={false} scroll={false}
+    aria-label={question.number+'번 '+type+' 해설 보기'} href={href}
+    className="flex min-h-14 items-center gap-2 py-2 text-[var(--share-ink)]">
+    {label}<span className="text-sm font-semibold text-[var(--share-blue-deep)]">해설 보기</span>
+    <ChevronRight size={17} aria-hidden/>
+  </Link>
 }
 
 export function CourseWrongNote({results, periodId, reviewHref}: {

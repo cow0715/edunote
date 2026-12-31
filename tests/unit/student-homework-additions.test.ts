@@ -18,3 +18,10 @@ it('rejects empty student edits, unknown tasks and stale lists',()=>{
   expect(()=>reviseHomework(tasks,sheet,['X'],true)).toThrow()
   expect(()=>reviseHomework(['A','B'],sheet,['A'],false)).toThrow()
 })
+
+it('requires an explicit staff confirmation to repeat an unchanged incomplete checklist',()=>{
+  expect(()=>reviseHomework(tasks,sheet,['B'],true)).toThrow()
+  expect(()=>reviseHomework(tasks,sheet,['B'],false,true)).toThrow()
+  expect(reviseHomework(tasks,sheet,['B'],true,true)).toEqual({...sheet,revision:5})
+  expect(()=>reviseHomework(tasks,{...sheet,completed:tasks,remaining:[]},tasks,true,true)).toThrow()
+})

@@ -19,8 +19,8 @@ function TeacherRecords(){
   return <SettingsEditContext.Provider value={reportPanel}>
     <UnsavedChangesGuard dirty={dirty} busy={busy}/>
     <Link href="/dashboard">홈</Link>
-    <SheetEntry name="첫째" fields={{studentId:'a'}} label="저장" submitted={false} blank={false}>{null}</SheetEntry>
-    <SheetEntry name="둘째" fields={{studentId:'b'}} label="저장" submitted={false} blank={false}>{null}</SheetEntry>
+    <SheetEntry name="첫째" fields={{studentId:'a',revision:'-1'}} label="저장" submitted={false} blank={false}>{null}</SheetEntry>
+    <SheetEntry name="둘째" fields={{studentId:'b',revision:'-1'}} label="저장" submitted={false} blank={false}>{null}</SheetEntry>
   </SettingsEditContext.Provider>
 }
 const leaving=()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true}))
@@ -37,9 +37,9 @@ it('protects simultaneous student edits and retains choices after cancelling nav
   await waitFor(()=>expect(document.activeElement).toBe(home))
   expect(choices.every(input=>input.checked)).toBe(true)
   save.mockResolvedValue({ok:true,message:'완료'})
-  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:/첫째.*마감/}))})
+  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:/첫째.*미제출 기록/}))})
   expect(leaving()).toBe(false)
-  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:/둘째.*마감/}))})
+  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:/둘째.*미제출 기록/}))})
   expect(leaving()).toBe(true)
 })
 

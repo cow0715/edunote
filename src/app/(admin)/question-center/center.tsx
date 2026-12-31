@@ -107,7 +107,7 @@ export function QuestionCenter({owner,classes,website,demo}:{owner:string;classe
       </form>
       {list.isError?<AlertMessage>수업 질문을 불러오지 못했습니다. 새로고침해 주세요.</AlertMessage>:list.isPending?<ViewStatus loading>질문을 불러오는 중…</ViewStatus>:
         <div className="divide-y rounded-xl border bg-card">
-          {!list.data.rows.length&&<p className="p-5 text-sm text-muted-foreground">{search||classId?'조건에 맞는 질문이 없습니다.':done?'답변 완료한 질문이 없습니다.':'미답변 수업 질문이 없습니다.'}</p>}
+          {!list.data.rows.length&&<p className="p-5 text-sm text-muted-foreground">{search||classId?'조건에 맞는 질문이 없어요.':done?'답변한 질문이 없어요.':'답변할 수업 질문이 없어요.'}</p>}
           {list.data.rows.map(row=><details key={row.id} className="group p-4 [overflow-wrap:anywhere]">
             <summary className="flex cursor-pointer items-center justify-between gap-3">
               <span className="grid min-w-0 gap-1"><span className="text-sm text-muted-foreground">{classes.find(c=>c.id===row.classId)?.name} · {row.week}주차 · {row.student} · {new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date(row.version))}</span>

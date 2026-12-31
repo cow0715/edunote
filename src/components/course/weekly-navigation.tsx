@@ -7,7 +7,7 @@ import {LearningLink} from './learning-link'
 import type {ChecklistStatus} from './checklist-status'
 import {ReportPicker} from './report-picker'
 
-type Week = {checklist?:ChecklistStatus;value:string;label:string;status?:string;resources:boolean;date?:string;upcoming?:boolean}
+type Week = {examStates?:string[];checklist?:ChecklistStatus;value:string;label:string;status?:string;resources:boolean;date?:string;upcoming?:boolean}
 
 export function WeeklyNavigation({weeks,week,pick,attendance,parent,exam,metrics}:{
   weeks:Week[];week:Week;pick:(id:string)=>void;attendance:()=>void;parent:boolean;exam:boolean;metrics?:CourseReportWeek
@@ -33,12 +33,13 @@ export function WeeklyNavigation({weeks,week,pick,attendance,parent,exam,metrics
         </ActionControl>
       })}
     </div>}
+    {(parent||exam)&&week.examStates?.map((state,index)=><p key={state+index} className="mt-3 text-sm font-semibold text-[var(--share-body2)]">{state}</p>)}
     {!exam&&week.checklist&&!week.upcoming&&<div className="mt-4 border-t border-[var(--share-line)] pt-3">
       {!parent && (week.checklist.state==='pending'||week.checklist.state==='partial')
         ? <LearningLink href={'/course/task/homework/'+week.value} className="flex min-h-13 items-center justify-between gap-2 rounded-2xl bg-[var(--share-blue-solid)] px-4 font-bold text-[var(--share-on-solid)]">
-            과제 체크하기<span className="text-sm">{week.checklist.label}</span>
+            숙제 체크하기<span className="text-sm">{week.checklist.label}</span>
           </LearningLink>
-        : <p className="flex min-h-11 items-center justify-between gap-2 font-semibold">과제<span>{week.checklist.label}</span></p>}
+        : <p className="flex min-h-11 items-center justify-between gap-2 font-semibold">숙제<span>{week.checklist.label}</span></p>}
     </div>}
     {parent&&metrics&&(metrics.mock||metrics.vocab||(!week.checklist&&metrics.homework))&&<div className="mt-6 px-1">
       <h2 className="text-sm font-bold">{week.label.split(' · ')[0]} 학습 요약</h2>
@@ -46,12 +47,15 @@ export function WeeklyNavigation({weeks,week,pick,attendance,parent,exam,metrics
         {(['homework','mock','vocab'] as const).map(key=>{
           const entry=metrics[key]
           if(!entry||!entry.total||(key==='homework'&&week.checklist))return null
+          if(key==='vocab'&&metrics.vocabResult)return <li key={key} className="grid gap-1 py-2">
+            <b className="text-[16px] text-[var(--share-blue-deep)]">단어시험 · {metrics.vocabResult}</b>
+            <span className="text-sm text-[var(--share-body2)]">첫 시험 {entry.correct} / {entry.total} 정답</span>
+          </li>
           const remaining=entry.total-entry.correct
           return <li key={key} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 py-2 text-[15px]">
             <span aria-hidden className="size-2 rounded-full" style={{background:key==="homework"?"#00b493":key==="mock"?"var(--share-blue)":"#9672ed"}}/>
-            <span>{{homework:'숙제',mock:'모의고사',vocab:metrics.vocabResult?'단어 첫 시험':'단어시험'}[key]}</span>
+            <span>{{homework:'숙제',mock:'모의고사',vocab:'단어시험'}[key]}</span>
             <b className="ml-auto tabular-nums">{key==='homework'?remaining?remaining+'개 미완료':'모두 완료':entry.correct+' / '+entry.total+' 정답'}</b>
-            {key==='vocab'&&metrics.vocabResult&&<span className="w-full text-right text-sm font-semibold text-[var(--share-blue-deep)]">{metrics.vocabResult}</span>}
           </li>
         })}
       </ol>

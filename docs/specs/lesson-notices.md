@@ -16,17 +16,37 @@
 | 숙제 미완료 | 학생 | 검사 확정 또는 학생 체크리스트 제출 시 남은 항목을 묶어 안내 |
 | 숙제 재확인 | 학생 | 재확인 후 미완료 항목이 남은 경우 |
 | 숙제 재재확인 | 학생 및 보호자 | 학생은 숙제 템플릿, 보호자는 별도 최종 미완료 템플릿 사용 |
-| 수업 자료 | 수강 학생 | 공개한 주차별로 같은 분에 등록된 자료를 한 번에 안내 |
-| 보강 영상 | 지정 학생 | 강사가 보강 링크를 공개한 경우 |
+| 수업 자료 | 수강 학생 | 주차별로 같은 분에 등록된 자료를 한 번에 안내 |
+| 보강 영상 | 지정 학생 | 강사가 보강 링크를 등록한 경우 |
 | 주간 리포트 | 보호자 | 일요일 18시. 해당 주에 확인 가능한 출결이 있는 반별로 한 번 안내. 비공개 점수는 본문에 포함하지 않음 |
 | 모의고사 재시험 | 없음 | 알림톡 발송 대상에서 제외 |
 
 ## 운영 반영 순서
 
-1. 개발 및 운영 SQL Editor에서 `supabase/migrations/20261231140000_lesson_notice_jobs.sql`을 적용한다. 기존 가입자 대상 일괄 발송은 없다.
-2. 전체 검사를 통과한 main의 자동 배포 후 예약 작업 `/api/cron/lesson-notices`가 1분마다 실행되는지 확인한다. 운영의 CRON_SECRET과 분 단위 실행을 지원하는 배포 환경이 필요하다.
+1. 발송을 시작할 때 개발 및 운영 SQL Editor에서 `supabase/migrations/20261231140000_lesson_notice_jobs.sql`을 적용한다. 기존 가입자 대상 일괄 발송은 없다.
+2. 전체 검사를 통과한 main의 자동 배포 후 예약 작업 `/api/cron/lesson-notices`가 1분마다 실행되는지 확인한다. 아래의 운영 전용 예약 설정과 CRON_SECRET이 필요하다.
 3. 문구 관리에서 새 문구, 채널별 카테고리와 자동 연결 주소를 확인하고 검수한다. 새 채널은 자료, 보강 영상, 보호자 숙제 최종 미완료, 결석, 재시험 미응시, 주간 리포트다.
 4. 발송 설정에서 적용본과 중지 상태를 확인한다. 발송 중지는 알림에만 적용된다. 자동 결석 기록은 출결 운영 승인과 수업 종료 시간이 있는 경우 별도로 처리된다.
+
+## 운영 예약 설정
+
+Vercel Hobby의 기본 예약 작업은 하루 한 번만 실행할 수 있어 이 경로를 vercel.json에 넣지 않는다. 운영 Supabase의 Cron과 pg_net을 활성화하고 Vault에 운영 CRON_SECRET과 동일한 값을 lesson_cron_secret 이름으로 저장한다. 개발 프로젝트에서는 운영 주소를 호출하지 않는다.
+
+아래 SQL은 실제 자동 결석 처리와 발송을 시작할 때만 운영 SQL Editor에서 실행한다. 예약을 시작하기 전에 승인본과 수신 설정을 확인한다. 학생 가입 시 보호자 안내는 마이그레이션과 앱 배포가 모두 적용되면 예약과 별도로 실행된다.
+
+```sql
+select cron.schedule('edunote-lesson-notices', '* * * * *', $job$
+  select net.http_get(
+    url := 'https://admin.chujihye.com/api/cron/lesson-notices',
+    headers := jsonb_build_object('Authorization', 'Bearer ' || decrypted_secret),
+    timeout_milliseconds := 300000
+  )
+  from vault.decrypted_secrets
+  where name = 'lesson_cron_secret' and length(decrypted_secret) > 0;
+$job$);
+```
+
+Cron 실행 이력과 운영 로그에서 HTTP 204 응답을 확인한다. 예약 중지는 운영에서 `select cron.unschedule('edunote-lesson-notices');`를 실행한다. 이미 처리 중인 요청과 가입 직후 안내에는 영향을 주지 않는다.
 
 ## 예약과 중복 처리
 

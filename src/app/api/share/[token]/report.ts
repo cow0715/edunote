@@ -1,3 +1,4 @@
+import { allowed, type WeekPolicy } from '@/lib/week-policy'
 import { enrollmentDay } from '@/lib/week-roster'
 import { enrolledForLesson } from '@/lib/course-week-access'
 import { cache } from 'react'
@@ -82,6 +83,7 @@ type WeekScoreAverageRow = {
 }
 
 type ShareWeekRow = WeekForPeriod & {
+  course_policy?: WeekPolicy | null
   vocab_list_public?: boolean
   vocab_total: number
   reading_total: number
@@ -124,17 +126,18 @@ export const reportAccess = cache(async (token:string,parentOnly=false) => {
   return {status:'ok',student:{id,teacher_id,name,school,grade},access} as const
 })
 
-export async function loadReport(token:string,periodId:string|null,allScope=false) {
+export async function loadReport(token:string,periodId:string|null,allScope=false,studentView=false) {
   const found=await reportAccess(token)
   if(found.status==='auth')return NextResponse.json({error:'인증이 필요합니다.'},{status:401})
   if (found.status==='expired') return NextResponse.json({error:SHARE_EXPIRED_ERROR},{status:410})
   if (found.status==='closed') return NextResponse.json({error:SHARE_CLOSED_ERROR},{status:403})
   if (found.status!=='ok') return NextResponse.json({error:SHARE_NOT_FOUND_ERROR},{status:404})
-  return buildReport(found.student,found.access,periodId,allScope)
+  const own=studentView&&(await (await import('@/lib/course-access')).studentAccount())===found.student.id
+  return buildReport(found.student,found.access,periodId,allScope,own)
 }
 
 // Server-only. The caller must authorize the student before building the report.
-export async function buildReport(student:StudentRow,access:Awaited<ReturnType<typeof loadShareAccess>>,periodId:string|null,allScope=false) {
+export async function buildReport(student:StudentRow,access:Awaited<ReturnType<typeof loadShareAccess>>,periodId:string|null,allScope=false,studentView=false) {
   const supabase=createServiceClient()
   const enrollments = access.enrollments as EnrollmentRow[]
   const allClassIds = [...new Set(enrollments.map((cs) => cs.class_id).filter(Boolean))]
@@ -284,6 +287,8 @@ export async function buildReport(student:StudentRow,access:Awaited<ReturnType<t
     }
   })
   const weekIds = weeks.map((w) => w.id)
+  // The legacy score table feeds the shared JSON, even when course metrics hide a grade.
+  const visibleIds = new Set(weeks.filter(w => studentView || allowed(w.course_policy ?? null, 'parent')).map(w => w.id))
   const publishedWeekIds = weeks.filter(w => w.vocab_list_public !== false).map(w => w.id)
 
   // weekIds 만 있으면 되는 것들 — 서로 무관하므로 한 번에 던진다
@@ -294,8 +299,8 @@ export async function buildReport(student:StudentRow,access:Awaited<ReturnType<t
     { data: activeVocabTests },
     { data: vocabWords },
   ] = await Promise.all([
-    weekIds.length > 0
-      ? supabase.from('week_score').select('week_id, reading_correct, vocab_correct').in('week_id', weekIds)
+    visibleIds.size > 0
+      ? supabase.from('week_score').select('week_id, reading_correct, vocab_correct').in('week_id', [...visibleIds])
       : emptyRows<{ week_id: string; reading_correct: number | null; vocab_correct: number | null }>(),
     weekIds.length > 0
       ? supabase
@@ -321,7 +326,12 @@ export async function buildReport(student:StudentRow,access:Awaited<ReturnType<t
       : emptyRows<never>(),
   ])
 
-  const scoreIds = (weekScores ?? []).map((s) => s.id)
+  const scores = (weekScores ?? []) as (WeekScoreAverageRow & {id:string; homework_done:number|null})[]
+  const scoreIds = scores.filter(s=>visibleIds.has(s.week_id)).map(s=>s.id)
+  const reportScores = scores.map(s=>visibleIds.has(s.week_id) ? s : {
+    id:s.id, week_id:s.week_id, homework_done:s.homework_done,
+    reading_correct:null, vocab_correct:null, vocab_retake_correct:null, memo:null,
+  })
   const activeVocabTestIds = (activeVocabTests ?? []).map((test) => test.id)
 
   // scoreIds·testIds 기반 — 역시 서로 무관
@@ -499,7 +509,7 @@ export async function buildReport(student:StudentRow,access:Awaited<ReturnType<t
 
   const weekById = new Map(weeks.map((w) => [w.id, w]))
   const classAverages: Record<string, { readingRate: number | null; vocabRate: number | null }> = {}
-  for (const weekId of weekIds) {
+  for (const weekId of visibleIds) {
     const w = weekById.get(weekId)
     if (!w) continue
     const wScores = ((allWeekScores ?? []) as WeekScoreAverageRow[]).filter((s) => s.week_id === weekId)
@@ -533,8 +543,13 @@ export async function buildReport(student:StudentRow,access:Awaited<ReturnType<t
       is_current: currentPeriod.is_current,
     } : null,
     periodOptions,
-    weeks,
-    weekScores: weekScores ?? [],
+    weeks: weeks.map(w=>({
+      id:w.id, class_id:w.class_id, week_number:w.week_number, start_date:w.start_date,
+      reading_total:w.reading_total, vocab_total:w.vocab_total, homework_total:w.homework_total,
+      display_label:w.display_label, period_label:w.period_label, period_week_number:w.period_week_number,
+      class_period_id:w.class_period_id, vocab_list_public:w.vocab_list_public,
+    })),
+    weekScores: reportScores,
     studentAnswers,
     vocabAnswers: displayVocabAnswers,
     vocabWords: vocabWords ?? [],

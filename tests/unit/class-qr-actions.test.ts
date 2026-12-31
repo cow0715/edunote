@@ -2,17 +2,17 @@ import { expect, it, vi } from 'vitest'
 import { manageClassQr } from '@/components/course/class-qr-actions'
 import { classSignupInfo } from '@/lib/course-class-signup'
 
-const { db, code, rpc, generate } = vi.hoisted(()=>{
+const { db, code, saveQr, generate } = vi.hoisted(()=>{
   const code = { token:'a'.repeat(32),class_id:'class',class:{name:'영어'},registration_open:true,
     starts:null,ends:null,expires_at:'2030-01-01T00:00:00Z' }
-  const rpc=vi.fn(async()=>({error:null}))
+  const saveQr=vi.fn(async()=>({error:null}))
   const generate=vi.fn(()=>'b'.repeat(32))
   const db={
     from:vi.fn().mockReturnThis(), select:vi.fn().mockReturnThis(), eq:vi.fn().mockReturnThis(),
     gt:vi.fn().mockReturnThis(),is:vi.fn().mockReturnThis(),gte:vi.fn().mockReturnThis(),
-    order:vi.fn().mockReturnThis(),limit:vi.fn().mockReturnThis(),maybeSingle:vi.fn().mockResolvedValue({data:code}),rpc,
+    order:vi.fn().mockReturnThis(),limit:vi.fn().mockReturnThis(),maybeSingle:vi.fn().mockResolvedValue({data:code}),saveQr,
   }
-  return {db,code,rpc,generate}
+  return {db,code,saveQr,generate}
 })
 vi.mock('server-only',()=>({}))
 vi.mock('next/cache',()=>({revalidatePath:vi.fn()}))
@@ -30,15 +30,15 @@ it('reads the same temporary print on reopen and never generates a replacement o
   expect(first.temporary).toBe(true)
   expect(first.image).toMatch(/^data:image\/png/)
   expect(await manageClassQr('class',first,form)).toEqual(first)
-  expect(rpc).not.toHaveBeenCalled()
+  expect(saveQr).not.toHaveBeenCalled()
   form.set('mode','save')
   await manageClassQr('class',first,form)
-  expect(rpc).toHaveBeenCalledWith('save_fixed_qr',expect.objectContaining({
-    p_expected:code.token,p_token:null,p_rotate:false,p_open:false,
+  expect(saveQr).toHaveBeenCalledWith(expect.objectContaining({
+    expected:code.token,token:null,rotate:false,open:false,
   }))
   form.set('mode','rotate')
   await manageClassQr('class',first,form)
-  expect(rpc).toHaveBeenCalledTimes(1)
+  expect(saveQr).toHaveBeenCalledTimes(1)
   expect(generate).not.toHaveBeenCalled()
   form.set('confirmed','yes')
   await manageClassQr('class',first,form)
@@ -58,3 +58,5 @@ it('queries from midnight in Korea and keeps attendance available without a sche
     vi.useRealTimers()
   }
 })
+
+vi.mock('@/lib/services/lesson-attendance',()=>({saveClassQr:saveQr}))
