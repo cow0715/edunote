@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 
-const auth = vi.hoisted(() => ({ jar: new Map<string,string>(), expiry: vi.fn(), rpc: vi.fn(), fetch: vi.fn() }))
+const auth = vi.hoisted(() => ({ jar: new Map<string,string>(), insert: vi.fn(), expiry: vi.fn(), rpc: vi.fn(), fetch: vi.fn() }))
 vi.mock('server-only',()=>({}))
 vi.mock('next/headers', () => ({ cookies: async () => ({
   get: (name:string) => ({ value: auth.jar.get(name) }),
@@ -9,7 +9,7 @@ vi.mock('next/headers', () => ({ cookies: async () => ({
   delete: (name:string) => auth.jar.delete(name),
 }) }))
 vi.mock('@/lib/course-access', () => ({ cookieOptions:{}, sessionCookie:'course', courseToken:()=>'random', hashToken:(s:string)=>'hash-'+s }))
-vi.mock('@/lib/supabase/service', () => ({ createServiceClient: () => ({ rpc:auth.rpc, from:()=>({select:()=>({eq:()=>({maybeSingle:auth.expiry})})}) }) }))
+vi.mock('@/lib/supabase/service', () => ({ createServiceClient: () => ({ rpc:auth.rpc, from:()=>({insert:auth.insert,select:()=>({eq:()=>({maybeSingle:auth.expiry})})}) }) }))
 import { GET } from '@/app/api/auth/course/[step]/route'
 
 function visit(step:string, query = '') {
@@ -21,6 +21,7 @@ function kakaoUser(phone?: string) {
 }
 beforeEach(() => {
   auth.jar.clear()
+  auth.insert.mockReset().mockResolvedValue({error:null})
   auth.expiry.mockReset().mockResolvedValue({data:null})
   auth.fetch.mockReset()
   auth.rpc.mockReset().mockResolvedValue({error:null})
@@ -35,8 +36,8 @@ it('requests phone consent at student signup and uses only the verified Kakao pr
   expect(start.searchParams.get('scope')).toBe('phone_number')
   kakaoUser('+82 10-1234-5678')
   await visit('callback','?state=random&code=code&phone=01099999999')
-  expect(auth.rpc).toHaveBeenCalledWith('save_course_kakao_login',{
-    p_token_hash:'hash-random',p_kakao_id:'123',p_student_login:true,p_phone:'01012345678',
+  expect(auth.rpc).toHaveBeenCalledWith('begin_course_signup',{
+    p_session:'hash-random',p_kakao:'123',p_invite:'phone:hash-'+'a'.repeat(32),p_phone:'01012345678',
   })
 })
 it.each(['?role=assistant','?role=assistant&assistantInvite='+'a'.repeat(32),'?assistantInvite=x'])('rejects retired assistant login %s',async q=>{
@@ -70,7 +71,7 @@ it('skips phone consent on ordinary logins in all environments and preserves pre
   expect(start.searchParams.has('scope')).toBe(false)
   kakaoUser()
   expect(new URL((await visit('callback','?state=random&code=code')).headers.get('location')!).search).toBe('')
-  expect(auth.rpc).toHaveBeenCalledWith('save_course_kakao_login',expect.objectContaining({p_student_login:false,p_phone:null}))
+  expect(auth.insert).toHaveBeenCalledWith(expect.objectContaining({token_hash:expect.any(String),kakao_id:expect.any(String),expires_at:expect.any(String)}))
   vi.stubEnv('NODE_ENV','production')
   expect(new URL((await visit('login')).headers.get('location')!).searchParams.get('scope')).toBeNull()
 })
@@ -103,9 +104,9 @@ it('isolates phone-verified invite links from manual codes and binds them to the
   expect(start.href).not.toContain(invite)
   expect(start.searchParams.get('scope')).toBe('phone_number')
   kakaoUser('01012345678')
-  auth.rpc.mockResolvedValueOnce({error:null}).mockResolvedValueOnce({data:'mismatch'}).mockResolvedValueOnce({data:{status:'challenge'}})
+  auth.rpc.mockResolvedValueOnce({data:'mismatch'}).mockResolvedValueOnce({data:{status:'challenge'}})
   const res=await visit('callback','?state=random&code=code&invite=other')
-  expect(auth.rpc).toHaveBeenCalledWith('claim_student_phone_invite',{p_session:'hash-random',p_invite:'phone:hash-'+invite})
+  expect(auth.rpc).toHaveBeenCalledWith('begin_course_signup',{p_kakao:'123',p_phone:'01012345678',p_session:'hash-random',p_invite:'phone:hash-'+invite})
   expect(res.headers.get('location')).toContain('login=mismatch')
   expect(auth.jar.has('course_verify')).toBe(false)
   expect(auth.jar.has('course')).toBe(false)
@@ -233,7 +234,7 @@ it('retries denied consent with the original student invitation and clears it af
   expect(next.href).not.toContain(invite)
   expect(auth.jar.get('course_oauth_state')).toBe('student.random.'+invite)
   kakaoUser('01012345678')
-  auth.rpc.mockResolvedValueOnce({error:null}).mockResolvedValueOnce({data:'linked'})
+  auth.rpc.mockResolvedValueOnce({data:'linked'})
   await visit('callback','?state=random&code=code')
   expect(auth.jar.has('course_join_retry')).toBe(false)
 })
@@ -246,7 +247,7 @@ it('retains the intended guardian on a cancelled parent consent screen',async()=
 it('never retries an unusable invitation as a normal login',async()=>{
   await visit('login','?invite='+'a'.repeat(32))
   kakaoUser('01012345678')
-  auth.rpc.mockResolvedValueOnce({error:null}).mockResolvedValueOnce({data:'invalid'})
+  auth.rpc.mockResolvedValueOnce({data:'invalid'})
   expect((await visit('callback','?state=random&code=ok')).headers.get('location')).toContain('login=invite')
   expect(auth.jar.has('course_join_retry')).toBe(false)
   expect((await visit('login','?retryJoin=1')).headers.get('location')).toContain('/course?login=phone')
@@ -255,7 +256,7 @@ it('never retries an unusable invitation as a normal login',async()=>{
 it('only labels a confirmed expired link as expired',async()=>{
   await visit('login','?invite='+'a'.repeat(32))
   kakaoUser('01012345678')
-  auth.rpc.mockResolvedValueOnce({error:null}).mockResolvedValueOnce({data:'invalid'})
+  auth.rpc.mockResolvedValueOnce({data:'invalid'})
   auth.expiry.mockResolvedValueOnce({data:{invite_expires:'2020-01-01T00:00:00Z'}})
   expect((await visit('callback','?state=random&code=ok')).headers.get('location')).toContain('login=expired')
   expect(auth.jar.has('course')).toBe(false)

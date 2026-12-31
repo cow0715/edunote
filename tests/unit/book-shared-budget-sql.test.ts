@@ -29,6 +29,7 @@ describe('new textbook bundles share one authorized total', () => {
     const sql = readFileSync('supabase/migrations/' + migration, 'utf8')
     await db.exec(sql)
     await db.exec(sql)
+    await db.exec(readFileSync('supabase/migrations/20270101040000_flatten_pdf_limits.sql', 'utf8'))
   }, 120000)
   afterAll(async () => { await db?.close() })
 

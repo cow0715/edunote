@@ -1,3 +1,4 @@
+import { publicationText } from './write-policy'
 import { storeSourceRegions } from '../source-image-storage'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { parseExamVocabulary } from '../exam-vocabulary'
@@ -28,7 +29,7 @@ export async function publishVerifiedBook(client: SupabaseClient, doc: BookDocum
     })
   })
   const result = await client.rpc('book_pdf_publish', { p_document_id: doc.id, p_teacher_id: doc.teacher_id,
-    p_expected_revision: doc.revision, p_versions: Object.fromEntries(units.map((u) => [u.unit_key, u.version])),
+    p_display: publicationText(units), p_expected_revision: doc.revision, p_versions: Object.fromEntries(units.map((u) => [u.unit_key, u.version])),
     p_hashes: Object.fromEntries(units.map((u) => [u.unit_key, u.verification.extraction_hash])), p_vocab: vocab })
   if (result.error) throw new Error('등록 중 자료가 변경됐거나 자동 검증이 유효하지 않습니다.')
   await saveBookImages(client, doc, result.data as string)

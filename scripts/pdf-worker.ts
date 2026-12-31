@@ -1,4 +1,5 @@
 import { readPdfRoute } from '../src/lib/pdf-import/routing'
+import { qualityWriter } from '../src/lib/book-pdf/write-policy'
 import { linkedBookProfile } from '../src/lib/book-pdf/bundle-queries'
 import { randomUUID } from 'node:crypto'
 import { createServiceClient } from '../src/lib/supabase/service'
@@ -81,10 +82,7 @@ export async function main() {
       if (error) throw job?.kind === 'bank_book' ? new PdfBatchServiceFailure('체크포인트 저장 DB 오류') : new Error(error.message)
     },
   }
-  if (job.kind === 'bank_book') context.quality = async (unit, status) => {
-    const { error } = await client.rpc('book_pdf_cost_quality', { p_job: id, p_token: token, p_unit: unit, p_status: status })
-    if (error) throw new PdfBatchServiceFailure('교재 이상률 기록 실패로 새 접수를 중지했습니다. 비용 관리 SQL을 확인해주세요.')
-  }
+  if (job.kind === 'bank_book') context.quality = qualityWriter(client, job.target_id, id, token)
   if (job.kind === 'bank_book') context.writeBookProgress = async (key, value) => {
     const { error } = await client.rpc('book_pdf_save_unit_progress', { p_job: id, p_token: token,
       p_unit: getPdfWorkerContext()?.unitKey, p_key: key, p_value: value })

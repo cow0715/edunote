@@ -1,3 +1,4 @@
+import { signupOutcome, studentLifetime } from '@/lib/services/course-identity'
 import {runLessonNotices} from '@/lib/lesson-notices'
 import {registerAndScan} from '@/lib/services/course-roster'
 import { cookies } from 'next/headers'
@@ -24,14 +25,12 @@ export async function finishClassSignup(draft: string, kakaoId: number, rawPhone
   const data=await registerAndScan(code.class_id,qr,{
     draft:hashToken(draft),kakao:String(kakaoId),phone,session:hashToken(value),
   }).catch(()=>null)
-  if (data?.status !== 'linked' && data?.status !== 'existing') {
-    const status = data?.status ?? 'retry'
-    return back(['guardian', 'guardian_mismatch', 'mismatch'].includes(status) ? status : 'retry')
-  }
+  const outcome = signupOutcome(data?.status)
+  if (data?.status !== 'linked' && data?.status !== 'existing') return back(outcome)
   jar.delete(classSignupCookie)
-  jar.set(sessionCookie, value, { ...cookieOptions, maxAge: 7 * 86400 })
+  jar.set(sessionCookie, value, { ...cookieOptions, maxAge: studentLifetime })
   await saveArrival(qr, value, processArrival(data.attendance))
-  if (data.status === 'existing') {
+  if (outcome === 'attendance') {
     return NextResponse.redirect(new URL(classSignupPath+'?qr='+qr+'&checked=1', callback))
   }
   after(async () => {

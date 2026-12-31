@@ -5,7 +5,7 @@ import { bookTeacher } from '@/lib/book-pdf/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { registerPdfImport } from '@/lib/pdf-import/server'
 import { workerEnabled } from '@/lib/pdf-import/types'
-import { bookFileHints, getBook } from '@/lib/book-pdf/catalog'
+import { bookFileHints, bookTitle, getBook } from '@/lib/book-pdf/catalog'
 import { bookUploadSchema } from '@/lib/book-pdf/registration-schema'
 import { BOOK_PDFIUM_SOURCE } from '@/lib/book-pdf/source-mode'
 import type { BookDocument } from '@/lib/book-pdf/types'
@@ -42,7 +42,7 @@ async function uploadBook(request: Request) {
   const bytes = Buffer.from(await download.data.arrayBuffer())
   if (!bytes.subarray(0, 1024).includes(Buffer.from('%PDF-'))) return err('올바른 PDF 파일이 아닙니다.', 422)
   const hash = createHash('sha256').update(bytes).digest('hex')
-  const reserved = await client.rpc('book_pdf_reserve', { p_teacher: auth.teacherId, p_hash: hash, p_code: p.bookCode, p_year: p.academicYear, p_volume: p.volume })
+  const reserved = await client.rpc('book_pdf_reserve', { p_teacher: auth.teacherId, p_hash: hash, p_title: bookTitle(p.bookCode,p.academicYear,p.volume), p_code: p.bookCode, p_year: p.academicYear, p_volume: p.volume })
   if (reserved.error || !reserved.data) return err('교재 분류 DB 설정을 확인해주세요.', 503)
   const doc = reserved.data as BookDocument & { reused: boolean }
   async function previousJob() {
