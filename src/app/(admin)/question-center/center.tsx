@@ -6,7 +6,7 @@ import { Textarea as FieldTextarea } from '@/components/ui/textarea'
 import { NativeSelect } from '@/components/ui/native-select'
 
 import {useQuery} from '@tanstack/react-query'
-import {useEffect,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {RefreshCw,ChevronDown} from 'lucide-react'
 import {createClient} from '@/lib/supabase/client'
 import {courseAction} from '@/app/course/actions'
@@ -48,6 +48,16 @@ export function QuestionCenter({owner,classes,website,demo}:{owner:string;classe
   const list=useQuery({queryKey:['teacher-questions',owner,classId,search,done,page],queryFn:()=>listQuestions(classId,search,done,page),enabled:course,gcTime:0,retry:1})
   const locked=!!saving||drafts.busy
   const dirty=Object.values(texts).some(Boolean)
+  const previous=useRef(count.data)
+  const {refetch}=list
+  useEffect(()=>{
+    if(!count.data||locked||dirty||drafts.entries.size)return
+    const before=previous.current
+    previous.current=count.data
+    if(!before)return
+    if(course&&!done&&before.course!==count.data.course)void refetch()
+    if(website&&before.site!==count.data.site)drafts.refresh()
+  },[count.data,locked,dirty,drafts,course,done,website,refetch])
   useEffect(()=>{
     if(!dirty)return
     function warn(e:BeforeUnloadEvent){e.preventDefault();e.returnValue=''}

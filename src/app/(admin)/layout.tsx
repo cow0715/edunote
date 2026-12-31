@@ -1,4 +1,5 @@
 import './workspace.css'
+import { QuestionSummaryProvider } from './question-center/badge'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getTeacherAccess } from '@/lib/api'
@@ -45,15 +46,17 @@ export default async function AdminLayout({
   }
 
   return (
-    <div className="admin-workspace flex h-dvh flex-col bg-background print:block print:h-auto print:bg-white md:flex-row">
-      <a href="#admin-content" className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-2 focus-visible:left-2 focus-visible:z-50 focus-visible:rounded-xl focus-visible:bg-background focus-visible:p-3 focus-visible:ring-2">본문 바로가기</a>
-      <div className="shrink-0 print:hidden">
-        <Sidebar />
-        <MobileNav />
+    <QuestionSummaryProvider owner={teacher.id}>
+      <div className="admin-workspace flex h-dvh flex-col bg-background print:block print:h-auto print:bg-white md:flex-row">
+        <a href="#admin-content" className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-2 focus-visible:left-2 focus-visible:z-50 focus-visible:rounded-xl focus-visible:bg-background focus-visible:p-3 focus-visible:ring-2">본문 바로가기</a>
+        <div className="shrink-0 print:hidden">
+          <Sidebar />
+          <MobileNav />
+        </div>
+        <main data-tour-reader={user.id} id="admin-content" tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-auto print:block print:overflow-visible">
+          <div className="min-w-0 p-4 pb-[max(2rem,env(safe-area-inset-bottom))] print:p-0 md:p-6 md:pb-24 xl:px-8">{children}</div>
+        </main>
       </div>
-      <main data-tour-reader={user.id} id="admin-content" tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-auto print:block print:overflow-visible">
-        <div className="min-w-0 p-4 pb-[max(2rem,env(safe-area-inset-bottom))] print:p-0 md:p-6 md:pb-24 xl:px-8">{children}</div>
-      </main>
-    </div>
+    </QuestionSummaryProvider>
   )
 }

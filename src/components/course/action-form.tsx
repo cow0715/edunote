@@ -38,6 +38,7 @@ export function ActionForm({fields,children,label,task,disabled=false,hideSubmit
   const [result,action,pending]=useActionState(async (previous: {ok:boolean;message:string},data:FormData)=>{
     try {
       const response=await submitAction(previous,data)
+      if(response.ok&&fields.op==='review')window.dispatchEvent(new Event('question-count-change'))
       if(record&&response.ok){form.current?.reset();setDirty(false)}
       return response
     }

@@ -9,6 +9,7 @@ import { toast } from '@/components/ui/feedback'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle, SheetDescription, SheetClose, SheetTrigger } from '@/components/ui/sheet'
 import { createClient } from '@/lib/supabase/client'
+import { MobileQuestions } from '@/app/(admin)/question-center/badge'
 import { ThemeToggle } from './theme-toggle'
 
 export function MobileNav() {
@@ -34,13 +35,14 @@ export function MobileNav() {
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <header className="flex h-14 shrink-0 items-center justify-between border-b bg-card px-4 md:hidden">
+      <header className="flex h-14 shrink-0 items-center justify-between border-b bg-card px-3 md:hidden">
         <div className="flex items-center gap-2">
           <GraduationCap className="h-5 w-5 text-primary" />
           <span className="text-sm font-semibold text-foreground">EduNote</span>
         </div>
-        <div className="flex items-center gap-2">
-          <ThemeToggle />
+        <div className="flex items-center gap-1">
+          {pathname!=='/question-center'&&<MobileQuestions/>}
+          <ThemeToggle compact />
           <SheetTrigger asChild>
             <ActionControl treatment="icon" type="button" aria-label="메뉴 열기" className="flex size-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted">
               <Menu className="h-5 w-5" />
