@@ -43,6 +43,8 @@ it('keeps the original vocabulary event once with its actionable status, includi
         }
         return this
       },
+      gte(){return this},lte(){return this},maybeSingle(){return {data:null,error:null}},
+      range(start:number,end:number){return {...this,data:this.data.slice(start,end+1)}},
       eq() { return this }, order() { return this }, limit() { return this },
       in() { return this }, not() { return this }, returns() { return this },
     }),
@@ -60,6 +62,9 @@ it('keeps the original vocabulary event once with its actionable status, includi
   ])
   expect(history.filter(row => row.status === '승인 대기')).toHaveLength(3)
   expect(history.some(row=>row.id==='different-kind')).toBe(false)
+  rows.message_log=Array.from({length:501},(_,i)=>({id:'x'+i,sent_at:created_at,status:'sent',student_id:'s',week:null}))
+  const history2:Held[]=(await NoticePage({showHistory:true})).props.history
+  expect(history2.filter(h=>h.kind==='sms')).toHaveLength(501)
   expect(history.find(row => row.status === 'delivered')).toMatchObject({ studentId: 's', detail: '기존 단어 재시험' })
 })
 
@@ -71,7 +76,7 @@ it('passes signup state and receipt separately without leaking the provider ID o
     course_contact_link:[{student_id:'s',relation:'mother',roster_phone:'01000000001',kakao_id:'private-account'}],
   }
   const chain=()=>vi.fn().mockReturnThis()
-  const db={from:(table:string)=>({data:rows[table]??[],select:chain(),eq:chain(),in:chain(),not:chain(),order:chain(),limit:chain(),returns:chain()})}
+  const db={from:(table:string)=>({data:rows[table]??[],select:chain(),eq:chain(),in:chain(),not:chain(),order:chain(),gte:chain(),lte:chain(),range:chain(),maybeSingle:()=>({data:null,error:null}),limit:chain(),returns:chain()})}
   owner.mockResolvedValue({db,classes:[{id:'c'}],teacher:'teacher'})
   const page=await NoticePage({showHistory:true})
   expect(page.props.history).toMatchObject([

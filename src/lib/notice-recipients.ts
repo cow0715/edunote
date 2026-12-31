@@ -1,3 +1,4 @@
+import {permits,policy} from './notification-policy'
 import {resolveRecipients} from './services/learning-notices'
 import {dispatchKey} from './notice-dashboard'
 import {createServiceClient} from './supabase/service'
@@ -18,9 +19,11 @@ export async function noticeRecipients(kind:Kind,event:string,students:string[],
     return students.map(sid=>({sid,recipient_role:'student' as const,mobile:null,reason:'paused'}))
   }
   const data=await resolveRecipients(teacher,kind,event,students,record,revision)
-  return data.filter(r=>students.includes(r.sid)).map(r=>({
+  const rule=policy(kind==='attendance'&&revision>0?'correction':kind,gate.data?.config)
+  return data.filter(r=>students.includes(r.sid)&&permits(rule,r.recipient_role,r.stage)).map(r=>({
     ...r,mobile:r.reason===null?koreanKakaoMobile(r.mobile):null,
   }))
+
 }
 
 export async function studentNoticeAllowed(kind:Exclude<Kind,'attendance'>,event:string,student:string,phone:string){

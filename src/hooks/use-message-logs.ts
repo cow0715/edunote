@@ -7,6 +7,7 @@ export type MessageLog = {
   student_id: string
   week_id: string | null
   message: string
+  scheduled_at?:string|null
   sent_at: string
   message_type?: string
   mock_exam_id?: string | null

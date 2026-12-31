@@ -78,3 +78,15 @@ it('skips enrolled guardians and changed phone numbers',async()=>{
   await classSignupDelivery('s','c',['mother'],{expectedPhone:'01022223333'})
   expect(mocks.send).not.toHaveBeenCalled()
 })
+
+it('checks the exact approved recipient preview again before submitting',async()=>{
+  setup()
+  const preview=await classSignupDelivery('s','c',['mother'],{preview:true})
+  if(!preview||!('proof' in preview))throw Error('missing preview')
+  expect(preview.masked).toBe('2222')
+  expect(await classSignupDelivery('s','c',['mother'],{proof:'stale'})).toBeNull()
+  expect(mocks.send).not.toHaveBeenCalled()
+  mocks.send.mockResolvedValue(Response.json({messageId:'test'}))
+  await classSignupDelivery('s','c',['mother'],{proof:preview.proof})
+  expect(mocks.send).toHaveBeenCalledOnce()
+})

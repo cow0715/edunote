@@ -21,6 +21,7 @@ export type SendResult = {
   recipientLabel: string
   phone: string
   message: string
+  providerId?:string
   success: boolean
   error?: string
 }
@@ -88,7 +89,7 @@ export async function sendMessages(targets: SendTarget[], onProviderFailure?: (c
         const f = failed[0] as { statusMessage?: string; reason?: string }
         return { ...t, success: false, error: f.statusMessage ?? f.reason ?? '발송 실패' }
       }
-      return { ...t, success: true }
+      return { ...t, success: true,providerId:result.value.groupInfo?.groupId }
     }
     const msg = result.reason instanceof Error ? result.reason.message : '발송 실패'
     return { ...t, success: false, error: msg }

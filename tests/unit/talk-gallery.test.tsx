@@ -6,12 +6,12 @@ import {copyFor,type Version} from '@/lib/talk-review'
 import {defaults} from '@/lib/notice-center'
 vi.mock('next/navigation',()=>({useRouter:()=>({refresh:vi.fn()})}))
 afterEach(cleanup)
-vi.mock('@/components/course/notice-actions',()=>({setNoticePaused:vi.fn(),videoExamples:async()=>[{id:'1',label:'수능반 1주차',url:'https://www.youtube.com/watch?v=abcdefghijk'}],planningRoster:vi.fn(async()=>[{id:'s',name:'가상학생',classIds:['a'],guardians:[],phone:'미등록',status:'미가입'}])}))
+vi.mock('@/components/course/notice-actions',()=>({saveAutoRule:vi.fn(),videoExamples:async()=>[{id:'1',label:'수능반 1주차',url:'https://www.youtube.com/watch?v=abcdefghijk'}],planningRoster:vi.fn(async()=>[{id:'s',name:'가상학생',classIds:['a'],guardians:[],phone:'미등록',status:'미가입'}])}))
 vi.mock('@/components/course/review-actions',()=>({reviewOptions:async()=>({categories:[],asset:null,online:false})}))
 it('shows the parent picker only on report request and cancels inline edits',async()=>{
-  render(<NoticeCenter classes={[]} classId="all" base={defaults()} history={[]} connected={false} reportStudents={[{id:'abc',name:'테스트'}]}/>)
+  render(<NoticeCenter tools classes={[]} classId="all" base={defaults()} history={[]} connected={false} reportStudents={[{id:'abc',name:'테스트'}]}/>)
   const click=(name:string)=>fireEvent.click(screen.getByRole('button',{name}))
-  click('메시지 관리')
+  click('문구 관리')
   click('단어 재시험 초안')
   click('학부모용')
   expect(screen.getByText('보호자 · 주간기록 · 단어시험 기록')).toBeTruthy()
@@ -34,13 +34,13 @@ it('shows the parent picker only on report request and cancels inline edits',asy
 })
 
 it('shows forecast without dispatching, then validates a wrong variable in the editor',async()=>{
-  render(<NoticeCenter classes={[{id:'a',name:'수능반'}]} classId="all" base={defaults()} history={[]} connected={false}/>)
+  render(<NoticeCenter tools classes={[{id:'a',name:'수능반'}]} classId="all" base={defaults()} history={[]} connected={false}/>)
   const click=(name:string)=>fireEvent.click(screen.getByRole('button',{name}))
-  click('발송 설정')
+  click('자동 발송')
   click('예상 일정')
   expect(await screen.findByText('가상학생')).toBeTruthy()
   expect(screen.getByText(/실제로 예약되지는 않아요/)).toBeTruthy()
-  click('메시지 관리')
+  click('문구 관리')
   click('단어 재시험 초안')
   click('문구 수정')
   fireEvent.change(screen.getByRole('textbox',{name:'알림톡 문구 초안'}),{target:{value:'#{알수없음}'}})
@@ -48,9 +48,9 @@ it('shows forecast without dispatching, then validates a wrong variable in the e
 })
 
 it('inserts fields at the cursor and previews custom, automatic and removed buttons',()=>{
-  render(<NoticeCenter classes={[]} classId="all" base={defaults()} history={[]} connected={false}/>)
+  render(<NoticeCenter tools classes={[]} classId="all" base={defaults()} history={[]} connected={false}/>)
   const click=(name:string)=>fireEvent.click(screen.getByRole('button',{name}))
-  click('메시지 관리')
+  click('문구 관리')
   click('단어 재시험 초안')
   click('문구 수정')
   const body=screen.getByLabelText('알림톡 문구 초안') as HTMLTextAreaElement
@@ -71,9 +71,9 @@ it('inserts fields at the cursor and previews custom, automatic and removed butt
 })
 
 it('shows a video preview without changing the template to a fixed video',async()=>{
-  render(<NoticeCenter classes={[]} classId="all" base={defaults()} history={[]} connected={false}/>)
+  render(<NoticeCenter tools classes={[]} classId="all" base={defaults()} history={[]} connected={false}/>)
   const click=(name:string)=>fireEvent.click(screen.getByRole('button',{name}))
-  click('메시지 관리')
+  click('문구 관리')
   click('보강 영상 초안')
   click('문구 수정')
   expect((screen.getByLabelText('연결 화면') as HTMLSelectElement).value).toBe('auto')
@@ -84,26 +84,26 @@ it('shows a video preview without changing the template to a fixed video',async(
 })
 
 it('requires confirmation for a single dispatch setting and keeps missing templates locked',async()=>{
-  const {setNoticePaused}=await import('@/components/course/notice-actions')
+  const {saveAutoRule}=await import('@/components/course/notice-actions')
   const confirm=vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
   try{
-    render(<NoticeCenter classes={[]} classId="all" base={defaults()} history={[]} connected dispatch={{attendance:{paused:false},correction:{paused:false,unavailable:'템플릿 연결 필요'}}}/>)
-    fireEvent.click(screen.getByRole('button',{name:'발송 설정'}))
+    render(<NoticeCenter tools classes={[]} classId="all" base={defaults()} history={[]} connected dispatch={{attendance:{paused:false},correction:{paused:false,unavailable:'템플릿 연결 필요'}}}/>)
+    fireEvent.click(screen.getByRole('button',{name:'자동 발송'}))
     expect(screen.queryByRole('button',{name:'출결 정정 중지'})).toBeNull()
-    const stop=screen.getByRole('button',{name:'등원 안내 중지'})
+    const stop=screen.getByRole('switch',{name:'등원 안내 자동 발송'})
     fireEvent.click(stop)
-    expect(setNoticePaused).not.toHaveBeenCalled()
+    expect(saveAutoRule).not.toHaveBeenCalled()
     fireEvent.click(stop)
-    await waitFor(()=>expect(setNoticePaused).toHaveBeenCalledWith('attendance',true))
+    await waitFor(()=>expect(saveAutoRule).toHaveBeenCalledWith('attendance',expect.objectContaining({paused:true})))
   }finally{confirm.mockRestore()}
 })
 
 it('refreshes dispatch independently from roster errors, retry and search',async()=>{
  const roster=vi.mocked((await import('@/components/course/notice-actions')).planningRoster)
  vi.clearAllMocks()
- const view=(paused:boolean)=><NoticeCenter classes={[{id:'a',name:'수능반'}]} classId="all" base={defaults()} history={[]} connected={false} dispatch={{homework:{paused},vocab:{paused:false}}}/>
+ const view=(paused:boolean)=><NoticeCenter tools classes={[{id:'a',name:'수능반'}]} classId="all" base={defaults()} history={[]} connected={false} dispatch={{homework:{paused},vocab:{paused:false}}}/>
  const ui=render(view(true))
- fireEvent.click(screen.getByRole('button',{name:'발송 설정'}))
+ fireEvent.click(screen.getByRole('button',{name:'자동 발송'}))
  roster.mockRejectedValueOnce(Error('offline'))
  fireEvent.click(screen.getByRole('button',{name:'예상 일정'}))
  const retry=await screen.findByRole('button',{name:'다시 시도'})
@@ -119,12 +119,12 @@ it('refreshes dispatch independently from roster errors, retry and search',async
  expect(screen.getByText(/문구는 시안/)).toBeTruthy()
  expect(screen.getByText(/주간 학습 리포트 시뮬레이션/)).toBeTruthy()
  expect(screen.queryByText(/수신 확정|발송 확정/)).toBeNull()
- expect((await import('@/components/course/notice-actions')).setNoticePaused).not.toHaveBeenCalled()
+ expect((await import('@/components/course/notice-actions')).saveAutoRule).not.toHaveBeenCalled()
 })
 
 it('edits attendance without leaving the gallery and keeps the existing sender visible',async()=>{
-  render(<NoticeCenter classes={[]} classId="all" base={defaults()} history={[]} connected canRead reviewEnabled dispatch={{attendance:{paused:false,configured:true}}}/>)
-  fireEvent.click(screen.getByRole('button',{name:'메시지 관리'}))
+  render(<NoticeCenter tools classes={[]} classId="all" base={defaults()} history={[]} connected canRead reviewEnabled dispatch={{attendance:{paused:false,configured:true}}}/>)
+  fireEvent.click(screen.getByRole('button',{name:'문구 관리'}))
   fireEvent.click(screen.getByRole('button',{name:/등원 안내.*기존 발송본/}))
   expect(screen.getByText('발송 가능 · 기존 발송본')).toBeTruthy()
   expect(screen.getByText('솔라피에서 기존 문구 찾기')).toBeTruthy()
@@ -138,9 +138,9 @@ it('edits attendance without leaving the gallery and keeps the existing sender v
 it.each(['invite','guardian','homework','vocab'] as const)('offers previous versions without a manual apply button for %s',key=>{
   const latest:Version={n:3,id:'T3',status:'APPROVED',copy:copyFor(defaults(),key),category:'003001',image:''}
   const live={...latest,n:2,id:'T2',copy:{...latest.copy,content:'이전 발송 문구'}}
-  render(<NoticeCenter classes={[]} classId="all" base={defaults()} history={[]} connected canRead reviewEnabled
+  render(<NoticeCenter tools classes={[]} classId="all" base={defaults()} history={[]} connected canRead reviewEnabled
     dispatch={{[key]:{paused:true}}} reviews={{[key]:{latest,approved:latest,live:latest,history:[live]}}}/>)
-  fireEvent.click(screen.getByRole('button',{name:'메시지 관리'}))
+  fireEvent.click(screen.getByRole('button',{name:'문구 관리'}))
   fireEvent.click(screen.getByRole('button',{name:/승인 완료/}))
   expect(screen.getByText('발송 중지 · 적용본 v3')).toBeTruthy()
   fireEvent.click(screen.getByText('이전 승인본으로 되돌리기'))
@@ -149,8 +149,8 @@ it.each(['invite','guardian','homework','vocab'] as const)('offers previous vers
 })
 
 it('previews the weekly report banner without a manual attachment',async()=>{
-  render(<NoticeCenter classes={[]} classId="all" base={defaults()} history={[]} connected={false}/>)
-  fireEvent.click(screen.getByRole('button',{name:'메시지 관리'}))
+  render(<NoticeCenter tools classes={[]} classId="all" base={defaults()} history={[]} connected={false}/>)
+  fireEvent.click(screen.getByRole('button',{name:'문구 관리'}))
   fireEvent.click(screen.getByRole('button',{name:/주간 학습 리포트 초안/}))
   expect((await screen.findByAltText('첨부 이미지')).getAttribute('src')).toBe('/course/weekly-report.jpg')
   fireEvent.click(screen.getByRole('button',{name:'문구 수정'}))
@@ -161,12 +161,12 @@ it('previews the weekly report banner without a manual attachment',async()=>{
 it('distinguishes review outcomes by shape and label, independent of dispatch status',()=>{
   const version=(status:Version['status']):Version=>({n:2,id:'T2',status,copy:copyFor(defaults(),'invite'),category:'004001',image:''})
   const approved=version('APPROVED')
-  const {container}=render(<NoticeCenter classes={[]} classId="all" base={defaults()} history={[]} connected={false}
+  const {container}=render(<NoticeCenter tools classes={[]} classId="all" base={defaults()} history={[]} connected={false}
     dispatch={{guardian:{paused:false},invite:{paused:true}}}
     reviews={{invite:{latest:approved,live:approved},guardian:{latest:version('INSPECTING'),live:approved},
       correction:{latest:version('REJECTED')},homework:{latest:version('PENDING')},weekly:{latest:version('creating')},
       answer:{latest:approved,approved,live:null}}}/>)
-  fireEvent.click(screen.getByRole('button',{name:'메시지 관리'}))
+  fireEvent.click(screen.getByRole('button',{name:'문구 관리'}))
   const shapes=new Set<string>()
   for(const [state,label] of Object.entries({APPROVED:'승인 완료',INSPECTING:'검수 중',REJECTED:'반려',PENDING:'등록 완료',creating:'등록 확인 필요',applying:'적용 확인 중',초안:'초안'})){
     const badge=container.querySelector('[data-review-status="'+state+'"]')
@@ -178,4 +178,18 @@ it('distinguishes review outcomes by shape and label, independent of dispatch st
   expect(shapes.size).toBe(7)
   expect(screen.getByRole('button',{name:/보호자 가입 안내.*발송 가능.*검수 중/})).toBeTruthy()
   expect(screen.getByRole('button',{name:/학생 가입 안내.*발송 중지.*승인 완료/})).toBeTruthy()
+})
+
+it('only previews the applied message in the teacher workflow',()=>{
+  const latest:Version={n:3,id:'T3',status:'APPROVED',copy:{...copyFor(defaults(),'homework'),content:'교체 대기 중인 문구'},category:'003001',image:''}
+  const live={...latest,n:2,id:'T2',copy:{...latest.copy,content:'현재 적용된 안내입니다.'}}
+  render(<NoticeCenter classes={[]} classId="all" base={defaults()} history={[]} connected
+    dispatch={{homework:{paused:false,configured:true}}} reviews={{homework:{latest,approved:latest,live}}}/>)
+  expect(screen.queryByRole('button',{name:'문구 관리'})).toBeNull()
+  fireEvent.click(screen.getByRole('button',{name:'자동 발송'}))
+  fireEvent.click(screen.getByRole('button',{name:'숙제 미완료 조건'}))
+  fireEvent.click(screen.getByText('숙제 미완료 문구 보기'))
+  expect(screen.getByText('현재 적용된 안내입니다.')).toBeTruthy()
+  expect(screen.queryByText('교체 대기 중인 문구')).toBeNull()
+  expect(screen.queryByRole('button',{name:'문구 수정'})).toBeNull()
 })

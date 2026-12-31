@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { ActionControl, AlertMessage } from '@/components/ui/interaction'
 
 import { useEffect, useState } from 'react'
@@ -81,6 +82,7 @@ export default function DevPage() {
             <p className="text-xs text-muted-foreground">환경 확인 · 모델 비교 · OCR 테스트</p>
           </div>
           <div className="flex items-center gap-2">
+            <Link className="inline-flex min-h-11 items-center rounded-xl bg-muted px-3 text-sm font-semibold" href="/notifications?view=templates">알림톡 문구·검수</Link>
             <ActionControl
               aria-pressed={isDark}
               onClick={() => setIsDark(!isDark)}

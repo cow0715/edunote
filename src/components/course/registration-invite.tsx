@@ -50,31 +50,65 @@ export function InviteDrawer({members,classId,assistant=false,invitation,close,f
   const [simulation,setSimulation]=useState<ReturnType<typeof simulateInvites>>([])
   const [testReady,setTestReady]=useState(false)
   const [issue,setIssue]=useState('')
-  const id=members[0]?.id
-  const roles=recipients.map(({r})=>r.role)
-  const canSend=process.env.NODE_ENV==='production'&&single&&!!roles.length
+  const canSend=process.env.NODE_ENV==='production'&&recipients.length>0
   const readiness=useQuery({
-    queryKey:['signup-readiness',classId,id,roles],enabled:canSend,retry:false,gcTime:0,refetchInterval:60000,
-    queryFn:async()=> (await import('./signup-alimtalk-actions')).courseSignupReadiness(classId,id,roles)
+    queryKey:['signup-readiness',classId,recipients.map(({key,r})=>[key,r.phone])],enabled:canSend,retry:false,gcTime:0,refetchInterval:60000,
+    queryFn:async()=>{
+      const {courseSignupReadiness}=await import('./signup-alimtalk-actions')
+      const targets=[]
+      const seen=new Set<string>()
+      let note='가입 상태와 번호를 확인해 주세요.'
+      for(const {r,key} of recipients){
+        const result=await courseSignupReadiness(classId,r.id,[r.role])
+        if(!result?.ready||!('proof' in result)||!result.recipient||seen.has(result.recipient)||!result.masked||!r.phone.endsWith(result.masked)){
+          if(result?.note&&!result.ready)note=result.note
+          continue
+        }
+        seen.add(result.recipient)
+        targets.push({key,r,proof:result.proof,invitation:result.invitation})
+      }
+      return {targets,ready:!!targets.length,invitation:targets[0]?.invitation,note:targets.length?
+        '발송 가능 '+targets.length+'건 · 중복 또는 조건 미충족 '+(recipients.length-targets.length)+'건 제외':note}
+    }
   })
-  const eligibleRoles=readiness.data&&'eligibleRoles' in readiness.data ? readiness.data.eligibleRoles : null
-  const sendRoles=Array.isArray(eligibleRoles) ? roles.filter(role=>eligibleRoles.includes(role)) : roles
-  const retrying=!assistant&&recipients.some(({r})=>sendRoles.includes(r.role)&&history.data?.[r.id+':'+r.role]?.blocked===false)
-  const [confirming,setConfirming]=useState("")
-  function setExcluded(value:string[]){setConfirming("");updateSelection(value)}
-  const signature=JSON.stringify([id,sendRoles,recipients.map(({r})=>r.phone),readiness.data?.invitation])
+  const targets=readiness.data?.targets??[]
+  const [confirming,setConfirming]=useState('')
+  function setExcluded(value:string[]){setConfirming('');updateSelection(value)}
+  const signature=JSON.stringify(targets.map(t=>[t.key,t.proof]))
   function sendSelected(){
-    if(!canSend||busy||!readiness.data?.ready)return
+    if(!canSend||busy||!readiness.data?.ready||readiness.isError)return
     if(confirming!==signature){setConfirming(signature);return}
-    setConfirming("")
+    setConfirming('')
     setIssue('')
     start(async()=>{
+      const notes=[]
       try{
-        const result=await (await import('./signup-alimtalk-actions')).sendCourseSignup(classId,id,sendRoles)
-        setIssue(result?.note ?? '발송 설정과 명부를 확인하세요.')
-      }catch{setIssue('발송 이력과 SOLAPI 접수 내역을 확인하세요. 자동으로 다시 보내지 않아요.')}
-      if(!assistant)await history.refetch()
-      await readiness.refetch()
+        const {confirmedSignup}=await import('./signup-alimtalk-actions')
+        for(const {r,proof} of targets){
+          try{
+            const result=await confirmedSignup(classId,r.id,[r.role],proof)
+            notes.push(r.name+' · '+(result?.note??'상태 변경 · 제외'))
+          }catch{notes.push(r.name+' · 결과 확인 필요')}
+        }
+        setIssue(notes.join(' / '))
+      }finally{
+        if(!assistant)await history.refetch()
+        await readiness.refetch()
+      }
+    })
+  }
+  function remind(r:typeof rows[number]['r']){
+    if(busy)return
+    start(async()=>{
+      try{
+        const api=await import('./signup-alimtalk-actions')
+        const preview=await api.courseSignupReadiness(classId,r.id,[r.role])
+        if(!preview?.ready||!('proof' in preview)||!preview.masked||!r.phone.endsWith(preview.masked)){setIssue('가입 상태와 번호를 다시 확인해 주세요.');return}
+        if(!await confirmAction(r.name+' 학생 '+r.label+' '+r.phone+'에 가입 안내를 한 번 더 보낼까요? 이번이 마지막 안내예요.'))return
+        const result=await api.confirmedSignup(classId,r.id,[r.role],preview.proof,true)
+        setIssue(result?.note??'재안내 대상이 변경됐어요. 상태를 확인해 주세요.')
+        await history.refetch()
+      }catch{setIssue('발송 이력에서 결과를 확인해 주세요.')}
     })
   }
   function simulate(scenario:Scenario){
@@ -97,12 +131,17 @@ export function InviteDrawer({members,classId,assistant=false,invitation,close,f
             {rows.filter(row=>row.r.id===m.id).map(({key,r})=>{
               const record=assistant?undefined:history.data?.[r.id+':'+r.role]
               const disabled=checking||record?.blocked
-              return <label key={key} className="flex min-h-12 cursor-pointer flex-wrap items-center gap-2 rounded-xl border px-3 py-2 has-checked:border-primary/50 has-checked:bg-primary/5 has-disabled:cursor-default">
+              return <div key={key}><label className="flex min-h-12 cursor-pointer flex-wrap items-center gap-2 rounded-xl border px-3 py-2 has-checked:border-primary/50 has-checked:bg-primary/5 has-disabled:cursor-default">
                 <ChoiceInput type="checkbox" className="size-5 accent-primary" disabled={busy||disabled} checked={!disabled&&!excluded.includes(key)}
                   onChange={e=>setExcluded(e.target.checked?excluded.filter(v=>v!==key):[...excluded,key])}/>
                 {r.label} · 미가입<span className="ml-auto tabular-nums text-muted-foreground">{r.phone}</span>
                 {!assistant&&!checking&&<span className="w-full text-[13px]"><SignupStatus record={record}/></span>}
               </label>
+              {single&&r.role!=='student'&&record?.availableAt&&<div className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                {record.remind?<Button variant="secondary" disabled={busy} onClick={()=>remind(r)}>{r.label} 한 번 더 안내</Button>:
+                  <span>{new Date(record.availableAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})}부터 재안내 가능</span>}
+              </div>}
+              </div>
             })}
             {!m.classIds.length?<p>수강 반 배정과 수강 시작일을 확인하세요.</p>:single&&<>
               {m.status!=='미가입'&&<p className="text-muted-foreground">학생 · {m.status==='연결 완료'?'가입 완료':m.status}</p>}
@@ -164,12 +203,12 @@ export function InviteDrawer({members,classId,assistant=false,invitation,close,f
         </>}
 
         {!!available.length&&<p role="status" className="w-full text-xs leading-5 text-muted-foreground">{canSend&&readiness.isLoading?"발송 가능 여부 확인 중…":canSend&&readiness.isError?"발송 상태를 확인하지 못했어요.":canSend&&readiness.data?readiness.data.note:'가입 알림톡 발송 보류 중 · 문자로 대체하지 않아요.'}</p>}
-        {confirming===signature&&<AlertMessage className="w-full text-sm font-semibold" >{recipients.filter(({r})=>sendRoles.includes(r.role)).map(({r})=>r.label+" "+r.phone).join(" · ")}에게 보낼까요?</AlertMessage>}
+        {confirming===signature&&<AlertMessage className="max-h-[25dvh] w-full overflow-y-auto text-sm font-semibold" >{targets.map(({r})=>r.name+" "+r.label+" "+r.phone).join(" · ")}에게 보낼까요?</AlertMessage>}
         {confirming===signature&&<Button className="w-full" disabled={busy||!readiness.data?.ready||readiness.isError} onClick={sendSelected}>확인 후 발송</Button>}
-        {!demo&&issue&&<p role="status" className="w-full text-sm">{issue}</p>}
+        {!demo&&issue&&<p role="status" className="max-h-[22dvh] w-full overflow-y-auto text-sm">{issue}</p>}
         {!single&&!!members.length&&<p role="status"  className="w-full text-center text-sm tabular-nums">학생 {studentCount}건 · 보호자 {recipients.length-studentCount}건</p>}
         <Button className="flex-1 px-2" variant="secondary" disabled={busy} onClick={()=>confirming===signature?setConfirming(''):close()}>{confirming===signature?'다시 선택':fresh?'나중에':'닫기'}</Button>
-        {!!available.length&&!demo&&confirming!==signature&&<Button className="flex-[2] px-2" disabled={!canSend||busy||!readiness.data?.ready||readiness.isError} onClick={sendSelected}>{busy?'발송 중…':sendRoles.length?(retrying?'다시 보내기 · '+sendRoles.length+'건':sendRoles.length+'건 알림톡 보내기'):'발송할 대상이 없어요'}</Button>}
+        {!!available.length&&!demo&&confirming!==signature&&<Button className="flex-[2] px-2" disabled={!canSend||busy||!readiness.data?.ready||readiness.isError} onClick={sendSelected}>{busy?'발송 중…':!canSend&&recipients.length?recipients.length+'건 알림톡 보내기':readiness.isLoading?'대상 확인 중…':targets.length?targets.length+'건 알림톡 보내기':'발송할 대상이 없어요'}</Button>}
       </footer>
     </DialogContent>
   </Dialog>

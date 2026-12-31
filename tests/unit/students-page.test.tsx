@@ -92,17 +92,17 @@ it('shows contact details on demand without losing the selected sort',()=>{
   expect(within(screen.getByRole('dialog')).getByText('수강 이력')).toBeTruthy()
 })
 it('separates manual invitations and previews a rule using sample data',()=>{
-  render(<NoticeCenter classId="all" classes={[]} base={defaults()} history={[]} connected={false}/>)
+  render(<NoticeCenter tools classId="all" classes={[]} base={defaults()} history={[]} connected={false}/>)
   expect(screen.queryByLabelText('가입 안내 받는 사람')).toBeNull()
   expect(screen.getByText('가입 현황')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button',{name:'발송 설정'}))
+  fireEvent.click(screen.getByRole('button',{name:'자동 발송'}))
   fireEvent.click(screen.getByRole('button',{name:'조건 시뮬레이션'}))
   fireEvent.click(screen.getByRole('button',{name:/숙제 미완료/}))
-  fireEvent.change(screen.getByLabelText('숙제 미완료 받는 사람'),{target:{value:'parent'}})
+  expect(screen.queryByLabelText('숙제 미완료 받는 사람')).toBeNull()
   fireEvent.click(screen.getByRole('button',{name:'숙제 미완료 미리보기'}))
   const dialog=within(screen.getByRole('dialog'))
   expect(dialog.getByText(/아직 마치지 않은 항목은 Day 3/)).toBeTruthy()
-  expect(dialog.getByText(/보호자 ·/)).toBeTruthy()
+  expect(dialog.getByText(/학생 · 모든 확인 단계/)).toBeTruthy()
 })
 
 it('opens the signup preview without issuing links or sending messages',async()=>{
@@ -176,23 +176,23 @@ it('separates held invitations from legacy text records without showing signup S
   fireEvent.change(screen.getByLabelText('채널'),{target:{value:'문자'}})
   expect(screen.getByText('일반·클리닉 문자')).toBeTruthy()
   expect(screen.queryByText('보류 · 미발송')).toBeNull()
-  fireEvent.click(screen.getByRole('button',{name:'메시지 관리'}))
+  expect(screen.queryByRole('button',{name:'문구 관리'})).toBeNull()
   expect(screen.queryByRole('button',{name:'가입 문자'})).toBeNull()
 })
 
-it('groups identical rules but keeps a different recipient setting visible',async()=>{
+it('uses one teacher rule even when legacy classes had overrides',async()=>{
   const {planningRoster}=await import('@/components/course/notice-actions')
   vi.mocked(planningRoster).mockResolvedValueOnce([]).mockResolvedValueOnce([{linked:false,id:'x',classIds:['a','b','c'],name:'테스트',phone:'',status:'미가입',guardians:[]}])
   const special=defaults()
   special.rules.homework.parent=true
   render(<NoticeCenter classId="all" classes={['a','b','c'].map(id=>({id,name:id}))} base={defaults()} overrides={{c:special}} history={[]} connected={false}/>)
-  fireEvent.click(screen.getByRole('button',{name:'발송 설정'}))
+  fireEvent.click(screen.getByRole('button',{name:'자동 발송'}))
   fireEvent.click(screen.getByRole('button',{name:'예상 일정'}))
   await screen.findByText(/조건별 알림 ·/)
   const rules=within(screen.getByText(/조건별 알림 ·/).parentElement!)
-  expect(rules.getAllByText('숙제 미완료')).toHaveLength(2)
+  expect(rules.getAllByText('숙제 미완료')).toHaveLength(1)
   expect(rules.getAllByText('단어 재시험')).toHaveLength(1)
-  expect(screen.getByText('2개 수업')).toBeTruthy()
+  expect(rules.getAllByText('3개 수업').length).toBeGreaterThan(0)
 })
 
 it('counts active students under the current search and toggles a quick filter',()=>{
@@ -224,18 +224,15 @@ it('opens only the failed student by id and keeps the search after closing',()=>
   expect(search.value).toBe('동명이인')
 })
 
-it('shows unsaved automation controls only after a change and restores the saved rule',()=>{
-  render(<NoticeCenter classId="all" classes={[]} base={defaults()} history={[]} connected={false}/>)
-  fireEvent.click(screen.getByRole('button',{name:'발송 설정'}))
-  fireEvent.click(screen.getByRole('button',{name:'조건 시뮬레이션'}))
-  expect(screen.queryByRole('button',{name:'설정 저장'})).toBeNull()
-  fireEvent.click(screen.getByRole('button',{name:/숙제 미완료/}))
-  const field=screen.getByLabelText('숙제 미완료 받는 사람') as HTMLSelectElement
-  fireEvent.change(field,{target:{value:'off'}})
-  expect(screen.getByRole('button',{name:'설정 저장'})).toBeTruthy()
+it('previews one teacher rule and discards an unconfirmed audience change',()=>{
+  render(<NoticeCenter classId="all" classes={[]} base={defaults()} history={[]} dispatch={{attendance:{paused:false}}} connected/>)
+  fireEvent.click(screen.getByRole('button',{name:'자동 발송'}))
+  const toggle=screen.getByRole('button',{name:'등원 안내 조건'})
+  fireEvent.click(toggle)
+  fireEvent.click(screen.getByRole('button',{name:'어머니'}))
+  expect(screen.getByText(/변경 예정 · 어머니/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button',{name:'변경 취소'}))
-  expect(field.value).toBe('student')
-  expect(screen.queryByRole('button',{name:'설정 저장'})).toBeNull()
+  expect(screen.getByRole('button',{name:'보호자 모두'}).getAttribute('aria-pressed')).toBe('true')
 })
 
 it('updates the phone in one side panel and protects unsaved changes',async()=>{
@@ -358,7 +355,7 @@ it('shows request time in Korea and excludes delivered invitations without indiv
     }]} editMember={vi.fn()} refreshAccounts={vi.fn()}/>)
     expect(screen.getByText('수신 완료')).toBeTruthy()
     expect(screen.getByText('최초 요청 2026-12-30 01:05')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button',{name:'가입 안내'}))
+    fireEvent.click(screen.getByRole('button',{name:'안내 내역'}))
     const panel=within(screen.getByRole('dialog'))
     expect((panel.getByRole('checkbox') as HTMLInputElement).disabled).toBe(true)
     expect(panel.queryByText(/건 알림톡 보내기/)).toBeNull()

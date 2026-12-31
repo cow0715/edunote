@@ -158,9 +158,10 @@ function MessageItem({ log }: { log: MessageLog }) {
               </span>
             ) : (
               <span className="rounded-md bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-600">
-                공지
+                {log.message_type==='clinic'?'클리닉':log.message_type==='broadcast'?'공지':log.message_type==='mock_exam_report'?'모의고사':log.message_type==='report_card'?'성적표':'문자'}
               </span>
             )}
+            <span className="text-xs text-muted-foreground">{log.recipient_label} · {log.status==='failed'?'요청 실패':log.status==='unknown'?'결과 확인 필요':log.status==='scheduled'?'예약 접수':log.recipient_label?'문자 접수':'기존 기록'}{log.scheduled_at&&' · '+new Date(log.scheduled_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})}</span>
             <span className="text-xs text-muted-foreground ml-auto">{formatRelative(log.sent_at)}</span>
           </div>
           <p className="whitespace-pre-wrap wrap-anywhere text-sm text-[var(--share-body2)] leading-relaxed">{log.message}</p>
