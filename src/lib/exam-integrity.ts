@@ -8,9 +8,6 @@
 //   select * from exam_integrity_issue;
 // 다시 자동 감시로 돌리려면 잔재를 정리하거나 기준선(확인 처리)을 먼저 잡아야 한다.
 
-import { createServiceClient } from '@/lib/supabase/server'
-
-type ServiceClient = ReturnType<typeof createServiceClient>
 
 export type IntegrityCount = { kind: string; count: number }
 
@@ -61,11 +58,3 @@ export type IntegrityCheckResult =
   | { ok: true; summary: IntegritySummary }
   /** 뷰가 없거나 조회 실패 — cleanup 을 멈추지 않는다 */
   | { ok: false; error: string }
-
-/** 정합성 요약을 읽어온다. 실패해도 throw 하지 않는다 */
-export async function checkExamIntegrity(supabase: ServiceClient): Promise<IntegrityCheckResult> {
-  const { data, error } = await supabase.rpc('exam_integrity_summary')
-  if (error) return { ok: false, error: error.message }
-  const rows = (data ?? []) as IntegrityCount[]
-  return { ok: true, summary: summarizeIntegrity(rows.map((r) => ({ kind: r.kind, count: Number(r.count) }))) }
-}

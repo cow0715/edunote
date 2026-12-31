@@ -1,10 +1,9 @@
 'use client'
 import { ActionControl } from '@/components/ui/interaction'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ChevronRight, ChevronLeft } from 'lucide-react'
 import { AttendanceRecord, ClinicAttendanceRecord } from './share-types'
-import { CHART_VISIBLE_COUNT } from './share-utils'
 import { ATT_DOT, CARD_CLASS, PRESS, T, riseStyle } from './share-tokens'
 
 // ── 공통 표면 ──────────────────────────────────────────────────────────────
@@ -153,49 +152,5 @@ export function AttendanceCalendar({
         ))}
       </div>
     </div>
-  )
-}
-
-// ── 가로 스와이프 차트 카드 ─────────────────────────────────────────────────
-export function SwipeChartCard({
-  id,
-  title,
-  subtitle,
-  itemCount,
-  children,
-  scrollBody = true,
-}: {
-  id?: string
-  title: string
-  subtitle: string
-  itemCount: number
-  children: ReactNode
-  scrollBody?: boolean
-}) {
-  const scrollerRef = useRef<HTMLDivElement>(null)
-  const width = itemCount > CHART_VISIBLE_COUNT ? `${(itemCount / CHART_VISIBLE_COUNT) * 100}%` : '100%'
-
-  useEffect(() => {
-    const el = scrollerRef.current
-    if (!el || !scrollBody) return
-    const frame = window.requestAnimationFrame(() => {
-      el.scrollLeft = el.scrollWidth - el.clientWidth
-    })
-    return () => window.cancelAnimationFrame(frame)
-  }, [itemCount, scrollBody])
-
-  return (
-    <Card id={id} title={title} subtitle={subtitle}>
-      {scrollBody ? (
-        <div
-          ref={scrollerRef}
-          className="-mx-1 overflow-x-auto overscroll-x-contain px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          <div style={{ width, minWidth: '100%' }}>
-            {children}
-          </div>
-        </div>
-      ) : children}
-    </Card>
   )
 }

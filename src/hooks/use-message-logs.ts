@@ -1,5 +1,4 @@
-import { useMutation, useQuery, useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from '@/components/ui/feedback'
+import { useInfiniteQuery } from '@tanstack/react-query'
 
 const PAGE_SIZE = 30
 
@@ -27,17 +26,6 @@ export type MessageLog = {
   } | null
 }
 
-export function useMessageLogs(studentId: string) {
-  return useQuery<MessageLog[]>({
-    queryKey: ['message-logs', studentId],
-    queryFn: async () => {
-      const res = await fetch(`/api/message-logs?student_id=${studentId}`)
-      if (!res.ok) throw new Error('조회 실패')
-      return res.json()
-    },
-  })
-}
-
 export function useInfiniteMessageLogs() {
   return useInfiniteQuery({
     queryKey: ['message-logs-infinite'],
@@ -52,26 +40,5 @@ export function useInfiniteMessageLogs() {
       return loaded < lastPage.total ? loaded : undefined
     },
     initialPageParam: 0,
-  })
-}
-
-export function useSaveMessageLog() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: async (payload: { student_id: string; week_id: string; message: string }) => {
-      const res = await fetch('/api/message-logs', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-      if (!res.ok) throw new Error((await res.json()).error)
-      return res.json()
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['message-logs'] })
-      qc.invalidateQueries({ queryKey: ['message-logs-infinite'] })
-      toast.success('전송 내역이 저장되었습니다')
-    },
-    onError: (e: Error) => toast.error(e.message),
   })
 }

@@ -129,13 +129,6 @@ export const fmtShortDate = (date: string) =>
 
 export const avg = (arr: number[]) => arr.length > 0 ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length) : null
 
-/**
- * 정답률 텍스트 색 — 60% 미만만 주의(빨강), 그 외는 잉크.
- * 리디자인 이후 80/60 3단계 색(emerald/amber/rose)은 쓰지 않는다.
- */
-export const scoreColor = (correct: number, total: number) =>
-  total > 0 && correct / total < 0.6 ? 'text-[var(--share-red)]' : 'text-[var(--share-ink)]'
-
 /** 출결 배지 — 배경은 상태색 + 알파, 글자는 상태색 */
 export const ATT_BADGE: Record<string, { color: string; bg: string }> = {
   present: { color: T.blue, bg: T.blueBg },
@@ -143,9 +136,6 @@ export const ATT_BADGE: Record<string, { color: string; bg: string }> = {
   absent: { color: T.red, bg: T.redBg },
 }
 export const ATT_LABEL: Record<string, string> = { present: '출석', late: '지각', absent: '결석' }
-
-/** sticky 헤더(약 57px) + 여백. scroll-mt-* 유틸과 값을 맞춘다 */
-export const SCROLL_OFFSET_CLASS = 'scroll-mt-[69px]'
 
 /**
  * 오답을 문항 번호로 묶는다.

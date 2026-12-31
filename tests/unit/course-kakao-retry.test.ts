@@ -21,6 +21,7 @@ import { dispatchCourseRetryNotice, dispatchHomeworkNotice, maintainCourseRetryD
 it('normalizes a consented Korean Kakao mobile number and rejects missing or unusable numbers', () => {
   expect(koreanKakaoMobile('+82 10-1234-5678')).toBe('01012345678')
   expect(koreanKakaoMobile(' 010-1234-5678 ')).toBe('01012345678')
+  expect(koreanKakaoMobile('+821012345678')).toBe('01012345678')
   for (const invalid of [null, 1012345678, '+1 555-555-5555', '02-1234-5678', '01012']) {
     expect(koreanKakaoMobile(invalid)).toBeNull()
   }

@@ -8,10 +8,6 @@ export type CrossLearningRow = {
   last_seen: string; max_week_n: number
 }
 
-export const RESPONSE_LABELS: Record<string, string> = {
-  objective: '객관식', subjective: '서술형', multi_select: '복수정답', ox: 'OX 교정형', find_error: '오류교정',
-}
-
 /** Exploratory preview rules. Not mastery labels, causal diagnoses, or significance tests. */
 export function buildCrossLearningInsight(rows: CrossLearningRow[]) {
   const supported = (row: CrossLearningRow) => !!row.tag && row.n >= 10 && row.parents >= 6 && row.weeks >= 3

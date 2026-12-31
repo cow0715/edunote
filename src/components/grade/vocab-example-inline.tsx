@@ -173,13 +173,3 @@ export function ExampleSentenceInline({ source, promptText, answer, studentAnswe
     </span>
   )
 }
-
-/** 작은 회색 유형 라벨 (뱃지 아님 — 텍스트) */
-export function ExampleTag({ source, size = 'sm' }: { source: ExampleSource; size?: 'xs' | 'sm' }) {
-  const label = EXAMPLE_LABEL[source]
-  return (
-    <span className={`shrink-0 font-semibold text-gray-400 dark:text-gray-500 ${size === 'xs' ? 'text-[10px]' : 'text-[10.5px]'}`}>
-      {size === 'xs' ? label.short : label.long}
-    </span>
-  )
-}

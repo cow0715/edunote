@@ -30,14 +30,7 @@ export const QUESTION_TYPE_LABELS: Record<string, string> = {
   other: '기타',
 }
 
-// 수능/모의고사 구분 (source 값 → 그룹)
-export const EXAM_KIND_OPTIONS = [
-  { label: '수능', value: '수능' },
-  { label: '모의고사', value: '모의고사' },
-]
-
 export const MONTHS = [3, 4, 5, 6, 7, 9, 10, 11]
-export const CURRENT_YEAR = new Date().getFullYear()
 
 /** Response가 JSON이 아닐 때도 안전하게 파싱 */
 export async function safeJson(res: Response): Promise<{ ok: boolean; data: Record<string, unknown> }> {

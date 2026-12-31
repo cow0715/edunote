@@ -354,30 +354,6 @@ export interface VocabWord {
   created_at: string
 }
 
-export interface StudentVocabAnswer {
-  id: string
-  week_score_id: string
-  vocab_word_id: string
-  student_answer: string | null
-  is_correct: boolean
-  created_at: string
-  vocab_word?: VocabWord
-}
-
-// 채점 현황 조회용 집계 타입
-export interface WeekScoreSummary {
-  student_id: string;
-  student_name: string;
-  week_score_id: string | null;
-  reading_correct: number | null;
-  reading_total: number;
-  vocab_correct: number | null;
-  vocab_total: number;
-  homework_done: number | null;
-  homework_total: number;
-  is_scored: boolean;
-}
-
 // 학부모 대시보드용 타입
 export interface ShareData {
   student: Student;

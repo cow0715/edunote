@@ -646,18 +646,6 @@ const EXAM_OCR_RULES = `규칙:
 JSON 배열만 출력:
 [{"question_number":1,"sub_label":null,"student_answer":3},{"question_number":2,"sub_label":null,"student_answer_text":"The experiment was conducted"},{"question_number":3,"sub_label":"a","student_answer_text":"enough"},{"question_number":3,"sub_label":"b","student_answer_text":"greenhouse"}]`
 
-export function buildExamOcrClovaPrompt(questions: ExamOcrQuestion[], clovaText: string): string {
-  return `시험 답안지 OCR 결과와 이미지를 함께 참고해 각 문항의 학생 답안을 추출하세요.
-
-CLOVA OCR 텍스트:
-${clovaText}
-
-문항 목록:
-${buildExamQuestionList(questions)}
-
-${EXAM_OCR_RULES}`
-}
-
 export function buildExamOcrVisionPrompt(questions: ExamOcrQuestion[]): string {
   return `이 시험 답안지에서 각 문항의 학생 답안을 추출하세요.
 답안지가 여러 페이지면 같은 학생의 답안입니다. 마지막 페이지까지 읽고, 모든 페이지에서 찾은 답을 하나의 JSON 배열로 반환하세요. 각 question_number와 sub_label 조합은 한 번만 출력하세요.
