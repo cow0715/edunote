@@ -213,3 +213,41 @@ it('limits dashboard reads and memo writes to the approved owner, including lega
     await tx.execute(sql`insert into teacher_memos(teacher_id,student_id,content) values (${teacher},${id(42)},'invalid')`)
   })).rejects.toMatchObject({cause:{code:'42501'}})
 })
+
+it('upgrades the dashboard without optional tables and protects comparison history',async()=>{
+  const model=new PGlite({extensions:{pgcrypto}})
+  try{
+    await model.exec(readFileSync('tests/fixtures/isolated-supabase.sql','utf8'))
+    for(const file of files){
+      if(file.startsWith('20261230170000')){
+        await model.exec(`
+          drop table exam_question_choice,mock_exam_question_tag;
+          alter table dev_compare_history disable row level security;
+          drop policy "본인 히스토리만 접근" on dev_compare_history;
+          grant all on dev_compare_history,prompts to anon,authenticated;
+        `)
+      }
+      await model.exec(readFileSync(root+file,'utf8'))
+    }
+    expect((await model.query(`select relname from pg_class where relnamespace='public'::regnamespace
+      and (relname in ('exam_question_choice','mock_exam_question_tag') or
+        (relname in ('prompts','dev_compare_history') and
+          (not relrowsecurity or has_any_column_privilege('anon',oid,'SELECT,INSERT,UPDATE')
+           or has_table_privilege('anon',oid,'DELETE,TRUNCATE') or has_table_privilege('authenticated',oid,'TRUNCATE'))))`)).rows).toEqual([])
+    await model.exec(`
+      insert into teacher(id,auth_id,email,name,approval_status) values
+        ('${teacher}','${id(11)}','a@example.invalid','A','approved'),
+        ('${id(2)}','${id(12)}','b@example.invalid','B','approved');
+      insert into dev_compare_history(teacher_id,fn_id,fn_label) values ('${id(2)}','B','B');
+      set role authenticated;
+      set request.jwt.claims='{"sub":"${id(11)}"}';
+      insert into dev_compare_history(teacher_id,fn_id,fn_label) values ('${teacher}','A','A');
+      update dev_compare_history set note='mine';
+    `)
+    expect((await model.query('select fn_id,note from dev_compare_history')).rows).toEqual([{fn_id:'A',note:'mine'}])
+    await expect(model.exec(`update dev_compare_history set teacher_id='${id(2)}'`)).rejects.toMatchObject({code:'42501'})
+    expect((await model.query('delete from dev_compare_history returning fn_id')).rows).toEqual([{fn_id:'A'}])
+    await model.exec('reset role')
+    expect((await model.query('select fn_id,note from dev_compare_history')).rows).toEqual([{fn_id:'B',note:''}])
+  }finally{await model.close()}
+},60000)

@@ -1,5 +1,15 @@
 -- Permissions only. Homework decisions and transaction boundaries live in the server app.
 begin;
+do $$
+begin
+  if exists (select from pg_class where oid in (
+      'public.course_homework_sheet'::regclass, 'public.course_homework_notice'::regclass, 'public.course_activity'::regclass)
+      and not relrowsecurity)
+    or exists (select from pg_roles where rolname='edunote_app'
+      and (rolsuper or rolbypassrls or rolcreaterole or rolcreatedb)) then
+    raise exception 'Unsafe application role or missing row security';
+  end if;
+end $$;
 grant select (id, week_id, student_id, submitted, checks, revision, completed, remaining),
   insert (week_id, student_id, submitted, completed, remaining),
   update (submitted, completed, remaining, checks, revision)

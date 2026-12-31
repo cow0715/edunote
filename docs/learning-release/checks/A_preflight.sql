@@ -8,7 +8,21 @@ WITH expected(v,n) AS (VALUES
  ('20261230170000','vocab_legacy_columns'),('20261230171000','homework_app_access'),
  ('20261230172000','learning_app_access'),('20261230173000','learning_client_permissions'),
  ('20261230174000','learning_app_cutover')),
-history AS (
+-- Pin the complete pre-release ledger, excluding only the five reserved
+-- versions. Same-name aliases, mixed profiles and extra rows must stop.
+baseline AS (
+ SELECT encode(sha256(convert_to(string_agg(version||':'||coalesce(name,'-'),',' ORDER BY version),'UTF8')),'hex') AS digest
+ FROM supabase_migrations.schema_migrations WHERE version NOT IN (SELECT v FROM expected)
+), profile AS (
+ SELECT CASE
+   WHEN digest='eddcac57c0385b70241a2893ef82e14e49ffbe4a17894c4fdfc82f4918673cba'
+     AND to_regclass('public.exam_question_choice') IS NULL AND to_regclass('public.mock_exam_question_tag') IS NULL
+     THEN 'dashboard_89'
+   WHEN digest='b180e85168b1bd7814386c19225e5467792ed23b2be4793c98a4e1c69d2a37a0'
+     AND to_regclass('public.exam_question_choice') IS NOT NULL AND to_regclass('public.mock_exam_question_tag') IS NOT NULL
+     THEN 'main_158'
+ END AS source_profile FROM baseline
+), history AS (
  SELECT count(m.version) AS recorded, count(m.version) FILTER (WHERE m.name=e.n) AS exact
  FROM expected e LEFT JOIN supabase_migrations.schema_migrations m ON m.version=e.v
 ), objects AS (
@@ -26,9 +40,10 @@ history AS (
  ('public.student_vocab_answer'::regclass,'retake_is_correct','boolean'::regtype),
  ('public.week_score'::regclass,'vocab_retake_correct','integer'::regtype))) AS vocabulary
 )
-SELECT recorded,exact,prepared,legacy,vocabulary,qr IS NOT NULL AS qr_exists,
- CASE WHEN (SELECT count(*) FROM supabase_migrations.schema_migrations WHERE
-      (version,name) IN (('20261230140000','retire_online_first_exam'),('20261230160000','question_answer_notice')))<>2
+SELECT source_profile,recorded,exact,prepared,legacy,vocabulary,qr IS NOT NULL AS qr_exists,
+ CASE WHEN source_profile IS NULL
+      OR (SELECT count(*) FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r')
+         <> CASE source_profile WHEN 'dashboard_89' THEN 94 ELSE 96 END
       OR NOT EXISTS (SELECT FROM pg_attribute WHERE attrelid='public.course_notice_hold'::regclass
         AND attname='answer_version' AND atttypid='timestamptz'::regtype AND NOT attisdropped)
       THEN 'STOP_RECONCILE'
@@ -48,6 +63,18 @@ SELECT recorded,exact,prepared,legacy,vocabulary,qr IS NOT NULL AS qr_exists,
     AND relname IN ('course_online_attempt','course_online_vocab','course_online_notice')
     AND (has_any_column_privilege('edunote_app',oid,'INSERT,UPDATE')
       OR has_table_privilege('edunote_app',oid,'DELETE')))
+  AND NOT exists (
+    select from pg_class c where c.relnamespace='public'::regnamespace
+      and c.relname in ('prompts','dev_compare_history')
+      and (not c.relrowsecurity
+        or has_any_column_privilege('anon',c.oid,'SELECT,INSERT,UPDATE,REFERENCES')
+        or has_table_privilege('anon',c.oid,'DELETE,TRUNCATE,TRIGGER')
+        or has_table_privilege('authenticated',c.oid,'TRUNCATE,REFERENCES,TRIGGER')
+        or (c.relname='prompts' and has_table_privilege('authenticated',c.oid,'DELETE'))
+        or not exists (select from pg_policies p where p.schemaname='public' and p.tablename=c.relname
+          and p.policyname='learning_client_limit' and p.permissive='RESTRICTIVE'
+          and p.cmd='ALL' and 'authenticated'=any(p.roles)))
+  )
   AND has_function_privilege('edunote_app',qr,'EXECUTE')
   AND NOT has_function_privilege('anon',qr,'EXECUTE')
   AND NOT has_function_privilege('authenticated',qr,'EXECUTE')
@@ -55,7 +82,7 @@ SELECT recorded,exact,prepared,legacy,vocabulary,qr IS NOT NULL AS qr_exists,
   AND EXISTS(SELECT FROM pg_proc p WHERE p.oid=qr AND p.prosecdef AND p.proowner<>'edunote_app'::regrole
     AND 'search_path=""'=ANY(p.proconfig))
  THEN 'CUTOVER' ELSE 'STOP_RECONCILE' END AS transition_state
- FROM history CROSS JOIN objects;
+ FROM history CROSS JOIN objects CROSS JOIN profile;
 SELECT rolname, rolsuper, rolbypassrls, rolcreaterole, rolcreatedb, rolcanlogin
 FROM pg_roles WHERE rolname IN ('anon','authenticated','service_role','edunote_app') ORDER BY rolname;
 SELECT pg_get_userbyid(roleid) AS inherited_role, pg_get_userbyid(member) AS member_role

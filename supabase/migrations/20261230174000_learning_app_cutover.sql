@@ -4,7 +4,19 @@ begin;
 -- Stop before retiring legacy writers when the preparation steps were missed.
 do $$
 begin
-  if not has_column_privilege('edunote_app','public.course_homework_sheet','completed','UPDATE')
+  if exists (
+    select from pg_class c where c.relnamespace='public'::regnamespace
+      and c.relname in ('prompts','dev_compare_history')
+      and (not c.relrowsecurity
+        or has_any_column_privilege('anon',c.oid,'SELECT,INSERT,UPDATE,REFERENCES')
+        or has_table_privilege('anon',c.oid,'DELETE,TRUNCATE,TRIGGER')
+        or has_table_privilege('authenticated',c.oid,'TRUNCATE,REFERENCES,TRIGGER')
+        or (c.relname='prompts' and has_table_privilege('authenticated',c.oid,'DELETE'))
+        or not exists (select from pg_policies p where p.schemaname='public' and p.tablename=c.relname
+          and p.policyname='learning_client_limit' and p.permissive='RESTRICTIVE'
+          and p.cmd='ALL' and 'authenticated'=any(p.roles)))
+  )
+    or not has_column_privilege('edunote_app','public.course_homework_sheet','completed','UPDATE')
     or not exists (select 1 from information_schema.columns where table_schema='public'
       and table_name='course_notice_hold' and column_name='answer_version' and data_type='timestamp with time zone')
     or not has_column_privilege('edunote_app','public.course_attempt','answers','INSERT')

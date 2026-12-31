@@ -3,6 +3,16 @@ begin;
 -- shared links and photo receipts before changing any learning permissions.
 do $$
 begin
+  if exists (select from pg_attribute a join (values
+    ('public.vocab_word'::regclass,'example_sentence','text'::regtype),
+    ('public.vocab_word'::regclass,'example_translation','text'::regtype),
+    ('public.student_vocab_answer'::regclass,'retake_answer','text'::regtype),
+    ('public.student_vocab_answer'::regclass,'retake_is_correct','boolean'::regtype),
+    ('public.week_score'::regclass,'vocab_retake_correct','integer'::regtype)
+  ) v(tbl,col,typ) on a.attrelid=v.tbl and a.attname=v.col
+  where not a.attisdropped and a.atttypid<>v.typ) then
+    raise exception 'Incompatible vocabulary column type';
+  end if;
   if not exists (select 1 from pg_attribute where attrelid='public.student'::regclass
       and attname='share_token' and atttypid='uuid'::regtype and not attisdropped)
     or not exists (select 1 from pg_attribute where attrelid='public.exam_photo_job_item'::regclass

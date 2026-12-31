@@ -219,9 +219,15 @@ WITH summary AS (
  encode(sha256(convert_to(coalesce(string_agg(h,'' ORDER BY h COLLATE "C"),''),'UTF8')),'hex') AS fingerprint
  FROM (SELECT encode(sha256(convert_to((to_jsonb(r))::text,'UTF8')),'hex') AS h FROM public."exam_question" AS r) AS x
  UNION ALL
- SELECT 'exam_question_choice' AS table_name,count(*) AS row_count,
+ SELECT 'exam_question_choice' AS table_name, x.row_count, x.fingerprint
+ FROM XMLTABLE('/table/row' PASSING CASE WHEN to_regclass('public.exam_question_choice') IS NULL
+   THEN xmlparse(document '<table/>')
+   ELSE query_to_xml($snapshot$
+ SELECT count(*) AS row_count,
  encode(sha256(convert_to(coalesce(string_agg(h,'' ORDER BY h COLLATE "C"),''),'UTF8')),'hex') AS fingerprint
  FROM (SELECT encode(sha256(convert_to((to_jsonb(r))::text,'UTF8')),'hex') AS h FROM public."exam_question_choice" AS r) AS x
+   $snapshot$,false,false,'') END
+   COLUMNS row_count bigint, fingerprint text) x
  UNION ALL
  SELECT 'exam_question_tag' AS table_name,count(*) AS row_count,
  encode(sha256(convert_to(coalesce(string_agg(h,'' ORDER BY h COLLATE "C"),''),'UTF8')),'hex') AS fingerprint
@@ -283,9 +289,15 @@ WITH summary AS (
  encode(sha256(convert_to(coalesce(string_agg(h,'' ORDER BY h COLLATE "C"),''),'UTF8')),'hex') AS fingerprint
  FROM (SELECT encode(sha256(convert_to((to_jsonb(r))::text,'UTF8')),'hex') AS h FROM public."mock_exam_question" AS r) AS x
  UNION ALL
- SELECT 'mock_exam_question_tag' AS table_name,count(*) AS row_count,
+ SELECT 'mock_exam_question_tag' AS table_name, x.row_count, x.fingerprint
+ FROM XMLTABLE('/table/row' PASSING CASE WHEN to_regclass('public.mock_exam_question_tag') IS NULL
+   THEN xmlparse(document '<table/>')
+   ELSE query_to_xml($snapshot$
+ SELECT count(*) AS row_count,
  encode(sha256(convert_to(coalesce(string_agg(h,'' ORDER BY h COLLATE "C"),''),'UTF8')),'hex') AS fingerprint
  FROM (SELECT encode(sha256(convert_to((to_jsonb(r))::text,'UTF8')),'hex') AS h FROM public."mock_exam_question_tag" AS r) AS x
+   $snapshot$,false,false,'') END
+   COLUMNS row_count bigint, fingerprint text) x
  UNION ALL
  SELECT 'mock_exam_report' AS table_name,count(*) AS row_count,
  encode(sha256(convert_to(coalesce(string_agg(h,'' ORDER BY h COLLATE "C"),''),'UTF8')),'hex') AS fingerprint

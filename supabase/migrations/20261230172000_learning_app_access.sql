@@ -1,5 +1,15 @@
 -- Prepare access for the scoped server transaction role. No client or service-role grants.
 begin;
+do $$
+begin
+  if exists (select from pg_class where oid in (
+      'public.course_attempt'::regclass, 'public.course_notice_hold'::regclass, 'public.course_vocab_retry_notice'::regclass)
+      and not relrowsecurity)
+    or exists (select from pg_roles where rolname='edunote_app'
+      and (rolsuper or rolbypassrls or rolcreaterole or rolcreatedb)) then
+    raise exception 'Unsafe application role or missing row security';
+  end if;
+end $$;
 grant insert (exam_id,student_id,answers),update (retry_notice,retry_message_id) on public.course_attempt to edunote_app;
 grant select (id,student_id,week_id,kind,state,staff_note,updated_at),insert (url),update (state,staff_note,updated_at)
   on public.course_activity to edunote_app;

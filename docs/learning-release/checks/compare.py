@@ -18,15 +18,19 @@ def read(path):
             result[table] = count, row['fingerprint']
     return result
 
-if len(sys.argv) != 3:
-    sys.exit("python3 checks/compare.py before.csv after.csv")
+if len(sys.argv) != 3 and not (len(sys.argv) == 4 and sys.argv[3] == 'dashboard_89'):
+    sys.exit("python3 checks/compare.py before.csv after.csv [dashboard_89]")
 expected = set(re.findall(r"SELECT '([a-z0-9_]+)' AS table_name", Path(__file__).with_name('B_snapshot.sql').read_text(encoding='utf8')))
-before, after = map(read, sys.argv[1:])
-if len(expected) != 96 or set(before) != expected or set(after) != expected:
+before, after = map(read, sys.argv[1:3])
+if len(expected) != 96:
+    sys.exit("STOP 잘못된 기준 목록")
+if len(sys.argv) == 4 and sys.argv[3] == 'dashboard_89':
+    expected -= {'exam_question_choice', 'mock_exam_question_tag'}
+if set(before) != expected or set(after) != expected:
     sys.exit("STOP 대상 테이블 누락 또는 추가")
 changed = sorted(t for t in expected if before[t] != after[t])
 if changed:
     for t in changed:
         print(t, before[t][0], '->', after[t][0], '내용 변경' if before[t][1]!=after[t][1] else '')
     sys.exit("STOP 불일치 발생")
-print("PASS 96개 테이블 행 수 및 내용 요약값 일치")
+print(f"PASS {len(expected)}개 테이블 행 수 및 내용 요약값 일치")
