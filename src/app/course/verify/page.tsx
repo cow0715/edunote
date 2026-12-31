@@ -1,3 +1,4 @@
+import { contactTransition } from '@/lib/services/course-identity'
 import {courseSmsEnabled} from '@/lib/course-channel-policy'
 import {allowedCourseRecipient} from '@/lib/course-delivery-guard'
 import {portalRequest} from '@/lib/portal-request'
@@ -28,7 +29,7 @@ async function submit(destination:string,_:string,f:FormData){
   if(f.get('op')==='send'){
     if(!smsReleased())return '문자 발송 준비 중입니다. 담당 강사에게 문의해 주세요.'
     const code=newOtp()
-    const res=await db.rpc('course_contact_step',{...ctx,p_op:'send',p_code:otpDigest(ctx.p_token,code)})
+    const res=await contactTransition(db,{...ctx,p_op:'send',p_code:otpDigest(ctx.p_token,code)})
     if(res.data?.status==='limited')return '재요청은 60초 간격으로 시간당 5회까지 가능해요.'
     if(res.error||res.data?.status!=='ready')return '요청할 수 없어요. 처음 받은 링크를 다시 열어 주세요.'
     const [receipt]=allowedCourseRecipient(res.data.to)?await sendMessages([{studentId:'',studentName:'',recipientLabel:'인증',phone:res.data.to,
@@ -42,7 +43,7 @@ async function submit(destination:string,_:string,f:FormData){
   const code=String(f.get('code')??'').trim()
   if(!/^\d{6}$/.test(code))return '인증번호 6자리를 확인해 주세요.'
   const guardian=courseToken()
-  const {data,error}=await db.rpc('course_contact_step',{...ctx,p_op:'verify',p_code:otpDigest(ctx.p_token,code),p_guardian:hashToken(guardian)})
+  const {data,error}=await contactTransition(db,{...ctx,p_op:'verify',p_code:otpDigest(ctx.p_token,code),p_guardian:hashToken(guardian)})
   if(data?.status==='wrong')return data.left?'인증번호가 달라요. '+data.left+'회 남았습니다.':'입력 횟수를 초과했어요. 처음 받은 링크를 다시 열어 주세요.'
   if(error||data?.status!=='linked')return '인증이 만료됐거나 정보가 변경됐어요. 처음 받은 링크를 다시 열어 주세요.'
   const jar=await cookies()
@@ -60,7 +61,7 @@ export default async function VerifyPage({searchParams}:{searchParams:Promise<{n
   if(!courseSmsEnabled())return <main className="learner-app mx-auto max-w-[430px] px-5 py-12">처음 받은 가입 링크를 다시 열고 카카오계정 전화번호 제공에 동의해 주세요. 번호가 다르면 담당 선생님께 문의해 주세요.</main>
   const destination=readNotice((await searchParams).notice)?.value??''
   const ctx=courseSmsEnabled()?await context():null
-  const result=ctx?await createServiceClient().rpc('course_contact_step',{...ctx,p_op:'info'}):null
+  const result=ctx?await contactTransition(createServiceClient(),{...ctx,p_op:'info'}):null
   const info=result?.data
   return <main className="learner-app mx-auto grid max-w-[430px] gap-6 px-5 py-12">
     <header className="grid gap-3">

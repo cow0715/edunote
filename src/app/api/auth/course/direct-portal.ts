@@ -1,3 +1,4 @@
+import { portalDecision, studentLifetime } from '@/lib/services/course-identity'
 import {runLessonNotices} from '@/lib/lesson-notices'
 import { after, NextResponse } from 'next/server'
 import { loginAndScan } from '@/lib/services/course-roster'
@@ -44,16 +45,16 @@ export async function finishDirectPortal(
     status = data
   }
   // An unlinked roster student can connect even when the class has stopped admitting new students.
-  if (qr && status === 'consent' && !linking) return reconnect('1')
-  if (qr && status === 'mismatch') return reconnect('mismatch')
-  if (status === 'consent' && !linking) return back('connect')
-  if (status !== 'linked') return back('mismatch')
+  const decision = portalDecision(role, !!qr, linking, status)
+  if (decision === 'qr-connect') return reconnect('1')
+  if (decision === 'qr-mismatch') return reconnect('mismatch')
+  if (decision !== 'linked') return back(decision)
   if (qr) {
     if (!attendance) return back('retry')
     await saveArrival(qr, value, processArrival(attendance))
   }
   if(role==='student'&&linking)after(async()=>runLessonNotices(String(kakaoId)).catch(()=>console.error('Guardian notice unavailable')))
-  const ttl = role === 'parent' ? parentLifetime : 7 * 86400
+  const ttl = role === 'parent' ? parentLifetime : studentLifetime
   const jar = await cookies()
   jar.set(role === 'parent' ? parentCookie : sessionCookie, value, { ...cookieOptions, maxAge: ttl })
   const home = new URL(backPath, callback)

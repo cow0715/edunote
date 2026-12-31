@@ -1,3 +1,4 @@
+import { challengeLifetime, contactTransition, inviteOutcome, startCourseSession, studentLifetime } from '@/lib/services/course-identity'
 import {directPortalEnabled} from '@/lib/direct-portal'
 import { finishClassSignup } from '../class-signup'
 import { classSignupCookie, classSignupPath, classSignupToken } from '@/lib/course-class-signup'
@@ -154,13 +155,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ step
       const matches=guardian==='mother'?phone===mother:guardian==='father'?phone===father:phone===mother||phone===father
       if (!matches) return back('?login=mismatch')
     }
-    const link=await db.rpc('course_contact_step',{p_op:'start',p_token:hashToken(challenge),
+    const link=await contactTransition(db,{p_op:'start',p_token:hashToken(challenge),
       p_relation:guardian==='mother'||guardian==='father'?guardian:'parent',p_student:found.student.id,
       p_kakao:String(id),p_phone:phone,p_share:share,p_guardian:hashToken(value)})
     if(link.error)return back('?login=retry')
     if(link.data?.status==='challenge'){
       if (!courseSmsEnabled()) return back('?login=mismatch')
-      jar.set('course_verify',challenge,{...cookieOptions,maxAge:900})
+      jar.set('course_verify',challenge,{...cookieOptions,maxAge:challengeLifetime})
       return NextResponse.redirect(new URL(resume('/course/verify'),callback))
     }
     if(link.data?.status!=='linked')return back(link.data?.status==='choose'?'?login=choose':'?login=mismatch')
@@ -173,32 +174,31 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ step
     return back('')
   }
   const value=courseToken()
-  // The RPC updates stored phone consent only when p_student_login is true.
+  // Only a student invitation may modify stored phone consent.
   const join=role==='student'&&/^[a-zA-Z0-9_-]{32}$/.test(share??'')
-  const studentLogin = join
-  const phone = studentLogin ? koreanKakaoMobile(kakao_account?.phone_number) : null
+  const phone = join ? koreanKakaoMobile(kakao_account?.phone_number) : null
   if(join&&!phone&&!courseSmsEnabled())return NextResponse.redirect(new URL(resume('/course?login=phone'),callback))
-  const { error } = await createServiceClient().rpc('save_course_kakao_login', {
-    p_token_hash: hashToken(value), p_kakao_id: String(id), p_student_login: studentLogin, p_phone: phone,
-  })
+  const session = hashToken(value)
+  const invite = join ? { hash: hashToken(share), phone } : null
+  const signup = await startCourseSession(createServiceClient(), session, String(id), invite)
+  const { error } = signup
   if (error?.code === 'PGRST202') return new NextResponse('학생 가입 설정을 준비 중입니다. 담당 강사에게 문의해 주세요.',{status:503})
   if(error) return new NextResponse('학생 로그인 저장 실패',{status:503})
-  if(courseSmsEnabled())jar.set(sessionCookie,value,{...cookieOptions,maxAge:7*86400})
-  if(join){
-    const result=await createServiceClient().rpc('claim_student_phone_invite',{p_session:hashToken(value),p_invite:'phone:'+hashToken(share)})
-    if(courseSmsEnabled()&&!result.error&&(result.data==='mismatch'||(!phone&&result.data==='phone_required'))){
+  if(courseSmsEnabled())jar.set(sessionCookie,value,{...cookieOptions,maxAge:studentLifetime})
+  if(invite){
+    const next=inviteOutcome(signup.data,phone,courseSmsEnabled())
+    if(next==='challenge'){
       const challenge=courseToken()
-      const verification=await createServiceClient().rpc('course_contact_step',{p_op:'start',p_token:hashToken(challenge),
-        p_relation:'student',p_session:hashToken(value),p_invite:'phone:'+hashToken(share)})
+      const verification=await contactTransition(createServiceClient(),{p_op:'start',p_token:hashToken(challenge),
+        p_relation:'student',p_session:session,p_invite:'phone:'+invite.hash})
       if(!verification.error&&verification.data?.status==='challenge'){
-        jar.set('course_verify',challenge,{...cookieOptions,maxAge:900})
+        jar.set('course_verify',challenge,{...cookieOptions,maxAge:challengeLifetime})
         return NextResponse.redirect(new URL(resume('/course/verify'),callback))
       }
     }
-    if(result.error)return NextResponse.redirect(new URL(resume('/course?login=retry'),callback))
-    if(result.data==='mismatch')return NextResponse.redirect(new URL(resume('/course?login=mismatch'),callback))
+    if(signup.data==='mismatch')return NextResponse.redirect(new URL(resume('/course?login=mismatch'),callback))
     jar.delete('course_join_retry')
-    if(result.data!=='linked'){
+    if(next!=='linked'){
       // The claim RPC also returns invalid for reused/replaced links and conflicts.
       const {data:member}=await createServiceClient().from('course_membership')
         .select('invite_expires').eq('invite_hash','phone:'+hashToken(share)).maybeSingle()
@@ -206,7 +206,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ step
       return NextResponse.redirect(new URL(expired?'/course?login=expired':'/course?login=invite',callback))
     }
   }
-  if(!courseSmsEnabled())jar.set(sessionCookie,value,{...cookieOptions,maxAge:7*86400})
+  if(!courseSmsEnabled())jar.set(sessionCookie,value,{...cookieOptions,maxAge:studentLifetime})
   const home=site==='admin'?'/course/manage?role=assistant':site==='student'?backPath:'/course'
   return NextResponse.redirect(new URL(resume(home),callback))
 }

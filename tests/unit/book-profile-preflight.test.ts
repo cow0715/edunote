@@ -92,7 +92,7 @@ describe('free whole-file preflight and pinned source snapshots',()=>{
    expect(plan?.ambiguous_units).toHaveLength(4)
  })
  it('requires an exact representative set and current approval for bulk processing of uncertain layouts', async () => {
-   const plan = { mapping_review: true, pilot_keys: ['unit-3', 'unit-7'] }
+   const plan = { version: 'jugis-two-column-v1', unit_count: 7, snapshot_hash: 'a'.repeat(64), mapping_review: true, pilot_keys: ['unit-3', 'unit-7'] }
    const rpc = vi.fn()
    const db = { rpc } as unknown as SupabaseClient
    const job = { id: 'job', lease_token: 'token', target_id: 'document', teacher_id: 'teacher' } as Parameters<typeof saveBookProfilePlan>[1]
@@ -138,7 +138,8 @@ describe('free whole-file preflight and pinned source snapshots',()=>{
  it('distinguishes a durable scheduling barrier from a quality hold',async()=>{
    const rpc=vi.fn().mockResolvedValueOnce({data:{waiting:true}}).mockResolvedValueOnce({data:{phase:'held',reason:'parser changed'}})
    const db={rpc} as unknown as SupabaseClient,job={id:'job',lease_token:'token'} as Parameters<typeof saveBookProfilePlan>[1]
-   await expect(saveBookProfilePlan(db,job,{})).rejects.toBeInstanceOf(PdfBundleDeferred)
-   await expect(saveBookProfilePlan(db,job,{})).rejects.toThrow('parser changed')
+   const plan={ version:'jugis-two-column-v1',snapshot_hash:'b'.repeat(64),pilot_keys:['unit-1'],unit_count:1 }
+   await expect(saveBookProfilePlan(db,job,plan)).rejects.toBeInstanceOf(PdfBundleDeferred)
+   await expect(saveBookProfilePlan(db,job,plan)).rejects.toThrow('parser changed')
  })
 })

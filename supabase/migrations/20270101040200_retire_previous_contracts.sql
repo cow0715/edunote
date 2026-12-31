@@ -1,0 +1,17 @@
+set local lock_timeout='3s';
+drop function public.book_pdf_batch_prepare_before_unit_guard(uuid, uuid, jsonb);
+drop function public.book_pdf_batch_prepare_before_call_cap(uuid, uuid, jsonb);
+drop function public.book_pdf_cost_summary_pre_pilot_review(uuid, uuid);
+drop function public.book_pdf_cost_summary_before_unit_guard(uuid, uuid);
+drop function public.book_pdf_cost_summary_before_call_cap(uuid, uuid);
+drop function public.book_pdf_cost_summary_file(uuid, uuid);
+drop function public.book_pdf_classify(uuid, uuid, integer, text, integer, text);
+drop function public.book_pdf_reserve(uuid, text, text, integer, text);
+drop function public.book_pdf_catalog_title(text, integer, text);
+drop function public.book_pdf_cost_quality(uuid, uuid, text, text);
+drop function public.book_pdf_profile_plan(uuid, uuid, jsonb);
+drop function public.book_pdf_publish(uuid, uuid, integer, jsonb, jsonb, jsonb);
+drop function public.book_pdf_stage(uuid, uuid, text, jsonb, jsonb, jsonb, jsonb);
+drop function public.claim_student_phone_invite(text, text);
+drop function public.save_course_kakao_login(text, text, boolean, text);
+notify pgrst, 'reload schema';

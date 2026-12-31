@@ -1,6 +1,7 @@
 import { SaveError } from '@/lib/db/errors'
 import type { OperationStep } from '@/lib/operational-diagnostics'
 import { alreadyReported, reportOperationalFailure, reportServiceFailure } from '@/lib/report-operational-failure'
+import { bookTitle } from '@/lib/book-pdf/catalog'
 import { listBookBundles } from '@/lib/book-pdf/bundle-queries'
 import { createHash, randomUUID } from 'node:crypto'
 import { ok, err } from '@/lib/api'
@@ -79,7 +80,7 @@ export async function POST(request: Request) {
         const bytes = Buffer.from(await download.data.arrayBuffer())
         if (!bytes.subarray(0, 1024).includes(Buffer.from('%PDF-'))) throw new SaveError('올바른 PDF 파일이 아닙니다.')
         stage = 'bundle-reserve'
-        const reserved = await db.rpc('book_pdf_reserve', { p_teacher: teacher, p_hash: createHash('sha256').update(bytes).digest('hex'), p_code: file.bookCode, p_year: file.academicYear, p_volume: file.volume })
+        const reserved = await db.rpc('book_pdf_reserve', { p_teacher: teacher, p_hash: createHash('sha256').update(bytes).digest('hex'), p_title: bookTitle(file.bookCode,file.academicYear,file.volume), p_code: file.bookCode, p_year: file.academicYear, p_volume: file.volume })
         if (reserved.error || !reserved.data) throw reserved.error ?? new Error('교재 예약 실패')
         document = reserved.data as BookDocument
         if (document.book_code !== file.bookCode || document.volume !== file.volume || document.academic_year !== file.academicYear) throw new SaveError('동일 파일의 기존 교재 분류가 다릅니다. 기존 자료에서 분류를 확인해주세요.')

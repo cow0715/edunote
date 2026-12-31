@@ -7,6 +7,7 @@ import type { PdfImportJob } from '../pdf-import/types'
 import { inventoryBook } from './inventory'
 import { bookPageSlice, readBookPages } from './pdf'
 import { bookFingerprint, bookProofMatches, bookSourceFingerprint } from './proof'
+import { stageComplete } from './write-policy'
 import { publishVerifiedBook } from './publish'
 import type { BookDocument, BookDraftUnit } from './types'
 import { processNativeBookUnit, type NativeBookResult } from './native-pipeline'
@@ -28,7 +29,7 @@ export async function importBookPdf(client: SupabaseClient, job: PdfImportJob, b
   const resume = bookResume(job.payload)
   async function stage(unit: NativeBookResult | null, unitKey: string | null) {
     const { error } = await client.rpc('book_pdf_stage', { p_job_id: job.id, p_token: job.lease_token,
-      p_unit_key: unitKey, p_extraction: unit?.extraction ?? null, p_validation: unit?.validation ?? null, p_verification: unit?.verification ?? null,
+      p_complete: stageComplete(unit, unitKey), p_unit_key: unitKey, p_extraction: unit?.extraction ?? null, p_validation: unit?.validation ?? null, p_verification: unit?.verification ?? null,
       p_enrichment: unit?.enrichment ?? null })
     if (error) throw new Error(error.message)
   }

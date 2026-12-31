@@ -5,7 +5,7 @@ import { GET } from '@/app/api/auth/course/[step]/route'
 import { proxy } from '@/proxy'
 
 const ctx=vi.hoisted(()=>({
-  jar:new Map<string,string>(), fetch:vi.fn(), rpc:vi.fn(), from:vi.fn(), getUser:vi.fn(),
+  jar:new Map<string,string>(), fetch:vi.fn(), insert:vi.fn(), rpc:vi.fn(), from:vi.fn(), getUser:vi.fn(),
   pending:new Map<string,string>(), issue:vi.fn(),
 }))
 vi.mock('server-only',()=>({}))
@@ -41,6 +41,7 @@ beforeEach(()=>{
   vi.stubGlobal('fetch',ctx.fetch)
   ctx.issue.mockResolvedValue({error:null})
   ctx.from.mockImplementation((table:string)=>{
+    if(table==='course_session')return {insert:ctx.insert}
     if(table==='homepage_ask_session')return {
       insert:ctx.issue,delete:()=>({lte:async()=>({error:null}),eq:async()=>({error:null})}),
     }
@@ -125,10 +126,10 @@ it('keeps a course login and two question tabs independent, including cancellati
   expect(ctx.issue).toHaveBeenCalledTimes(1)
   expect(ctx.jar.get('course_oauth_state')).toBe(saved)
   expect(ctx.rpc).not.toHaveBeenCalled()
-  ctx.rpc.mockResolvedValueOnce({error:null})
+  ctx.insert.mockResolvedValueOnce({error:null})
   success()
   await finish('course-state')
-  expect(ctx.rpc).toHaveBeenCalledWith('save_course_kakao_login',expect.objectContaining({p_student_login:false,p_phone:null}))
+  expect(ctx.insert).toHaveBeenCalledWith(expect.objectContaining({token_hash:expect.any(String),kakao_id:expect.any(String),expires_at:expect.any(String)}))
 })
 it('does not consume an unrelated state on malformed callbacks or accept a forged return view',async()=>{
   const state=await begin('write')

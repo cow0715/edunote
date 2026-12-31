@@ -1,7 +1,7 @@
 import { err, ok } from '@/lib/api'
 import { ownedBook } from '@/lib/book-pdf/server'
 import { bookClassificationSchema } from '@/lib/book-pdf/registration-schema'
-import { classificationConflict, sourceClassificationConflict } from '@/lib/book-pdf/catalog'
+import { bookTitle, classificationConflict, sourceClassificationConflict } from '@/lib/book-pdf/catalog'
 import { createServiceClient } from '@/lib/supabase/service'
 import { z } from 'zod'
 
@@ -15,7 +15,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     ?? sourceClassificationConflict({ book_code: p.bookCode, volume: p.volume }, auth.document!.manifest?.units?.flatMap((unit) => unit.questions) ?? [])
   if (conflict) return err(conflict, 422)
   const { data, error } = await createServiceClient().rpc('book_pdf_classify', { p_id: auth.document!.id, p_teacher: auth.teacherId,
-    p_revision: p.revision, p_code: p.bookCode, p_year: p.academicYear, p_volume: p.volume })
+    p_title: bookTitle(p.bookCode,p.academicYear,p.volume), p_revision: p.revision, p_code: p.bookCode, p_year: p.academicYear, p_volume: p.volume })
   if (error || !data) return err(error?.message || '자료 상태가 변경됐습니다. 새로고침해주세요.', 409)
   return ok({ ok: true })
 }
