@@ -18,7 +18,7 @@ it('guides a mock-only lesson through attendance, submission and closing without
     titles:['하프 1회'],parent:'비공개',legacyMock:[false],qr:true,paused:false,refresh:null}
   const people=Array.from({length:11},(_,i)=>({id:String(i),name:'수강생'+i,attendance:'present',note:null,homework:'',vocab:[],
     mock:[{title:'하프 1회',assigned:true,score:'12 / 24점' as string|null,retry:null,answers:[]}]}))
-  const guide=(mock:string,rows=people)=><LessonGuide {...props} rows={rows} policy={{mock,vocab:'closed',parent:'closed'}}/>
+  const guide=(mock:string,rows=people)=><LessonGuide waiting={0} showRoster={()=>{}} {...props} rows={rows} policy={{mock,vocab:'closed',parent:'closed'}}/>
   const {rerender}=render(guide('closed',[]))
   expect(screen.getByText('반 QR 보기').getAttribute('href')).toBe('/dashboard/c?qr=1')
   people[0].attendance=''
@@ -100,7 +100,7 @@ it('keeps the filter help toggle focused when opening and closing the inline exp
 it('describes the visible scores, retry status and attendance on the student controls',()=>{
   open()
   expect(screen.getByRole('button',{name:'학생 모의고사 상세',description:/0.*28점.*오답 복습률 50%/})).toBeTruthy()
-  expect(screen.getByRole('button',{name:'학생 단어 시험 상세',description:/2.*3.*재시험 대상/})).toBeTruthy()
+  expect(screen.getByRole('button',{name:'학생 단어 시험 상세',description:/재시험 대상.*첫 시험 2.*3/})).toBeTruthy()
   expect(screen.getByRole('button',{name:'학생 출결 수정',description:/지각/})).toBeTruthy()
 })
 
@@ -218,7 +218,7 @@ it('flags attendance outside the class roster without adding students to the que
   expect(screen.getByRole('button',{name:'전체 0'})).toBeTruthy()
   expect(screen.queryByRole('row')).toBeNull()
   expect(screen.queryByText(/눌러 상세 보기/)).toBeNull()
-  expect(screen.getByRole('link',{name:'모의고사 등록하기',description:'등록된 시험이 없습니다.'})).toBeTruthy()
+  expect(screen.queryByRole('link',{name:'모의고사 등록하기'})).toBeNull()
 })
 
 it('keeps the roster available while checking mock answers and switching to vocabulary on desktop',()=>{
@@ -239,6 +239,17 @@ it('keeps the roster available while checking mock answers and switching to voca
     expect(document.activeElement).toBe(vocab)
     expect(mutate).not.toHaveBeenCalled()
   } finally { vi.unstubAllGlobals() }
+})
+
+it('opens only the students who still need to submit from the lesson guide',()=>{
+  const rows=[{state:'pending',count:2,remaining:2,label:'2개 · 제출 전'},
+    {state:'done',count:2,remaining:0,label:'2개 완료'}] as const
+  render(<WeekOverview policy={null} titles={[]} classId="c" weekId="w" date="2020-01-01"
+    rows={rows.map((checklist,i)=>({checklist,homework:checklist.label,id:String(i),name:'학생'+i,attendance:'present',note:null,mock:[],vocab:[]}))}/>)
+  fireEvent.click(screen.getByRole('button',{name:'제출 전·보완 1명 보기'}))
+  expect(screen.getByRole('heading',{name:'숙제 제출 전·보완 · 1명'})).toBeTruthy()
+  expect(screen.queryByText('2개 완료')).toBeNull()
+  expect(window.location.search).toBe('?filter=6')
 })
 
 it('separates student submission from staff review on a past lesson without an exam',()=>{

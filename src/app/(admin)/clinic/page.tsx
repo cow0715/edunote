@@ -97,6 +97,11 @@ function findClinicDate(baseDate: string, direction: 1 | -1, activeWeekdays: Set
 type Panel = 'settings'|'assign'|'attendance'
 const titles = {settings:'운영 설정',assign:'학생 배정',attendance:'출석 관리'}
 const dayName = (day:ClinicWeekday)=>WEEKDAYS.find(d=>d.key===day)!.label
+function qrClock(time:string,offset:number){
+  const [hour,minute]=time.split(':').map(Number)
+  const minutes=Math.min(1439,Math.max(0,hour*60+minute+offset))
+  return [Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':')
+}
 const timeRange = (slot:ClinicSlot)=>formatTime(slot.starts_at)+' – '+formatTime(slot.ends_at)
 const choice = 'min-h-11 rounded-xl px-3 text-sm font-semibold transition-colors disabled:opacity-50 aria-pressed:bg-blue-600 aria-pressed:text-white bg-muted text-muted-foreground hover:bg-accent'
 const selectStyle = 'h-11 min-w-0 max-w-full rounded-xl border border-input bg-card px-3 text-sm font-semibold'
@@ -328,7 +333,13 @@ export default function ClinicPage() {
             {WEEKDAYS.find(day=>day.key===invalidTime.weekday)?.full} 시작 시각과 그보다 늦은 종료 시각을 입력하세요.
           </AlertMessage>}
               </fieldset>
-              <p className="text-sm leading-relaxed text-muted-foreground">기존 반별 고정 QR로 신청 학생만 출석할 수 있습니다. 시작 60분 전부터 종료 30분 후까지, 당일에만 가능합니다.</p>
+              <section className="grid gap-2 text-sm">
+                <h3 className="font-bold">반 QR 출석 가능 시간</h3>
+                <p className="text-muted-foreground">신청한 학생만 당일 시작 60분 전부터 종료 30분 후까지 출석할 수 있어요.</p>
+                {slotDrafts.filter(s=>s.is_active&&s.starts_at&&s.ends_at&&s.starts_at<s.ends_at).map(s=>
+                  <p key={s.weekday} className="flex justify-between tabular-nums"><span>{dayName(s.weekday)}</span>
+                    <b>{qrClock(s.starts_at,-60)} – {qrClock(s.ends_at,30)}</b></p>)}
+              </section>
             </>}
             {panel==='assign'&&<>
               {!active.length&&<Button variant="outline" onClick={()=>setPanel('settings')}>운영 요일 설정하기</Button>}

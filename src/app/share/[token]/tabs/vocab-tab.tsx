@@ -118,7 +118,7 @@ export function VocabTab({
         </p>
       </div>
 
-      {practice && <WordPractice key={JSON.stringify(filter)} items={filteredVocabItems} review={reviewByWord??{}} busy={deferredSearch!==filter.search}/>}
+
 
       {/* 검색 + 칩 */}
       <div className="flex flex-col gap-2.5">
@@ -164,7 +164,7 @@ export function VocabTab({
                 aria-pressed={active}
                 onClick={() => onFilterChange({ studyMode: mode.id })}
                 className={`${PRESS} min-h-11 rounded-full px-3 py-1.5 text-[12px] font-bold transition-colors`}
-                style={active ? { background: T.selected, color: T.onSelected } : { background: T.card, color: T.body2 }}
+                style={active ? { background: 'var(--share-blue-solid)', color: 'var(--share-on-solid)' } : { background: T.card, color: T.body2 }}
               >
                 {mode.label}
               </ActionControl>
@@ -197,7 +197,7 @@ export function VocabTab({
                 type="button"
                 onClick={onResetFilters}
                 disabled={countVocabFilters(filter) === 0}
-                className={`${PRESS} min-h-11 w-full rounded-[12px] text-[12px] font-bold text-white disabled:bg-[var(--share-disabled2)]`}
+                className={`${PRESS} min-h-11 w-full rounded-[12px] text-[12px] font-bold text-white disabled:bg-[var(--share-box)] disabled:text-[var(--share-body2)]`}
                 style={countVocabFilters(filter) === 0 ? undefined : { background: T.panel }}
               >
                 초기화
@@ -207,6 +207,7 @@ export function VocabTab({
         )}
       </Card>
 
+      {practice && <WordPractice key={JSON.stringify(filter)} items={filteredVocabItems} review={reviewByWord??{}} busy={deferredSearch!==filter.search}/>}
       {filteredVocabItems.length === 0 ? (
         <EmptyNote
           title={filter.studyMode === 'wrong_only' && !vocabStudyItems.some((item) => item.wrongAnswer || reviewByWord?.[item.word.id] !== undefined)

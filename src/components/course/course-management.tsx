@@ -146,7 +146,7 @@ export async function CourseManagement({params,embedded=false}:{params:CourseMan
       </section>}
     </TabsContent>
     <TabsContent forceMount className="data-[state=inactive]:hidden" value="history">
-      <section><h2 className="font-bold">확인할 기록</h2>{records.every(t=>t.kind==='question'&&t.state!=='confirmed')&&<ViewStatus>등록된 기록이 없습니다.</ViewStatus>}
+      <section><h2 className="font-bold">확인할 기록</h2>{records.every(t=>t.kind==='question'&&t.state!=='confirmed')&&<ViewStatus>아직 등록된 기록이 없어요.</ViewStatus>}
       {records.filter(t=>t.kind!=='question'||t.state==='confirmed').map(t=><details key={t.id}><summary className="min-h-11 content-center">{t.student_id?name(t.student_id):'전체'} · {t.title} {t.kind!=='makeup'&&' · '+({open:'대기',submitted:'제출',confirmed:'완료',revise:'보완 요청'} as Record<string,string>)[t.state]}</summary>
         {t.url&&<a href={t.url} className="inline-flex min-h-11 items-center underline" target="_blank" rel="noreferrer">자료 보기</a>}{t.kind!=='makeup'&&<p>{t.response}</p>}<p>{t.staff_note}</p>
       </details>)}</section></TabsContent>

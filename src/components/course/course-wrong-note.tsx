@@ -59,7 +59,7 @@ export function CourseNoteList({exams, periodId}: {exams: NoteExam[]; periodId?:
           {exam.practiceHref && <p className="mt-4 text-xs font-semibold text-[var(--share-body2)]">다시 풀어 맞히면 복습률에 반영돼요. 최초 점수는 그대로예요.</p>}
         </div>}
         {exam.practiceHref && exam.rows.length > 1 && <Link prefetch={false} scroll={false} href={exam.practiceHref}
-          className={`${PRESS} mt-1 flex min-h-12 items-center justify-center rounded-[14px] text-[14px] font-bold text-[var(--share-blue-deep)]`}>
+          className={`${PRESS} mt-1 flex min-h-11 items-center justify-center text-sm font-medium text-[var(--share-body2)] underline underline-offset-4`}>
           최초 오답 {exam.rows.length}개 연습하기
         </Link>}
         {!!exam.retry?.remaining.length && exam.retry.remaining.length<exam.rows.length && <ActionControl type="button" aria-pressed={remainingOnly===exam.id} onClick={()=>setRemainingOnly(remainingOnly===exam.id?null:exam.id)}

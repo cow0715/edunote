@@ -6,7 +6,7 @@ import { createClient } from '@supabase/supabase-js'
 import { POST } from '@/app/api/course/packages/[classId]/[weekId]/route'
 import { courseAction } from '@/app/course/actions'
 import ReviewPage from '@/app/course/review/[exam]/[seat]/page'
-import { CourseSummary } from '@/components/course/course-summary'
+import { CourseSummary,loadCourse,weeklyModel } from '@/components/course/course-summary'
 
 vi.mock('server-only',()=>({}))
 const gradePaperAnswers=vi.hoisted(()=>vi.fn(async (rows:{number:number;student_answer:string}[])=>
@@ -221,6 +221,19 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
     expect(hidden).not.toContain('하프 A형')
     expect(hidden).not.toContain('빈칸')
   })
+  it('마감된 배정 시험은 읽기 전용으로 표시하고 열기 전 시험은 숨긴다',async()=>{
+    tables.set('class',[{id:'class',class_type:'regular'}])
+    for(const table of ['class_period','course_activity','course_vocab_check'])tables.set(table,[])
+    tables.set('vocab_test',[{id:'v',week_id:'week',is_active:true,vocab_test_item:[{id:'v',test_number:1}]}])
+    tables.set('course_exam',['exam','other'].map(id=>({id,week_id:'week',title:id,items:[]})))
+    for(const mode of ['ended','closed']){
+      tables.set('week',[{...startedWeek,course_policy:{mock:mode,vocab:mode,parent:'closed'}}])
+      const course=await loadCourse('student')
+      const work=await weeklyModel(course!,'student',false,[],{attendance:[]})
+      expect(work?.tasks).toHaveLength(0)
+      expect(work?.states.get('week')).toEqual(mode==='ended'?['모의고사 · 미응시 · 입력 마감','단어시험 · 결과 입력 전 · 입력 마감']:[])
+    }
+  })
   it('홈은 이번 주 학생 과제만 집계하고 지난 미제출과 학부모 조회를 분리한다',async()=>{
     const date = (days:number)=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(Date.now()+days*86400000)
     tables.set('class',[{id:'class',class_type:'regular'}])
@@ -325,7 +338,7 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
       ]},
     }))
     expect(family).toMatch(/오늘 수업 · 3주차.*출석 완료.*등원 13:40/)
-    expect(family).toMatch(/지난 수업 · 숙제 1개 · 시험 1건.*2주차.*이전 모의고사.*1개 · 제출 전/)
+    expect(family).toMatch(/지난 수업 · 숙제 1개 · 미응시 1건.*2주차.*이전 모의고사.*1개 · 제출 전/)
     tables.set('course_exam',[])
     expect(family).not.toMatch(/4주차|결석|course\/task/)
 

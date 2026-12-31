@@ -11,6 +11,7 @@ it('counts individual items, independent reviews and unrecorded results separate
     {name:'모의고사',status:'input'},
   ] as const
   expect(pastSummary([...rows])).toBe('숙제 6개 · 시험 1건 · 오답 8문제 · 대기 1건')
+  expect(pastSummary([rows[0],rows[4],rows[3]],true)).toBe('숙제 3개 · 미응시 1건 · 결과 입력 전 1건')
   expect(examState(rows[3])).toBe('결과 입력 전')
   expect(examState(rows[4])).toBe('미응시')
   expect(pastSummary([{name:'단어시험',status:'review'},{name:'모의고사',status:'unpublished'}])).toBe('대기 2건')

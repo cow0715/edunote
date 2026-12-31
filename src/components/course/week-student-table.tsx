@@ -7,6 +7,7 @@ import { rosterAtDate } from '@/lib/week-roster'
 import { gradeCourseAttempt, type CourseItem } from '@/lib/course-exam'
 import type { QuizRound, SelfMark } from '@/lib/course-vocab-quiz'
 import { mockRetryProgress, type MockRound } from '@/lib/mock-retries'
+import { vocabProgress } from './vocab-history'
 import { WeekOverview } from './week-overview'
 import { labels, stage } from './week-vocab-status'
 
@@ -70,7 +71,8 @@ export async function WeekStudentTable({classId,weekId,date,exams,recipients,att
       const items=(row?.marked_items??[]) as (SelfMark & {number?:number})[]
       const rounds=(row?.online_rounds??[]) as QuizRound[]
       const state=stage(!!row,rounds,items)
-      return {title:test.title,active:test.is_active,score:row?items.filter(item=>!item.missed).length+' / '+items.length:null,
+      const final=row?vocabProgress({marks:items,rounds}):null
+      return {title:test.title,active:test.is_active,outcome:final?[final.label,final.score].filter(Boolean).join(' · '):undefined,score:row?items.filter(item=>!item.missed).length+' / '+items.length:null,
         state:row?labels[state]:!test.is_active?'종료':prior?'미배정':'미입력',retry:state==='retry'||state==='retryOpen',
         missed:items.flatMap((item,i)=>item.missed?[item.number??i+1]:[]),
         rounds:rounds.map(round=>({paper:!!round[0]?.paper,total:round.length,

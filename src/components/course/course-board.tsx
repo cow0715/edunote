@@ -288,7 +288,7 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
     </ActionControl>
   }
   const emptyNews=!feedback&&!notices.length&&!opened
-  if(emptyNews&&!onResources&&!direct)return null
+  if((emptyNews||status===0)&&!onResources&&!direct&&!opened)return null
   return <section aria-label="수업 소식" className={CARD_CLASS+' min-w-0 px-4 py-2 text-sm'}>
     {!emptyNews&&<><div className="flex items-center justify-between gap-3">
       <h2 className="flex items-center gap-2 text-[15px] font-extrabold"><Megaphone size={17} aria-hidden/>공지사항</h2>

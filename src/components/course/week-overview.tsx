@@ -26,7 +26,7 @@ import {LessonGuide} from './lesson-guide'
 export type Student = {
   id:string; assignedTasks?:boolean; historical?:boolean; token?:string; checklist?:import('./checklist-status').ChecklistStatus; homework:string; name:string; arrival?:Arrival; attendance:string; note:string|null
   mock:{title:string;assigned:boolean;score:string|null;retry:ReturnType<typeof mockRetryProgress>;answers:{answer:number;selected:number;type:string}[]}[]
-  vocab:{active?:boolean;title:string;score:string|null;state:string;retry:boolean;missed:number[]
+  vocab:{active?:boolean;title:string;outcome?:string;score:string|null;state:string;retry:boolean;missed:number[]
     rounds:{paper:boolean;total:number;correct:number;wrong:string[];pending:number}[]}[]
 }
 type Part='mock'|'vocab'|'attendance'
@@ -90,7 +90,7 @@ function Scores({row,part}:{row:Student;part:'mock'|'vocab'}){
   if(!row[part].length) return <ViewStatus>등록된 시험이 없습니다.</ViewStatus>
   if(part==='vocab') return <>{row.vocab.map((test,i)=><article className="grid min-w-0 gap-3 border-b border-[var(--share-line)] py-4 first:pt-0 last:border-0 [overflow-wrap:anywhere]" key={i}>
     <h3 className="font-semibold">{test.title}</h3>
-    <p>{test.score && '최초 점수 '+test.score+' · '}{test.state}</p>
+    <p>{test.outcome??(test.state==='미입력'?'결과 입력 전':test.state)}{test.score && ' · 첫 시험 '+test.score}</p>
     {!!test.missed.length&&<p>틀린 문항 · {test.missed.join(', ')}번</p>}
     {test.rounds.map((round,j)=><div key={j} className="border-t pt-2">
       <p>{round.paper?'첫 시험':j?'재시험 '+j+'회':'확인시험'} · {round.correct} / {round.total}{round.pending>0&&' · 확인 중 '+round.pending+'개'}</p>
@@ -100,7 +100,7 @@ function Scores({row,part}:{row:Student;part:'mock'|'vocab'}){
   return <>{row.mock.map((exam,i)=><article key={i} className="grid min-w-0 gap-3 border-b border-[var(--share-line)] py-4 first:pt-0 last:border-0 [overflow-wrap:anywhere]">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-semibold">{exam.title}</h3>
-      <p>{exam.score?<ScoreValue score={exam.score}/>:(exam.assigned?'미제출':'미배정')}</p>
+      <p>{exam.score?<ScoreValue score={exam.score}/>:(exam.assigned?'미응시':'미배정')}</p>
     </div>
     {exam.score&&<>
       <p className="text-muted-foreground">최초 오답 {exam.answers.filter(a=>a.selected!==a.answer).length}문항</p>
@@ -146,17 +146,17 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
   },[date,selectedRow,refresh])
   const base='/dashboard/'+classId+'/weeks/'+weekId
   const present=rows.filter(r=>['present','late'].includes(r.attendance)).length
-  const pending=(r:Student)=>!r.historical&&r.attendance!=='absent'&&((policy?.mock!=='off'&&r.mock.some(m=>m.assigned&&!m.score))||(policy?.vocab!=='off'&&r.vocab.some(v=>v.state==='미입력')))
+  const pending=(r:Student)=>!r.historical&&r.attendance!=='absent'&&((policy?.mock!=='off'&&r.mock.some(m=>m.assigned&&!m.score))||(policy?.vocab!=='off'&&r.vocab.some(v=>!v.score&&['미입력','응시 중'].includes(v.state))))
   const retries=(r:Student)=>r.vocab.filter(t=>t.retry).length
   const multiple=rows.some(r=>r.mock.length>1||r.vocab.length>1)
   const progress=new Map(rows.map(row=>[row,learningProgress(row,policy,date,now)]))
   const stages=['미제출','확인 중','보완 필요','학습 완료']
   const active=rows.filter(r=>!r.historical&&r.attendance!=='absent')
   const groups=[rows,rows.filter(pending),active.filter(r=>retries(r)),active.filter(r=>needsStaffReview(r.homework)),rows.filter(r=>r.attendance==='absent'),rows.filter(r=>!r.historical&&!r.attendance),
-    ...stages.map(stage=>rows.filter(r=>progress.get(r)?.state===stage)),
-    active.filter(r=>r.checklist?.state==='pending'||r.checklist?.state==='partial'||r.homework==='미제출')]
-  const labels=['전체','미입력','재시험','숙제 확인 필요','결석','출결 미기록',...stages,'숙제 제출 전·보완']
-  const openTasks=new Set([...groups[3],...groups[5],...groups.slice(6,9).flat()]).size
+    active.filter(r=>r.checklist?.state==='pending'||r.checklist?.state==='partial'||r.homework==='미제출'),
+    ...stages.map(stage=>rows.filter(r=>progress.get(r)?.state===stage))]
+  const labels=['전체','미입력','재시험','숙제 확인 필요','결석','출결 미기록','숙제 제출 전·보완',...stages]
+  const openTasks=new Set([...groups[3],...groups[5],...groups.slice(7,10).flat()]).size
   const requested=Number(search.get('filter'))
   const initial=Number.isInteger(requested)&&groups[requested]?requested:0
   const [filter,setFilter]=useState(initial)
@@ -225,9 +225,17 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
     ? '점수를 눌러 상세 보기'
     : queue.some(row=>row.mock.length||row.vocab.length) ? '시험 상태를 눌러 상세 보기' : null
   return <div className="grid min-w-0 gap-4">
-    <LessonGuide {...{base,classId,weekId,date,policy,titles,rows,legacyMock,now,parent,refresh}}
+    <LessonGuide waiting={groups[6].length} showRoster={i=>{
+      setQuery('')
+      setPriority(false)
+      choose(i)
+      const roster=document.getElementById('week-roster')
+      roster?.focus({preventScroll:true})
+      roster?.scrollIntoView?.({block:'start'})
+    }} {...{base,classId,weekId,date,policy,titles,rows,legacyMock,now,parent,refresh}}
       qr={directPortalEnabled} paused={!!detail||save.isPending}/>
     <div className={'grid min-w-0 gap-3 '+(titles.filter(Boolean).length===1?'':'sm:grid-cols-2')}>{(['mock','vocab'] as const).map((kind,i)=>{
+        if(!titles[i]&&date&&Date.parse(date+'T00:00:00+09:00')+86400000<=now)return null
         if(!titles[i])return <Link key={kind} href={base+'/settings?tab='+kind}
           aria-label={names[kind]+' 등록하기'} aria-describedby={examInfoId+'-empty-'+kind}
           className="inline-flex min-h-12 items-center justify-between gap-2 rounded-control bg-card px-4 text-sm font-semibold text-primary">
@@ -258,9 +266,9 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
       </article>
     })}</div>
     {recommendedAt(policy)&&<p className="text-sm text-muted-foreground">제출 권장 · {recommendedAt(policy)?.slice(0,16).replace('T',' ')} (한국 시간)</p>}
-    <div role="group" aria-label="학부모 성적 공개" className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">출석 {present}명 · 결석자는 제출률에서 제외</p><Policy now={now} legacyMock={legacyMock} value={policy} date={date} scope={{classId,weekId}}/></div>
+    {titles.some(Boolean)&&<div role="group" aria-label="학부모 성적 공개" className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">출석 {present}명 · 결석자는 제출률에서 제외</p><Policy now={now} legacyMock={legacyMock} value={policy} date={date} scope={{classId,weekId}}/></div>}
     <div onKeyDown={event=>{if(pane && event.key==='Escape' && !event.defaultPrevented && !(event.target instanceof HTMLInputElement))closePane()}} className={pane?'grid min-w-0 grid-cols-[minmax(0,1.75fr)_minmax(340px,1fr)] items-start gap-4':'min-w-0'}>
-    <section id="week-roster" className="min-w-0 overflow-hidden rounded-panel bg-card py-3 md:px-2">
+    <section id="week-roster" tabIndex={-1} className="scroll-mt-20 min-w-0 overflow-hidden rounded-panel bg-card py-3 md:px-2">
       <div className="flex flex-wrap items-center gap-2 px-4 py-2">
         <h2 data-admin-tour="roster" aria-live="polite" className="mr-auto text-xl font-bold tracking-tight tabular-nums">{filter?labels[filter]:'학생별 현황'} · {queue.length}명</h2>
         {!filter&&openTasks>0&&<span className="text-[13px] font-medium text-muted-foreground max-md:hidden">확인 필요 {openTasks}명</span>}
@@ -281,8 +289,8 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
       {(rows.length>=12||query)&&<div className="px-3 pb-3"><RosterSearch query={query} onChange={value=>{setDetail(null);setQuery(value)}} count={queue.length}
         priority={priority} onPriority={filter===5?undefined:setPriority}/></div>}
       <div role="group" aria-label="학생 현황 필터" className="flex flex-wrap gap-1 px-3 pb-3 [&_button]:min-h-11">
-        {[0,6,7,8,9,1,2,3,10,4,5].map(i=>(
-          <Button className={i>0&&(i<6||i===10)?"text-[13px] text-muted-foreground":"font-semibold"} key={labels[i]} ref={i===0?allFilter:undefined} size="sm" aria-label={labels[i]+' '+groups[i].length}
+        {[0,7,8,9,10,1,2,3,6,4,5].map(i=>(
+          <Button className={i>0&&i<=6?"text-[13px] text-muted-foreground":"font-semibold"} key={labels[i]} ref={i===0?allFilter:undefined} size="sm" aria-label={labels[i]+' '+groups[i].length}
           variant={filter===i?'secondary':'ghost'} aria-pressed={filter===i} onClick={()=>choose(i)}>
             <span className={filter===i?'underline decoration-2 underline-offset-4':undefined}>{i===3?<>숙제 확인<span className="max-sm:sr-only"> 필요</span></>:labels[i]}</span> <span className={filter===i?'font-semibold tabular-nums':'tabular-nums text-muted-foreground'}>{groups[i].length}</span>
           </Button>
@@ -305,13 +313,14 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
               </span>}</th>
             <td data-label="모의고사">{exam?<ActionControl aria-label={row.name+' 모의고사 상세'} aria-describedby={rowInfo+'-mock'} onClick={event=>open('mock',event.currentTarget)}>
               <span id={rowInfo+'-mock'}>
-                {exam.score?<ScoreValue score={exam.score}/>:(exam.assigned?'미제출':'미배정')}
+                {exam.score?<ScoreValue score={exam.score}/>:(exam.assigned?'미응시':'미배정')}
                 {exam.retry&&<span className="block text-xs text-muted-foreground">{exam.retry.label}</span>}
               </span>
             </ActionControl>:'—'}</td>
             <td data-label="단어 시험">{word?<ActionControl aria-label={row.name+' 단어 시험 상세'} aria-describedby={rowInfo+'-vocab'} onClick={event=>open('vocab',event.currentTarget)}>
               <span id={rowInfo+'-vocab'}>
-                {word.score&&<ScoreValue score={word.score}/>} <span className={word.retry?'text-xs font-semibold text-destructive':word.score&&word.state==='통과'?'text-xs text-muted-foreground':'text-xs text-muted-foreground'}>{word.state}</span>
+                <span className={word.retry?'text-sm font-semibold text-destructive':'text-sm font-semibold'}>{word.outcome??(word.state==='미입력'?'결과 입력 전':word.state)}</span>
+                {word.score&&<span className="block text-xs text-muted-foreground">첫 시험 {word.score}</span>}
                 {row.vocab.slice(1).some(t=>t.retry)&&<span className="block text-xs font-semibold text-destructive">이전 시험 재시험</span>}
               </span>
             </ActionControl>:'—'}</td>
