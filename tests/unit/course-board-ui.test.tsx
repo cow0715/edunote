@@ -11,6 +11,7 @@ const notice = {
 }
 const material = {
   ...notice, id: 'wk-1', section: 'resource', title: '복습 문장', pinned: false,
+  link:'https://example.org/one',extraLinks:['https://example.org/two'],extraFiles:[{name:'듣기.mp3',type:'mp3'}],
   file: { name: '복습.pdf', type: 'pdf' }, images: [{ asset: 'image-0', alt: '학습 순서' }],
 }
 const reply = (title = notice.title) => Response.json({ posts: [{ ...notice, title }, material] })
@@ -53,6 +54,8 @@ it.each([
   }
   expect(modal.queryByRole('link', {name:'홈페이지 질문 내역'})).toBeNull()
   fireEvent.click(modal.getByText(material.title))
+  expect(modal.getByRole('link',{name:'링크 열기 2'}).getAttribute('href')).toBe('https://example.org/two')
+  expect(modal.getByRole('button',{name:'듣기.mp3 내려받기'})).toBeTruthy()
   expect((modal.getByAltText('학습 순서') as HTMLImageElement).src).toBe(location.origin + base + '/wk-1/image-0')
   fetchBoard.mockResolvedValueOnce(new Response(null, { status: 404 }))
     .mockResolvedValueOnce(Response.json({ posts: [] }))

@@ -1,10 +1,10 @@
 'use client'
-import { ActionControl } from '@/components/ui/interaction'
+import { ActionControl, NativePanel } from '@/components/ui/interaction'
 import { Input as FieldInput } from '@/components/ui/input'
 
 import { WordPractice } from './word-practice'
 import { ReportPicker } from '@/components/course/report-picker'
-import { useDeferredValue, useMemo, useState } from 'react'
+import { useDeferredValue, useMemo, useRef, useState } from 'react'
 import { Search } from 'lucide-react'
 import { Card, EmptyNote } from '../share-components'
 import { Chevron } from '../share-ui'
@@ -51,6 +51,7 @@ export function VocabTab({
   onResetFilters: () => void
 }) {
   const { vocabStudyGroups, vocabStudyItems, vocabWeekOptions, vocabPassageOptions, vocabPosOptions } = model
+  const scope = useRef<HTMLDialogElement>(null)
   const [expandedWeekIds, setExpandedWeekIds] = useState<Set<string>>(()=>new Set(filter.week==='all'?[]:[filter.week]))
 
   // 검색어 입력은 즉시 반영하고, 1600개 단어 필터링만 지연시킨다
@@ -138,7 +139,8 @@ export function VocabTab({
       <Card noPad>
         <ActionControl
           type="button"
-          onClick={() => onFilterChange({ lookupOpen: !filter.lookupOpen })}
+          aria-haspopup="dialog"
+          onClick={() => { scope.current?.showModal(); onFilterChange({ lookupOpen: true }) }}
           aria-expanded={filter.lookupOpen}
           className={`${PRESS_ROW} flex w-full items-center justify-between gap-3 px-[18px] py-3.5 text-left`}
         >
@@ -151,8 +153,12 @@ export function VocabTab({
           <Chevron open={filter.lookupOpen} />
         </ActionControl>
 
-        {filter.lookupOpen && (
-          <div className="grid grid-cols-2 gap-2 border-t border-[var(--share-line)] px-[18px] py-4">
+        <NativePanel ref={scope} aria-label="학습 범위" onClose={()=>onFilterChange({lookupOpen:false})}
+          onClick={event=>{if(event.target===event.currentTarget)scope.current?.close()}}
+          className="fixed inset-0 mx-auto mt-auto mb-0 max-h-[85dvh] w-full max-w-[430px] overflow-hidden rounded-t-[26px] bg-[var(--share-card)] p-0 text-[var(--share-ink)] backdrop:bg-black/35 sm:my-auto sm:rounded-[24px]">
+          <div className="flex max-h-[85dvh] flex-col px-5 pt-5 pb-[max(16px,env(safe-area-inset-bottom))]">
+          <h2 className="text-xl font-bold">학습 범위</h2>
+          <div className="grid min-h-0 grid-cols-2 gap-3 overflow-y-auto overscroll-contain py-4">
           <div className="col-span-2">
         <div className="flex flex-wrap gap-1.5">
           {MODE_CHIPS.filter(mode => !reviewByWord || mode.id !== 'unanswered' || vocabStudyItems.some(i=>i.wrongAnswer)).map((mode) => {
@@ -204,7 +210,9 @@ export function VocabTab({
               </ActionControl>
             </div>
           </div>
-        )}
+          <ActionControl type="button" className="min-h-12 shrink-0 rounded-xl bg-[var(--share-blue-solid)] text-base font-bold text-[var(--share-on-solid)]" onClick={()=>scope.current?.close()}>단어 {filteredVocabItems.length}개 보기</ActionControl>
+          </div>
+        </NativePanel>
       </Card>
 
       {practice && <WordPractice key={JSON.stringify(filter)} items={filteredVocabItems} review={reviewByWord??{}} busy={deferredSearch!==filter.search}/>}

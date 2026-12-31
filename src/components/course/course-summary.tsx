@@ -3,7 +3,7 @@ import { RecordEmpty } from '@/components/course/record-empty'
 import { courseWeekScope } from '@/lib/course-week-access'
 import { ViewStatus } from '@/components/ui/view-status'
 import {examState} from './learning-status'
-import {allowed,dueLabel} from '@/lib/week-policy'
+import {allowed,dueLabel,inputMode} from '@/lib/week-policy'
 import { classifyCourseItems } from '@/lib/course-taxonomy'
 import { loadCourseTags } from '@/lib/course-taxonomy-server'
 import { CourseExamRecords } from './course-exam-records'
@@ -222,17 +222,19 @@ export const weeklyModel = cache(async (course:Course,studentId:string,all=false
       </>}
     })
     const sheet=activeSheets?.find(s=>s.week_id===week.id)
-    const rows=all?[...mocks,...vocab]:[...mocks.slice(0,1),...vocab.slice(0,1)]
+    const rows=all||studentHome||guardianHome?[...mocks,...vocab]:[...mocks.slice(0,1),...vocab.slice(0,1)]
     const labels=[...mocks,...vocab].flatMap(row=>{
       const state=examState(row)
       return state?[row.name+' · '+state]:[]
     })
+    const mistakes=mocks.reduce((total,row)=>total+(row.reviewLeft??0),0)
+    if(mistakes)labels.push('모의고사 · 오답 복습 '+mistakes+'문제')
     // Closed input is read-only. Never advertise a scheduled or unassigned exam.
-    if(own&&week.course_policy?.mock==='ended'){
+    if(own&&inputMode(week.course_policy??null,'mock',Date.now())==='ended'){
       for(const exam of exams)if(exam.week_id===week.id&&!mocks.some(m=>m.id===exam.id))
         labels.push('모의고사 · 미응시 · 입력 마감')
     }
-    if(own&&week.course_policy?.vocab==='ended'){
+    if(own&&inputMode(week.course_policy??null,'vocab',Date.now())==='ended'){
       for(const test of availableTests)if(test.week_id===week.id&&test.vocab_test_item.length&&!recorded.has(test.id))
         labels.push('단어시험 · 결과 입력 전 · 입력 마감')
     }
@@ -282,10 +284,10 @@ export const weeklyModel = cache(async (course:Course,studentId:string,all=false
   const thisWeek = tasks.filter(t=>current.has(t.week) && (!all || !own || t.pending || t.status==='review' || !!t.reviewLeft))
   const past = tasks.filter(row => {
     if (current.has(row.week)) return false
-    if (guardianHome) return row.status!=='done'
+    if (guardianHome) return row.status!=='done' || !!row.reviewLeft
     return !own || row.pending || !!row.reviewLeft || row.status==="review"
   })
-  const extra=!all&&started.some(w=>exams.filter(e=>e.week_id===w.id).length>1||availableTests.filter(t=>t.week_id===w.id&&t.vocab_test_item.length).length>1)
+  const extra=!all&&!studentHome&&!guardianHome&&started.some(w=>exams.filter(e=>e.week_id===w.id).length>1||availableTests.filter(t=>t.week_id===w.id&&t.vocab_test_item.length).length>1)
   if (!homeDate && !guardianHome && !thisWeek.length && !past.length) {
     const currentTasks=tasks.filter(t=>current.has(t.week))
     return all&&own&&currentTasks.length>0&&currentTasks.every(t=>t.status==='done'&&!t.reviewLeft)

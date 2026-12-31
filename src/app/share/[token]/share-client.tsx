@@ -385,7 +385,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
 
   /** 오답노트 → 단어장. 목록 탐색은 단어 탭이 전담한다 */
   const openVocabList = useCallback((weekId: string | null, studyMode: VocabStudyMode) => {
-    setVocabFilter({ ...INITIAL_VOCAB_FILTER, studyMode, week: weekId ?? 'all', lookupOpen: true })
+    setVocabFilter({ ...INITIAL_VOCAB_FILTER, studyMode, week: weekId ?? 'all', lookupOpen: false })
     setActiveTab('vocab')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [setActiveTab])

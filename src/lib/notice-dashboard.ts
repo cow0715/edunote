@@ -30,6 +30,13 @@ export function noticeTitle(h:Held){
 }
 export const isHeld=(h:Held)=>['승인 대기','blocked','skipped','no_phone','no_config','superseded','paused'].includes(h.status)
 export const needsReview=(h:Held)=>['failed','unknown','no_phone','no_config'].includes(h.status)
+export const deliveryFilters: Record<string,(row:Held)=>boolean> = {
+  '수신 완료': row=>row.status==='delivered',
+  '문자 발송': row=>row.status==='sent',
+  '결과 대기': row=>['accepted','sending'].includes(row.status),
+  '실패·확인': needsReview,
+  '미발송': isHeld,
+}
 const labels:Record<string,string>={'승인 대기':'보류 · 미발송',no_config:'설정 확인',superseded:'이전 기록',no_phone:'번호 확인',delivered:'수신 완료',accepted:'접수 · 결과 대기',failed:'발송 실패',unknown:'결과 확인 필요',skipped:'대상 제외',sending:'처리 중',sent:'문자 발송',paused:'발송 중지'}
 export const deliveryLabel=(h:Held)=>h.status==='blocked'?h.reason??'미발송':labels[h.status]??h.status
 export const koreaDate=(time:number)=>new Date(time+9*3600000).toISOString().slice(0,10)

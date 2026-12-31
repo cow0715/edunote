@@ -80,8 +80,9 @@ async function allowedPosts(db: Db, guardian?: Guardian, id?: string) {
 export async function previewPosts(student:Student,parent:boolean) {
   const posts=await studentPosts(createServiceClient(),student,parent)
   if(posts instanceof Response)return []
-  return posts.map(summary).map(({id,section,title,text,category,date,pinned})=>
-    ({id,section,title,text,category,date,pinned})).sort((a,b)=>
+  return posts.map(summary).map(({id,section,title,text,category,date,pinned,file,extraFiles,link,extraLinks,images})=>
+    ({id,section,title,text,category,date,pinned,file,extraFiles,
+      linkCount:Number(!!link)+(extraLinks?.length??0),imageCount:images.length})).sort((a,b)=>
       Number(b.pinned)-Number(a.pinned)||b.date.localeCompare(a.date)||a.id.localeCompare(b.id))
 }
 

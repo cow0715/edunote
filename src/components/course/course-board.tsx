@@ -41,15 +41,15 @@ export function CourseBoard({guardianToken,...props}:BoardProps) {
 }
 
 // A text-only board can reuse the same list, dialogs and search without a reader or API.
-export type BoardText = Pick<Post, 'id' | 'section' | 'title' | 'date' | 'category' | 'pinned' | 'text'>
+export type BoardText = Pick<Post, 'id' | 'section' | 'title' | 'date' | 'category' | 'pinned' | 'text'> & Partial<Pick<Post,'file'|'extraFiles'>> & {linkCount?:number;imageCount?:number}
 
 export function CourseTextBoard({posts, resources, backLabel, onBack, onResources}: {
   posts: readonly BoardText[]
 } & Pick<BoardProps, 'backLabel' | 'resources' | 'onBack' | 'onResources'>) {
   const local: Feed = {
     status: 200,
-    posts: posts.map(({id, section, title, date, category, pinned, text}) =>
-      ({id, section, title, date, category, pinned, text, file: null, images: [], link: ''})),
+    posts: posts.map(({id, section, title, date, category, pinned, text, file=null, extraFiles, linkCount, imageCount}) =>
+      ({id, section, title, date, category, pinned, text, file, extraFiles, linkCount, imageCount, images: [], link: ''})),
   }
   return <Board base={null} student={false} local={local} resources={resources} backLabel={backLabel} onBack={onBack} onResources={onResources}/>
 }
@@ -249,6 +249,7 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
   function attachment(post:NoticeInfo) {
     return post.file && [post.file, ...(post.extraFiles ?? [])].map((file, index) => {
       const href = path(post) + (index ? 'file-' + index : 'file')
+      if (!base) return <p key={href} className="py-2 font-semibold">{file.name} · 미리보기 전용</p>
       return <ActionControl treatment="row" key={href} type="button" disabled={!!busy} onClick={()=>void download(file.name, href)}
       aria-label={file.name+' 내려받기'} className="mt-2 flex min-h-12 w-full items-center gap-2 rounded-xl bg-[var(--share-box)] px-3 py-2 text-left text-sm disabled:opacity-60">
       <b className="text-xs text-[var(--share-blue-deep)]">{file.type.toUpperCase()}</b>
@@ -259,6 +260,10 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
   }
   function detail(post:NoticeInfo) {
     return <div className="grid min-w-0 grid-cols-1 gap-3 py-2 text-[15px] leading-relaxed [overflow-wrap:anywhere]">
+      {!!post.linkCount && <p>링크 {post.linkCount}개 · 미리보기에서는 열 수 없어요.</p>}
+      {!!post.imageCount && <p>이미지 {post.imageCount}개 · 미리보기 전용</p>}
+      {post.link && [post.link, ...(post.extraLinks ?? [])].map((link,i) => <a key={i} href={link} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center justify-between gap-2 rounded-xl bg-[var(--share-blue-bg)] px-3 font-semibold text-[var(--share-blue-deep)]">
+        링크 열기 {post.extraLinks?.length ? i+1 : null} <ArrowUpRight aria-hidden size={16}/></a>)}
       {post.text && <p className="whitespace-pre-wrap">{post.text}</p>}
       {post.images.map(img=>{
         const key=post.id+'/'+img.asset
@@ -268,8 +273,7 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
         return <Image unoptimized key={key} width={700} height={500} className="h-auto w-full rounded-xl" alt={img.alt}
           src={boardUrl(path(post)+img.asset)} onError={()=>{setFailedImages(list=>[...list,key]);removed()}} referrerPolicy="no-referrer"/>
       })}
-      {post.link && [post.link, ...(post.extraLinks ?? [])].map((link,i) => <a key={i} href={link} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center gap-1 font-semibold text-[var(--share-blue-deep)]">
-        링크 열기 {post.extraLinks?.length ? i+1 : null} <ArrowUpRight aria-hidden size={16}/></a>)}
+      {resources && !post.file && !post.link && !post.linkCount && !post.imageCount && !post.images.length && !post.text.trim() && <p role="status">등록된 파일이나 링크가 없어요. 선생님께 확인해 주세요.</p>}
     </div>
   }
   if (resources && onBack) return <ResourceLibrary backLabel={backLabel} showPublicResources={student} posts={feed.posts.filter(p=>p.section==='resource')}

@@ -234,6 +234,26 @@ describe('주차 등록 → 학생 OMR → 해설',()=>{
       expect(work?.states.get('week')).toEqual(mode==='ended'?['모의고사 · 미응시 · 입력 마감','단어시험 · 결과 입력 전 · 입력 마감']:[])
     }
   })
+  it('입력 마감 후에도 같은 주의 두 회차 복습을 유지하고 학부모 공개 범위를 지킨다',async()=>{
+    tables.set('class',[{id:'class',class_type:'regular'}])
+    for(const table of ['class_period','course_activity','course_vocab_check','vocab_test'])tables.set(table,[])
+    const ids=['exam','other']
+    tables.set('course_exam',ids.map(id=>({id,week_id:'week',title:id,items:[{type:'빈칸',answer:2,points:3}]})))
+    tables.set('course_exam_recipient',ids.map(exam_id=>({exam_id,student_id:'student'})))
+    tables.set('course_attempt',ids.map(exam_id=>({exam_id,student_id:'student',answers:[1],retry_rounds:[]})))
+    for(const parent of ['open','closed']){
+      tables.set('week',[{...startedWeek,course_policy:{mock:'ended',vocab:'off',parent}}])
+      const course=await loadCourse('student')
+      for(const own of [true,false]){
+        const work=await weeklyModel({...course!,own},'student',false,own?[]:undefined,{attendance:[],familySheets:own?undefined:[]})
+        const html=renderToStaticMarkup(work!.panel)
+        expect(work?.tasks).toHaveLength(2)
+        expect(work?.states.get('week')).toEqual([own||parent==='open'?'모의고사 · 오답 복습 2문제':'모의고사 · 공개 대기 2건'])
+        expect(html.match(/href="\/course\/task\/omr\//g)??[]).toHaveLength(own?2:0)
+        if(!own&&parent==='closed')expect(html).not.toMatch(/오답 복습|0 \/ 3점/)
+      }
+    }
+  })
   it('홈은 이번 주 학생 과제만 집계하고 지난 미제출과 학부모 조회를 분리한다',async()=>{
     const date = (days:number)=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(Date.now()+days*86400000)
     tables.set('class',[{id:'class',class_type:'regular'}])

@@ -15,10 +15,26 @@ import { confirmAction } from '@/components/ui/confirm-action'
 import { toast } from '@/components/ui/feedback'
 import { Button } from '@/components/ui/button'
 import { WeekJump } from '@/components/course/week-jump'
-import { WeeklyCard, TaskLink } from '@/components/course/course-weekly-card'
+import { CourseBoard } from '@/components/course/course-board'
+import { PortalPreview } from '@/components/course/portal-preview'
+import { mockWorkRow, WeeklyCard, TaskLink } from '@/components/course/course-weekly-card'
 import { FilterChoice } from '@/components/ui/interaction'
 
 const weeks = [1,2,3].map(n=>({value:String(n),label:n+'주차 · 2026-12-0'+n,resources:false}))
+function PolicyChecks(){
+  const [role,setRole]=useState('student')
+  const row=mockWorkRow({exam:{id:'mock',title:'12월 모의고사'},weekId:'w',attempted:true,
+    grade:{score:9,total:28,wrong:Array(19)},left:8,roundCount:1,own:true,studentHome:true,overview:true,href:'/course/task/omr/mock'})
+  const board=<CourseBoard key={role} resources onBack={()=>{}} guardianToken={role==='parent'?'child':undefined}/>
+  return <>
+    <div className="learner-app mx-auto grid max-w-[430px] gap-3 p-4">
+      <Button className="min-h-11" onClick={()=>setRole(role==='student'?'parent':'preview')}>역할 전환</Button>
+      {role==='student'&&<WeeklyCard own all thisWeek={[]} past={[row]} started={[{id:'w',week_number:1,start_date:'2026-12-01'}]}/>}
+    </div>
+    {role==='preview'?<PortalPreview snapshot={{posts:[{id:'preview',section:'resource',title:'미리보기 자료',text:'',category:'',date:'',file:{name:'수업.pdf',type:'pdf'},linkCount:2}]}}>{board}</PortalPreview>:board}
+  </>
+}
+
 function RoleChecks(){
   const receipts=[undefined,{submitted:false,completed:[],remaining:[]},
     {submitted:true,completed:['A'],remaining:['B']},{submitted:true,completed:['A','B'],remaining:[]}]
@@ -131,4 +147,4 @@ function Surfaces(){
   </>
 }
 
-createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}>{location.hash==='#journey'?<HomeJourney/>:location.hash==='#roles'?<RoleChecks/>:location.hash==='#checklist'?<ChecklistViews/>:<Surfaces/>}</QueryClientProvider>)
+createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}>{location.hash==='#policy'?<PolicyChecks/>:location.hash==='#journey'?<HomeJourney/>:location.hash==='#roles'?<RoleChecks/>:location.hash==='#checklist'?<ChecklistViews/>:<Surfaces/>}</QueryClientProvider>)

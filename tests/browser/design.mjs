@@ -199,6 +199,47 @@ try {
         await page.getByRole('region',{name:'주차별 탐색'}).getByText(/2개 · 제출 전/).waitFor()
         await button('홈으로').click()
       }
+      const reads=[]
+      await page.route('https://school.test/**',route=>{
+        const path=new URL(route.request().url()).pathname
+        if(path==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><html class="'+(dark?'dark':'')+'"><body><div id="root"></div></body></html>'})
+        reads.push(path)
+        if(path.endsWith('/file-1'))return route.fulfill({contentType:'audio/mpeg',body:'fixture'})
+        const post={section:'resource',text:'',date:'2026-12-01',category:'',images:[],link:'',file:null}
+        return route.fulfill({json:{posts:[{...post,id:'first',title:'안내',text:'수업 안내'},
+          {...post,id:'second',title:'1주차 복습',file:{name:'수업.pdf',type:'pdf'},extraFiles:[{name:'듣기.mp3',type:'mp3'}],
+            link:'https://example.org/one',extraLinks:['https://example.org/two']}]}})
+      })
+      await page.goto('https://school.test/#policy')
+      await page.addStyleTag({content:css.css})
+      await page.addScriptTag({content:js.outputFiles[0].text})
+      await page.getByText('남은 시험 0건',{exact:true}).waitFor()
+      await page.getByText('오답 복습 · 8문제',{exact:true}).waitFor()
+      assert.equal(await page.getByRole('link',{name:/남은 오답 8문제/}).getAttribute('href'),'/course/task/omr/mock')
+      for(const base of ['/api/share/board','/api/share/child/board']){
+        await button('1주차 복습').waitFor()
+        if(base.includes('child')){
+          await page.getByLabel('자료 종류').selectOption({label:'링크'})
+          assert.equal(await button(/^안내$/).count(),0)
+        }
+        await button('1주차 복습').click()
+        const detail=width>=768?page.getByRole('article'):page.getByRole('listitem').filter({hasText:'1주차 복습'})
+        await detail.getByRole('button',{name:'수업.pdf 내려받기'}).waitFor()
+        assert.equal(await detail.getByRole('link',{name:'링크 열기 2'}).getAttribute('href'),'https://example.org/two')
+        await fonts()
+        await geometry()
+        if(base==='/api/share/board')await capture('policy')
+        const downloaded=page.waitForEvent('download')
+        await detail.getByRole('button',{name:'듣기.mp3 내려받기'}).click()
+        assert.equal((await downloaded).suggestedFilename(),'듣기.mp3')
+        assert.deepEqual(reads.splice(0),[base,base+'/second/file-1'])
+        await button('역할 전환').click()
+      }
+      await button('미리보기 자료').click()
+      await page.getByText('수업.pdf · 미리보기 전용').waitFor()
+      await page.getByText(/링크 2개/).waitFor()
+      assert.equal(await page.locator('main a,main button[aria-label*="내려받기"]').count(),0)
+      assert.deepEqual(reads,[])
       assert.deepEqual(errors,[])
       console.log(name,'passed')
     } catch(error){

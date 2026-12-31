@@ -29,10 +29,13 @@ function subscribe(update: () => void) {
   return () => media?.removeEventListener('change', update)
 }
 
-function resourceType(post: NoticeInfo) {
-  if (post.file) return post.file.type.toUpperCase()
-  if (post.link) return '링크'
-  return post.images.length ? '이미지' : '글'
+function resourceTypes(post: NoticeInfo) {
+  const types = new Set<string>()
+  if (post.file) types.add(post.file.type.toUpperCase())
+  for (const file of post.extraFiles ?? []) types.add(file.type.toUpperCase())
+  if (post.link || post.linkCount) types.add('링크')
+  if (post.images.length || post.imageCount) types.add('이미지')
+  return types.size ? [...types] : ['글']
 }
 
 function normalize(value: string) {
@@ -46,12 +49,12 @@ export function ResourceLibrary({backLabel,posts, showPublicResources = false, f
   const [kind, setKind] = useState('')
   const [selected, setSelected] = useState('')
 
-  const rows = feedback == null ? posts.map(post => ({post, week: resourceWeek(post), kind: resourceType(post)})) : []
+  const rows = feedback == null ? posts.map(post => ({post, week: resourceWeek(post), types: resourceTypes(post)})) : []
   const weeks = [...new Set(rows.map(item => item.week))].sort((a,b) => (a ?? Infinity) - (b ?? Infinity))
-  const kinds = [...new Set(rows.map(item => item.kind))]
+  const kinds = [...new Set(rows.flatMap(item => item.types))]
   const term = normalize(query)
   const visible = rows.filter(item => {
-    if (week && String(item.week) !== week || kind && item.kind !== kind) return false
+    if (week && String(item.week) !== week || kind && !item.types.includes(kind)) return false
     const {title, category, file, text} = item.post
     return !term || [title, category, file?.name, ...(item.post.extraFiles ?? []).map(f => f.name), text].some(value => value && normalize(value).includes(term))
   })
@@ -78,7 +81,7 @@ export function ResourceLibrary({backLabel,posts, showPublicResources = false, f
             className="grid gap-1 rounded-panel bg-[var(--share-card)] p-4 text-left text-[15px] aria-pressed:bg-[var(--share-blue-solid)] aria-pressed:text-[var(--share-on-solid)]"
             onClick={()=>setKind(type===kind?'':type)}>
             <Icon size={18} aria-hidden/><strong>{type}</strong>
-            <span className="text-xs">전체 {rows.filter(r=>r.kind===type).length}개</span>
+            <span className="text-xs">전체 {rows.filter(r=>r.types.includes(type)).length}개</span>
           </ActionControl>
         })}
       </div>}
@@ -106,7 +109,8 @@ export function ResourceLibrary({backLabel,posts, showPublicResources = false, f
       {!visible.length ? <p className="py-6 text-center text-[var(--share-muted)]">조건에 맞는 자료가 없어요.</p> :
         <div className="grid items-start gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <ul aria-label="자료 목록" className="min-w-0 divide-y divide-[var(--share-line-strong)] rounded-panel bg-[var(--share-card)] px-3 py-4">
-            {visible.map(({post, week: number, kind: type}) => {
+            {visible.map(({post, week: number, types}) => {
+              const type = kind || types[0]
               const open = active?.id === post.id
               return <li key={post.id} className="min-w-0 py-3 first:pt-0">
                 <ActionControl type="button" aria-label={post.title} aria-expanded={wide ? undefined : open} aria-pressed={wide ? open : undefined}
@@ -117,20 +121,22 @@ export function ResourceLibrary({backLabel,posts, showPublicResources = false, f
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="mb-1 block text-xs text-[var(--share-muted)]">
-                      {[number && number+'주차', type, post.date].filter(Boolean).join(' · ')}
+                      {[number && number+'주차', ...types].filter(Boolean).join(' · ')}
+                      {post.date && <span className="block tabular-nums">{post.date}</span>}
                     </span>
                     <strong className={open ? 'text-[16px] text-[var(--share-blue-deep)]' : 'text-[16px]'}>{post.title}</strong>
                   </span>
                   {wide ? <ChevronRight aria-hidden size={17} className="shrink-0"/> :
                     <ChevronDown aria-hidden size={17} className={open ? 'shrink-0 rotate-180' : 'shrink-0'}/>}
                 </ActionControl>
-                {download(post)}
+                {!wide && download(post)}
                 {!wide && open && <div className="px-2 pt-2">{detail(post)}</div>}
               </li>
             })}
           </ul>
           {wide && active && <article key={active.id} className={CARD_CLASS+' sticky top-4 max-h-[calc(100dvh-2rem)] min-w-0 overflow-y-auto p-5'}>
             <h2 className="mb-2 text-lg font-bold">{active.title}</h2>
+            {download(active)}
             {detail(active)}
           </article>}
         </div>}

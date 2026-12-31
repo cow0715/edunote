@@ -11,7 +11,7 @@ import {Input} from '@/components/ui/input'
 import {planningRoster} from './notice-actions'
 import {NoticeContact} from './notice-contact'
 import type {Held} from '@/lib/notice-center'
-import {groupHistory,koreaDate,deliveryLabel,noticeTitle,needsReview,isHeld} from '@/lib/notice-dashboard'
+import {groupHistory,koreaDate,deliveryLabel,noticeTitle,needsReview,deliveryFilters} from '@/lib/notice-dashboard'
 
 const field='h-11 min-w-0 max-w-full rounded-xl border bg-background px-3 text-sm max-sm:text-base'
 const surface='min-w-0 rounded-panel bg-card p-4 sm:p-6'
@@ -117,16 +117,13 @@ export function NoticeFeed({history,classId,classes,until,incomplete,smsError,sh
     if(kind!=='전체'&&noticeTitle(h)!==kind)return false
     if(account!=='전체'&&h.account!==account)return false
     if(channel==='문자'?h.kind!=='sms':channel==='알림톡'&&(h.kind==='sms'||h.status==='승인 대기'))return false
-    if(filter==='실패·확인'&&!needsReview(h))return false
-    if(filter==='미발송'&&!isHeld(h))return false
     if(filter==='보류'&&h.status!=='승인 대기')return false
-    if(filter==='수신 완료'&&h.status!=='delivered')return false
-    if(filter==='결과 대기'&&!['accepted','sending'].includes(h.status))return false
+    if(deliveryFilters[filter]&&!deliveryFilters[filter](h))return false
     return [h.name,h.detail,h.account,h.reason,deliveryLabel(h),noticeTitle(h)].join(' ').includes(search.trim())
   })
   const groups=groupHistory(rows)
   const issueCount=history.filter(needsReview).length
-  const stats:[string,number][]=[['수신 완료',records.filter(h=>h.status==='delivered').length],['결과 대기',records.filter(h=>['accepted','sending'].includes(h.status)).length],['실패·확인',records.filter(needsReview).length],['미발송',records.filter(isHeld).length]]
+  const stats:[string,number][]=Object.entries(deliveryFilters).map(([title,matches])=>[title,records.filter(matches).length])
   function open(status:string){setFull(true);setFilter(status);setLimit(30)}
   function reset(){setSearch('');setPeriod(0);setFilter('전체');setKind('전체');setChannel('전체');setAccount('전체');setLimit(30)}
   function changeScope(id:string,date?:string){
@@ -154,10 +151,10 @@ export function NoticeFeed({history,classId,classes,until,incomplete,smsError,sh
           <NativeSelect aria-label="집계 기간" className={field} value={period} onChange={e=>setPeriod(Number(e.target.value))}>{[1,7,30].map(n=><option key={n} value={n}>{n===1?'오늘':n+'일'}</option>)}</NativeSelect>
         </div>
         <p className="mt-2 text-3xl font-bold tabular-nums">{records.length.toLocaleString()}건</p>
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{stats.map(([title,n])=><ActionControl treatment="row" type="button" key={title} className="rounded-xl bg-muted/60 p-3 text-left hover:bg-muted" onClick={()=>open(title)}>
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">{stats.map(([title,n])=><ActionControl treatment="row" type="button" key={title} className="rounded-xl bg-muted/60 p-3 text-left hover:bg-muted" onClick={()=>open(title)}>
           <span className="text-sm text-muted-foreground">{title}</span><b className={'mt-1 block text-xl tabular-nums '+(title==='실패·확인'&&n?'text-destructive':'')}>{n}</b>
         </ActionControl>)}</div>
-        <p className="mt-3 text-xs leading-5 text-muted-foreground">한국 시간 · 발송 및 제외 기록 기준 · 번호 오류는 미발송과 확인 대상에 함께 포함돼요.</p>
+        <p className="mt-3 text-xs leading-5 text-muted-foreground">한국 시간 기준이에요. 문자는 발송까지만 확인돼요. 번호·설정 오류는 미발송과 확인 대상에 함께 포함돼요.</p>
       </section>
       <Accounts key={classId+now} classId={classId}/>
     </div>}
@@ -181,7 +178,7 @@ export function NoticeFeed({history,classId,classes,until,incomplete,smsError,sh
           <label className="grid min-w-0 gap-1">가입 안내 상태<NativeSelect className={field} value={account} onChange={e=>setAccount(e.target.value)}>{['전체','미가입','가입 완료','가입 확인 필요','번호 변경 · 확인 필요'].map(v=><option key={v}>{v}</option>)}</NativeSelect></label>
           <label className="grid min-w-0 gap-1">조회 종료일<Input type="date" className={field} max={koreaDate(now)} value={until??''} onChange={e=>{if(!e.target.value||e.target.validity.valid)changeScope(classId,e.target.value)}}/></label>
         </div>}
-        <div className="flex flex-wrap gap-1">{['전체','수신 완료','결과 대기','실패·확인','미발송','보류'].map(v=><Button variant={v===filter?'secondary':'ghost'} className="min-h-11 px-3" aria-pressed={filter===v} key={v} onClick={()=>open(v)}>{v}</Button>)}</div>
+        <div className="flex flex-wrap gap-1">{['전체',...Object.keys(deliveryFilters),'보류'].map(v=><Button variant={v===filter?'secondary':'ghost'} className="min-h-11 px-3" aria-pressed={filter===v} key={v} onClick={()=>open(v)}>{v}</Button>)}</div>
         <p className="my-3 text-xs leading-5 text-muted-foreground">수신 완료는 솔라피 전달 결과예요. 열람 여부는 알 수 없어요. 가입은 현재 연결 기준이에요.</p>
       </>}
       {groups.slice(0,full?limit:5).map(group=><HistoryRow key={group[0].id} group={group}

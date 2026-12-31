@@ -87,7 +87,7 @@ function ScoreValue({score}:{score:string}){
 }
 
 function Scores({row,part}:{row:Student;part:'mock'|'vocab'}){
-  if(!row[part].length) return <ViewStatus>등록된 시험이 없습니다.</ViewStatus>
+  if(!row[part].length) return <p className="text-sm text-muted-foreground">등록된 시험이 없습니다.</p>
   if(part==='vocab') return <>{row.vocab.map((test,i)=><article className="grid min-w-0 gap-3 border-b border-[var(--share-line)] py-4 first:pt-0 last:border-0 [overflow-wrap:anywhere]" key={i}>
     <h3 className="font-semibold">{test.title}</h3>
     <p>{test.outcome??(test.state==='미입력'?'결과 입력 전':test.state)}{test.score && ' · 첫 시험 '+test.score}</p>
@@ -217,8 +217,10 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
       </section>}
       {student.historical?<p className="text-sm text-muted-foreground">이전 수강생 · 숙제 {student.homework} · 숙제 기록 조회 전용</p>:<div className="flex flex-wrap gap-2"><Button asChild className="min-h-11 max-sm:grow" variant="outline"><Link href={base+'/records?tab=work&sheet='+student.id}>숙제 · {student.homework}</Link></Button>
     <Button asChild className="min-h-11 max-sm:grow" variant="outline"><Link href={base+'/records?tab=add&makeup='+encodeURIComponent(student.id)}>보강 안내</Link></Button>{student.token&&<Button asChild className="min-h-11 max-sm:grow" variant="outline"><a href={'/share/'+student.token} target="_blank" rel="noreferrer">학부모 화면</a></Button>}</div>}
-    <div className="grid items-start gap-4 lg:grid-cols-2">{(['mock','vocab'] as const).map(part=>
-        <section key={part} className="grid min-w-0 gap-3 rounded-panel bg-card p-5"><h2 className="font-bold">{names[part]}</h2><Scores part={part} row={student}/></section>)}</div>
+    {!student.mock.length&&!student.vocab.length
+      ? <p className="text-sm text-muted-foreground">등록된 시험이 없습니다.</p>
+      : <div className="grid items-start gap-4 lg:grid-cols-2">{(['mock','vocab'] as const).map(part=>
+        <section key={part} className="grid min-w-0 gap-3 rounded-panel bg-card p-5"><h2 className="font-bold">{names[part]}</h2><Scores part={part} row={student}/></section>)}</div>}
     </>:<p>이번 주 명단에 없는 학생입니다.</p>}
   </div>
   const detailHint=queue.some(row=>row.mock[0]?.score||row.vocab[0]?.score)
@@ -268,19 +270,19 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
     {recommendedAt(policy)&&<p className="text-sm text-muted-foreground">제출 권장 · {recommendedAt(policy)?.slice(0,16).replace('T',' ')} (한국 시간)</p>}
     {titles.some(Boolean)&&<div role="group" aria-label="학부모 성적 공개" className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">출석 {present}명 · 결석자는 제출률에서 제외</p><Policy now={now} legacyMock={legacyMock} value={policy} date={date} scope={{classId,weekId}}/></div>}
     <div onKeyDown={event=>{if(pane && event.key==='Escape' && !event.defaultPrevented && !(event.target instanceof HTMLInputElement))closePane()}} className={pane?'grid min-w-0 grid-cols-[minmax(0,1.75fr)_minmax(340px,1fr)] items-start gap-4':'min-w-0'}>
-    <section id="week-roster" tabIndex={-1} className="scroll-mt-20 min-w-0 overflow-hidden rounded-panel bg-card py-3 md:px-2">
+    <section id="week-roster" tabIndex={-1} className="@container/roster scroll-mt-20 min-w-0 overflow-hidden rounded-panel bg-card py-3 md:px-2">
       <div className="flex flex-wrap items-center gap-2 px-4 py-2">
-        <h2 data-admin-tour="roster" aria-live="polite" className="mr-auto text-xl font-bold tracking-tight tabular-nums">{filter?labels[filter]:'학생별 현황'} · {queue.length}명</h2>
+        <h2 data-admin-tour="roster" aria-live="polite" className="min-w-0 flex-1 text-lg font-bold tracking-tight tabular-nums break-keep">{filter?labels[filter]:'학생별 현황'} · {queue.length}명</h2>
         {!filter&&openTasks>0&&<span className="text-[13px] font-medium text-muted-foreground max-md:hidden">확인 필요 {openTasks}명</span>}
         {questions!==0&&<Link className="inline-flex min-h-11 items-center text-sm font-medium hover:underline" href={base+'/records?tab=questions'}><span className="max-sm:sr-only">반 전체 </span>미답변 질문{questions==null?' 확인':' '+questions+'건'} ›</Link>}
         {detailHint&&<span className="text-xs text-muted-foreground max-lg:sr-only">{multiple?'최근 시험 기준 · ':''}{detailHint}</span>}
         {filter===5&&<Button asChild className="min-h-11" variant="outline"><Link href={base+'/records'}>출결 입력</Link></Button>}
-        <Button variant="ghost" size="sm" className="min-h-11 text-[13px] aria-expanded:bg-muted" aria-label="필터 기준"
+        <div className="ml-auto flex shrink-0 items-center"><Button variant="ghost" size="sm" className="min-h-11 text-[13px] aria-expanded:bg-muted" aria-label="필터 기준"
           aria-expanded={showCriteria} aria-controls={criteriaId} onClick={()=>setShowCriteria(open=>!open)}
           onKeyDown={event=>{if(event.key==='Escape')setShowCriteria(false)}}>
           <SlidersHorizontal aria-hidden/>필터
         </Button>
-        <Button variant="ghost" size="icon" className="size-11" aria-label="현황 새로고침" onClick={refresh??undefined}><RefreshCw className="size-4"/></Button>
+        <Button variant="ghost" size="icon" className="size-11" aria-label="현황 새로고침" onClick={refresh??undefined}><RefreshCw className="size-4"/></Button></div>
       </div>
       <p id={criteriaId} hidden={!showCriteria} className="pb-2 text-xs text-muted-foreground">
         학습 상태는 학생별 대표 상태입니다. 출석 {present}명 · 미입력은 전체 시험 기준이며 결석자는 제외합니다. 미제출, 보완 필요, 확인 중 순으로 표시합니다. 재시험은 단어시험 전체 회차 기준입니다.
@@ -290,13 +292,13 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
         priority={priority} onPriority={filter===5?undefined:setPriority}/></div>}
       <div role="group" aria-label="학생 현황 필터" className="flex flex-wrap gap-1 px-3 pb-3 [&_button]:min-h-11">
         {[0,7,8,9,10,1,2,3,6,4,5].map(i=>(
-          <Button className={i>0&&i<=6?"text-[13px] text-muted-foreground":"font-semibold"} key={labels[i]} ref={i===0?allFilter:undefined} size="sm" aria-label={labels[i]+' '+groups[i].length}
+          <Button className={i>0&&i<=6?(!showCriteria&&filter!==i?"@max-3xl/roster:hidden text-[13px] text-muted-foreground":"text-[13px] text-muted-foreground"):"font-semibold"} key={labels[i]} ref={i===0?allFilter:undefined} size="sm" aria-label={labels[i]+' '+groups[i].length}
           variant={filter===i?'secondary':'ghost'} aria-pressed={filter===i} onClick={()=>choose(i)}>
             <span className={filter===i?'underline decoration-2 underline-offset-4':undefined}>{i===3?<>숙제 확인<span className="max-sm:sr-only"> 필요</span></>:labels[i]}</span> <span className={filter===i?'font-semibold tabular-nums':'tabular-nums text-muted-foreground'}>{groups[i].length}</span>
           </Button>
         ))}
       </div>
-      {!!queue.length&&<div className="overflow-x-auto md:px-3"><DataTable className="w-full text-center md:min-w-[540px] text-sm tabular-nums max-md:block max-md:[&_thead]:sr-only max-md:[&_tbody]:block max-md:[&_tr]:grid max-md:[&_tr]:grid-cols-2 max-md:[&_tr]:gap-1 max-md:[&_tr]:p-3 max-md:[&_th]:col-span-2 max-md:[&_td]:grid max-md:[&_td]:content-center max-md:[&_td]:rounded-xl max-md:[&_td]:bg-muted/50 max-md:[&_td]:pt-2 max-md:[&_td]:before:text-xs max-md:[&_td]:before:text-muted-foreground max-md:[&_td]:before:content-[attr(data-label)] max-md:[&_td_a]:grid max-md:[&_td_a]:min-h-12 max-md:[&_td_a]:place-items-center">
+      {!!queue.length&&<div className="overflow-x-auto md:px-3"><DataTable className="w-full text-center @min-[564px]/roster:min-w-[540px] text-sm tabular-nums @max-[564px]/roster:block @max-[564px]/roster:[&_thead]:sr-only @max-[564px]/roster:[&_tbody]:block @max-[564px]/roster:[&_tr]:grid @max-[564px]/roster:[&_tr]:grid-cols-2 @max-[564px]/roster:[&_tr]:gap-1 @max-[564px]/roster:[&_tr]:p-3 @max-[564px]/roster:[&_th]:col-span-2 @max-[564px]/roster:[&_td]:grid @max-[564px]/roster:[&_td]:content-center @max-[564px]/roster:[&_td]:rounded-xl @max-[564px]/roster:[&_td]:bg-muted/50 @max-[564px]/roster:[&_td]:pt-2 @max-[564px]/roster:[&_td]:before:text-xs @max-[564px]/roster:[&_td]:before:text-muted-foreground @max-[564px]/roster:[&_td]:before:content-[attr(data-label)] @max-[564px]/roster:[&_td_a]:grid @max-[564px]/roster:[&_td_a]:min-h-12 @max-[564px]/roster:[&_td_a]:place-items-center">
         <thead className="text-[13px] text-muted-foreground"><tr>
           <th className="w-[18%] py-3 pl-3 text-left">학생</th><th>모의고사</th><th className="w-[20%]">단어 시험</th><th className="w-[13%]">출결</th><th>숙제</th><th>재시험</th>
         </tr></thead>
@@ -306,7 +308,7 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
           const rowInfo=examInfoId+'-row-'+row.id
           const open=(part:Part,button:HTMLButtonElement)=>{opener.current=button;save.reset();setManualTime(undefined);setNotify(false);setChoice(undefined);setDetail({row,part})}
           const highlighted = pane?.row.id === row.id
-          return <tr data-current={highlighted} id={'week-row-'+row.id} key={row.id} className="border-t border-[var(--share-line)] hover:bg-muted/40 data-[current=true]:bg-[var(--share-blue-bg)] md:h-14 md:[&>*:first-child]:rounded-l-2xl md:[&>*:last-child]:rounded-r-2xl [&_button]:min-h-12 [&_button]:w-full [&_button]:hover:underline">
+          return <tr data-current={highlighted} id={'week-row-'+row.id} key={row.id} className="border-t border-[var(--share-line)] hover:bg-muted/40 data-[current=true]:bg-[var(--share-blue-bg)] @min-[564px]/roster:h-14 md:[&>*:first-child]:rounded-l-2xl md:[&>*:last-child]:rounded-r-2xl [&_button]:min-h-12 [&_button]:w-full [&_button]:hover:underline">
             <th scope="row" className={highlighted?"text-left font-bold text-[var(--share-blue-deep)] md:pl-3":"text-left font-semibold md:pl-3"}><Link className="flex min-h-12 items-center [overflow-wrap:anywhere] hover:underline" href={studentUrl(row.id)}>{row.name}{highlighted&&<Check aria-hidden className="ml-1 size-4 shrink-0"/>}{row.historical&&<span className="ml-1 text-xs text-muted-foreground">이전 수강생</span>}<ChevronRight className="size-3 shrink-0 text-muted-foreground"/></Link>
               {learning.active&&<span className={'block pb-2 text-[13px] font-medium '+(learning.state==='학습 완료'?'text-primary':'text-muted-foreground')}>{learning.state}{learning.overdue&&<span className="text-destructive"> · 기한 경과</span>}
                 {!!learning.actions.length&&<span className="block font-normal">{learning.actions.join(' · ')}</span>}

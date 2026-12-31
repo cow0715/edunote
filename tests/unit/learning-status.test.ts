@@ -3,6 +3,8 @@ import {examState, pastSummary, needsStaffReview} from '@/components/course/lear
 import {checklistStatus} from '@/components/course/checklist-status'
 
 it('counts individual items, independent reviews and unrecorded results separately',()=>{
+  expect(pastSummary([{name:'모의고사',status:'done',reviewLeft:8}],true)).toBe('오답 8문제')
+  expect(pastSummary([{name:'모의고사',status:'unpublished'}],true)).toBe('공개 대기 1건')
   const rows=[
     {name:'숙제',status:'homework',remaining:3},
     {name:'숙제',status:'homework',remaining:3},
