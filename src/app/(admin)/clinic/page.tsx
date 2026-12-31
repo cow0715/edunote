@@ -216,7 +216,7 @@ export default function ClinicPage() {
       <h1 className="text-page font-bold">클리닉</h1>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" className="min-h-11" onClick={()=>open('attendance')}><ScanLine/>출석 관리</Button>
-        <Button variant="outline" className="min-h-11" onClick={()=>open('settings')}><Settings2/>운영 설정</Button>
+        {selected&&<Button variant="outline" className="min-h-11" onClick={()=>open('settings')}><Settings2/>운영 설정</Button>}
       </div>
     </header>
     {isError&&<AlertMessage as="div">명단을 갱신하지 못했어요. <ActionControl className="min-h-11" onClick={()=>void refetch()}>다시 시도</ActionControl></AlertMessage>}
@@ -237,8 +237,8 @@ export default function ClinicPage() {
         })}
       </div>}
       {!selected?<div className="space-y-4 py-10 text-center">
-        <h3 className="text-lg font-bold">운영 중인 요일이 없습니다.</h3><p className="text-sm text-muted-foreground">반별로 요일과 시간을 정하면 학생이 신청할 수 있어요.</p>
-        <Button onClick={()=>open('settings')}>운영 요일 설정하기</Button>
+        <h3 className="text-lg font-bold">운영 중인 요일이 없어요.</h3><p className="text-sm text-muted-foreground">반별로 요일과 시간을 정하면 학생이 신청할 수 있어요.</p>
+        <Button size="lg" onClick={()=>open('settings')}>운영 설정</Button>
       </div>:<>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative min-w-0 flex-1 basis-52 sm:max-w-sm">

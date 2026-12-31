@@ -1,3 +1,4 @@
+import { checklistStatus } from './checklist-status'
 import { RecordEmpty } from '@/components/course/record-empty'
 import { courseWeekScope } from '@/lib/course-week-access'
 import { ViewStatus } from '@/components/ui/view-status'
@@ -219,12 +220,16 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
     })
     const sheet=activeSheets?.find(s=>s.week_id===week.id)
     const rows=[...mocks,...vocab]
-    if(studentHome&&course.studentHomeworkClasses.has(week.class_id)&&week.course_tasks?.length){
-      const submitted=!!sheet?.submitted
-      const remaining=submitted?sheet.remaining.length:0
-      rows.push({id:'sheet-'+week.id,week:week.id,name:'과제',remaining,pending:!submitted||remaining>0,status:remaining?'homework':submitted?'done':'input',body:
-        submitted&&!remaining ? <TaskLine name="과제" indicator value={sheet.completed.length+'개 완료'} note="제출 완료"/> :
-        <TaskLink task={{name:'과제',detail:submitted?sheet.completed.length+' / '+(sheet.completed.length+sheet.remaining.length)+' 완료':undefined,note:remaining?'제출됨 · 미완료 '+remaining+'개':'체크리스트 제출 전'}} href={'/course/task/homework/'+week.id}>{submitted?'남은 과제 체크하기':'과제 체크하기'}</TaskLink>
+    if((studentHome||guardianHome)&&course.studentHomeworkClasses.has(week.class_id)&&week.course_tasks?.length){
+      const checklist=checklistStatus(week.course_tasks.length,sheet)
+      const {state,remaining,label}=checklist
+      const actionable=state==='pending'||state==='partial'
+      rows.push({
+        id:'sheet-'+week.id,week:week.id,name:'과제',remaining,homeworkProgress:label,awaitingSubmission:state==='pending',
+        pending:actionable,status:actionable?'homework':state==='done'?'done':'review',
+        body:studentHome&&actionable
+          ? <TaskLink task={{name:'과제',note:label}} href={'/course/task/homework/'+week.id}>{state==='partial'?'남은 과제 체크하기':'과제 체크하기'}</TaskLink>
+          : <TaskLine name="과제" indicator={studentHome&&state==='done'} value={label} note={state==='done'?'제출 완료':state==='partial'?'제출 후 보완 가능':''}/>
       })
     }else if (sheet && (sheet.submitted || current.has(week.id) || guardianHome)) {
       const {done,total,complete,status}=summary(sheet)

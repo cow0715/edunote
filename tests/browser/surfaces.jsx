@@ -2,6 +2,8 @@ import { createRoot } from 'react-dom/client'
 import { useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { QuestionCard } from '@/components/exam-bank/question-list'
+import { StudentMenu } from '@/components/course/student-menu'
+import { checklistStatus } from '@/components/course/checklist-status'
 import { WeeklyNavigation } from '@/components/course/weekly-navigation'
 import { PortalAttendance } from '@/app/share/[token]/portal-cards'
 import { WordPractice } from '@/app/share/[token]/tabs/word-practice'
@@ -15,6 +17,22 @@ import { WeeklyCard } from '@/components/course/course-weekly-card'
 import { FilterChoice } from '@/components/ui/interaction'
 
 const weeks = [1,2,3].map(n=>({value:String(n),label:n+'주차 · 2026-12-0'+n,resources:false}))
+function ChecklistViews(){
+  const week={...weeks[2],checklist:checklistStatus(2)}
+  const nav={weeks,week,pick:()=>{},exam:false,attendance:()=>{}}
+  return <main className="learner-app mx-auto grid max-w-[430px] gap-5 px-4 py-6">
+    <section aria-label="학생 과제" className="grid gap-3">
+      <h2 className="text-xl font-bold">학생 학습</h2>
+      <StudentMenu view="home" homeworkId={week.value} open={()=>{}} resources questions="/questions"/>
+      <WeeklyNavigation {...nav} parent={false}/>
+    </section>
+    <section aria-label="보호자 과제" className="grid gap-3">
+      <h2 className="text-xl font-bold">학부모 주간기록</h2>
+      <WeeklyNavigation {...nav} parent metrics={{weekId:week.value,vocab:{correct:0,total:5},vocabResult:'온라인 확인시험 통과 · 5 / 5'}}/>
+    </section>
+  </main>
+}
+
 const client = new QueryClient()
 const question = {
   id:'q1', exam_bank_id:'demo', question_number:18, question_type:'purpose',
@@ -60,4 +78,4 @@ function Surfaces(){
   </>
 }
 
-createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><Surfaces/></QueryClientProvider>)
+createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}>{location.hash==='#checklist'?<ChecklistViews/>:<Surfaces/>}</QueryClientProvider>)

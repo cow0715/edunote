@@ -1,4 +1,3 @@
-import { Card } from '@/app/share/[token]/share-components'
 import { stages, summary, missingPaper, type Sheet } from '@/lib/homework-sheet'
 import { CourseRecords } from './course-records'
 import { LearningLink as Link } from './learning-link'
@@ -11,7 +10,7 @@ export function HomeworkRecords({homework, student, questions, completed}: {
   questions: {week_id: string}[]
   completed: number
 }) {
-  return <Card>
+  return <div className="empty:hidden [&>section]:rounded-panel [&>section]:bg-[var(--share-card)] [&>section]:p-4">
     <CourseRecords title={'숙제 · '+completed+'/'+homework.length+'주 완료'} entries={homework.map(row=>{
       const {status,complete,stage,done,total,madeUp,notices}=summary(row)
       const count=student ? questions.filter(q=>q.week_id===row.week_id).length : 0
@@ -38,5 +37,5 @@ export function HomeworkRecords({homework, student, questions, completed}: {
         {count>0&&<Link className="inline-flex min-h-11 items-center font-semibold text-[var(--share-blue-deep)]" href={'/course/questions?classId='+row.week?.class_id+'&weekId='+row.week_id}>이 주차 질문과 답변 보기 ({count})</Link>}
       </div>}
     })}/>
-  </Card>
+  </div>
 }

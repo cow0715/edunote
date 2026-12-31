@@ -59,7 +59,7 @@ export function LessonGuide({base,classId,weekId,date,policy,titles,rows,legacyM
   const link=(href:string,text:string)=><Button asChild variant="action" className="min-h-11"><Link href={href}>{text}</Link></Button>
   function next(){
     if(!date)return {step:0,title:'수업일을 지정해 주세요',hint:'수업일이 되어야 학생이 답안을 제출할 수 있어요.',action:link(base+'/settings','수업일 설정')}
-    if(!exams.length)return {step:0,title:'이번 주에 볼 시험을 등록하세요',hint:'모의고사만 진행하면 단어 시험은 비워 두세요. 등록 후 주차 홈으로 돌아오세요.',action:link(base+'/settings?tab=mock','모의고사 준비')}
+    if(!exams.length)return {step:0,title:'이번 주에 볼 시험을 등록하세요',hint:'아래에서 이번 수업에 필요한 시험만 추가하세요.',action:null}
     if(!current)return {step:4,title:'등록한 시험의 입력을 마감했어요',hint:'학생은 성적과 오답을 다시 볼 수 있어요. 마감 후에도 오답을 복습할 수 있어요. 학부모 공개 범위를 확인하세요.',action:<Policy {...settings} caption="공개 범위 확인"/>}
     if(!active.length)return {step:1,title:'이번 주 학생 명단을 확인하세요',hint:'학생이 가입하면 주차 홈으로 돌아와 출석을 체크하세요.',action:link(roster,'학생 관리')}
     if(!started)return {step:1,title:date+' 수업을 준비하고 있어요',hint:'수업 당일 출결을 확인하세요. 미리 입력을 열어도 수업일 전에는 제출할 수 없어요.',action:<Policy {...settings} caption="입력 시간 설정"/>}
@@ -94,7 +94,7 @@ export function LessonGuide({base,classId,weekId,date,policy,titles,rows,legacyM
     <ActionControl type="button" className="min-h-12 w-full border-t px-2 text-sm font-semibold text-primary" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
       전체 진행 단계와 공개 설정 {expanded?'접기':'보기'}
     </ActionControl>
-    <p className="text-xs leading-5 text-muted-foreground">{titles[0]&&'모의고사는 제출 즉시 자동채점 · 학생 본인에게 공개 · '}학부모 성적 {parent}{live&&' · 15초마다 현황 갱신'}</p>
+    <p className="text-sm leading-5 text-muted-foreground">{titles[0]&&'모의고사는 제출 즉시 자동채점 · 학생 본인에게 공개 · '}학부모 성적 {parent}{live&&' · 15초마다 현황 갱신'}</p>
     {expanded&&<>
       <ol className="grid grid-cols-5 gap-1 text-center text-xs">
         {steps.map((step,i)=><li key={step} aria-current={i===guide.step?'step':undefined}

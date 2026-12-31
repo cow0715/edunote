@@ -24,7 +24,8 @@ vi.mock('@/app/(admin)/assistants/actions', () => ({
   loadAssistantDirectory: vi.fn(),
   manageAssistant: vi.fn(),
 }))
-vi.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: course }) }))
+vi.mock('@tanstack/react-query', () => ({ useQuery: ({queryKey}: {queryKey:string[]}) => ({ data: queryKey[0]==='weeks-today'?
+  [{id:'today',class_id:course.id,display_label:'3주차'},{id:'old',class_id:'class-2',display_label:'4주차'}]:course }) }))
 vi.mock('@/hooks/use-classes', () => ({
   useClasses: () => ({ data: [course, { ...course, id: 'class-2', name: '보관 반', archived_at: '2024-08-01' }] }),
   useClassPeriods: () => ({ data: [] }),
@@ -114,6 +115,8 @@ it('QR 재발급은 저장된 설정만 사용하고 취소하면 요청하지 �
 
 it('검색을 지우면 현재 상태 필터를 유지하고 검색 입력에 포커스를 돌려준다', () => {
   render(<DashboardPage />)
+  expect(screen.getByRole('link',{name:/영어 A.*3주차 열기/}).getAttribute('href')).toBe('/dashboard/class-1/weeks/today')
+  expect(screen.queryByText('4주차 열기')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: '보관된 반' }))
   const search = screen.getByRole('textbox', { name: '수업 검색' })
   fireEvent.change(search, { target: { value: '영어' } })

@@ -15,7 +15,8 @@ const items:Record<Destination,[string,LucideIcon]> = {
   resources:['자료실',FolderOpen], questions:['질문',MessageCircle],
 }
 type View = 'home'|'menu'|'lessons'|'analysis'
-export function StudentMenu({view,open,questions,clinic,resources}:{
+export function StudentMenu({view,open,questions,clinic,resources,homeworkId}:{
+  homeworkId?:string
   view:View
   open:(target:Exclude<Destination,'questions'>)=>void
   questions:string
@@ -39,6 +40,9 @@ export function StudentMenu({view,open,questions,clinic,resources}:{
       {label}
       {row && <ChevronRight className="ml-auto shrink-0 text-[var(--share-muted)]" size={15} aria-hidden/>}
     </>
+    if(view==='home'&&key==='lessons'&&homeworkId){
+      return <LearningLink key={key} className={className} href={'/course/task/homework/'+homeworkId}>{content}</LearningLink>
+    }
     return key==='questions'
       ? <LearningLink key={key} className={className} href={view==="menu"?questions:questions+"?from="+view}>{content}</LearningLink>
       : <ActionControl key={key} type="button" className={className} onClick={()=>open(key)}>{content}</ActionControl>

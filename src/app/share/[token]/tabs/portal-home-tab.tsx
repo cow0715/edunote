@@ -15,7 +15,7 @@ export type PortalHomeData = {
   startTab?:string
   readerKey: string
   allowAuto: boolean
-  weeks?:{value:string;label:string;status?:string;resources:boolean;date?:string;upcoming?:boolean}[]
+  weeks?:{checklist?:import('@/components/course/checklist-status').ChecklistStatus;value:string;label:string;status?:string;resources:boolean;date?:string;upcoming?:boolean}[]
   pendingExams?:ReactNode
   focusWeek?:string
   metrics?: CourseReportWeek[]
@@ -59,7 +59,6 @@ export function PortalHomeTab({
   return <div className="grid min-w-0 grid-cols-1 items-start gap-3 md:grid-cols-2 md:gap-5">
     <div className="grid min-w-0 grid-cols-1 gap-3">
       {!parent && tasks}
-      {!parent && shortcuts}
       {showLegacy && <ThisWeekCard report={lesson} periodLabel={periodLabel}/>}
       {parent && tasks}
       {parent&&!!home?.weeks?.length&&onWeekly&&<div className="grid grid-cols-2 gap-2">
@@ -70,6 +69,7 @@ export function PortalHomeTab({
       {!parent && home?.secondary}
     </div>
     <div className="grid min-w-0 grid-cols-1 gap-3">
+      {!parent && shortcuts}
       <div className={'grid min-w-0 grid-cols-1 gap-3 empty:hidden' + (parent ? '' : ' order-1 md:order-none')}>
         {(parent || !course || !home?.weeks?.length) && period}
         {prior && <PeriodSummaryCard

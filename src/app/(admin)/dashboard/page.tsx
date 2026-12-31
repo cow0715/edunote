@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ClassFormDialog } from '@/components/classes/class-form-dialog'
+import { useQuery } from '@tanstack/react-query'
 import { useClasses, useDeleteClass, useArchiveClass } from '@/hooks/use-classes'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
@@ -32,6 +33,19 @@ export default function DashboardPage() {
     (filter === 'all' || (filter === 'archived' ? !!cls.archived_at : !cls.archived_at)) &&
     (!query || `${cls.name} ${cls.description ?? ''}`.toLocaleLowerCase('ko').includes(query))
   )
+  const {data:today}=useQuery<{class_id:string;id:string;display_label:string}[]>({
+    queryKey:['weeks-today'],
+    queryFn:async()=>{
+      const response=await fetch('/api/weeks/today')
+      if(!response.ok)throw new Error('오늘 수업 조회 실패')
+      return response.json()
+    },
+    staleTime:60_000,
+  })
+  const lessons=Array.isArray(today)?today.flatMap(week=>{
+    const course=classes?.find(item=>item.id===week.class_id&&!item.archived_at)
+    return course?[{...week,name:course.name}]:[]
+  }):[]
   const activeCount = allClasses?.filter(cls=>!cls.archived_at).length ?? 0
   const archiveCount = (allClasses?.length ?? 0) - activeCount
   const deleteClass = useDeleteClass()
@@ -77,6 +91,16 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {lessons.length>0&&!query&&<section aria-label="오늘 수업" className="mt-5 rounded-panel bg-card p-5">
+        <h2 className="text-lg font-bold">오늘 수업</h2>
+        <div className="mt-2 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+          {lessons.map(lesson=><Link key={lesson.id} href={'/dashboard/'+lesson.class_id+'/weeks/'+lesson.id}
+            className="flex min-h-14 items-center justify-between gap-3 rounded-control bg-muted px-4 py-3 font-semibold">
+            <span className="min-w-0 [overflow-wrap:anywhere]">{lesson.name}</span>
+            <span className="max-w-[55%] text-right text-sm text-primary [overflow-wrap:anywhere]">{lesson.display_label} 열기</span>
+          </Link>)}
+        </div>
+      </section>}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
       <div className="relative w-full min-w-0 flex-[1_0_16rem] max-w-full sm:max-w-sm">
         <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
