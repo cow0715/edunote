@@ -79,7 +79,7 @@ export async function WeekStudentTable({classId,weekId,date,exams,recipients,att
     const historical=!!member?.left_at
     const token=(member?.student as unknown as {share_token?:string})?.share_token
     const assignedTasks=!prior&&!!policy.data.course_tasks?.length
-    return {id,name,historical,assignedTasks,token:historical?undefined:token,homework:sheet?summary(sheet).status:assignedTasks?'미제출':'미접수',arrival:record,attendance:record?.status??'',note:record?.note??null,mock,vocab}
+    return {id,name,historical,assignedTasks,token:historical?undefined:token,homework:sheet?(assignedTasks&&!sheet.submitted&&(sheet.completed.length||sheet.remaining.length||sheet.checks)?'확인 필요':summary(sheet).status):assignedTasks?'미제출':'미접수',arrival:record,attendance:record?.status??'',note:record?.note??null,mock,vocab}
   })
   return <WeekOverview unmatchedAttendance={unmatchedAttendance} questions={questions.error?null:questions.count} legacyMock={exams.map(e=>!!e.results_public)} policy={policy.data.course_policy} titles={[exams[0]?.title,words[0]?.title]} rows={rows} date={date} classId={classId} weekId={weekId}/>
 }

@@ -35,7 +35,7 @@ function BankContents() {
   const openBook = (id: string) => navigate('import', 'document', id)
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3 sm:space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-page font-bold">문제은행</h1>
           {tab !== 'import' && <Button className="min-h-11" onClick={() => navigate('import')}>
@@ -45,11 +45,11 @@ function BankContents() {
       </div>
       {active > 0 && tab !== 'import' && <ActionControl treatment="row" onClick={() => navigate('import', undefined, undefined, true)} className="min-h-12 w-full rounded-xl bg-muted p-3 text-left text-sm font-medium">자료 {active}건 처리 중 · 등록·처리에서 확인</ActionControl>}
       <Tabs value={tab} onValueChange={(value) => navigate(value as BankTab)}>
-        <TabsList className="grid h-auto min-h-[52px] w-full grid-cols-2 min-[400px]:grid-cols-4 sm:inline-flex sm:w-auto">
-          <TabsTrigger className="min-h-11 min-w-0 px-2 text-xs sm:px-3 sm:text-sm" value="search">문제 검색</TabsTrigger>
-          <TabsTrigger className="min-h-11 min-w-0 px-2 text-xs sm:px-3 sm:text-sm" value="list">자료 목록</TabsTrigger>
-          <TabsTrigger className="min-h-11 min-w-0 px-2 text-xs sm:px-3 sm:text-sm" value="vocab">단어장</TabsTrigger>
-          <TabsTrigger className="min-h-11 min-w-0 px-2 text-xs sm:px-3 sm:text-sm" value="import">등록·처리{active > 0 ? ` ${active}` : ''}</TabsTrigger>
+        <TabsList className="grid h-auto min-h-[52px] w-full grid-cols-4 sm:flex sm:max-w-xl">
+          <TabsTrigger className="min-h-11 min-w-0 px-0.5 text-xs sm:px-3 sm:text-sm" value="search">문제 검색</TabsTrigger>
+          <TabsTrigger className="min-h-11 min-w-0 px-0.5 text-xs sm:px-3 sm:text-sm" value="list">자료 목록</TabsTrigger>
+          <TabsTrigger className="min-h-11 min-w-0 px-0.5 text-xs sm:px-3 sm:text-sm" value="vocab">단어장</TabsTrigger>
+          <TabsTrigger className="min-h-11 min-w-0 px-0.5 text-xs sm:px-3 sm:text-sm" value="import">등록·처리</TabsTrigger>
         </TabsList>
 
         <TabsContent value="list" className="mt-4">

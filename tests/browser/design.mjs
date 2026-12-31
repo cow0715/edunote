@@ -81,8 +81,11 @@ try {
       await page.addScriptTag({content:js.outputFiles[0].text})
       const trigger=button('필터·정렬')
       await trigger.waitFor()
-      await page.addStyleTag({content:'@font-face{font-family:Fixture;src:url(data:font/woff2;base64,'+font+') format("woff2");font-weight:100 900} *{font-family:Fixture,sans-serif!important;transition:none!important;animation:none!important}'})
-      await page.evaluate(async()=>{await document.fonts.load('16px Fixture');await document.fonts.ready})
+      async function fonts(){
+        await page.addStyleTag({content:'@font-face{font-family:Fixture;src:url(data:font/woff2;base64,'+font+') format("woff2");font-weight:100 900} *{font-family:Fixture,sans-serif!important;transition:none!important;animation:none!important}'})
+        await page.evaluate(async()=>{await document.fonts.load('16px Fixture');await document.fonts.ready})
+      }
+      await fonts()
       assert.equal(await page.locator('[data-choice-rate]').count(),5)
       assert.equal(await page.getByText('오늘 수업 · 3주차',{exact:true}).count(),2)
       assert.equal(await page.getByText('등원 13:40',{exact:true}).count(),2)
@@ -132,6 +135,24 @@ try {
       await geometry()
       await feedback.waitFor({state:'hidden'})
       await capture('study')
+      await page.goto('about:blank#checklist')
+      await page.setContent('<!doctype html><html class="'+(dark?'dark':'')+'"><body><div id="root"></div></body></html>')
+      await page.addStyleTag({content:css.css})
+      await page.addScriptTag({content:js.outputFiles[0].text})
+      await page.getByText('학부모 주간기록').waitFor()
+      await fonts()
+      const student=page.getByRole('region',{name:'학생 과제'})
+      const family=page.getByRole('region',{name:'보호자 과제'})
+      for(const name of ['숙제',/과제 체크하기/]){
+        assert.equal(await student.getByRole('link',{name}).getAttribute('href'),'/course/task/homework/3')
+      }
+      assert.equal(await family.locator('a,form').count(),0)
+      assert.equal(await page.getByText('2개 · 제출 전',{exact:true}).count(),2)
+      await family.getByText('0 / 5 정답').waitFor()
+      await family.getByText('온라인 확인시험 통과 · 5 / 5').waitFor()
+      await solid(student.getByRole('link',{name:/과제 체크하기/}))
+      await geometry()
+      await capture('checklist')
       assert.deepEqual(errors,[])
       console.log(name,'passed')
     } catch(error){

@@ -285,7 +285,7 @@ export const QuestionCard = memo(function QuestionCard({
         {/* 지문 */}
         {q.passage && (
           <div className="rounded-xl bg-gray-50 border border-gray-100 px-4 py-3">
-            <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-wrap text-justify">
+            <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-wrap text-left">
               <MarkdownText text={readablePassage(bankDisplayText(q.passage))} />
             </p>
           </div>

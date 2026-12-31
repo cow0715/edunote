@@ -360,13 +360,14 @@ function StudentList() {
         {hasFilter&&<Button variant="ghost" className="min-h-11 px-2" onClick={resetFilters}>초기화</Button>}
       </div>
       {roster&&!!students?.length&&<div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel bg-card p-3">
+        <span className="text-sm font-semibold">가입 상태로 찾기</span>
         <div role="group" aria-label="수강 중인 학생 가입 상태" className="grid flex-1 basis-80 grid-cols-3 gap-1 rounded-[18px] bg-muted p-1 sm:max-w-lg">
         {([['attention','연락처 확인'],['student','학생 미가입'],['guardian','보호자 미가입']] as const).map(([key,label])=>{
           const active=connection===key
           return <ActionControl key={key} type="button" aria-pressed={active}
             className={'flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-xs font-medium sm:flex-row sm:gap-2 sm:text-sm '+(active?'bg-[var(--control-selected)] font-bold text-[var(--control-on-selected)]':'text-muted-foreground hover:text-foreground')}
             onClick={()=>setConnection(active?'all':key)}>
-            <span>{label}</span><b className="text-sm tabular-nums text-foreground">{segments[key].length}명</b>
+            <span>{label}</span><b className={active?'text-sm tabular-nums text-inherit':'text-sm tabular-nums text-foreground'}>{segments[key].length}명</b>
           </ActionControl>
         })}
         </div>

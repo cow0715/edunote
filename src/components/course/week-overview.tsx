@@ -226,7 +226,7 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
     <div className={'grid min-w-0 gap-3 '+(titles.filter(Boolean).length===1?'':'sm:grid-cols-2')}>{(['mock','vocab'] as const).map((kind,i)=>{
         if(!titles[i])return <Link key={kind} href={base+'/settings?tab='+kind}
           aria-label={names[kind]+' 등록하기'} aria-describedby={examInfoId+'-empty-'+kind}
-          className="inline-flex min-h-11 items-center justify-between gap-2 rounded-xl border border-dashed px-4 text-sm font-medium">
+          className="inline-flex min-h-12 items-center justify-between gap-2 rounded-control bg-card px-4 text-sm font-semibold text-primary">
           <span>＋ {names[kind]} 추가</span><span id={examInfoId+'-empty-'+kind} className="sr-only">등록된 시험이 없습니다.</span>
           <span className="text-xs text-muted-foreground">선택 사항</span></Link>
         const assigned=rows.filter(r=>!r.historical&&(kind==='mock'?r.mock[0]?.assigned:r.vocab[0]&&!['종료','미배정'].includes(r.vocab[0].state)))
@@ -244,7 +244,7 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
             aria-describedby={titles[i]?infoId+'-title '+infoId+'-state':infoId+'-title'}
             >
         <div className="flex items-center justify-between"><h2 className="font-semibold">{names[kind]}</h2><span className="text-xs text-muted-foreground"><span id={infoId+'-state'}>{titles[i]?state:'등록하기'}</span> ›</span></div>
-        <p id={infoId+'-title'} title={titles[i]} className="[overflow-wrap:anywhere] text-sm text-muted-foreground">{titles[i]??'등록된 시험이 없습니다.'}</p></Link>
+        <p id={infoId+'-title'} title={titles[i]} className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{titles[i]??'등록된 시험이 없습니다.'}</p></Link>
         <div className="flex justify-between text-sm"><span>{metric}</span><b>{pool.length ? n+' / '+pool.length+'명' : assigned.length ? '대상 전원 결석' : '대상 없음'}</b></div>
         {pool.length>0&&<progress aria-label={names[kind]+' 제출'} className="h-1.5 w-full accent-primary" max={pool.length} value={n}/>}
         {titles[i]&&<div className="mt-1 flex justify-between gap-2">
@@ -254,7 +254,7 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
       </article>
     })}</div>
     {recommendedAt(policy)&&<p className="text-sm text-muted-foreground">제출 권장 · {recommendedAt(policy)?.slice(0,16).replace('T',' ')} (한국 시간)</p>}
-    <div role="group" aria-label="학부모 성적 공개" className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">출석 {present}명 · 결석자는 제출률에서 제외<b className="mt-1 block text-sm text-foreground">학부모 성적 · {parent}</b></p><Policy now={now} legacyMock={legacyMock} value={policy} date={date} scope={{classId,weekId}}/></div>
+    <div role="group" aria-label="학부모 성적 공개" className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">출석 {present}명 · 결석자는 제출률에서 제외</p><Policy now={now} legacyMock={legacyMock} value={policy} date={date} scope={{classId,weekId}}/></div>
     <div onKeyDown={event=>{if(pane && event.key==='Escape' && !event.defaultPrevented && !(event.target instanceof HTMLInputElement))closePane()}} className={pane?'grid min-w-0 grid-cols-[minmax(0,1.75fr)_minmax(340px,1fr)] items-start gap-4':'min-w-0'}>
     <section id="week-roster" className="min-w-0 overflow-hidden rounded-panel bg-card py-3 md:px-2">
       <div className="flex flex-wrap items-center gap-2 px-4 py-2">

@@ -40,6 +40,7 @@ export type WorkRow = {
   completedLabel?:string
   resultHref?:string
   homeworkProgress?: string
+  awaitingSubmission?: boolean
   remaining?: number
   reviewLeft?:number
   review?: {due?:string;href:string; left:number}
@@ -48,7 +49,7 @@ export type WorkRow = {
 function familyHeadline(rows: WorkRow[], period='이번 주 ') {
   const exams = rows.filter(row => row.status === 'input' || row.status === 'open' || row.status === 'retry')
   const sheet = rows.find(row => row.status === 'homework')
-  const homework = sheet?.remaining ? '숙제 '+sheet.remaining+'개' : ''
+  const homework = sheet?.remaining ? sheet.name+' '+sheet.remaining+'개' : ''
   if (exams.length > 2) return '진행 중인 시험이 '+exams.length+'개 있어요.'
   if (exams.length > 1) {
     if (exams.every(row => row.status === 'retry')) return '재시험 '+exams.length+'개가 남았어요.'
@@ -63,7 +64,9 @@ function familyHeadline(rows: WorkRow[], period='이번 주 ') {
   if (exam?.status === 'input') return exam.name + (exam.name === '단어시험' ? ' 결과' : ' 답안') + ' 입력 전이에요.'
   if (exam?.status === 'open') return '단어시험에 응시 중이에요.'
   if (rows.some(row => row.status === 'missing')) return '미제출 과제가 있어요.'
+  if (sheet?.name==='과제') return sheet.awaitingSubmission?'과제 체크리스트 제출 전이에요.':'제출한 과제에 남은 항목이 있어요.'
   if (homework) return homework + '가 남았어요.'
+  if (rows.some(row=>row.name==='과제'&&row.status==='review')) return '선생님이 과제를 확인 중이에요.'
   if (rows.some(row => row.status === 'review')) return '조교가 단어시험을 확인 중이에요.'
   if (rows.some(row => row.status === 'unpublished')) return '모의고사 결과 공개 전이에요.'
   if (rows.some(row=>row.reviewLeft)) return '모의고사 오답 복습이 남았어요.'
@@ -178,7 +181,8 @@ function StudentWeek({rows,weeks,attendance,lesson}:{rows:WorkRow[];weeks:Week[]
     .sort((a,b)=>Number(a.status==='homework')-Number(b.status==='homework'))
   const waiting=rows.filter(r=>r.status!=='done'&&!ready.includes(r))
   const reviews=rows.filter(r=>r.review)
-  const heading=!ready.length&&reviews.length?'오답 복습이 남았어요':ready.length?'남은 할 일 '+(ready.length+reviews.length)+'개':waiting.some(r=>r.status==='missing')?'미제출 숙제가 있어요'
+  const checklistOnly=rows.length===1&&ready[0]?.name==='과제'
+  const heading=checklistOnly?'남은 과제 '+ready[0].remaining+'개':!ready.length&&reviews.length?'오답 복습이 남았어요':ready.length?'남은 할 일 '+(ready.length+reviews.length)+'개':waiting.some(r=>r.status==='missing')?'미제출 숙제가 있어요'
     :waiting.length?'결과 확인 대기 중':'이번 주 학습 완료'
   return <section aria-label={lesson?'수업 및 학습':'이번 주 학습'} className="learner-surface grid gap-4">
     <div className="flex items-center justify-between gap-2">
@@ -194,9 +198,9 @@ function StudentWeek({rows,weeks,attendance,lesson}:{rows:WorkRow[];weeks:Week[]
     </div>
     {lesson&&<div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--share-line)] pt-4">
       {rows.length?<h3 className="text-lg font-bold">{heading}</h3>:<p className="text-[15px] text-[var(--share-body2)]">아직 등록된 학습이 없어요.</p>}
-      {total>0&&<span className="text-sm font-semibold tabular-nums text-[var(--share-body2)]">{finished.length+' / '+total+(reviews.length?' 제출 완료':' 완료')}</span>}
+      {total>0&&!checklistOnly&&<span className="text-sm font-semibold tabular-nums text-[var(--share-body2)]">{finished.length+' / '+total+(reviews.length?' 제출 완료':' 완료')}</span>}
     </div>}
-    {total>0&&<div aria-hidden className="flex gap-1.5">
+    {total>0&&!checklistOnly&&<div aria-hidden className="flex gap-1.5">
       {Array.from({length:total},(_,i)=><span key={i} className={'h-2 min-w-0 flex-1 rounded-full '+(i<finished.length?'bg-[var(--share-blue)]':'bg-[var(--share-line-strong)]')}/>)}
     </div>}
     {ready.length>0&&<div className="grid gap-4">
@@ -221,9 +225,11 @@ function FamilyWeek({rows,weeks,attendance,lesson,today,recent=false}:{today?:st
   const homework=rows.filter(row=>row.name==='숙제'||row.name==='과제')
   const exams=rows.filter(row=>!homework.includes(row))
   const tasks=homework.filter(row=>row.status!=='done')
-  const homeworkStatus=!homework.length?'기록 없음':tasks.some(t=>t.status==='missing')?'미제출'
-    :tasks.length?'미완료':homework.length===1?homework[0].homeworkProgress??'완료':'완료'
-  const examStatus=!exams.length?'기록 없음':exams.some(t=>t.status==='review')?'확인 중'
+  const details=tasks.filter(row=>row.name!=='과제'||!lesson)
+  const homeworkStatus=!homework.length?'기록 없음'
+    :homework.length===1&&homework[0].homeworkProgress?homework[0].homeworkProgress
+    :tasks.some(t=>t.status==='missing')?'미제출':tasks.length?'미완료':'완료'
+  const examStatus=!exams.length?'기록 없음':exams.every(t=>t.status==='input'&&t.name==='모의고사')?'미응시':exams.some(t=>t.status==='review')?'확인 중'
     :exams.some(t=>t.status==='unpublished')?'공개 대기':exams.filter(t=>t.status==='done'&&!t.reviewLeft).length+' / '+exams.length+' 완료'
   const headline=recent&&!rows.length&&!attendance?'아직 등록된 수업 기록이 없어요':recent?'최근 수업 기록':attendance==='absent'?'이번 주 수업에 결석했어요.':week?familyHeadline(rows):'이번 주 학습 현황'
   const stats=[
@@ -248,7 +254,7 @@ function FamilyWeek({rows,weeks,attendance,lesson,today,recent=false}:{today?:st
     </dl>}
     </div>
     {!recent&&<div className="learner-surface grid gap-5 empty:hidden">
-      {tasks.length>0&&<WeekRows rows={tasks} weeks={weeks}/>}
+      {details.length>0&&<WeekRows rows={details} weeks={weeks}/>}
       {exams.length>0&&<h3 className="border-b border-[var(--share-line-strong)] pb-2 text-[15px] font-extrabold">시험 기록</h3>}
       <WeekRows rows={exams} weeks={weeks}/>
       {homework.length>1&&<WeekRows rows={homework.filter(row=>row.status==='done')} weeks={weeks}/>}

@@ -1,3 +1,4 @@
+import { checklistStatus } from './checklist-status'
 import { firstUpcomingLessons } from '@/lib/course-week-access'
 import { ActionControl } from '@/components/ui/interaction'
 import { StudentClinic } from './student-clinic'
@@ -65,11 +66,7 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
   const student=!parent && !!course?.own
   if (sheets.error && !['42P01','PGRST205'].includes(sheets.error.code)) throw sheets.error
   const records=sheets.data??[]
-  const missing=course?.weeks.filter(w=>w.start_date<=course.today&&
-    w.course_tasks?.length&&!records.some(row=>row.week_id===w.id)).map(w=>({
-      week_id:w.id,submitted:false,completed:[],remaining:[],checks:0,revision:-1,course_homework_notice:[],
-    }))??[]
-  const homework=[...records,...missing].map(row=>{
+  const homework=records.map(row=>{
     const week=course?.weeks.find(w=>w.id===row.week_id)
     return {...row,week,selfCheck:!!week?.course_tasks?.length}
   })
@@ -79,7 +76,8 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
   if(homeworkLink&&destination?.target)homework.sort((a,b)=>Number(b.week_id===destination.target)-Number(a.week_id===destination.target))
   const videos=destination?.kind==='makeup'?course?.activities.filter(t=>t.kind==='makeup'&&(!destination.target||destination.target===t.id)&&t.url&&/^https:\/\//i.test(t.url))??[]:[]
   const video=destination?.kind==='makeup'&&<Card title="보강 영상">{videos.length?videos.map(t=><a key={t.id} className="block py-3 font-semibold text-primary" href={t.url!} target="_blank" rel="noreferrer">{t.title} · 영상 열기 ↗</a>):<p>공개된 보강 영상이 없어요.</p>}</Card>
-  const completed=homework.filter(row=>summary(row).complete).length
+  const recorded=homework.filter(row=>!row.selfCheck||row.submitted)
+  const completed=recorded.filter(row=>summary(row).complete).length
   // The workbook receives only public word IDs and review status, never test answers.
   const reviewByWord: Record<string,boolean> = {}
   for (const entry of history) for (const item of entry.reviews ?? []) {
@@ -88,18 +86,18 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
   const progress=new Map(history.map(entry=>[entry.id,vocabProgress(entry)]))
   const status=Array.from(progress.values(),result=>result.status)
   const reportMetrics=metrics.map(row=>{
-    const result=student && row.vocab?.recordId ? progress.get(row.vocab.recordId) : undefined
+    const result=row.vocab?.recordId ? progress.get(row.vocab.recordId) : undefined
     return result ? {...row,vocabResult:[result.label,result.score].filter(Boolean).join(' · ')} : row
   })
   const props={studentId:id??'',periodId,parent,preview}
   const questions=student?course?.activities.filter(item=>item.kind==='question')??[]:[]
-  const work=homework.length>0&&<HomeworkRecords homework={homework} student={student} questions={questions} completed={completed}/>
-  const compactHomework=<Card title="숙제 확인">
+  const work=recorded.length>0&&<HomeworkRecords homework={recorded} student={student} questions={questions} completed={completed}/>
+  const compactHomework=!course?.weeks.some(w=>w.id===destination?.target&&w.course_tasks?.length)&&<Card title="숙제 확인">
     <p className="text-sm text-[var(--share-muted)]">배정된 숙제는 학생이 직접 체크해 제출합니다.</p>
   </Card>
   return <Suspense fallback={null}>
     <ShareClient key={notice??'portal'} report={report} params={Promise.resolve({token})} audience={audience}
-      rates={{homework:homework.length?Math.round(completed/homework.length*100):null,
+      rates={{homework:recorded.length?Math.round(completed/recorded.length*100):null,
         vocab:status.length?Math.round(status.filter(s=>s==='passed').length/status.length*100):null}}
       canSubmit={student&&!preview} courseExam={overview}
       courseVocab={student&&history.length?{reviewByWord,count:history.reduce((n,h)=>n+h.mistakes.length,0),panel:<VocabHistory entries={history} notes/>}:undefined}
@@ -109,6 +107,8 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
           value:w.id,label:w.week_number+'주차 · '+w.start_date,
           date:w.start_date,upcoming:w.start_date>course.today,
           status:report?.attendance.find(a=>a.class_id===w.class_id&&a.date===w.start_date)?.status,
+          checklist:w.start_date<=course.today&&w.course_tasks?.length
+            ? checklistStatus(w.course_tasks.length,homework.find(row=>row.week_id===w.id)) : undefined,
           resources:course.activities.some(t=>t.week_id===w.id&&t.kind!=='question')
         })).sort((a,b)=>Number(a.upcoming)-Number(b.upcoming)||(a.upcoming?1:-1)*a.date.localeCompare(b.date)),
         clinic:student&&!periodId?<StudentClinic/>:null,

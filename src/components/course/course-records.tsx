@@ -4,10 +4,10 @@ import { ViewStatus } from '@/components/ui/view-status'
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { ReportPicker } from '@/components/course/report-picker'
 
-export const CourseRecordTarget = createContext<{id: string | null; weekId?:string; hasResources?:boolean; onPick?: (id: string) => void}>({id:null})
+export const CourseRecordTarget = createContext<{id: string | null; weekId?:string; hasResources?:boolean; compact?:boolean; onPick?: (id: string) => void}>({id:null})
 export function LessonMaterials({children}:{children:ReactNode}){
   const target=useContext(CourseRecordTarget)
-  return target.weekId&&!target.hasResources?<ViewStatus className="text-sm text-[var(--share-body2)]">이 주차에 등록된 자료나 과제가 없어요.</ViewStatus>:children
+  return target.weekId&&!target.hasResources?<ViewStatus className="text-sm text-[var(--share-body2)]">이 주차에 등록된 수업 자료가 없어요.</ViewStatus>:children
 }
 
 export function WeekContent({id,children}:{id:string;children:ReactNode}){
@@ -24,6 +24,7 @@ export function CourseRecords({title, entries, children}: {title: string; entrie
   const scoped=target.weekId && entries.some(row=>row.weekId)
   const available=scoped?entries.filter(row=>row.weekId===target.weekId):entries
   const active = available.find(r => target.onPick && r.id === target.id) ?? available.find(r=>r.id===picked) ?? available[0]
+  if (!active && scoped && target.compact) return null
   if (!active && scoped) return <section className="rounded-2xl bg-[var(--share-card)] p-4 text-sm"><h2 className="font-bold">{title.split(' · ')[0]}</h2><p className="mt-2 text-[var(--share-body2)]">이 주차에 표시할 기록이 없어요.</p></section>
   if (!active) return null
   function pick(id:string) {

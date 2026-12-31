@@ -491,7 +491,7 @@ export default function ReportDispatchPage() {
                 <p className="line-clamp-2 break-all text-sm text-muted-foreground">{messageTemplate||'문구를 입력해 주세요.'}</p>
               </div>
 
-              <Button className="min-h-[52px] w-full rounded-xl" onClick={loadPreview} disabled={loading}>
+              <Button size="lg" className="w-full rounded-xl" onClick={loadPreview} disabled={loading}>
                 {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
                 대상 불러오기
               </Button>
@@ -527,7 +527,7 @@ export default function ReportDispatchPage() {
                 <div>
                   <CardTitle className="flex items-center gap-2 text-lg">
                     <Users className="h-5 w-5 text-[var(--share-blue-deep)]" />
-                    2. 대상 검수와 발송
+                    2. 발송 명단 확인
                   </CardTitle>
                   <p className="mt-1 text-sm font-medium text-muted-foreground">
                     {preview?"선택한 학생 중 발송 가능한 대상에게만 전송돼요.":"대상을 불러오면 발송 명단과 예상 건수를 확인할 수 있어요."}
@@ -545,7 +545,7 @@ export default function ReportDispatchPage() {
                     {generating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
                     체크 성적표 생성/확정
                   </Button>
-                  <Button variant="action" className="w-full rounded-xl bg-[var(--share-blue-solid)] text-white hover:bg-[var(--share-blue-solid)]/90 sm:w-auto" onClick={sendSelected} disabled={!preview || sendableSelectedItems.length === 0 || sending}>
+                  <Button variant="action" size="lg" className="w-full sm:w-auto" onClick={sendSelected} disabled={!preview || sendableSelectedItems.length === 0 || sending}>
                     {sending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
                     {targetCount}건 발송 확인
                   </Button>
@@ -553,12 +553,12 @@ export default function ReportDispatchPage() {
               </CardHeader>
               <CardContent>
                 {!preview ? (
-                  <div className="rounded-2xl bg-slate-50 p-10 text-center">
-                    <MessageSquare className="mx-auto h-8 w-8 text-slate-300" />
-                    <p className="mt-3 text-sm font-medium text-muted-foreground">아직 발송 대상이 없어요.</p>
+                  <div className="rounded-control bg-muted p-6 text-center">
+                    <MessageSquare className="mx-auto h-8 w-8 text-muted-foreground" />
+                    <p className="mt-3 text-sm font-medium text-muted-foreground">발송 조건을 정하고 대상을 불러와 주세요.</p>
                   </div>
                 ) : filteredItems.length === 0 ? (
-                  <div className="rounded-2xl bg-slate-50 p-10 text-center text-sm font-bold text-slate-500">대상이 없습니다.</div>
+                  <div className="rounded-control bg-muted p-6 text-center text-sm font-semibold text-muted-foreground">조건에 맞는 대상이 없어요.</div>
                 ) : (
                   <div className="overflow-hidden rounded-2xl bg-slate-50">
                     {filteredItems.map((item) => {

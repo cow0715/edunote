@@ -46,6 +46,17 @@ function selectTab(name: string) {
 }
 
 describe('학생과 학부모 메뉴',()=>{
+  it('홈과 학습에서 같은 제출 전 과제를 열고 미래 주차는 제외한다',()=>{
+    setup({audience:'student',initialTab:'home',portalHome:{
+      readerKey:'',allowAuto:false,secondary:null,footer:null,
+      weeks:[{value:'today',label:'3주차',resources:false,checklist:{count:2,remaining:2,state:'pending',label:'2개 · 제출 전'}},
+        {value:'future',label:'4주차',resources:false,upcoming:true}]}})
+    expect(screen.getByRole('link',{name:'숙제'}).getAttribute('href')).toBe('/course/task/homework/today')
+    selectTab('학습')
+    expect(screen.getByRole('link',{name:/과제 체크하기/}).getAttribute('href')).toBe('/course/task/homework/today')
+    fireEvent.click(screen.getByRole('button',{name:'4주차'}))
+    expect(screen.queryByRole('link',{name:/과제 체크하기/})).toBeNull()
+  })
   it('숙제만 있는 최신 주차를 건너뛰고 단어 0점도 성적으로 선택하며 직접 선택을 유지한다',()=>{
     const weeks=[3,2,1].map(n=>({value:String(n),label:n+'주차 · 2026-10-0'+n,resources:false}))
     const metric={correct:0,total:5,classRate:null}
@@ -56,6 +67,8 @@ describe('학생과 학부모 메뉴',()=>{
     expect(week(2).getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(week(3))
     expect(week(3).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByRole('button',{name:'최근 성적 보기'}))
+    expect(week(2).getAttribute('aria-pressed')).toBe('true')
   })
   it('단어 추이에 최초 성적과 해당 주차의 마지막 통과 결과를 함께 표시한다',()=>{
     const data=getShareDesignSample('october')

@@ -27,13 +27,14 @@ type BoardProps = {
   allowAuto?:boolean
   onResources?:()=>void
   resources?:boolean
+  backLabel?:string
   onBack?:()=>void
 }
 
 // A change of reader, child or screen discards all private content, including outstanding requests.
 export function CourseBoard({guardianToken,...props}:BoardProps) {
   const preview=usePortalPreview()
-  if(preview)return <CourseTextBoard posts={preview.posts} resources={props.resources} onBack={props.onBack} onResources={props.onResources}/>
+  if(preview)return <CourseTextBoard posts={preview.posts} resources={props.resources} backLabel={props.backLabel} onBack={props.onBack} onResources={props.onResources}/>
   const student = guardianToken === undefined
   const base = student ? '/api/share/board' : '/api/share/' + encodeURIComponent(guardianToken) + '/board'
   return <Board key={JSON.stringify([base,props.readerKey,props.resources])} base={base} student={student} {...props}/>
@@ -42,19 +43,19 @@ export function CourseBoard({guardianToken,...props}:BoardProps) {
 // A text-only board can reuse the same list, dialogs and search without a reader or API.
 export type BoardText = Pick<Post, 'id' | 'section' | 'title' | 'date' | 'category' | 'pinned' | 'text'>
 
-export function CourseTextBoard({posts, resources, onBack, onResources}: {
+export function CourseTextBoard({posts, resources, backLabel, onBack, onResources}: {
   posts: readonly BoardText[]
-} & Pick<BoardProps, 'resources' | 'onBack' | 'onResources'>) {
+} & Pick<BoardProps, 'backLabel' | 'resources' | 'onBack' | 'onResources'>) {
   const local: Feed = {
     status: 200,
     posts: posts.map(({id, section, title, date, category, pinned, text}) =>
       ({id, section, title, date, category, pinned, text, file: null, images: [], link: ''})),
   }
-  return <Board base={null} student={false} local={local} resources={resources} onBack={onBack} onResources={onResources}/>
+  return <Board base={null} student={false} local={local} resources={resources} backLabel={backLabel} onBack={onBack} onResources={onResources}/>
 }
 
 type Source = {base: string; student: boolean; local?: never} | {base: null; student: false; local: Feed}
-function Board({base,student,local,readerKey='',allowAuto=false,onResources,resources,onBack}:BoardProps & Source) {
+function Board({base,student,local,readerKey='',allowAuto=false,onResources,resources,backLabel,onBack}:BoardProps & Source) {
   const [remote, setFeed] = useState<Feed>(loading)
   const feed = local ?? remote
   const [direct,setDirect]=useState('')
@@ -271,7 +272,7 @@ function Board({base,student,local,readerKey='',allowAuto=false,onResources,reso
         링크 열기 {post.extraLinks?.length ? i+1 : null} <ArrowUpRight aria-hidden size={16}/></a>)}
     </div>
   }
-  if (resources && onBack) return <ResourceLibrary showPublicResources={student} posts={feed.posts.filter(p=>p.section==='resource')}
+  if (resources && onBack) return <ResourceLibrary backLabel={backLabel} showPublicResources={student} posts={feed.posts.filter(p=>p.section==='resource')}
     feedback={feedback} message={message} onBack={onBack} download={attachment} detail={detail}/>
 
   function row(post:Post, preview=false) {

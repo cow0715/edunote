@@ -16,6 +16,7 @@ type Props = {
   showPublicResources?: boolean
   feedback: ReactNode
   message: string
+  backLabel?:string
   onBack: () => void
   download: (post: NoticeInfo) => ReactNode
   detail: (post: NoticeInfo) => ReactNode
@@ -38,7 +39,7 @@ function normalize(value: string) {
   return value.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
 }
 
-export function ResourceLibrary({posts, showPublicResources = false, feedback, message, onBack, download, detail}: Props) {
+export function ResourceLibrary({backLabel,posts, showPublicResources = false, feedback, message, onBack, download, detail}: Props) {
   const wide = useSyncExternalStore(subscribe, () => window.matchMedia?.(tablet).matches ?? false, () => false)
   const [query, setQuery] = useState('')
   const [week, setWeek] = useState('')
@@ -59,7 +60,7 @@ export function ResourceLibrary({posts, showPublicResources = false, feedback, m
 
   return <main className="learner-app mx-auto min-h-dvh w-full max-w-[430px] bg-[var(--share-canvas)] px-4 pt-[max(8px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] text-sm text-[var(--share-ink)] [overflow-wrap:anywhere] md:max-w-[980px] md:px-6">
     <header className="mb-5 grid gap-1">
-      <LearnerBack label="뒤로가기" onBack={onBack}/>
+      <LearnerBack label={backLabel??'뒤로가기'} onBack={onBack}/>
       <h1 className="text-[27px] font-bold tracking-tight">자료실</h1>
     </header>
     {feedback ?? (!rows.length ? <RecordEmpty title="등록된 자료가 없어요.">선생님이 자료를 올리면 주차별로 확인할 수 있어요.</RecordEmpty> : <>

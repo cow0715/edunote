@@ -24,7 +24,7 @@ export async function StudentTask({kind,id,studentId}:{kind:string;id:string;stu
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
   if(kind==='homework'){
     const {data:week,error}=await db.from('week')
-      .select('id,class_id,week_number,start_date,course_policy,course_tasks,course_homework_sheet(id,revision,submitted,completed,remaining)')
+      .select('id,class_id,week_number,start_date,course_policy,course_tasks,course_homework_sheet(id,revision,checks,submitted,completed,remaining)')
       .eq('id',id).in('class_id',classes).lte('start_date',today)
       .eq('course_homework_sheet.student_id',studentId).maybeSingle()
     if(error) throw error
@@ -34,7 +34,7 @@ export async function StudentTask({kind,id,studentId}:{kind:string;id:string;stu
     const sheet=week.course_homework_sheet[0]
     return <TaskScreen title="이번 주 과제" week={week.week_number} kind="과제 체크">
       <p className="text-sm text-muted-foreground">{dueLabel(week.course_policy)}</p>
-      {sheet && (sheet.submitted?!sheet.remaining.length:!!(sheet.remaining.length||sheet.completed.length)) ? <>
+      {sheet && (sheet.submitted?!sheet.remaining.length:!!(sheet.checks||sheet.remaining.length||sheet.completed.length)) ? <>
         <p role="status">{sheet.submitted?'모든 과제를 완료했어요.':'선생님이 과제 기록을 확인하고 있어요.'}</p>
         <ul className="my-3 divide-y rounded-xl border px-4">
           {[...sheet.completed,...sheet.remaining].map(item=><li key={item} className="flex min-h-11 items-center justify-between gap-3 py-2">

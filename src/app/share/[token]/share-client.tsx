@@ -144,7 +144,7 @@ export default function ShareClient({ report,audience,rates,portalHome,params, c
   )
   const guardianToken=audience==='parent'?token:undefined
   if (portalHome && searchParams.get('board')==='resources') {
-    return <CourseBoard resources readerKey={portalHome.readerKey} guardianToken={guardianToken}
+    return <CourseBoard resources backLabel={activeTab==='menu'?'전체로 돌아가기':activeTab==='home'?'홈으로 돌아가기':undefined} readerKey={portalHome.readerKey} guardianToken={guardianToken}
       onBack={()=>{
         if (window.history.state?.courseResources) window.history.back()
         else {
@@ -551,8 +551,9 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
   const examView=studentMode && sourceTab==='score'
   // Portal weeks list started lessons newest first. Homework alone is not an exam result.
   const resultWeeks=new Set(portalHome?.metrics?.filter(row=>row.mock || row.vocab).map(row=>row.weekId))
+  const latestResult=weeks.find(w=>resultWeeks.has(w.value))
   const week=weeks.find(w=>w.value===(examView?examSelection:selectedWeek))
-    ?? (examView?weeks.find(w=>resultWeeks.has(w.value)):undefined) ?? weeks[0]
+    ?? (examView?latestResult:undefined) ?? weeks[0]
   const period=selectedPeriod??currentPeriod
   const dates=[...weeks.map(w=>w.date),...(data.weeks??[]).map(w=>w.start_date)].filter((d):d is string=>!!d).sort()
   const range=period?.start_date
@@ -581,7 +582,9 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
     studentMode && activeTab==='score'?'시험':tabs.find(tab=>tab.id===activeTab)?.label
   const selectedTab = studentMode && section==='score' ? 'lessons' : audience ? section : activeTab
   const tabIndex = tabs.findIndex(tab => tab.id === selectedTab)
+  const latestLesson=weeks.find(w=>!w.upcoming)
   const studentMenu = (view:'home'|'lessons'|'analysis'|'menu') => <StudentMenu view={view}
+    homeworkId={latestLesson?.checklist?.remaining?latestLesson.value:undefined}
     questions={portalHome?.cleanUrls?'/questions':'/course/questions'}
     resources={!!onResources} clinic={portalHome?.clinic}
     open={target=>{
@@ -660,6 +663,15 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
           exam={studentMode&&activeTab==='score'} pick={id=>{if(examView)setExamSelection(id);else setWeek(id);setRecordTarget(null)}}
           attendance={()=>{if(studentMode)openStudy('attendance');else {setActiveTab('attendance');window.scrollTo(0,0)}}}/>}
 
+        {weekly&&activeTab==='score'&&portalHome?.metrics&&!week.upcoming&&!resultWeeks.has(week.value)&&latestResult&&<div className="learner-surface">
+          <p className="font-semibold">이 주차에 표시할 시험 성적이 없어요.</p>
+          <ActionControl treatment="row" className="mt-2 min-h-12 w-full text-left font-bold text-[var(--share-blue-deep)]"
+            onClick={()=>{
+              setRecordTarget(null)
+              if(studentMode)setExamSelection(latestResult.value)
+              else setWeek(latestResult.value)
+            }}>최근 성적 보기</ActionControl>
+        </div>}
         {studentMode && (activeTab==='menu'||activeTab==='lessons'||activeTab==='analysis') && studentMenu(activeTab)}
         {studentMode && activeTab==='analysis' && (courseExam ? courseExam.hasResults===false : !model.analysisSummary.weekCount) &&
           <RecentAttendance data={data} onOpen={()=>openStudy('attendance')}/>}
@@ -680,7 +692,7 @@ export function ShareReport({ audience,rates,portalHome,onResources,data, token,
             setActiveTab(lesson ? 'lessons' : 'score')
           }}
         />}
-        <CourseRecordTarget.Provider value={{id:recordTarget, weekId:weekly?week.value:undefined, hasResources:week?.resources, onPick:selectRecord}}>
+        <CourseRecordTarget.Provider value={{id:recordTarget, weekId:weekly?week.value:undefined, hasResources:week?.resources, compact:!!portalHome?.metrics&&!!week&&!week.upcoming, onPick:selectRecord}}>
           {reportTab && <div key={reportTab} hidden={activeTab !== reportTab} className={activeTab === reportTab ? 'contents' : 'hidden'}>
             {coursePanels?.[reportTab]}
           </div>}
