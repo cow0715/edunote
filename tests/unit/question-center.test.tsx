@@ -1,22 +1,23 @@
 // @vitest-environment jsdom
 import {afterEach,expect,it,vi} from 'vitest'
-import {cleanup,fireEvent,render,screen,within} from '@testing-library/react'
+import {cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/react'
 import {QueryProvider} from '@/components/providers/query-provider'
+import {QuestionSummaryProvider,MobileQuestions,PendingQuestions,QuestionBadge} from '@/app/(admin)/question-center/badge'
 import {QuestionCenter} from '@/app/(admin)/question-center/center'
 import {courseAction} from '@/app/course/actions'
-import {listQuestions} from '@/app/(admin)/question-center/queries'
+import {questionSummary,listQuestions} from '@/app/(admin)/question-center/queries'
 import type {DemoControls} from '@/components/homepage/studio/demo-types'
 
 vi.mock('@/app/course/actions',()=>({courseAction:vi.fn()}))
 vi.mock('@/app/(admin)/question-center/queries',()=>({
-  questionSummary:async()=>({course:1,site:1}),
+  questionSummary:vi.fn(async()=>({course:1,site:1,oldestMinutes:120})),
   loadProblem:async()=>({answer:'4',review:null}),
   listQuestions:vi.fn(async()=>({total:1,rows:[{id:'q',week:2,weekId:'w',classId:'c',student:'학생예시',version:'2026-12-25',title:'[모의 · 1번] 질문입니다',answer:null}]}))
 }))
 afterEach(()=>{cleanup();vi.clearAllMocks()})
 function show(website:boolean){
   const demo={questions:[{id:'h',title:'교재 문의',body:'구매 방법',category:'교재',created_at:'2026-12-24',answer:null,photo:null,photo_expires_at:null,requested_public:false,published:false}],changeQuestions:vi.fn().mockResolvedValue(undefined)} as unknown as DemoControls
-  render(<QueryProvider><QuestionCenter owner="t" classes={[{id:'c',name:'월요반'}]} website={website} demo={demo}/></QueryProvider>)
+  render(<QueryProvider><QuestionSummaryProvider owner="t"><QuestionCenter owner="t" classes={[{id:'c',name:'월요반'}]} website={website} demo={demo}/></QuestionSummaryProvider></QueryProvider>)
   return demo
 }
 it('keeps the reply after conflicts and sends only the selected class activity with its version',async()=>{
@@ -44,4 +45,32 @@ it('keeps a private website reply out of the course workflow',async()=>{
   await screen.findByText('비공개 답변을 저장했습니다.')
   expect(demo.changeQuestions).toHaveBeenCalledWith([expect.objectContaining({id:'h',published:false,answer:'수업 당일 배부'})])
   expect(courseAction).not.toHaveBeenCalled()
+})
+
+it('shares one pending count and clears all shortcuts after the last reply',async()=>{
+  vi.mocked(questionSummary).mockResolvedValueOnce({course:100,site:1,oldestMinutes:120})
+    .mockResolvedValueOnce({course:0,site:null,oldestMinutes:null})
+  const view=render(<QueryProvider><QuestionSummaryProvider owner="t">
+    <QuestionBadge/><MobileQuestions/><PendingQuestions/>
+  </QuestionSummaryProvider></QueryProvider>)
+  await screen.findByText('가장 오래된 질문 · 2시간 전')
+  expect(screen.getByLabelText('미답변 101건').textContent).toBe('101')
+  expect(screen.getByText('미답변 99+')).toBeTruthy()
+  expect(screen.getAllByRole('link').map(a=>a.getAttribute('href'))).toEqual(['/question-center','/question-center'])
+  expect(questionSummary).toHaveBeenCalledTimes(1)
+  fireEvent(window,new Event('question-count-change'))
+  await waitFor(()=>expect(view.container.childElementCount).toBe(0))
+})
+it('defers a changed list while a reply is being written',async()=>{
+  show(false)
+  fireEvent.click(await screen.findByText(/질문입니다/))
+  await screen.findByText('전체 미답변 2')
+  const input=screen.getByLabelText('학생에게 보낼 답변')
+  fireEvent.change(input,{target:{value:'초안'}})
+  vi.mocked(questionSummary).mockResolvedValueOnce({course:2,site:1,oldestMinutes:3})
+  fireEvent(window,new Event('question-count-change'))
+  await screen.findByText('전체 미답변 3')
+  expect(listQuestions).toHaveBeenCalledTimes(1)
+  fireEvent.change(input,{target:{value:''}})
+  await waitFor(()=>expect(listQuestions).toHaveBeenCalledTimes(2))
 })

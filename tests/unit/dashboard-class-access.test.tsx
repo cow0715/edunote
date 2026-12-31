@@ -15,6 +15,7 @@ const { move, remove, course } = vi.hoisted(() => ({
   },
 }))
 
+vi.mock('@/app/(admin)/question-center/badge',()=>({PendingQuestions:()=>null}))
 vi.mock('@/components/classes/class-form-dialog', () => ({ ClassFormDialog: () => null }))
 // Next replaces these server actions with RPC references in the browser.
 vi.mock('@/components/course/class-qr-actions', () => ({ manageClassQr: vi.fn(async()=>({ready:true})) }))

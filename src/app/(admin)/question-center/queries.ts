@@ -18,12 +18,16 @@ export async function questionSummary(){
   const editor=process.env.HOMEPAGE_ENABLED!=='false' && await web.from('homepage_editor').select('auth_id').maybeSingle()
   if(editor && editor.error)throw editor.error
   const [course,site]=await Promise.all([
-    classes.length?createServiceClient().from('course_activity').select('id,week!inner(class_id)',{count:'exact',head:true})
-      .eq('kind','question').neq('state','confirmed').in('week.class_id',classes.map(c=>c.id)):null,
-    editor && editor.data?web.from('homepage_question').select('id',{count:'exact',head:true}).is('answer',null):null
+    classes.length?createServiceClient().from('course_activity').select('updated_at,week!inner(class_id)',{count:'exact'})
+      .eq('kind','question').neq('state','confirmed').in('week.class_id',classes.map(c=>c.id)).order('updated_at').limit(1):null,
+    editor && editor.data?web.from('homepage_question').select('created_at',{count:'exact'}).is('answer',null).order('created_at').limit(1):null
   ])
   if(course?.error||site?.error)throw Error('미답변 조회 실패')
-  return {course:course?.count??0,site:site?.count??null}
+  // Course questions use the start of the current waiting period.
+  const times=[course?.data?.[0]?.updated_at,site?.data?.[0]?.created_at]
+    .map(value=>Date.parse(value??'')).filter(Number.isFinite)
+  const oldestMinutes=times.length?Math.max(0,Math.floor((Date.now()-Math.min(...times))/60000)):null
+  return {course:course?.count??0,site:site?.count??null,oldestMinutes}
 }
 
 export async function listQuestions(classId:string,name:string,answered:boolean,page:number){

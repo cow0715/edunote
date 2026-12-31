@@ -2,6 +2,7 @@
 import { ActionControl } from '@/components/ui/interaction'
 import { confirmAction } from '@/components/ui/confirm-action'
 
+import {PendingQuestions} from '../question-center/badge'
 import {AdminTour} from '@/components/course/admin-tour'
 
 import { useRef, useState } from 'react'
@@ -91,6 +92,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      <PendingQuestions/>
       {lessons.length>0&&!query&&<section aria-label="오늘 수업" className="mt-5 rounded-panel bg-card p-5">
         <h2 className="text-lg font-bold">오늘 수업</h2>
         <div className="mt-2 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
