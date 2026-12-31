@@ -132,6 +132,28 @@ export function VocabTab({
           />
         </div>
 
+      </div>
+
+      {/* 상세 조건 — 주차·지문·품사·예문. 평소엔 접어 둔다 */}
+      <Card noPad>
+        <ActionControl
+          type="button"
+          onClick={() => onFilterChange({ lookupOpen: !filter.lookupOpen })}
+          aria-expanded={filter.lookupOpen}
+          className={`${PRESS_ROW} flex w-full items-center justify-between gap-3 px-[18px] py-3.5 text-left`}
+        >
+          <span className="min-w-0">
+            <span className="block text-[14px] font-extrabold">학습 범위{filter.studyMode!=='all'&&' · '+MODE_CHIPS.find(mode=>mode.id===filter.studyMode)?.label}</span>
+            <span className="mt-0.5 block text-[12px] text-[var(--share-muted)]">
+              {detailFilterCount > 0 ? `${detailFilterCount}개 조건 적용 중` : '오답 · 재시험 · 주차 · 품사'}
+            </span>
+          </span>
+          <Chevron open={filter.lookupOpen} />
+        </ActionControl>
+
+        {filter.lookupOpen && (
+          <div className="grid grid-cols-2 gap-2 border-t border-[var(--share-line)] px-[18px] py-4">
+          <div className="col-span-2">
         <div className="flex flex-wrap gap-1.5">
           {MODE_CHIPS.filter(mode => !reviewByWord || mode.id !== 'unanswered' || vocabStudyItems.some(i=>i.wrongAnswer)).map((mode) => {
             const active = filter.studyMode === mode.id
@@ -149,27 +171,7 @@ export function VocabTab({
             )
           })}
         </div>
-      </div>
-
-      {/* 상세 조건 — 주차·지문·품사·예문. 평소엔 접어 둔다 */}
-      <Card noPad>
-        <ActionControl
-          type="button"
-          onClick={() => onFilterChange({ lookupOpen: !filter.lookupOpen })}
-          aria-expanded={filter.lookupOpen}
-          className={`${PRESS_ROW} flex w-full items-center justify-between gap-3 px-[18px] py-3.5 text-left`}
-        >
-          <span className="min-w-0">
-            <span className="block text-[14px] font-extrabold">상세 조건</span>
-            <span className="mt-0.5 block text-[12px] text-[var(--share-muted)]">
-              {detailFilterCount > 0 ? `${detailFilterCount}개 조건 적용 중` : '주차 · 지문 · 품사 · 예문'}
-            </span>
-          </span>
-          <Chevron open={filter.lookupOpen} />
-        </ActionControl>
-
-        {filter.lookupOpen && (
-          <div className="grid grid-cols-2 gap-2 border-t border-[var(--share-line)] px-[18px] py-4">
+          </div>
             <div className="min-w-0 space-y-1">
               <span className={SELECT_LABEL_CLASS}>주차</span>
               <ReportPicker title="주차" value={filter.week} onPick={value => onFilterChange({ week: value })}
@@ -263,7 +265,7 @@ export function VocabTab({
       )}
 
       <p className="px-2 pb-2 text-[13px] leading-relaxed text-[var(--share-muted)]">
-        시험에 나온 단어와 사전학습 단어장을 함께 보여줍니다. 주차·지문·품사는 상세 조건에서 좁힐 수 있어요.
+        시험에 나온 단어와 사전학습 단어장을 함께 보여드려요. 주차·지문·품사는 학습 범위에서 좁힐 수 있어요.
       </p>
     </>
   )

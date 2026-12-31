@@ -19,10 +19,11 @@ import { AttendanceStatus } from '@/components/grade/attendance-status'
 import { useSaveAttendance } from '@/hooks/use-attendance'
 import { usePanelRefresh } from './course-panel'
 import {directPortalEnabled} from '@/lib/direct-portal'
+import {needsStaffReview} from './learning-status'
 import {LessonGuide} from './lesson-guide'
 
 export type Student = {
-  id:string; historical?:boolean; token?:string; homework:string; name:string; arrival?:Arrival; attendance:string; note:string|null
+  id:string; historical?:boolean; token?:string; checklist?:import('./checklist-status').ChecklistStatus; homework:string; name:string; arrival?:Arrival; attendance:string; note:string|null
   mock:{title:string;assigned:boolean;score:string|null;retry:ReturnType<typeof mockRetryProgress>;answers:{answer:number;selected:number;type:string}[]}[]
   vocab:{title:string;score:string|null;state:string;retry:boolean;missed:number[]
     rounds:{paper:boolean;total:number;correct:number;wrong:string[];pending:number}[]}[]
@@ -148,8 +149,8 @@ export function WeekOverview({unmatchedAttendance=0,questions,rows,classId,weekI
   const pending=(r:Student)=>!r.historical&&r.attendance!=='absent'&&((r.mock[0]?.assigned&&!r.mock[0].score)||(r.vocab[0]?.state==='미입력'))
   const retries=(r:Student)=>r.vocab.filter(t=>t.retry).length
   const multiple=rows.some(r=>r.mock.length>1||r.vocab.length>1)
-  const groups=[rows,rows.filter(pending),rows.filter(r=>!r.historical&&retries(r)),rows.filter(r=>!r.historical&&['미완료','미제출','확인 필요','미접수'].includes(r.homework)),rows.filter(r=>r.attendance==='absent'),rows.filter(r=>!r.historical&&!r.attendance)]
-  const labels=['전체','미입력','재시험','숙제 확인 필요','결석','출결 미기록']
+  const groups=[rows,rows.filter(pending),rows.filter(r=>!r.historical&&retries(r)),rows.filter(r=>!r.historical&&needsStaffReview(r.homework)),rows.filter(r=>r.attendance==='absent'),rows.filter(r=>!r.historical&&!r.attendance),rows.filter(r=>!r.historical&&(r.checklist?.state==='pending'||r.checklist?.state==='partial'||r.homework==='미제출'))]
+  const labels=['전체','미입력','재시험','숙제 확인 필요','결석','출결 미기록','숙제 제출 전·보완']
   const openTasks=new Set([...groups[1],...groups[2],...groups[3],...groups[5]]).size
   const requested=Number(search.get('filter'))
   const initial=Number.isInteger(requested)&&groups[requested]?requested:0

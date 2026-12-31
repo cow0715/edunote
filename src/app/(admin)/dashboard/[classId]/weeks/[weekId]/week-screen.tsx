@@ -94,13 +94,14 @@ export default function WeekDetailPage({ params, view = 'home' }: { view?: 'home
   }, [week, reset, isDirty])
 
   async function onSubmit(values: WeekFormValues) {
+    if(panelStates.weekTasks?.busy || updateWeek.isPending)return
     setBasicError(null)
     try {
       await updateWeek.mutateAsync({
         start_date: values.start_date,
         vocab_total: week?.vocab_total ?? 0,
         reading_total: week?.reading_total ?? 0,
-        homework_total: Number(values.homework_total),
+        homework_total: week && taskList(week) ? week.homework_total : Number(values.homework_total),
       })
       reset(values)
     } catch (error) { setBasicError(error instanceof Error ? error.message : '기본 정보를 저장하지 못했습니다.') }
@@ -173,8 +174,8 @@ export default function WeekDetailPage({ params, view = 'home' }: { view?: 'home
               <CoursePanel classId={classId} weekId={weekId} tab="work" />
             </div>}
             {!recording && <TabsContent value="basic" forceMount className="data-[state=inactive]:hidden mx-auto max-w-3xl space-y-2">
-              {!legacy&&activeTab==='basic'&&<details className="rounded-panel bg-card px-5 py-2 text-sm open:space-y-3 open:pb-5">
-                <summary className="min-h-12 cursor-pointer content-center text-base font-bold">이번 주 준비 현황</summary>
+              {!legacy&&activeTab==='basic'&&<details className="group border-b py-2 text-sm open:space-y-3 open:pb-5">
+                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-base font-bold [&::-webkit-details-marker]:hidden">이번 주 준비 현황<ChevronRight aria-hidden className="size-5 group-open:rotate-90"/></summary>
                 <CoursePanel classId={classId} weekId={weekId} tab="prep"/>
                 <p>숙제 · {editedTasks?'변경사항 미저장':taskList(week)?taskList(week).split('\n').length+'개 항목 설정 완료':'기본 5일 기록지'}</p>
                 <Button variant="secondary" className="min-h-11" onClick={()=>document.getElementById("weekly-tasks")?.focus()}>숙제 설정</Button>
@@ -223,21 +224,22 @@ export default function WeekDetailPage({ params, view = 'home' }: { view?: 'home
                     </div>
                   </div>
                 </div>
-                {!legacy&&<p className="text-xs text-muted-foreground">숙제 체크리스트를 저장하면 항목 수가 총 개수에 반영됩니다.</p>}
-                <div className="flex items-center justify-end gap-3 py-1">
-                  <p role="status" className="text-xs text-muted-foreground">{isDirty ? '기본 정보 미저장' : '기본 정보 변경 없음'}</p>
-                  <Button type="submit" variant={isDirty?"action":"secondary"} className="min-h-11" disabled={updateWeek.isPending || !isDirty}>
+                {!legacy&&<p className="text-xs text-muted-foreground">숙제 개수는 아래 체크리스트를 저장하면 자동으로 바뀌어요.</p>}
+                {(legacy||isDirty||updateWeek.isPending)&&<div className="flex items-center justify-end gap-3 py-1">
+                  <p role="status" className="text-xs text-muted-foreground">{isDirty ? '기본 정보 미저장' : '기본 정보 저장됨'}</p>
+                  <Button type="submit" variant={isDirty?"action":"secondary"} className="min-h-11" disabled={updateWeek.isPending || panelStates.weekTasks?.busy || !isDirty}>
                     {updateWeek.isPending ? '저장 중...' : '기본 정보 저장'}
                   </Button>
-                </div>
+                </div>}
                 </fieldset>
               </form>
-              {!legacy&&<section className="mt-4 grid gap-3 rounded-panel bg-muted p-4 sm:[&_form>button]:min-h-11 sm:[&_form>button]:justify-self-end">
+              {!legacy&&<section className="mt-4 grid gap-3 border-t pt-5 sm:[&_form>button]:min-h-11 sm:[&_form>button]:justify-self-end">
                 <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">숙제 체크리스트{editedTasks&&<span className="ml-2 text-sm font-medium text-primary">미저장</span>}</h3>
                 {previousTasks&&<Button className="min-h-11" size="sm" variant="outline" disabled={panelStates.weekTasks?.busy || previousTasks===(taskText??taskList(week))} onClick={copyTasks}>이전 주차 불러오기</Button>}</div>
                 {editedTasks&&<div className="flex flex-wrap items-center justify-between gap-2"><p role="status" className="text-sm">저장 전 · {taskText?.split('\n').filter(t=>t.trim()).length}개 항목</p><Button className="min-h-11" variant="ghost" disabled={panelStates.weekTasks?.busy} onClick={()=>setTaskText(null)}>저장본으로 되돌리기</Button></div>}
-                <p className="text-sm text-muted-foreground">한 칸에 하나씩 최대 20개까지 입력하세요. 모두 비우면 5일 학습 기록지를 사용합니다. 숙제 접수 후에는 변경할 수 없습니다.</p>
-                <ActionForm fields={{classId,weekId,op:'weekTasks'}} disabled={!editedTasks} label="체크리스트 저장" onSaved={()=>{setTaskText(null);void refetch()}}>
+                <p className="text-sm text-muted-foreground">최대 20개까지 추가할 수 있어요. 모두 비우면 5일 학습 기록지를 사용해요. 접수 후에는 변경할 수 없어요.</p>
+                {editedTasks&&isDirty&&<p role="status" className="text-sm text-muted-foreground">기본 정보를 먼저 저장해 주세요. 작성한 숙제는 그대로 유지돼요.</p>}
+                <ActionForm fields={{classId,weekId,op:'weekTasks'}} hideSubmit={!editedTasks} disabled={!editedTasks||updateWeek.isPending||isDirty} label="체크리스트 저장" onSaved={()=>{setTaskText(null);void refetch()}}>
                 <HomeworkTaskFields value={taskText??taskList(week)} onChange={setTaskText}/>
                 </ActionForm>
               </section>}

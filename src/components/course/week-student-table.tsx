@@ -1,5 +1,6 @@
 import { after } from 'next/server'
 import { refreshAttendanceReceipts } from '@/lib/attendance-receipts'
+import {checklistStatus} from './checklist-status'
 import {summary} from '@/lib/homework-sheet'
 import { createServiceClient } from '@/lib/supabase/service'
 import { rosterAtDate } from '@/lib/week-roster'
@@ -21,12 +22,13 @@ type Props = {
 // Render only after the staff/class/week check in CourseManagement.
 export async function WeekStudentTable({classId,weekId,date,exams,recipients,attempts}:Props) {
   const db = createServiceClient()
+  // Read the learning mode with the week to distinguish staff entry from self-checks.
   const [members,attendance,tests,scores,policy,sheets,questions] = await Promise.all([
     db.from('class_student').select('student_id,joined_at,left_at,created_at,student!inner(name,share_token)').eq('class_id',classId),
     date ? db.from('attendance').select('student_id,status,note,scanned_at,manual_arrival,qr_partial,qr_notice,qr_review').eq('class_id',classId).eq('date',date) : {data:[],error:null},
     db.from('vocab_test').select('id,title,is_active').eq('week_id',weekId).order('created_at',{ascending:false}),
     db.from('week_score').select('student_id').eq('week_id',weekId),
-    db.from('week').select('course_policy').eq('id',weekId).single(),
+    db.from('week').select('course_policy,course_tasks,class!inner(learning_mode)').eq('id',weekId).single(),
     db.from('course_homework_sheet').select('student_id,submitted,completed,remaining,revision,checks').eq('week_id',weekId),
     db.from('course_activity').select('id,week!inner(class_id)',{head:true,count:'exact'})
       .eq('kind','question').eq('week.class_id',classId).neq('state','confirmed'),
@@ -37,6 +39,8 @@ export async function WeekStudentTable({classId,weekId,date,exams,recipients,att
   const checks = tests.data.length ? await db.from('course_vocab_check')
     .select('student_id,test_id,marked_items,online_rounds').in('test_id',tests.data.map(t=>t.id)) : {data:[],error:null}
   if (checks.error) throw checks.error
+  const group=Array.isArray(policy.data.class)?policy.data.class[0]:policy.data.class
+  const count=group?.learning_mode==='csat'?policy.data.course_tasks?.length:0
   const recorded = [...attendance.data,...scores.data,...recipients,...attempts,...checks.data,...sheets.data].map(row=>row.student_id)
   const names = new Map(rosterAtDate(members.data,date,recorded).map(row=>
     [row.student_id,(row.student as unknown as {name:string}).name] as const))
@@ -73,10 +77,11 @@ export async function WeekStudentTable({classId,weekId,date,exams,recipients,att
           pending:round.filter(item=>!item.verdict||item.verdict==='review').length}))}
     })
     const sheet=sheets.data.find(t=>t.student_id===id)
+    const checklist=count?checklistStatus(count,sheet):undefined
     const member=members.data.find(m=>m.student_id===id)
     const historical=!!member?.left_at
     const token=(member?.student as unknown as {share_token?:string})?.share_token
-    return {id,name,historical,token:historical?undefined:token,homework:sheet?summary(sheet).status:'미접수',arrival:record,attendance:record?.status??'',note:record?.note??null,mock,vocab}
+    return {id,name,historical,token:historical?undefined:token,checklist,homework:checklist?.label??(sheet?summary(sheet).status:'미접수'),arrival:record,attendance:record?.status??'',note:record?.note??null,mock,vocab}
   })
   return <WeekOverview unmatchedAttendance={unmatchedAttendance} questions={questions.error?null:questions.count} legacyMock={exams.map(e=>!!e.results_public)} policy={policy.data.course_policy} titles={[exams[0]?.title,words[0]?.title]} rows={rows} date={date} classId={classId} weekId={weekId}/>
 }

@@ -33,7 +33,7 @@ async function updateChecklist(f:FormData,weekId:string,student:string,tasks:str
   const {data:sheet,error}=await db.from('course_homework_sheet').select('id,revision,completed,remaining')
     .eq('week_id',weekId).eq('student_id',student).eq('submitted',true).maybeSingle()
   checked(error)
-  const stale='과제 기록이 변경됐어요. 화면을 새로 열어 확인해 주세요.'
+  const stale='숙제 기록이 변경됐어요. 화면을 새로 열어 확인해 주세요.'
   if(!sheet||String(sheet.revision)!==field(f,'revision')||field(f,'taskVersion')!==JSON.stringify(tasks)) throw new Error(stale)
   const next=reviseHomework(tasks,sheet,f.getAll('doneTask'),staff)
   const saved=await db.from('course_homework_sheet').update(next).eq('id',sheet.id).eq('revision',sheet.revision)
@@ -43,7 +43,7 @@ async function updateChecklist(f:FormData,weekId:string,student:string,tasks:str
   // Dispatch also checks the current revision before sending any queued notice.
   await db.from('course_homework_notice').update({status:'superseded'}).eq('sheet_id',sheet.id)
     .lt('revision',next.revision).eq('status','pending')
-  return next.remaining.length?'과제 기록을 저장했어요.':'모든 과제를 완료했어요.'
+  return next.remaining.length?'숙제 기록을 저장했어요.':'모든 숙제를 완료했어요.'
 }
 
 async function mutate(f:FormData) {
@@ -113,20 +113,20 @@ async function mutate(f:FormData) {
       const week=weekResult.data
       const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
       if(!week.start_date || week.start_date>today) throw new Error('수업이 시작된 뒤 제출할 수 있어요.')
-      if((week.class as unknown as {learning_mode:string}|undefined)?.learning_mode!=='csat') throw new Error('학생 직접 제출 과제가 없습니다.')
+      if((week.class as unknown as {learning_mode:string}|undefined)?.learning_mode!=='csat') throw new Error('학생 직접 제출 숙제가 없습니다.')
       const since=(await enrollmentStarts(ownStudent)).get(classId)
-      if(!since||week.start_date<since) throw new Error('수강 시작일 이전 과제는 제출할 수 없어요.')
+      if(!since||week.start_date<since) throw new Error('수강 시작일 이전 숙제는 제출할 수 없어요.')
       const tasks: string[]=week.course_tasks??[]
       const marked=new Set(f.getAll('doneTask'))
       if(!tasks.length||field(f,'taskVersion')!==JSON.stringify(tasks)||[...marked].some(item=>typeof item!=='string'||!tasks.includes(item))){
-        throw new Error('과제 항목이 바뀌었어요. 화면을 새로 열어 주세요.')
+        throw new Error('숙제 항목이 바뀌었어요. 화면을 새로 열어 주세요.')
       }
       if(f.has('revision')) return updateChecklist(f,weekId,ownStudent,tasks,false)
       const saved=await db.from('course_homework_sheet').insert({
         week_id:week.id,student_id:ownStudent,submitted:true,
         completed:tasks.filter(task=>marked.has(task)),remaining:tasks.filter(task=>!marked.has(task)),
       }).select('id,revision').single()
-      if(saved.error?.code==='23505') throw new Error('이미 제출된 과제예요.')
+      if(saved.error?.code==='23505') throw new Error('이미 제출된 숙제예요.')
       checked(saved.error)
       const remaining=tasks.filter(task=>!marked.has(task))
       if(remaining.length) after(async()=>{
@@ -135,9 +135,9 @@ async function mutate(f:FormData) {
           sheet_id:saved.data.id,revision:saved.data.revision,stage:0,items:remaining,
         }).select('id').single()
         if(queued.data) await dispatchHomeworkNotice(queued.data.id,ownStudent)
-        else console.error('[course] 과제 알림 등록 실패')
+        else console.error('[course] 숙제 알림 등록 실패')
       })
-      return '과제 체크리스트를 제출했어요.'
+      return '숙제 체크리스트를 제출했어요.'
     }
     authorizedWeek=weekResult.data
   }else{
@@ -152,7 +152,7 @@ async function mutate(f:FormData) {
     const {data:week,error}=await db.from('week').select('course_tasks,class!inner(learning_mode)')
       .eq('id',weekId).eq('class_id',classId).eq('class.learning_mode','csat').maybeSingle()
     checked(error)
-    if(!week?.course_tasks?.length) throw new Error('과제 목록을 확인해 주세요.')
+    if(!week?.course_tasks?.length) throw new Error('숙제 목록을 확인해 주세요.')
     return updateChecklist(f,weekId,target,week.course_tasks,true)
   }
   if(op==='homeworkSheet'){
@@ -169,7 +169,7 @@ async function mutate(f:FormData) {
     checked(lookup.error)
     const week=lookup.data
     if(!week) throw new Error('주차를 확인해 주세요.')
-    if((week.class as unknown as {learning_mode:string}|undefined)?.learning_mode==='csat'&&week.course_tasks?.length) throw new Error('이 주차 과제는 학생이 직접 제출합니다.')
+    if((week.class as unknown as {learning_mode:string}|undefined)?.learning_mode==='csat'&&week.course_tasks?.length) throw new Error('이 주차 숙제는 학생이 직접 제출합니다.')
     const previous=week.course_homework_sheet[0]??null
     const loaded=performance.now()
     let custom:string[]=[]

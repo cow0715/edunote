@@ -15,7 +15,7 @@ export type PortalHomeData = {
   startTab?:string
   readerKey: string
   allowAuto: boolean
-  weeks?:{checklist?:import('@/components/course/checklist-status').ChecklistStatus;value:string;label:string;status?:string;resources:boolean;date?:string;upcoming?:boolean}[]
+  weeks?:{examStates?:string[];checklist?:import('@/components/course/checklist-status').ChecklistStatus;value:string;label:string;status?:string;resources:boolean;date?:string;upcoming?:boolean}[]
   pendingExams?:ReactNode
   focusWeek?:string
   metrics?: CourseReportWeek[]
@@ -47,7 +47,7 @@ export function PortalHomeTab({
     .sort((a,b) => (b.week.start_date ?? '').localeCompare(a.week.start_date ?? ''))
   const comments = current && <CommentCard key={current.week.id}
     memo={current.memo} date={current.week.start_date} older={previous}/>
-  const period = course ? <PortalTrendCard summary={summary} onSelect={(weekId, field) => {
+  const period = course ? <PortalTrendCard metrics={home?.metrics} summary={summary} onSelect={(weekId, field) => {
     const row = home?.metrics?.find(item => item.weekId === weekId)
     onRecord(reportDestination(row, field, weekId), !parent && field === 'homework' && !!row?.homework)
   }}/> : <PeriodSummaryCard

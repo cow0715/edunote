@@ -12,6 +12,7 @@ const noticeLabels: Record<string,string> = {
 }
 
 import { SavedLearningLog } from './learning-log'
+import { StaffChecklistStatus } from './staff-checklist-status'
 import { HomeworkChecklist } from './homework-checklist'
 
 export async function HomeworkSheets({students,fields,questions,tasks,studentManaged}:{studentManaged?:boolean;tasks?:string[]|null;questions:{student_id:string|null;title:string;staff_note:string|null}[];students:{id:string;name:string}[];fields:{classId:string;weekId:string;role:string}}){
@@ -23,18 +24,18 @@ export async function HomeworkSheets({students,fields,questions,tasks,studentMan
   }
   if(studentManaged&&tasks?.length){
     const review=<section className="grid gap-3">
-      <h2 className="font-bold">학생 과제 제출</h2>
+      <h2 className="font-bold">학생 숙제 제출</h2>
       {students.map(student=>{
         const sheet=data.find(row=>row.student_id===student.id)
         return <div key={student.id} className="min-w-0 rounded-panel bg-card p-4">
-          <p className="flex flex-wrap items-center justify-between gap-2 font-semibold"><span>{student.name}</span><span className={sheet?.submitted?'text-[var(--share-blue-deep)]':'text-muted-foreground'}>{sheet?.submitted?'제출 완료':'미제출'}</span></p>
+          <p className="flex flex-wrap items-center justify-between gap-2 font-semibold"><span>{student.name}</span><StaffChecklistStatus count={tasks.length} receipt={sheet}/></p>
           {sheet?.submitted&&<ul className="mt-2 divide-y">
             {[...sheet.completed,...sheet.remaining].map(item=><li key={item} className="flex justify-between gap-3 py-2">
               <span>{item}</span><span className="shrink-0 text-muted-foreground">{sheet.completed.includes(item)?'완료':'미완료'}</span>
             </li>)}
           </ul>}
           {sheet?.submitted&&<details key={sheet.revision}>
-            <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold">과제 체크 수정</summary>
+            <summary className="min-h-11 cursor-pointer content-center text-sm font-semibold">숙제 체크 수정</summary>
             <HomeworkChecklist staff tasks={tasks} completed={sheet.completed}
               fields={{...fields,studentId:student.id,revision:String(sheet.revision)}}/>
           </details>}

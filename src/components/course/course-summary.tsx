@@ -159,7 +159,7 @@ const visibleResults = cache((course: Course) => {
   })
 })
 
-const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?:WeeklySheet[],overview?:WeeklyOverview) => {
+export const weeklyModel = cache(async (course:Course,studentId:string,all=false,sheets?:WeeklySheet[],overview?:WeeklyOverview) => {
   const {weeks, own, exams, attempts, today} = course
   const started = weeks.filter(w=>w.start_date<=today)
   if (!started.length) return null
@@ -225,13 +225,13 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
       const {state,remaining,label}=checklist
       const actionable=state==='pending'||state==='partial'
       rows.push({
-        id:'sheet-'+week.id,week:week.id,name:'과제',remaining,homeworkProgress:label,awaitingSubmission:state==='pending',
+        id:'sheet-'+week.id,week:week.id,name:'숙제',remaining,homeworkProgress:label,awaitingSubmission:state==='pending',
         pending:actionable,status:actionable?'homework':state==='done'?'done':'review',
         body:studentHome&&actionable
-          ? <TaskLink task={{name:'과제',note:label}} href={'/course/task/homework/'+week.id}>{state==='partial'?'남은 과제 체크하기':'과제 체크하기'}</TaskLink>
-          : <TaskLine name="과제" indicator={studentHome&&state==='done'} value={label} note={state==='done'?'제출 완료':state==='partial'?'제출 후 보완 가능':''}/>
+          ? <TaskLink task={{name:'숙제',note:label}} href={'/course/task/homework/'+week.id}>{state==='partial'?'남은 숙제 체크하기':'숙제 체크하기'}</TaskLink>
+          : <TaskLine name="숙제" indicator={studentHome&&state==='done'} value={label} note={state==='done'?'제출 완료':state==='partial'?'제출 후 보완 가능':''}/>
       })
-    }else if (sheet && (sheet.submitted || current.has(week.id) || guardianHome)) {
+    }else if (sheet && (sheet.submitted || current.has(week.id) || guardianHome || studentHome)) {
       const {done,total,complete,status}=summary(sheet)
       const remaining=sheet.remaining.length
       const showItems = sheet.submitted && remaining>0
@@ -257,17 +257,21 @@ const WeeklyWork = cache(async (course:Course,studentId:string,all=false,sheets?
   const thisWeek = tasks.filter(t=>current.has(t.week) && (!all || !own || t.pending))
   const past = tasks.filter(row => {
     if (current.has(row.week)) return false
-    if (guardianHome) return ['input','open','retry','missing','homework'].includes(row.status)
-    return !own || row.pending || (homeDate && row.review)
+    if (guardianHome) return row.status!=='done'
+    return !own || row.pending || (homeDate && (row.review || row.status==='review'))
   })
   const extra=!all&&started.some(w=>exams.filter(e=>e.week_id===w.id).length>1||availableTests.filter(t=>t.week_id===w.id&&t.vocab_test_item.length).length>1)
   if (!homeDate && !guardianHome && !thisWeek.length && !past.length) {
     const currentTasks=tasks.filter(t=>current.has(t.week))
     return all&&own&&currentTasks.length>0&&currentTasks.every(t=>t.status==='done')
-      ? <CompletedExams/>:null
+      ? {panel:<CompletedExams/>,tasks}:null
   }
-  return <WeeklyCard {...{thisWeek,past,started,own,all,overview,studentHome,guardianHome,extra,homeDate,today}}/>
+  return {panel:<WeeklyCard {...{thisWeek,past,started,own,all,overview,studentHome,guardianHome,extra,homeDate,today}}/>,tasks}
 })
+
+async function WeeklyWork(...args:Parameters<typeof weeklyModel>){
+  return (await weeklyModel(...args))?.panel ?? null
+}
 
 type View = 'allTasks' | 'lessons' | 'tasks' | 'home' | 'score' | 'analysis' | 'wrongnote'
 export async function CourseSummary({ studentId, periodId, parent=false, preview=false, view = 'home',sheets,overview }: { overview?: WeeklyOverview; sheets?:WeeklySheet[]; parent?:boolean; preview?:boolean; studentId: string; periodId?: string; view?: View }) {

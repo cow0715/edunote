@@ -15,7 +15,8 @@ import { Suspense } from 'react'
 import ShareClient from '@/app/share/[token]/share-client'
 import { Card } from '@/app/share/[token]/share-components'
 import { HomeworkRecords } from './homework-records'
-import { CourseSummary, courseExamOverview, courseVocabHistory, loadCourse } from './course-summary'
+import { examState } from './learning-status'
+import { weeklyModel, CourseSummary, courseExamOverview, courseVocabHistory, loadCourse } from './course-summary'
 import { createServiceClient } from '@/lib/supabase/service'
 import { VocabHistory, vocabProgress } from './vocab-history'
 import { courseReportMetrics } from './course-report-metrics'
@@ -33,7 +34,7 @@ async function EarlierHomework({id,visible,preview}:{preview:boolean;id:string;v
   if(error)throw error
   const pending=data.filter(w=>!visible.includes(w.id)&&w.start_date>=(starts.get(w.class_id)??'9999-12-31')&&w.course_homework_sheet[0]?.remaining.length)
   if(!pending.length)return null
-  return <Card title="다른 수업 기간에 남은 과제">{pending.map(w=>
+  return <Card title="다른 수업 기간에 남은 숙제">{pending.map(w=>
     <LearningLink key={w.id} className="flex min-h-12 items-center justify-between gap-2 text-sm" href={'/course/task/homework/'+w.id}>
       <span>{(w.class as unknown as {name:string}).name} · {w.week_number}주차</span>
       <b className="shrink-0 text-[var(--share-blue-deep)]">{w.course_homework_sheet[0].remaining.length}개 체크하기</b>
@@ -88,6 +89,9 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
     const result=row.vocab?.recordId ? progress.get(row.vocab.recordId) : undefined
     return result ? {...row,vocabResult:[result.label,result.score].filter(Boolean).join(' · ')} : row
   })
+  const guardianWork = parent && id && course ? await weeklyModel(course,id,false,undefined,{
+    attendance:report?.attendance ?? [], familySheets:homework
+  }) : null
   const props={studentId:id??'',periodId,parent,preview}
   const questions=student?course?.activities.filter(item=>item.kind==='question')??[]:[]
   const work=recorded.length>0&&<HomeworkRecords homework={recorded} student={student} questions={questions} completed={completed}/>
@@ -103,6 +107,10 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
       portalHome={id?{
         metrics:reportMetrics,cleanUrls,startTab,switchChild,authenticatedParent,
         weeks:course?.weeks.filter(w=>w.start_date<=course.today || upcoming.has(w.id) || course.activities.some(t=>t.week_id===w.id&&t.kind!=='question') || metrics.some(row=>row.weekId===w.id)).map(w=>({
+          examStates:guardianWork?.tasks.filter(row=>row.week===w.id).flatMap(row=>{
+            const status=examState(row)
+            return status ? [row.name+' · '+status] : []
+          }),
           value:w.id,label:w.week_number+'주차 · '+w.start_date,
           date:w.start_date,upcoming:w.start_date>course.today,
           status:report?.attendance.find(a=>a.class_id===w.class_id&&a.date===w.start_date)?.status,
@@ -131,8 +139,8 @@ export async function LearningPortal({id,token,periodId,audience,notice,cleanUrl
       }:undefined}
       coursePanels={id?{
         home:<>
-          <CourseSummary {...props} view="tasks" sheets={student?homework:undefined}
-            overview={{attendance:report?.attendance ?? [], familySheets:parent?homework:undefined}}/>
+          {guardianWork?.panel ?? <CourseSummary {...props} view="tasks" sheets={student?homework:undefined}
+            overview={{attendance:report?.attendance ?? [], familySheets:parent?homework:undefined}}/>}
         </>,
         lessons:student?<>{video}{work||homeworkLink&&compactHomework}<CourseSummary {...props} view="lessons"/></>:null,
         score:<>{parent&&video}{parent&&homeworkLink&&(work||compactHomework)}<CourseSummary {...props} view="score"/><VocabHistory entries={history}/>{parent&&!homeworkLink&&work}</>,

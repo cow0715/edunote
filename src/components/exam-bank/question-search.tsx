@@ -644,7 +644,7 @@ export function QuestionSearch() {
           {results.length > 0 && (
             <>
               <div
-                className={`grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 transition-opacity ${
+                className={`grid grid-cols-1 gap-3 lg:grid-cols-2 2xl:grid-cols-3 transition-opacity ${
                   isFetching && !isFetchingNextPage ? 'opacity-60' : ''
                 }`}
               >
@@ -667,7 +667,7 @@ export function QuestionSearch() {
               )}
               {!hasNextPage && total > PAGE_SIZE && (
                 <p className="text-center text-xs text-gray-400 py-4">
-                  모든 문항을 불러왔습니다
+                  모든 문항을 불러왔어요.
                 </p>
               )}
             </>

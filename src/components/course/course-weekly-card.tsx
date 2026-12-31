@@ -1,3 +1,5 @@
+import { pastSummary, examState } from './learning-status'
+import { WeekJumpButton } from './week-jump'
 import { LearningSymbol } from './learning-symbol'
 import { reviewLabel } from '@/lib/mock-retries'
 import { ChevronRight, CircleCheck, ChevronDown } from 'lucide-react'
@@ -49,6 +51,9 @@ function familyHeadline(rows: WorkRow[], period='이번 주 ') {
   const exams = rows.filter(row => row.status === 'input' || row.status === 'open' || row.status === 'retry')
   const sheet = rows.find(row => row.status === 'homework')
   const homework = sheet?.remaining ? sheet.name+' '+sheet.remaining+'개' : ''
+  if (exams.some(row=>row.name==='단어시험'&&row.status==='input')) {
+    return homework ? homework+' · 단어시험 결과 입력 전' : '단어시험 결과 입력 전이에요.'
+  }
   if (exams.length > 1) {
     if (exams.every(row => row.status === 'retry')) return '재시험 '+exams.length+'개가 남았어요.'
     if (exams.every(row => row.status === 'input')) return homework ? homework+'와 시험 '+exams.length+'개가 남았어요.' : period+'시험 '+exams.length+'개가 남았어요.'
@@ -62,9 +67,9 @@ function familyHeadline(rows: WorkRow[], period='이번 주 ') {
   if (exam?.status === 'input') return exam.name + (exam.name === '단어시험' ? ' 결과' : ' 답안') + ' 입력 전이에요.'
   if (exam?.status === 'open') return '단어시험에 응시 중이에요.'
   if (rows.some(row => row.status === 'missing')) return '숙제지를 제출하지 않았어요.'
-  if (sheet?.name==='과제') return sheet.awaitingSubmission?'과제 체크리스트 제출 전이에요.':'제출한 과제에 남은 항목이 있어요.'
+  if (sheet?.homeworkProgress) return sheet.awaitingSubmission?'숙제 제출 전이에요.':'제출한 숙제에 남은 항목이 있어요.'
   if (homework) return homework + '가 남았어요.'
-  if (rows.some(row=>row.name==='과제'&&row.status==='review')) return '선생님이 과제를 확인 중이에요.'
+  if (rows.some(row=>row.homeworkProgress&&row.status==='review')) return '선생님이 숙제를 확인 중이에요.'
   if (rows.some(row => row.status === 'review')) return '조교가 단어시험을 확인 중이에요.'
   if (rows.some(row => row.status === 'unpublished')) return '모의고사 결과 공개 전이에요.'
   if (rows.length === 3 && rows.every(row => row.status === 'done')) return period+'학습을 모두 마쳤어요.'
@@ -177,8 +182,8 @@ function StudentWeek({rows,weeks,attendance,lesson}:{rows:WorkRow[];weeks:Week[]
     .sort((a,b)=>Number(a.status==='homework')-Number(b.status==='homework'))
   const waiting=rows.filter(r=>r.status!=='done'&&!ready.includes(r))
   const reviews=rows.filter(r=>r.review)
-  const checklistOnly=rows.length===1&&ready[0]?.name==='과제'
-  const heading=checklistOnly?'남은 과제 '+ready[0].remaining+'개':ready.length?'남은 할 일 '+ready.length+'개':waiting.some(r=>r.status==='missing')?'마감된 숙제가 있어요'
+  const checklistOnly=rows.length===1&&!!ready[0]?.homeworkProgress
+  const heading=checklistOnly?'남은 숙제 '+ready[0].remaining+'개':ready.length?'남은 할 일 '+ready.length+'개':waiting.some(r=>r.status==='missing')?'마감된 숙제가 있어요'
     :waiting.length?'결과 확인 대기 중':'이번 주 학습 완료'
   return <section aria-label={lesson?'수업 및 학습':'이번 주 학습'} className="learner-surface grid gap-4">
     <div className="flex items-center justify-between gap-2">
@@ -192,7 +197,7 @@ function StudentWeek({rows,weeks,attendance,lesson}:{rows:WorkRow[];weeks:Week[]
       </div>}
       {!lesson&&<LearningSymbol done={finished.length===total&&total>0&&!waiting.length}/>}
     </div>
-    {lesson&&<div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--share-line)] pt-4">
+    {lesson&&!checklistOnly&&<div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--share-line)] pt-4">
       {rows.length?<h3 className="text-lg font-bold">{heading}</h3>:<p className="text-[15px] text-[var(--share-body2)]">아직 등록된 학습이 없어요.</p>}
       {total>0&&!checklistOnly&&<span className="text-sm font-semibold tabular-nums text-[var(--share-body2)]">{finished.length+' / '+total+' 완료'}</span>}
     </div>}
@@ -217,14 +222,14 @@ function StudentWeek({rows,weeks,attendance,lesson}:{rows:WorkRow[];weeks:Week[]
 
 function FamilyWeek({rows,weeks,attendance,lesson,today,recent=false}:{today?:string;lesson?:ReactNode;recent?:boolean;rows:WorkRow[];weeks:Week[];attendance?:Attendance}){
   const week=weeks.length===1?weeks[0]:null
-  const homework=rows.filter(row=>row.name==='숙제'||row.name==='과제')
+  const homework=rows.filter(row=>row.name==='숙제')
   const exams=rows.filter(row=>!homework.includes(row))
   const tasks=homework.filter(row=>row.status!=='done')
-  const details=tasks.filter(row=>row.name!=='과제'||!lesson)
+  const details=tasks.filter(row=>!row.homeworkProgress||!lesson)
   const homeworkStatus=!homework.length?'기록 없음'
     :homework.length===1&&homework[0].homeworkProgress?homework[0].homeworkProgress
     :tasks.some(t=>t.status==='missing')?'미제출':tasks.length?'미완료':'완료'
-  const examStatus=!exams.length?'기록 없음':exams.every(t=>t.status==='input'&&t.name==='모의고사')?'미응시':exams.some(t=>t.status==='review')?'확인 중'
+  const examStatus=!exams.length?'기록 없음':exams.length===1?(examState(exams[0])??'완료'):exams.every(t=>t.status==='input'&&t.name==='모의고사')?'미응시':exams.some(t=>t.status==='review')?'확인 중'
     :exams.some(t=>t.status==='unpublished')?'공개 대기':exams.filter(t=>t.status==='done').length+' / '+exams.length+' 완료'
   const headline=recent&&!rows.length&&!attendance?'아직 등록된 수업 기록이 없어요':recent?'최근 수업 기록':attendance==='absent'?'이번 주 수업에 결석했어요.':week?familyHeadline(rows):'이번 주 학습 현황'
   const stats=[
@@ -268,9 +273,9 @@ export function WeeklyCard({thisWeek,past,started,own,all,overview,studentHome,g
   const attendance=week?overview?.attendance.find(row=>row.class_id===week.class_id&&row.date===week.start_date)?.status:undefined
   const details=<>
     {extra&&<p className="text-xs text-[var(--share-muted)]">같은 주차의 다른 시험은 {own?'학습의 시험 메뉴':'주간기록 탭'}에서 확인하세요.</p>}
-    {past.length>0&&<Disclosure expanded={!guardianHome&&!!overview&&!thisWeek.length} title={guardianHome&&homeDate?'지난 수업 미완료 학습 · '+past.length+'개':homeDate?'지난 수업 남은 할 일 '+past.length+'개':own?'지난 주차 남은 할 일 '+past.length+'개':'지난 기록 · '+pastWeeks.length+'주'}>
+    {past.length>0&&<Disclosure expanded={!guardianHome&&!!overview&&!thisWeek.length} title={homeDate?'지난 수업 · '+pastSummary(past):own?'지난 주차 남은 할 일 '+past.length+'개':'지난 기록 · '+pastWeeks.length+'주'}>
       {pastWeeks.map(w=><div key={w.id} data-compact-tasks={homeDate?true:undefined} className="grid gap-2">
-        <p className="text-xs font-bold text-[var(--share-muted)]">{w.week_number}주차{homeDate&&' · '+fmtShortDate(w.start_date)}</p>
+        {guardianHome?<WeekJumpButton id={w.id} label={w.week_number+'주차 · '+fmtShortDate(w.start_date)}/>:<p className="text-sm font-bold text-[var(--share-muted)]">{w.week_number}주차{homeDate&&' · '+fmtShortDate(w.start_date)}</p>}
         <WeekRows rows={past} weeks={[w]}/>
         {own&&homeDate&&past.map(row=>row.week===w.id&&row.review&&<TaskLink key={row.id} href={row.review.href}>{'남은 오답 '+row.review.left+'문제 다시 풀기'}</TaskLink>)}
       </div>)}

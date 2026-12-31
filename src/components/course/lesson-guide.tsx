@@ -1,4 +1,5 @@
 'use client'
+import { needsStaffReview } from './learning-status'
 import { ActionControl } from '@/components/ui/interaction'
 
 import {AdminTour} from '@/components/course/admin-tour'
@@ -59,6 +60,16 @@ export function LessonGuide({base,classId,weekId,date,policy,titles,rows,legacyM
   const link=(href:string,text:string)=><Button asChild variant="action" className="min-h-11"><Link href={href}>{text}</Link></Button>
   function next(){
     if(!date)return {step:0,title:'수업일을 지정해 주세요',hint:'수업일이 되어야 학생이 답안을 제출할 수 있어요.',action:link(base+'/settings','수업일 설정')}
+    const past=Date.parse(date+'T00:00:00+09:00')+86400000<=time
+    if(past&&!live&&!exams.some(e=>e.scheduled)){
+      if(missing)return {step:1,title:'출결 미기록 '+missing+'명',hint:'지난 수업의 출결부터 확인해 주세요.',action:link(attendance,'출결 기록하기')}
+      const review=active.filter(r=>needsStaffReview(r.homework)).length
+      const pending=present.filter(r=>exams.some(e=>e.pending.includes(r))).length
+      if(pending)return {step:3,title:'시험 미입력 '+pending+'명',hint:'학생별로 응시 여부와 입력 상태를 확인해 주세요.',action:link('#week-roster','학생별 현황 보기')}
+      if(review)return {step:4,title:'숙제 확인 필요 '+review+'명',hint:'지난 수업의 숙제 접수와 확인을 마쳐 주세요.',action:link(base+'/records?tab=work','숙제 확인하기')}
+      const waiting=active.filter(r=>r.checklist?.remaining||r.homework==='미제출').length
+      return {step:4,title:waiting?'숙제 제출·보완 대기 '+waiting+'명':'지난 수업 기록을 확인해 주세요',hint:'출결과 숙제, 성적을 한곳에서 확인할 수 있어요.',action:link('#week-roster','학생별 현황 보기')}
+    }
     if(!exams.length)return {step:0,title:'이번 주에 볼 시험을 등록하세요',hint:'아래에서 이번 수업에 필요한 시험만 추가하세요.',action:null}
     if(!current)return {step:4,title:'등록한 시험의 입력을 마감했어요',hint:'학생은 성적과 오답을 다시 볼 수 있어요. 마감 후에도 오답을 복습할 수 있어요. 학부모 공개 범위를 확인하세요.',action:<Policy {...settings} caption="공개 범위 확인"/>}
     if(!active.length)return {step:1,title:'이번 주 학생 명단을 확인하세요',hint:'학생이 가입하면 주차 홈으로 돌아와 출석을 체크하세요.',action:link(roster,'학생 관리')}
