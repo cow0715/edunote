@@ -1,5 +1,6 @@
 import { SolapiMessageService } from 'solapi'
 import { recordUsage } from './costs/record'
+import { developmentRecipient } from './course-delivery-guard'
 
 const apiKey = process.env.SOLAPI_API_KEY!
 const apiSecret = process.env.SOLAPI_API_SECRET!
@@ -48,6 +49,16 @@ export function isSolapiProviderFailure(error: unknown) {
 }
 
 export async function sendMessages(targets: SendTarget[], onProviderFailure?: (cause: string) => void): Promise<SendResult[]> {
+  // Preview builds also set NODE_ENV=production. Reject a mixed batch before
+  // contacting the provider, including when a scheduled send was requested.
+  const production = process.env.VERCEL_ENV === 'production' && process.env.NODE_ENV === 'production'
+  if (!production) {
+    const local = !process.env.VERCEL_ENV || process.env.VERCEL_ENV === 'development'
+    const recipient = local ? developmentRecipient() : null
+    if (!recipient || targets.some(t => t.phone.replace(/-/g, '') !== recipient)) {
+      return targets.map(t => ({ ...t, success: false, error: '이 환경에서는 해당 번호로 문자를 보낼 수 없습니다.' }))
+    }
+  }
   const service = new SolapiMessageService(apiKey, apiSecret)
 
   const settled = await Promise.allSettled(
