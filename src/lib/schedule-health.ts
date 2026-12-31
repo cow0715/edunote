@@ -46,9 +46,7 @@ export function watchCron(job: Exclude<Job, 'talk-reviews'>, run: (request: Requ
       await observeSchedule(job, 'failed')
       throw error
     }
-    const skipped = job === 'maintenance' && process.env.HOMEPAGE_ASK_PURGE_ENABLED !== 'true' ||
-      job === 'rotate-share-tokens' && response.ok &&
-        (await response.clone().json().catch(() => null))?.skipped === true
+    const skipped = job === 'maintenance' && process.env.HOMEPAGE_ASK_PURGE_ENABLED !== 'true'
     await observeSchedule(job, !response.ok ? 'failed' : skipped ? 'skipped' : 'ok')
     return response
   }

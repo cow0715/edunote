@@ -23,10 +23,6 @@
       "schedule": "15 21 * * *"
     },
     {
-      "path": "/api/cron/rotate-share-tokens",
-      "schedule": "0 19 * * *"
-    },
-    {
       "path": "/api/cron/sync-costs",
       "schedule": "0 21 * * *"
     },
